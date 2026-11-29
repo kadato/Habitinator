@@ -3,6 +3,7 @@ using App.Shared.RCL.Services.CommandPalette;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 using MudBlazor;
@@ -11,6 +12,8 @@ namespace App.Shared.RCL.Components;
 
 public partial class CommandPalette : IDisposable
 {
+    [Inject] public ILogger<CommandPalette> Logger { get; set; } = default!;
+
     private readonly List<string> _breadcrumbs = [];
     private readonly Stack<(string Title, List<CommandItem> Items)> _breadcrumbStack = [];
     private List<CommandItem> _rootItems = [];
@@ -655,9 +658,10 @@ public partial class CommandPalette : IDisposable
             {
                 await item.PrimaryAction();
             }
-            catch
+            catch (Exception ex)
             {
-                // Action hosts already notify. Keep palette stable.
+                // Action hosts already notify. Keep the palette stable and record the failure.
+                Logger.LogWarning(ex, "Command {CommandId} failed.", item.Id);
             }
         }
         else if (item.ChildrenProvider is not null)
@@ -671,9 +675,10 @@ public partial class CommandPalette : IDisposable
             {
                 await item.Action();
             }
-            catch
+            catch (Exception ex)
             {
-                // Action hosts already notify. Keep palette stable.
+                // Action hosts already notify. Keep the palette stable and record the failure.
+                Logger.LogWarning(ex, "Command {CommandId} failed.", item.Id);
             }
         }
     }
@@ -696,9 +701,9 @@ public partial class CommandPalette : IDisposable
             _pendingChord = false;
             await RecomputeVisibleItemsAsync();
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore sub-item loading errors
+            Logger.LogWarning(ex, "Loading sub-items for {CommandId} failed.", item.Id);
         }
     }
 

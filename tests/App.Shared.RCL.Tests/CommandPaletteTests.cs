@@ -33,6 +33,7 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     {
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
+        _ctx.Services.AddLogging();
 
         _preferences.GetAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(UserPreferences.CreateDefault()));
@@ -740,6 +741,81 @@ public sealed class CommandPaletteTests : IAsyncDisposable
 
         _timer.IsRunning.Should().BeFalse();
         _timer.Elapsed.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task TimerCommands_UseOneDefinitionAcrossSuggestedAndSearch()
+    {
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [])));
+        _timer.Start();
+
+        var root = await _paletteService.GetRootCommandsAsync();
+        var pause = root.Find(c => c.Id == "timer-pause");
+        var reset = root.Find(c => c.Id == "timer-reset");
+        var stop = root.Find(c => c.Id == "timer-stop");
+        Assert.NotNull(pause);
+        Assert.NotNull(reset);
+        Assert.NotNull(stop);
+
+        var pauseSearch = (await _paletteService.SearchBoardItemsAsync("pause"))
+            .Find(c => c.Id == "timer-pause-search");
+        var resetSearch = (await _paletteService.SearchBoardItemsAsync("reset"))
+            .Find(c => c.Id == "timer-reset-search");
+        var stopSearch = (await _paletteService.SearchBoardItemsAsync("lock"))
+            .Find(c => c.Id == "timer-stop-search");
+        Assert.NotNull(pauseSearch);
+        Assert.NotNull(resetSearch);
+        Assert.NotNull(stopSearch);
+
+        pauseSearch.Title.Should().Be(pause.Title);
+        pauseSearch.Subtitle.Should().Be(pause.Subtitle);
+        pauseSearch.Icon.Should().Be(pause.Icon);
+        pauseSearch.Keywords.Should().Equal(pause.Keywords!);
+
+        resetSearch.Title.Should().Be(reset.Title);
+        resetSearch.Subtitle.Should().Be(reset.Subtitle);
+        resetSearch.Icon.Should().Be(reset.Icon);
+        resetSearch.Keywords.Should().Equal(reset.Keywords!);
+
+        stopSearch.Title.Should().Be(stop.Title);
+        stopSearch.Subtitle.Should().Be(stop.Subtitle);
+        stopSearch.Icon.Should().Be(stop.Icon);
+        stopSearch.Keywords.Should().Equal(stop.Keywords!);
+    }
+
+    [Fact]
+    public async Task TimerRootCommands_HaveUniqueIdsInEveryState()
+    {
+        var idleRoot = await _paletteService.GetRootCommandsAsync();
+        TimerIds(idleRoot).Should().OnlyHaveUniqueItems();
+
+        _timer.Start();
+        var runningRoot = await _paletteService.GetRootCommandsAsync();
+        TimerIds(runningRoot).Should().OnlyHaveUniqueItems();
+
+        _timer.Pause();
+        var pausedRoot = await _paletteService.GetRootCommandsAsync();
+        TimerIds(pausedRoot).Should().OnlyHaveUniqueItems();
+
+        static IEnumerable<string> TimerIds(IEnumerable<CommandItem> commands) =>
+            commands.Where(c => c.Id.StartsWith("timer-", StringComparison.Ordinal)).Select(c => c.Id);
+    }
+
+    [Fact]
+    public async Task TimerReset_FromSearch_NotifiesTheModeSpecificMessage()
+    {
+        _timer.PomodoroModeEnabled = true;
+        _timer.Start();
+
+        var resetSearch = (await _paletteService.SearchBoardItemsAsync("reset"))
+            .Find(c => c.Id == "timer-reset-search");
+        Assert.NotNull(resetSearch?.Action);
+
+        await resetSearch.Action();
+
+        await _notifier.Received(1)
+            .NotifyAsync("Pomodoro session reset to idle.", Severity.Info, Arg.Any<CancellationToken>());
     }
 
     [Fact]

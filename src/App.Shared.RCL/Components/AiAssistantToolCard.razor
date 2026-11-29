@@ -1,0 +1,105 @@
+@using App.Shared.RCL.Models
+@using MudBlazor
+
+@if (Tools.Count > 0)
+{
+    <div class="ai-tools-card pa-3 rounded-lg border mt-2">
+        <div class="d-flex align-center justify-space-between mb-2">
+            <div class="d-flex align-center gap-2">
+                <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Small" Color="Color.Primary" />
+                <MudText Typo="Typo.caption" Class="font-weight-bold">
+                    Board actions (@Tools.Count)
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Medium"
+                       Color="Color.Default"
+                       Class="ai-details-toggle-btn"
+                       OnClick="() => OnToggle.InvokeAsync()">
+                @(ShowDetails ? "Hide details" : "Show details")
+            </MudButton>
+        </div>
+        <div class="d-flex flex-column gap-2">
+            @foreach (var tool in Tools)
+            {
+                <div class="ai-tool-item d-flex align-center justify-space-between pa-2 rounded">
+                    <div class="d-flex align-center gap-2 min-w-0">
+                        <MudIcon Icon="@GetToolIcon(tool.ToolName)"
+                                 Size="Size.Small"
+                                 Color="@(tool.IsSuccess ? Color.Success : Color.Error)" />
+                        <div class="min-w-0">
+                            <div class="d-flex align-center gap-1 flex-wrap">
+                                <code class="ai-tool-name-code">@tool.ToolName</code>
+                                <MudText Typo="Typo.caption" Class="font-weight-bold text-truncate">
+                                    @GetFriendlyToolTitle(tool.ToolName)
+                                </MudText>
+                            </div>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block text-truncate">
+                                @tool.Result
+                            </MudText>
+                        </div>
+                    </div>
+                    <span class="ai-status-pill @(tool.IsSuccess ? "ai-status-pill--success" : "ai-status-pill--error")">
+                        @(tool.IsSuccess ? "Success" : "Failed")
+                    </span>
+                </div>
+                @if (ShowDetails && !string.IsNullOrWhiteSpace(tool.Arguments) && tool.Arguments != "{}")
+                {
+                    <pre class="ai-code-block mt-1 pa-2 rounded" style="font-size: 0.75rem;"><code>@tool.Arguments</code></pre>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<AiToolExecution> Tools { get; set; } = [];
+
+    [Parameter] public bool ShowDetails { get; set; }
+
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    private static string GetFriendlyToolTitle(string toolName) => toolName switch
+    {
+        "create_item" => "Created item",
+        "create_items" => "Created items",
+        "toggle_item" => "Toggled status",
+        "habit_plus" => "Habit +1",
+        "habit_minus" => "Habit -1",
+        "rename_item" => "Renamed item",
+        "set_due_date" => "Updated due date",
+        "archive_item" => "Archived item",
+        "update_tags" => "Updated tags",
+        "append_notes" => "Updated notes",
+        "set_daily_weekdays" => "Updated schedule",
+        "get_board_summary" => "Inspected board status",
+        "get_snapshot" => "Read board snapshot",
+        "get_timer_summary" => "Checked focus timer",
+        "get_activity_overview" => "Read activity history",
+        "list_activity_events" => "Read activity events",
+        "log_past_activity" => "Logged past activity",
+        _ => toolName
+    };
+
+    private static string GetToolIcon(string toolName) => toolName switch
+    {
+        "create_item" => Icons.Material.Filled.AddCircle,
+        "create_items" => Icons.Material.Filled.PlaylistAdd,
+        "toggle_item" => Icons.Material.Filled.CheckCircle,
+        "habit_plus" => Icons.Material.Filled.Add,
+        "habit_minus" => Icons.Material.Filled.Remove,
+        "rename_item" => Icons.Material.Filled.Edit,
+        "set_due_date" => Icons.Material.Filled.Event,
+        "archive_item" => Icons.Material.Filled.Archive,
+        "update_tags" => Icons.Material.Filled.Sell,
+        "append_notes" => Icons.Material.Filled.Notes,
+        "set_daily_weekdays" => Icons.Material.Filled.CalendarMonth,
+        "get_board_summary" => Icons.Material.Filled.Assessment,
+        "get_snapshot" => Icons.Material.Filled.Visibility,
+        "get_timer_summary" => Icons.Material.Filled.Timer,
+        "get_activity_overview" => Icons.Material.Filled.Assessment,
+        "list_activity_events" => Icons.Material.Filled.History,
+        "log_past_activity" => Icons.Material.Filled.EditCalendar,
+        _ => Icons.Material.Filled.Build
+    };
+}

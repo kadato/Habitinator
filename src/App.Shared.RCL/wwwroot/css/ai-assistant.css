@@ -31,7 +31,7 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.ai-header-avatar ::deep .mud-icon-root,
+.ai-header-avatar .mud-icon-root,
 .ai-header-avatar .mud-icon-root {
     font-size: 1.25rem !important;
     color: #ffffff !important;
@@ -309,13 +309,13 @@
     visibility: visible;
 }
 
-::deep .ai-message-actions-row .mud-icon-button {
+.ai-message-actions-row .mud-icon-button {
     opacity: 0.75;
     transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
-::deep .ai-message-actions-row .mud-icon-button:hover,
-::deep .ai-message-actions-row .mud-icon-button:focus-visible {
+.ai-message-actions-row .mud-icon-button:hover,
+.ai-message-actions-row .mud-icon-button:focus-visible {
     opacity: 1;
 }
 
@@ -342,22 +342,22 @@
     display: none;
 }
 
-/* ::deep companions: MudMenu renders its root without this
-   component's scope attribute, so plain selectors never match it. */
-::deep .ai-model-menu-container {
+/* MudMenu renders its root without this component's scope attribute,
+   so plain selectors never match it. */
+.ai-model-menu-container {
     display: inline-flex !important;
     align-items: center;
     flex: 1 1 auto;
     min-width: 0;
 }
 
-::deep .ai-model-pill {
+.ai-model-pill {
     flex: 1 1 auto;
     min-width: 0;
     max-width: 100%;
 }
 
-::deep .ai-model-pill__name {
+.ai-model-pill__name {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
@@ -441,16 +441,16 @@
     margin: 0 !important;
 }
 
-.ai-text-field ::deep .mud-input-control {
+.ai-text-field .mud-input-control {
     margin: 0 !important;
     height: 100%;
 }
 
-.ai-text-field ::deep .mud-input-control-input-container {
+.ai-text-field .mud-input-control-input-container {
     height: 100%;
 }
 
-.ai-text-field ::deep .mud-input-outlined {
+.ai-text-field .mud-input-outlined {
     min-height: 48px !important;
     height: 100% !important;
     border-radius: var(--radius-md, 8px) !important;
@@ -458,7 +458,7 @@
     border: 1px solid var(--mud-palette-lines-default);
 }
 
-.ai-text-field ::deep .mud-input-slot {
+.ai-text-field .mud-input-slot {
     padding: 12px 14px !important;
     font-size: 16px;
     line-height: 1.4;
@@ -485,7 +485,7 @@
     opacity: 0.92;
 }
 
-.ai-send-btn ::deep .mud-icon-root {
+.ai-send-btn .mud-icon-root {
     font-size: 1.45rem !important;
 }
 
@@ -538,7 +538,7 @@
 }
 
 /* Markdown typography inside assistant messages */
-::deep .ai-rendered-markdown,
+.ai-rendered-markdown,
 .ai-rendered-markdown {
     font-size: 0.875rem;
     line-height: 1.55;
@@ -547,7 +547,7 @@
     overflow-wrap: anywhere;
 }
 
-::deep .ai-rendered-markdown .ai-md-h3,
+.ai-rendered-markdown .ai-md-h3,
 .ai-rendered-markdown .ai-md-h3 {
     font-size: 1.15rem;
     font-weight: 700;
@@ -555,7 +555,7 @@
     color: var(--mud-palette-text-primary);
 }
 
-::deep .ai-rendered-markdown .ai-md-h4,
+.ai-rendered-markdown .ai-md-h4,
 .ai-rendered-markdown .ai-md-h4 {
     font-size: 1.05rem;
     font-weight: 600;
@@ -563,7 +563,7 @@
     color: var(--mud-palette-text-primary);
 }
 
-::deep .ai-rendered-markdown .ai-md-h5,
+.ai-rendered-markdown .ai-md-h5,
 .ai-rendered-markdown .ai-md-h5 {
     font-size: 0.95rem;
     font-weight: 600;
@@ -571,23 +571,23 @@
     color: var(--mud-palette-text-primary);
 }
 
-::deep .ai-rendered-markdown .ai-md-p,
+.ai-rendered-markdown .ai-md-p,
 .ai-rendered-markdown .ai-md-p {
     margin-bottom: 0.45rem;
 }
 
-::deep .ai-rendered-markdown .ai-md-p:last-child,
+.ai-rendered-markdown .ai-md-p:last-child,
 .ai-rendered-markdown .ai-md-p:last-child {
     margin-bottom: 0;
 }
 
-::deep .ai-rendered-markdown .ai-md-spacer,
+.ai-rendered-markdown .ai-md-spacer,
 .ai-rendered-markdown .ai-md-spacer {
     height: 0.4rem;
 }
 
-::deep .ai-rendered-markdown ul,
-::deep .ai-rendered-markdown .ai-md-list,
+.ai-rendered-markdown ul,
+.ai-rendered-markdown .ai-md-list,
 .ai-rendered-markdown ul,
 .ai-rendered-markdown .ai-md-list {
     padding-left: 1.75rem !important;
@@ -596,7 +596,7 @@
     list-style-position: outside !important;
 }
 
-::deep .ai-rendered-markdown ol,
+.ai-rendered-markdown ol,
 .ai-rendered-markdown ol {
     padding-left: 1.75rem !important;
     margin: 0.4rem 0 0.6rem 0 !important;
@@ -604,14 +604,14 @@
     list-style-position: outside !important;
 }
 
-::deep .ai-rendered-markdown li,
+.ai-rendered-markdown li,
 .ai-rendered-markdown li {
     margin-bottom: 0.25rem !important;
     padding-left: 0.25rem !important;
     line-height: 1.5 !important;
 }
 
-::deep .ai-rendered-markdown .ai-checklist-item,
+.ai-rendered-markdown .ai-checklist-item,
 .ai-rendered-markdown .ai-checklist-item {
     display: flex !important;
     align-items: flex-start !important;
@@ -623,7 +623,7 @@
     line-height: 1.4 !important;
 }
 
-::deep .ai-rendered-markdown .ai-check-icon,
+.ai-rendered-markdown .ai-check-icon,
 .ai-rendered-markdown .ai-check-icon {
     font-size: 1.1rem !important;
     color: var(--mud-palette-primary) !important;
@@ -631,18 +631,18 @@
     line-height: 1 !important;
 }
 
-::deep .ai-rendered-markdown .ai-check-icon--checked,
+.ai-rendered-markdown .ai-check-icon--checked,
 .ai-rendered-markdown .ai-check-icon--checked {
     color: var(--mud-palette-success) !important;
 }
 
-::deep .ai-rendered-markdown .ai-checklist-item--done .ai-checked-text,
+.ai-rendered-markdown .ai-checklist-item--done .ai-checked-text,
 .ai-rendered-markdown .ai-checklist-item--done .ai-checked-text {
     text-decoration: line-through !important;
     opacity: 0.7 !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-quote,
+.ai-rendered-markdown .ai-md-quote,
 .ai-rendered-markdown .ai-md-quote {
     padding: 0.5rem 0.75rem !important;
     margin: 0.4rem 0 !important;
@@ -653,7 +653,7 @@
     color: var(--mud-palette-text-primary) !important;
 }
 
-::deep .ai-rendered-markdown .ai-inline-code,
+.ai-rendered-markdown .ai-inline-code,
 .ai-rendered-markdown .ai-inline-code {
     background-color: rgba(125, 125, 125, 0.14) !important;
     padding: 2px 6px !important;
@@ -663,7 +663,7 @@
     color: var(--mud-palette-primary) !important;
 }
 
-::deep .ai-rendered-markdown .ai-code-block,
+.ai-rendered-markdown .ai-code-block,
 .ai-code-block {
     background-color: var(--mud-palette-background) !important;
     border: 1px solid var(--mud-palette-lines-default) !important;
@@ -676,7 +676,7 @@
     line-height: 1.4 !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-link,
+.ai-rendered-markdown .ai-md-link,
 .ai-rendered-markdown .ai-md-link {
     color: var(--mud-palette-primary) !important;
     text-decoration: underline !important;
@@ -684,14 +684,14 @@
     word-break: break-all !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-hr,
+.ai-rendered-markdown .ai-md-hr,
 .ai-rendered-markdown .ai-md-hr {
     border: none !important;
     border-top: 1px solid var(--mud-palette-lines-default) !important;
     margin: 0.75rem 0 !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-table-wrap,
+.ai-rendered-markdown .ai-md-table-wrap,
 .ai-rendered-markdown .ai-md-table-wrap {
     overflow-x: auto !important;
     margin: 0.5rem 0 !important;
@@ -699,7 +699,7 @@
     border-radius: 6px !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-table,
+.ai-rendered-markdown .ai-md-table,
 .ai-rendered-markdown .ai-md-table {
     width: max-content !important;
     min-width: 100% !important;
@@ -708,8 +708,8 @@
     table-layout: auto !important;
 }
 
-::deep .ai-rendered-markdown .ai-md-table th,
-::deep .ai-rendered-markdown .ai-md-table td,
+.ai-rendered-markdown .ai-md-table th,
+.ai-rendered-markdown .ai-md-table td,
 .ai-rendered-markdown .ai-md-table th,
 .ai-rendered-markdown .ai-md-table td {
     padding: 6px 10px !important;
@@ -723,7 +723,7 @@
     vertical-align: top;
 }
 
-::deep .ai-rendered-markdown .ai-md-table th,
+.ai-rendered-markdown .ai-md-table th,
 .ai-rendered-markdown .ai-md-table th {
     font-weight: 700 !important;
     background: var(--mud-palette-action-default-hover) !important;
@@ -818,7 +818,7 @@ html.kb-open .ai-assistant-drawer {
 }
 
 /* Overflow menu: mobile only. Desktop keeps the individual icon buttons. */
-::deep .ai-header-more {
+.ai-header-more {
     display: none !important;
 }
 
@@ -878,9 +878,9 @@ html.kb-open .ai-assistant-drawer {
 
     /* Five header buttons plus the model pill do not fit next to the title.
        Drop the title first; the avatar keeps the brand.
-       NOTE: ::deep is required. MudText and MudIconButton render their own
+       NOTE: is required. MudText and MudIconButton render their own
        roots, which never carry this component's scope attribute. */
-    ::deep .ai-header-title {
+    .ai-header-title {
         display: none !important;
     }
 
@@ -888,7 +888,7 @@ html.kb-open .ai-assistant-drawer {
         gap: 4px !important;
     }
 
-    ::deep .ai-drawer-header .ai-header-btn {
+    .ai-drawer-header .ai-header-btn {
         width: 40px !important;
         min-width: 40px !important;
         height: 40px !important;
@@ -909,15 +909,15 @@ html.kb-open .ai-assistant-drawer {
 
     /* Collapse secondary actions into the overflow menu so Close stops
        sharing a corner with four identical targets. */
-    ::deep .ai-header-btn--collapse {
+    .ai-header-btn--collapse {
         display: none !important;
     }
 
-    ::deep .ai-header-more {
+    .ai-header-more {
         display: inline-flex !important;
     }
 
-    ::deep .ai-header-more .mud-icon-button {
+    .ai-header-more .mud-icon-button {
         width: 44px !important;
         min-width: 44px !important;
         height: 44px !important;
@@ -926,7 +926,7 @@ html.kb-open .ai-assistant-drawer {
 
     /* Close is the way out of a full-screen drawer. Make it the biggest
        target in the row and lift it off the corner with a filled circle. */
-    ::deep .ai-drawer-header .ai-header-btn--close {
+    .ai-drawer-header .ai-header-btn--close {
         width: 48px !important;
         min-width: 48px !important;
         height: 48px !important;
@@ -937,7 +937,7 @@ html.kb-open .ai-assistant-drawer {
     }
 
     /* The capability note is desktop-only. Phones need the composer space. */
-    ::deep .ai-input-hint {
+    .ai-input-hint {
         display: none !important;
     }
 }

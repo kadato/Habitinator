@@ -1,0 +1,262 @@
+using System.Text.Json;
+
+using App.Shared.RCL.Models;
+
+using Microsoft.JSInterop;
+
+namespace App.Shared.RCL.Services;
+
+/// <summary>One message in a chat, plus the board tools it ran and whether their details are open.</summary>
+public sealed class AiChatEntry
+{
+    public AiChatMessage Message { get; set; } = new();
+
+    public List<AiToolExecution> Tools { get; set; } = [];
+
+    public bool ShowDetails { get; set; }
+}
+
+/// <summary>A stored chat thread. Title and update time drive the thread menu and restore order.</summary>
+public sealed class AiChatThread
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    public string Title { get; set; } = "New chat";
+
+    public List<AiChatEntry> Entries { get; set; } = [];
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>A quick-prompt pill shown on an empty thread.</summary>
+public sealed record AiChatQuickPrompt(string Label, string Prompt, string Icon);
+
+/// <summary>A board item matched by an <c>@</c> mention in the composer.</summary>
+public sealed record AiChatMention(string Title, string Section);
+
+/// <summary>A board item the assistant suggested and the reader can create in one click.</summary>
+public sealed record AiChatSuggestedItem(BoardSection Section, string Title);
+
+/// <summary>
+///     Owns the chat threads, the active thread, and the browser storage format. The drawer and
+///     its child components read state from here. The drawer calls the mutations and persists.
+/// </summary>
+public sealed class AiChatThreadStore(IJSRuntime js)
+{
+    private static readonly JsonSerializerOptions ThreadJsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    private const int MaxThreads = 20;
+    private const int MaxEntriesPerThread = 100;
+    private const int MaxStorageCharacters = 400_000;
+
+    private readonly List<AiChatThread> _threads = [];
+
+    public IReadOnlyList<AiChatThread> Threads => _threads;
+
+    public string ActiveThreadId { get; set; } = string.Empty;
+
+    public AiChatThread? ActiveThread => _threads.FirstOrDefault(t => t.Id == ActiveThreadId);
+
+    public IReadOnlyList<AiChatEntry> ActiveEntries => ActiveThread?.Entries ?? [];
+
+    /// <summary>Id of the greeting thread created for an empty state. Boot restore removes it after stored threads load.</summary>
+    public string? BootGreetingId { get; set; }
+
+    /// <summary>True after the store reads stored threads from the interactive runtime.</summary>
+    public bool Restored { get; set; }
+
+    public void Reset()
+    {
+        _threads.Clear();
+        ActiveThreadId = string.Empty;
+        BootGreetingId = null;
+        Restored = false;
+    }
+
+    /// <summary>Creates the greeting thread when the store is empty and makes sure the active id points at a real thread.</summary>
+    public AiChatThread EnsureThread(string? model)
+    {
+        if (_threads.Count == 0)
+        {
+            var thread = new AiChatThread
+            {
+                Title = "New chat",
+                Entries =
+                [
+                    new AiChatEntry { Message = AiChatMessage.Assistant("Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?", model) }
+                ]
+            };
+            _threads.Add(thread);
+            ActiveThreadId = thread.Id;
+            BootGreetingId ??= thread.Id;
+        }
+        else if (string.IsNullOrEmpty(ActiveThreadId) || _threads.All(t => t.Id != ActiveThreadId))
+        {
+            ActiveThreadId = _threads[0].Id;
+        }
+
+        return ActiveThread!;
+    }
+
+    /// <summary>Reads stored threads. Returns false when storage is unreachable so the caller can retry later. Skips threads that are already loaded.</summary>
+    public async Task<bool> LoadAsync(string storageKey)
+    {
+        try
+        {
+            var json = await js.InvokeAsync<string?>("localStorage.getItem", CancellationToken.None, new object?[] { storageKey });
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                var stored = await Task.Run(() => JsonSerializer.Deserialize<List<StoredThread>>(json, ThreadJsonOptions));
+                if (stored is not null)
+                {
+                    var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+                    foreach (var s in stored.Take(MaxThreads))
+                    {
+                        if (knownIds.Contains(s.Id ?? string.Empty))
+                        {
+                            continue;
+                        }
+                        var entries = s.Messages?.Take(MaxEntriesPerThread).Select(m => new AiChatEntry { Message = m }).ToList() ?? [];
+                        if (entries.Count == 0)
+                        {
+                            continue;
+                        }
+                        _threads.Add(new AiChatThread { Id = s.Id ?? Guid.NewGuid().ToString("N"), Title = s.Title ?? "Chat", Entries = entries, UpdatedAt = s.UpdatedAt });
+                    }
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            // Ignore load failures. Chat stays usable without local history.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Server prerendering has no local storage, so the first load always starts with the
+    /// greeting. Once the interactive runtime takes over, this pulls stored threads in and
+    /// resumes the most recent one. Returns true when the greeting was replaced and the caller
+    /// must repaint.
+    /// </summary>
+    public async Task<bool> RestoreAfterBootAsync(string storageKey)
+    {
+        var greeting = BootGreetingId is null
+            ? null
+            : _threads.FirstOrDefault(t => t.Id == BootGreetingId && t.Entries.Count == 1);
+        if (!await LoadAsync(storageKey))
+        {
+            return false;
+        }
+        Restored = true;
+        if (greeting is null || _threads.Count <= 1)
+        {
+            return false;
+        }
+
+        _threads.Remove(greeting);
+        var newest = _threads.MaxBy(t => t.UpdatedAt);
+        if (newest is not null)
+        {
+            ActiveThreadId = newest.Id;
+        }
+        EnsureThread(model: null);
+        return true;
+    }
+
+    public async Task PersistAsync(string storageKey)
+    {
+        try
+        {
+            var stored = _threads.Take(MaxThreads).Select(t => new StoredThread
+            {
+                Id = t.Id,
+                Title = t.Title,
+                UpdatedAt = t.UpdatedAt,
+                Messages = t.Entries.Take(MaxEntriesPerThread).Select(e => e.Message).ToList()
+            }).ToList();
+            var json = await Task.Run(() => JsonSerializer.Serialize(stored, ThreadJsonOptions));
+            if (json.Length < MaxStorageCharacters)
+            {
+                await js.InvokeVoidAsync("localStorage.setItem", CancellationToken.None, new object?[] { storageKey, json });
+            }
+        }
+        catch
+        {
+            // Ignore persist failures. Chat stays usable without local history.
+        }
+    }
+
+    public AiChatThread NewThread(string? model)
+    {
+        var thread = new AiChatThread
+        {
+            Title = $"Chat {_threads.Count + 1}",
+            Entries =
+            [
+                new AiChatEntry { Message = AiChatMessage.Assistant("New chat started. How can I help you today?", model) }
+            ]
+        };
+        _threads.Insert(0, thread);
+        ActiveThreadId = thread.Id;
+        while (_threads.Count > MaxThreads)
+        {
+            _threads.RemoveAt(_threads.Count - 1);
+        }
+        return thread;
+    }
+
+    public bool SwitchThread(string id)
+    {
+        if (_threads.All(t => t.Id != id))
+        {
+            return false;
+        }
+
+        ActiveThreadId = id;
+        return true;
+    }
+
+    public bool DeleteThread(string id)
+    {
+        if (_threads.Count <= 1)
+        {
+            return false;
+        }
+
+        var thread = _threads.FirstOrDefault(t => t.Id == id);
+        if (thread is null)
+        {
+            return false;
+        }
+
+        _threads.Remove(thread);
+        if (ActiveThreadId == id)
+        {
+            ActiveThreadId = _threads[0].Id;
+        }
+        return true;
+    }
+
+    public void ClearActive(string? model)
+    {
+        var thread = ActiveThread;
+        if (thread is null)
+        {
+            return;
+        }
+
+        thread.Entries.Clear();
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant("Chat history cleared. How can I help you today?", model) });
+        thread.UpdatedAt = DateTime.UtcNow;
+    }
+
+    private sealed class StoredThread
+    {
+        public string? Id { get; set; }
+        public string? Title { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public List<AiChatMessage>? Messages { get; set; }
+    }
+}

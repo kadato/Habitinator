@@ -1,7 +1,6 @@
 @using Microsoft.AspNetCore.Components
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
-@using System.Text.Json
 @implements IDisposable
 @inject BoardUiSessionState UiSessionState
 @inject IUserPreferencesService PreferencesService
@@ -26,535 +25,57 @@
     <div class="ai-drawer-container d-flex flex-column h-100" role="dialog" aria-modal="true" aria-label="AI assistant" tabindex="-1" @onkeydown="OnDrawerKeyDown">
         <div class="hab-visually-hidden" role="status" aria-live="polite">@_announcement</div>
         <div class="ai-drawer-grabber" aria-hidden="true"></div>
-        <div class="ai-drawer-header px-3 py-2 d-flex align-center justify-space-between gap-1" @ref="_sheetHeaderRef">
-            <div class="d-flex align-center gap-2 min-w-0 flex-shrink-1 flex-grow-1 ai-header-main">
-                <div class="ai-header-avatar flex-shrink-0" aria-hidden="true">
-                    <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" Style="color: #ffffff !important;" />
-                </div>
-                @if (_preferences?.Ai.Enabled == true)
-                {
-                    <MudMenu dense="true"
-                             Class="ai-model-menu-container"
-                             AnchorOrigin="Origin.BottomRight"
-                             TransformOrigin="Origin.TopRight"
-                             PopoverFixed="true"
-                             PopoverClass="ai-model-dropdown-popover">
-                        <ActivatorContent Context="modelMenu">
-                            <button type="button"
-                                    class="ai-model-pill"
-                                    title="Switch AI model: @GetModelFullName(_activeModel)"
-                                    aria-label="Select AI model: @_activeModel"
-                                    @onclick="@(e => modelMenu.ToggleAsync(e))">
-                                <span class="ai-model-pill__name">@GetActiveModelShortName()</span>
-                                <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" />
-                            </button>
-                        </ActivatorContent>
-                        <ChildContent>
-                            <div class="px-3 py-1-5 border-bottom ai-dropdown-header">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block font-weight-bold text-truncate">
-                                    Provider: @_preferences.Ai.Provider
-                                </MudText>
-                            </div>
-                            <div class="ai-model-menu-list" role="presentation">
-                            @foreach (var opt in DisplayModelOptions)
-                            {
-                                var isCurrent = string.Equals(_activeModel, opt.Id, StringComparison.OrdinalIgnoreCase);
-                                <MudMenuItem OnClick="() => SwitchModelAsync(opt.Id)"
-                                             Class="ai-model-menu-item">
-                                    <div class="d-flex align-center justify-space-between gap-2 w-100 min-w-0 ai-dropdown-row"
-                                         title="@AiModelCatalog.GetModelTooltip(opt.DisplayName, opt.Description)">
-                                        <div class="min-w-0 flex-grow-1 overflow-hidden">
-                                            <div class="d-flex align-center gap-1 min-w-0">
-                                                @if (isCurrent)
-                                                {
-                                                    <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="ai-menu-check-icon flex-shrink-0" />
-                                                }
-                                                <span class="ai-dropdown-title text-truncate @(isCurrent ? "font-weight-bold text-primary" : "")">
-                                                    @opt.DisplayName
-                                                </span>
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(opt.Description))
-                                            {
-                                                <span class="ai-dropdown-desc text-truncate d-block">
-                                                    @opt.Description
-                                                </span>
-                                            }
-                                        </div>
-                                        @if (!string.IsNullOrWhiteSpace(opt.Badge))
-                                        {
-                                            <span class="ai-dropdown-badge flex-shrink-0">@opt.Badge</span>
-                                        }
-                                    </div>
-                                </MudMenuItem>
-                            }
-                            </div>
-                        </ChildContent>
-                    </MudMenu>
-                }
-                else
-                {
-                    <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-truncate ai-header-title">
-                        Habitinator AI
-                    </MudText>
-                }
-            </div>
-            <div class="d-flex align-center gap-0 flex-shrink-0">
-                <MudMenu Icon="@Icons.Material.Filled.Forum"
-                         Size="Size.Small"
-                         Color="Color.Inherit"
-                         Class="ai-header-btn"
-                         aria-label="View all chat threads"
-                         Dense="true"
-                         AnchorOrigin="Origin.BottomRight"
-                         TransformOrigin="Origin.TopRight"
-                         PopoverClass="ai-model-menu-popover"
-                         PopoverFixed="true">
-                    <div class="px-3 py-2 border-bottom d-flex align-center justify-space-between ai-threads-header" style="min-width: 240px;">
-                        <MudText Typo="Typo.caption" Class="font-weight-bold">Chat Threads (@_threads.Count)</MudText>
-                        <MudButton Size="Size.Medium" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Text" OnClick="NewThreadAsync">New</MudButton>
-                    </div>
-                    <div class="ai-threads-list" role="presentation">
-                    @foreach (var t in _threads)
-                    {
-                        var isActive = t.Id == _activeThreadId;
-                        <MudMenuItem Class="@(isActive ? "mud-theme-primary-hover font-weight-bold" : "")">
-                            <div class="d-flex align-center justify-space-between w-100 gap-2">
-                                <div class="d-flex align-center gap-1 min-w-0 flex-grow-1" @onclick="() => SwitchThreadAsync(t.Id)">
-                                    @if (isActive)
-                                    {
-                                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" />
-                                    }
-                                    <span class="text-truncate">@t.Title</span>
-                                </div>
-                                @if (_threads.Count > 1)
-                                {
-                                    <span @onclick:stopPropagation="true">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                                       Size="Size.Medium"
-                                                       Color="Color.Default"
-                                                       Class="pa-1 ai-thread-delete"
-                                                       title="Delete thread"
-                                                       aria-label="@($"Delete chat {t.Title}")"
-                                                       OnClick="() => DeleteThreadAsync(t.Id)" />
-                                    </span>
-                                }
-                            </div>
-                        </MudMenuItem>
-                    }
-                    </div>
-                    <MudDivider />
-                    <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="ClearChat">Clear chat history</MudMenuItem>
-                </MudMenu>
-                <MudIconButton Icon="@Icons.Material.Filled.Add"
-                               Size="Size.Medium"
-                               Color="Color.Inherit"
-                               Class="ai-header-btn ai-header-btn--collapse"
-                               aria-label="New chat thread"
-                               OnClick="NewThreadAsync" />
-                <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                               Size="Size.Medium"
-                               Color="Color.Inherit"
-                               Class="ai-header-btn ai-header-btn--collapse"
-                               title="Delete current chat"
-                               aria-label="Delete current chat"
-                               Disabled="@(_threads.Count <= 1)"
-                               OnClick="DeleteActiveThreadAsync" />
-                <MudIconButton Icon="@Icons.Material.Filled.Settings"
-                               Size="Size.Medium"
-                               Color="Color.Inherit"
-                               Class="ai-header-btn ai-header-btn--collapse"
-                               aria-label="AI settings"
-                               OnClick="NavigateToSettings" />
-                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
-                         Size="Size.Small"
-                         Color="Color.Inherit"
-                         Class="ai-header-more"
-                         aria-label="More assistant actions"
-                         Dense="true"
-                         AnchorOrigin="Origin.BottomRight"
-                         TransformOrigin="Origin.TopRight"
-                         PopoverClass="ai-model-menu-popover"
-                         PopoverFixed="true">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Add" OnClick="NewThreadAsync">New chat thread</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" Disabled="@(_threads.Count <= 1)" OnClick="DeleteActiveThreadAsync">Delete current chat</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="ClearChat">Clear chat history</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Settings" OnClick="NavigateToSettings">AI settings</MudMenuItem>
-                </MudMenu>
-                <MudIconButton Icon="@Icons.Material.Filled.Close"
-                               Size="Size.Medium"
-                               Color="Color.Inherit"
-                               Class="ai-header-btn ai-header-btn--close"
-                               aria-label="Close assistant"
-                               OnClick="() => UiSessionState.SetAiDrawer(false)" />
-            </div>
-        </div>
+        <AiAssistantHeader @ref="_headerComponent"
+                           Preferences="@_preferences"
+                           ActiveModel="@_activeModel"
+                           ModelOptions="@_modelOptions"
+                           Threads="@ThreadStore.Threads.ToList()"
+                           ActiveThreadId="@ThreadStore.ActiveThreadId"
+                           OnSwitchModel="SwitchModelAsync"
+                           OnSwitchThread="SwitchThreadAsync"
+                           OnDeleteThread="DeleteThreadAsync"
+                           OnNewThread="NewThreadAsync"
+                           OnDeleteActiveThread="DeleteActiveThreadAsync"
+                           OnClearChat="ClearChatAsync"
+                           OnNavigateSettings="NavigateToSettings"
+                           OnClose="CloseDrawer" />
         @if (BoardSync.IsOffline)
         {
             <MudAlert Severity="Severity.Info" Dense="true" Class="mx-3 mt-2" role="status">Offline. AI needs internet.</MudAlert>
         }
 
-        @if (_threads.Count > 1)
-        {
-            <div class="ai-thread-chips px-3 py-1 d-flex align-center gap-1 flex-wrap border-bottom">
-                @foreach (var t in _threads.Take(4))
-                {
-                    var isActive = t.Id == _activeThreadId;
-                    <div class="ai-thread-chip-group d-flex align-center">
-                        <MudChip T="string" Size="Size.Small" Color="@(isActive ? Color.Primary : Color.Default)" OnClick="() => SwitchThreadAsync(t.Id)">
-                            @t.Title
-                        </MudChip>
-                        <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                       Size="Size.Small"
-                                       Color="Color.Default"
-                                       Class="pa-1 ai-thread-delete ai-thread-chip-delete"
-                                       title="@($"Delete {t.Title}")"
-                                       aria-label="@($"Delete chat {t.Title}")"
-                                       OnClick="() => DeleteThreadAsync(t.Id)" />
-                    </div>
-                }
-                @if (_threads.Count > 4)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">+@(_threads.Count - 4) more</MudText>
-                }
-            </div>
-        }
-
         <div id="ai-messages-scroll-area" class="ai-drawer-body flex-grow-1 px-4 py-3 overflow-y-auto">
-            @if (!AiEnabled)
-            {
-                <div class="ai-unconfigured-card mb-4 pa-3 rounded-lg">
-                    <div class="d-flex align-center justify-space-between">
-                        <div>
-                            <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
-                                AI is off
-                            </MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                Turn it on in Settings.
-                            </MudText>
-                        </div>
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   StartIcon="@Icons.Material.Filled.Settings"
-                                   OnClick="NavigateToSettings">
-                            Settings
-                        </MudButton>
-                    </div>
-                </div>
-            }
-            else if (_preferences is { Ai.ApiKeyConfigured: false })
-            {
-                <div class="ai-unconfigured-card mb-4 pa-3 rounded-lg">
-                    <div class="d-flex align-center justify-space-between">
-                        <div>
-                            <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
-                                No API key saved
-                            </MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                Chat uses the server key when one is set. Add your own key in Settings to use another provider.
-                            </MudText>
-                        </div>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   StartIcon="@Icons.Material.Filled.Settings"
-                                   OnClick="NavigateToSettings">
-                            Settings
-                        </MudButton>
-                    </div>
-                </div>
-            }
-
-            @if (ActiveEntries.Count <= 1)
-            {
-                <div class="ai-empty-state mb-4">
-                    <MudText Typo="Typo.h6" HtmlTag="h2" Class="font-weight-bold mb-1">
-                        Ask about your board
-                    </MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                        Plan today, check pending, or get ideas.
-                    </MudText>
-
-                    <div class="ai-prompts-grid">
-                        @foreach (var qp in _quickPrompts)
-                        {
-                            <button type="button"
-                                    class="ai-prompt-pill"
-                                    disabled="@(!AiEnabled)"
-                                    @onclick="() => SendQuickPromptAsync(qp.Prompt)">
-                                <MudIcon Icon="@qp.Icon" Size="Size.Small" Class="ai-prompt-pill__icon" />
-                                <span class="ai-prompt-pill__text">@qp.Label</span>
-                            </button>
-                        }
-                    </div>
-                </div>
-            }
-
-            <div class="ai-message-list d-flex flex-column gap-3">
-                @{
-                    var entryIndex = -1;
-                }
-                @foreach (var entry in ActiveEntries.Where(e => e.Message.Role != "system" && e.Message.Role != "tool"))
-                {
-                    entryIndex++;
-                    var localIndex = ActiveEntries.IndexOf(entry);
-                    var isUser = entry.Message.Role == "user";
-                    var isLast = localIndex == ActiveEntries.Count - 1;
-                    var isError = !isUser && (entry.Message.Content?.StartsWith("⚠️", StringComparison.Ordinal) == true);
-                    <div class="ai-message @(isUser ? "ai-message--user" : "ai-message--assistant") d-flex flex-column">
-                        <div class="ai-message-bubble pa-3 rounded-lg position-relative">
-                            @if (!isUser)
-                            {
-                                var isCurrentlyStreaming = _isStreaming && isLast;
-                                <div class="ai-rendered-markdown">
-                                    @((MarkupString)MarkdownFormatter.ToHtml(entry.Message.Content))
-                                    @if (isCurrentlyStreaming)
-                                    {
-                                        <span class="ai-streaming-cursor" aria-hidden="true">▍</span>
-                                    }
-                                </div>
-                                @if (ExtractSuggestions(entry.Message.Content) is { Count: > 0 } suggestions)
-                                {
-                                    <div class="d-flex flex-wrap gap-1 mt-2 pt-1 border-top">
-                                        @foreach (var s in suggestions)
-                                        {
-                                            <button type="button"
-                                                    class="ai-prompt-pill"
-                                                    style="font-size: 0.75rem; padding: 2px 8px;"
-                                                    @onclick="() => QuickAddFromAiAsync(s.Section, s.Title)">
-                                                <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" Class="ai-prompt-pill__icon" />
-                                                <span class="ai-prompt-pill__text">+ Add @s.Section: @s.Title</span>
-                                            </button>
-                                        }
-                                    </div>
-                                }
-                                @if (entry.Tools.Count > 0)
-                                {
-                                    <div class="ai-tools-card pa-3 rounded-lg border mt-2">
-                                        <div class="d-flex align-center justify-space-between mb-2">
-                                            <div class="d-flex align-center gap-2">
-                                                <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Small" Color="Color.Primary" />
-                                                <MudText Typo="Typo.caption" Class="font-weight-bold">
-                                                    Board actions (@entry.Tools.Count)
-                                                </MudText>
-                                            </div>
-                                            <MudButton Variant="Variant.Text"
-                                                       Size="Size.Medium"
-                                                       Color="Color.Default"
-                                                       Class="ai-details-toggle-btn"
-                                                       OnClick="() => ToggleToolDetails(entry)">
-                                                @(entry.ShowDetails ? "Hide details" : "Show details")
-                                            </MudButton>
-                                        </div>
-                                        <div class="d-flex flex-column gap-2">
-                                            @foreach (var tool in entry.Tools)
-                                            {
-                                                <div class="ai-tool-item d-flex align-center justify-space-between pa-2 rounded">
-                                                    <div class="d-flex align-center gap-2 min-w-0">
-                                                        <MudIcon Icon="@GetToolIcon(tool.ToolName)"
-                                                                 Size="Size.Small"
-                                                                 Color="@(tool.IsSuccess ? Color.Success : Color.Error)" />
-                                                        <div class="min-w-0">
-                                                            <div class="d-flex align-center gap-1 flex-wrap">
-                                                                <code class="ai-tool-name-code">@tool.ToolName</code>
-                                                                <MudText Typo="Typo.caption" Class="font-weight-bold text-truncate">
-                                                                    @GetFriendlyToolTitle(tool.ToolName)
-                                                                </MudText>
-                                                            </div>
-                                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block text-truncate">
-                                                                @tool.Result
-                                                            </MudText>
-                                                        </div>
-                                                    </div>
-                                                    <span class="ai-status-pill @(tool.IsSuccess ? "ai-status-pill--success" : "ai-status-pill--error")">
-                                                        @(tool.IsSuccess ? "Success" : "Failed")
-                                                    </span>
-                                                </div>
-                                                @if (entry.ShowDetails && !string.IsNullOrWhiteSpace(tool.Arguments) && tool.Arguments != "{}")
-                                                {
-                                                    <pre class="ai-code-block mt-1 pa-2 rounded" style="font-size: 0.75rem;"><code>@tool.Arguments</code></pre>
-                                                }
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="white-space-pre-wrap">@entry.Message.Content</MudText>
-                            }
-                        </div>
-                        <div class="ai-message-actions">
-                            <div class="ai-message-actions-row" role="toolbar" aria-label="Message actions">
-                                @if (!isUser)
-                                {
-                                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
-                                                   Size="Size.Medium"
-                                                   Color="Color.Default"
-                                                   aria-label="Copy response"
-                                                   OnClick="() => CopyToClipboardAsync(entry.Message.Content)" />
-                                    @if (isLast && !_isSending)
-                                    {
-                                        <MudIconButton Icon="@Icons.Material.Filled.Refresh"
-                                                       Size="Size.Medium"
-                                                       Color="Color.Default"
-                                                       aria-label="Regenerate response"
-                                                       OnClick="RegenerateAsync" />
-                                    }
-                                    @if (isError)
-                                    {
-                                        <MudIconButton Icon="@Icons.Material.Filled.Replay"
-                                                       Size="Size.Medium"
-                                                       Color="Color.Warning"
-                                                       aria-label="Retry request"
-                                                       OnClick="RetryLastAsync" />
-                                    }
-                                }
-                                else
-                                {
-                                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
-                                                   Size="Size.Medium"
-                                                   Color="Color.Default"
-                                                   aria-label="Copy message"
-                                                   OnClick="() => CopyToClipboardAsync(entry.Message.Content)" />
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                                   Size="Size.Medium"
-                                                   Color="Color.Default"
-                                                   aria-label="Edit and resend"
-                                                   Disabled="_isSending"
-                                                   OnClick="() => EditUserMessageAsync(localIndex)" />
-                                }
-                            </div>
-                        </div>
-                    </div>
-                }
-
-                @if (_isSending && !_isStreaming)
-                {
-                    <div class="ai-message ai-message--assistant d-flex flex-column">
-                        <div class="ai-message-bubble ai-message-bubble--pending pa-3 rounded-lg" role="status">
-                            <span class="ai-visually-hidden">Working on your request…</span>
-                            <span class="ai-typing-dots" aria-hidden="true">
-                                <span class="ai-dot"></span>
-                                <span class="ai-dot"></span>
-                                <span class="ai-dot"></span>
-                            </span>
-                        </div>
-                    </div>
-                }
-
-                <div id="ai-messages-bottom"></div>
-            </div>
+            <AiAssistantMessageList Entries="@ThreadStore.ActiveEntries.ToList()"
+                                    AiEnabled="@AiEnabled"
+                                    HasApiKey="@(_preferences?.Ai.ApiKeyConfigured != false)"
+                                    IsSending="@_isSending"
+                                    IsStreaming="@_isStreaming"
+                                    QuickPrompts="@_quickPrompts.ToList()"
+                                    OnNavigateSettings="NavigateToSettings"
+                                    OnQuickPrompt="SendQuickPromptAsync"
+                                    OnCopy="CopyToClipboardAsync"
+                                    OnRegenerate="RegenerateAsync"
+                                    OnRetry="RetryLastAsync"
+                                    OnEditUserMessage="EditUserMessageAsync"
+                                    OnQuickAdd="QuickAddFromAiAsync"
+                                    OnToggleDetails="ToggleToolDetails" />
         </div>
 
-        <div class="ai-drawer-footer px-4 py-3">
-            @if (_mentionItems.Count > 0)
-            {
-                <div class="d-flex flex-column gap-1 mb-2 pa-2 rounded border">
-                    @foreach (var m in _mentionItems)
-                    {
-                        <button type="button" class="ai-prompt-pill" @onclick="() => PickMentionAsync(m.Title)">
-                            <MudIcon Icon="@Icons.Material.Filled.Tag" Size="Size.Small" Class="ai-prompt-pill__icon" />
-                            <span class="ai-prompt-pill__text">@m.Title (@m.Section)</span>
-                        </button>
-                    }
-                </div>
-            }
-            <div class="ai-input-row d-flex align-stretch gap-2">
-                <MudTextField T="string"
-                              Value="_inputText"
-                              ValueChanged="OnInputChangedAsync"
-                              Placeholder="@ComposerPlaceholder"
-                              Variant="Variant.Outlined"
-                              dense="true"
-                              margin="Margin.None"
-                              Lines="1"
-                              Sizing="InputSizing.Auto"
-                              MaxLines="4"
-                              Immediate="true"
-                              aria-label="Message AI assistant"
-                              OnKeyDown="HandleKeyDown"
-                              Disabled="@(!AiEnabled || BoardSync.IsOffline || _isSending || _isStreaming)"
-                              Class="ai-text-field flex-grow-1"
-                              InputMode="@InputMode.text"
-                              enterkeyhint="send"
-                              autocomplete="off"
-                              autocapitalize="sentences" />
-                <MudButton Variant="Variant.Filled"
-                           Color="@(_isStreaming ? Color.Error : Color.Primary)"
-                           Class="ai-send-btn"
-                           aria-label="@GetSendButtonAriaLabel()"
-                           Disabled="@(!AiEnabled || BoardSync.IsOffline || (!_isStreaming && (_isSending || string.IsNullOrWhiteSpace(_inputText))))"
-                           OnClick="HandleSendOrStopAsync">
-                    @if (_isStreaming)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Stop" Size="Size.Medium" />
-                    }
-                    else if (_isSending)
-                    {
-                        <span class="ai-spinner" aria-hidden="true"></span>
-                    }
-                    else
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Medium" />
-                    }
-                </MudButton>
-            </div>
-            <div class="ai-input-hint mt-2 d-flex align-center justify-space-between px-1">
-                <span class="ai-hint-shortcuts">
-                    <kbd class="ai-kbd">Enter</kbd>
-                    <span class="ai-hint-sep">send</span>
-                    <span class="ai-hint-dot">,</span>
-                    
-                </span>
-                <span class="ai-capability-note" title="The assistant reads your board and changes items you mention. It has no delete tool.">
-                    <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" Class="ai-capability-icon" />
-                    Reads your board and edits only what you ask. Never deletes.
-                </span>
-            </div>
-        </div>
+        <AiAssistantComposer InputText="@_inputText"
+                             InputTextChanged="OnInputChangedAsync"
+                             Mentions="@_mentionItems.ToList()"
+                             AiEnabled="@AiEnabled"
+                             Offline="@BoardSync.IsOffline"
+                             IsSending="@_isSending"
+                             IsStreaming="@_isStreaming"
+                             OnPickMention="PickMentionAsync"
+                             OnSendOrStop="HandleSendOrStopAsync"
+                             OnKeyDown="HandleKeyDown" />
     </div>
 </MudDrawer>
 
 @code {
-    private sealed class ChatEntry
-    {
-        public AiChatMessage Message { get; set; } = new();
-        public List<AiToolExecution> Tools { get; set; } = [];
-        public bool ShowDetails { get; set; }
-    }
-
-    private sealed class AiThread
-    {
-        public string Id { get; set; } = Guid.NewGuid().ToString("N");
-        public string Title { get; set; } = "New chat";
-        public List<ChatEntry> Entries { get; set; } = [];
-        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-    }
-
-    private sealed record QuickPrompt(string Label, string Prompt, string Icon);
-
-    private sealed record MentionItem(string Title, string Section);
-
-    private readonly List<AiThread> _threads = [];
-    private string _activeThreadId = string.Empty;
-    private List<ChatEntry> ActiveEntries => _threads.FirstOrDefault(t => t.Id == _activeThreadId)?.Entries ?? [];
-
-    private bool AiEnabled => _preferences?.Ai.Enabled == true;
-
-    private string ComposerPlaceholder
-    {
-        get
-        {
-            if (!AiEnabled)
-            {
-                return "Turn on AI in Settings";
-            }
-
-            return BoardSync.IsOffline ? "AI needs internet" : "Ask AI...";
-        }
-    }
-    private readonly List<QuickPrompt> _quickPrompts =
+    private readonly List<AiChatQuickPrompt> _quickPrompts =
     [
         new("Plan my day", "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny),
         new("What is pending?", "What dailies and todos do I have left for today?", Icons.Material.Filled.Checklist),
@@ -562,7 +83,7 @@
         new("Focus stats", "Show my timer summary and focus minutes", Icons.Material.Filled.Timer),
     ];
 
-    private readonly List<MentionItem> _mentionItems = [];
+    private readonly List<AiChatMention> _mentionItems = [];
     private BoardSnapshot? _boardSnapshot;
     private string _inputText = string.Empty;
     private string _announcement = string.Empty;
@@ -579,15 +100,16 @@
     private bool _sheetScriptsStarted;
     private DotNetObjectReference<AiAssistantDrawer>? _sheetRef;
     private ElementReference _sheetHeaderRef;
-
-    /// <summary>Id of the greeting created into an empty state. Boot restore removes it after stored threads load. Server prerendering has no local storage, so stored threads always arrive after the greeting.</summary>
-    private string? _bootGreetingId;
-
-    /// <summary>True after the drawer reads stored threads from the interactive runtime. The drawer retries while storage stays unreachable.</summary>
-    private bool _threadsRestored;
+    private AiAssistantHeader? _headerComponent;
 
     /// <summary>Per-user storage key. A shared browser must not show one account's chats to another.</summary>
     private string _threadsStorageKey = AiChatStorage.StorageKey(null);
+
+    private AiChatThreadStore? _threadStore;
+
+    private AiChatThreadStore ThreadStore => _threadStore ??= new AiChatThreadStore(JS);
+
+    private bool AiEnabled => _preferences?.Ai.Enabled == true;
 
     private Anchor DrawerAnchor => _isPhoneSheet ? Anchor.Bottom : Anchor.Right;
 
@@ -598,8 +120,8 @@
         Session.Changed += OnSessionChanged;
         _threadsStorageKey = AiChatStorage.StorageKey(Session.Email);
         await LoadPreferencesAsync();
-        await LoadThreadsAsync();
-        EnsureThread();
+        await ThreadStore.LoadAsync(_threadsStorageKey);
+        ThreadStore.EnsureThread(_activeModel);
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)
@@ -611,38 +133,13 @@
         }
 
         _threadsStorageKey = key;
-        _threads.Clear();
-        _threadsRestored = false;
-        _bootGreetingId = null;
-        _activeThreadId = string.Empty;
+        ThreadStore.Reset();
         _ = InvokeAsync(async () =>
         {
-            EnsureThread();
-            await RestoreThreadsAfterBootAsync();
+            ThreadStore.EnsureThread(_activeModel);
+            await ThreadStore.RestoreAfterBootAsync(_threadsStorageKey);
             StateHasChanged();
         });
-    }
-
-    private void EnsureThread()
-    {
-        if (_threads.Count == 0)
-        {
-            var thread = new AiThread
-            {
-                Title = "New chat",
-                Entries =
-                [
-                    new ChatEntry { Message = AiChatMessage.Assistant("Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?", _activeModel) }
-                ]
-            };
-            _threads.Add(thread);
-            _activeThreadId = thread.Id;
-            _bootGreetingId ??= thread.Id;
-        }
-        else if (string.IsNullOrEmpty(_activeThreadId) || _threads.All(t => t.Id != _activeThreadId))
-        {
-            _activeThreadId = _threads[0].Id;
-        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -650,12 +147,14 @@
         if (firstRender && !_sheetScriptsStarted)
         {
             _sheetScriptsStarted = true;
+            _sheetHeaderRef = _headerComponent?.HeaderElement ?? default;
             await StartSheetScriptsAsync();
         }
 
-        if (!_threadsRestored)
+        if (!ThreadStore.Restored && await ThreadStore.RestoreAfterBootAsync(_threadsStorageKey))
         {
-            await RestoreThreadsAfterBootAsync();
+            // The interactive runtime replaced the prerender greeting with stored threads.
+            StateHasChanged();
         }
     }
 
@@ -681,8 +180,12 @@
             }
             _sheetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("HabitinatorBoardViewport.watchPhoneSheet", _sheetRef);
-            await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _sheetHeaderRef, _sheetRef,
-                new { horizontal = false, dismissDown = true });
+            if (_headerComponent is not null)
+            {
+                _sheetHeaderRef = _headerComponent.HeaderElement;
+                await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _sheetHeaderRef, _sheetRef,
+                    new { horizontal = false, dismissDown = true });
+            }
             await JS.InvokeVoidAsync("HabitinatorAiChat.initScrollArea");
             if (_isPhoneSheet)
             {
@@ -734,6 +237,11 @@
         {
             UiSessionState.SetAiDrawer(false);
         }
+    }
+
+    private void CloseDrawer()
+    {
+        UiSessionState.SetAiDrawer(false);
     }
 
     private void HandleDrawerChanged()
@@ -809,11 +317,6 @@
         await LoadModelOptionsAsync();
     }
 
-    private IReadOnlyList<AiModelOption> DisplayModelOptions =>
-        _modelOptions.Count > 0
-            ? _modelOptions
-            : AiModelCatalog.GetModelsForProvider(_preferences?.Ai.Provider);
-
     private async Task LoadModelOptionsAsync()
     {
         if (_preferences is null || !_preferences.Ai.Enabled)
@@ -841,10 +344,6 @@
         }
     }
 
-    private string GetActiveModelShortName() => AiModelCatalog.GetModelShortName(_activeModel);
-
-    private static string GetModelFullName(string? modelId) => AiModelCatalog.GetModelFullName(modelId);
-
     private async Task SwitchModelAsync(string modelId)
     {
         _activeModel = modelId;
@@ -864,133 +363,22 @@
         StateHasChanged();
     }
 
-    private static readonly JsonSerializerOptions ThreadJsonOptions = new() { PropertyNameCaseInsensitive = true };
-
-    /// <summary>Reads stored threads. Returns false when storage is unreachable so the caller can retry later. Skips threads that are already loaded.</summary>
-    private async Task<bool> LoadThreadsAsync()
-    {
-        try
-        {
-            var json = await JS.InvokeAsync<string?>("localStorage.getItem", CancellationToken.None, new object?[] { _threadsStorageKey });
-            if (!string.IsNullOrWhiteSpace(json))
-            {
-                var stored = await Task.Run(() => JsonSerializer.Deserialize<List<StoredThread>>(json, ThreadJsonOptions));
-                if (stored is not null)
-                {
-                    var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-                    foreach (var s in stored.Take(20))
-                    {
-                        if (knownIds.Contains(s.Id ?? string.Empty))
-                        {
-                            continue;
-                        }
-                        var entries = s.Messages?.Take(100).Select(m => new ChatEntry { Message = m }).ToList() ?? [];
-                        if (entries.Count == 0)
-                        {
-                            continue;
-                        }
-                        _threads.Add(new AiThread { Id = s.Id ?? Guid.NewGuid().ToString("N"), Title = s.Title ?? "Chat", Entries = entries, UpdatedAt = s.UpdatedAt });
-                    }
-                }
-            }
-            return true;
-        }
-        catch
-        {
-            // Ignore load failures. Chat stays usable without local history.
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Server prerendering has no local storage, so the first load always starts
-    /// with the greeting. Once the interactive runtime takes over, this pulls stored
-    /// threads in and resumes the most recent one. Returning users see their history.
-    /// </summary>
-    private async Task RestoreThreadsAfterBootAsync()
-    {
-        var greeting = _bootGreetingId is null
-            ? null
-            : _threads.FirstOrDefault(t => t.Id == _bootGreetingId && t.Entries.Count == 1);
-        if (!await LoadThreadsAsync())
-        {
-            return;
-        }
-        _threadsRestored = true;
-        if (greeting is not null && _threads.Count > 1)
-        {
-            _threads.Remove(greeting);
-            var newest = _threads.MaxBy(t => t.UpdatedAt);
-            if (newest is not null)
-            {
-                _activeThreadId = newest.Id;
-            }
-            EnsureThread();
-            StateHasChanged();
-        }
-    }
-
-    private async Task PersistThreadsAsync()
-    {
-        try
-        {
-            var stored = _threads.Take(20).Select(t => new StoredThread
-            {
-                Id = t.Id,
-                Title = t.Title,
-                UpdatedAt = t.UpdatedAt,
-                Messages = t.Entries.Take(100).Select(e => e.Message).ToList()
-            }).ToList();
-            var json = await Task.Run(() => JsonSerializer.Serialize(stored, ThreadJsonOptions));
-            if (json.Length < 400000)
-            {
-                await JS.InvokeVoidAsync("localStorage.setItem", CancellationToken.None, new object?[] { _threadsStorageKey, json });
-            }
-        }
-        catch
-        {
-            // Ignore load failures. Chat stays usable without local history.
-        }
-    }
-
-    private sealed class StoredThread
-    {
-        public string? Id { get; set; }
-        public string? Title { get; set; }
-        public DateTime UpdatedAt { get; set; }
-        public List<AiChatMessage>? Messages { get; set; }
-    }
-
     private async Task NewThreadAsync()
     {
-        var thread = new AiThread
-        {
-            Title = $"Chat {_threads.Count + 1}",
-            Entries =
-            [
-                new ChatEntry { Message = AiChatMessage.Assistant("New chat started. How can I help you today?", _activeModel) }
-            ]
-        };
-        _threads.Insert(0, thread);
-        _activeThreadId = thread.Id;
-        while (_threads.Count > 20)
-        {
-            _threads.RemoveAt(_threads.Count - 1);
-        }
-        await PersistThreadsAsync();
+        ThreadStore.NewThread(_activeModel);
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         StateHasChanged();
         await ScrollToBottomAsync();
     }
 
     private async Task SwitchThreadAsync(string id)
     {
-        if (_threads.All(t => t.Id != id))
+        if (!ThreadStore.SwitchThread(id))
         {
             return;
         }
 
-        _activeThreadId = id;
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         StateHasChanged();
         await ScrollToBottomAsync();
     }
@@ -1052,9 +440,9 @@
         {
             _boardSnapshot ??= await BoardData.GetSnapshotAsync();
             var q = query.Trim();
-            var matches = _boardSnapshot.Habits.Select(h => new MentionItem(h.Title, "Habit"))
-                .Concat(_boardSnapshot.Dailies.Select(d => new MentionItem(d.Title, "Daily")))
-                .Concat(_boardSnapshot.Todos.Select(t => new MentionItem(t.Title, "To-do")))
+            var matches = _boardSnapshot.Habits.Select(h => new AiChatMention(h.Title, "Habit"))
+                .Concat(_boardSnapshot.Dailies.Select(d => new AiChatMention(d.Title, "Daily")))
+                .Concat(_boardSnapshot.Todos.Select(t => new AiChatMention(t.Title, "To-do")))
                 .Where(m => string.IsNullOrEmpty(q) || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .Take(6)
                 .ToList();
@@ -1081,22 +469,29 @@
         return Task.CompletedTask;
     }
 
-    private static string ExpandSlashCommand(string text) => text.TrimStart() switch
+    private static string ExpandSlashCommand(string text)
     {
-        "/plan" or "/plan " or _ when text.StartsWith("/plan ", StringComparison.OrdinalIgnoreCase) =>
-            "Plan my day based on today dailies and active todos. " + text.Replace("/plan", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ when text.StartsWith("/review", StringComparison.OrdinalIgnoreCase) =>
-            "Review what dailies and todos are left for today, including overdue. " + text.Replace("/review", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ when text.StartsWith("/suggest", StringComparison.OrdinalIgnoreCase) =>
-            "Suggest 3 positive daily habits for better focus and health. " + text.Replace("/suggest", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ when text.StartsWith("/retro", StringComparison.OrdinalIgnoreCase) =>
-            "Review yesterday's dailies. Use list_activity_events for yesterday, ask me which ones I completed, and log only what I confirm with log_past_activity. " + text.Replace("/retro", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ when text.StartsWith("/week", StringComparison.OrdinalIgnoreCase) =>
-            "Use get_activity_overview and list_activity_events for the past 7 days. Summarize my focus time, consistency, and where I can improve. " + text.Replace("/week", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ when text.StartsWith("/timer", StringComparison.OrdinalIgnoreCase) =>
-            "Show my timer summary and focus minutes. " + text.Replace("/timer", string.Empty, StringComparison.OrdinalIgnoreCase).Trim(),
-        _ => text
-    };
+        var trimmed = text.TrimStart();
+        var spaceIndex = trimmed.IndexOf(' ');
+        var command = spaceIndex < 0 ? trimmed : trimmed[..spaceIndex];
+        var tail = spaceIndex < 0 ? string.Empty : trimmed[(spaceIndex + 1)..].Trim();
+        return command.ToLowerInvariant() switch
+        {
+            "/plan" =>
+                "Plan my day based on today dailies and active todos. " + tail,
+            "/review" =>
+                "Review what dailies and todos are left for today, including overdue. " + tail,
+            "/suggest" =>
+                "Suggest 3 positive daily habits for better focus and health. " + tail,
+            "/retro" =>
+                "Review yesterday's dailies. Use list_activity_events for yesterday, ask me which ones I completed, and log only what I confirm with log_past_activity. " + tail,
+            "/week" =>
+                "Use get_activity_overview and list_activity_events for the past 7 days. Summarize my focus time, consistency, and where I can improve. " + tail,
+            "/timer" =>
+                "Show my timer summary and focus minutes. " + tail,
+            _ => text
+        };
+    }
 
     private async Task SendQuickPromptAsync(string prompt)
     {
@@ -1110,15 +505,6 @@
         {
             await SendMessageAsync();
         }
-    }
-
-    private string GetSendButtonAriaLabel()
-    {
-        if (_isStreaming)
-        {
-            return "Stop streaming";
-        }
-        return _isSending ? "Sending message..." : "Send message";
     }
 
     private async Task HandleSendOrStopAsync()
@@ -1138,7 +524,12 @@
 
     private async Task RetryLastAsync()
     {
-        var entries = ActiveEntries;
+        var entries = ThreadStore.ActiveThread?.Entries;
+        if (entries is null)
+        {
+            return;
+        }
+
         var lastUser = entries.LastOrDefault(e => e.Message.Role == "user");
         if (lastUser is null || _isSending)
         {
@@ -1151,14 +542,14 @@
         }
         _inputText = lastUser.Message.Content ?? string.Empty;
         entries.Remove(lastUser);
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         await SendMessageAsync();
     }
 
     private async Task RegenerateAsync()
     {
-        var entries = ActiveEntries;
-        if (entries.Count == 0 || _isSending)
+        var entries = ThreadStore.ActiveThread?.Entries;
+        if (entries is null || entries.Count == 0 || _isSending)
         {
             return;
         }
@@ -1175,14 +566,14 @@
         entries.RemoveAt(lastAssistantIndex);
         _inputText = lastUser.Message.Content ?? string.Empty;
         entries.Remove(lastUser);
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         await SendMessageAsync();
     }
 
     private async Task EditUserMessageAsync(int entryIndex)
     {
-        var entries = ActiveEntries;
-        if (entryIndex < 0 || entryIndex >= entries.Count || _isSending)
+        var entries = ThreadStore.ActiveThread?.Entries;
+        if (entries is null || entryIndex < 0 || entryIndex >= entries.Count || _isSending)
         {
             return;
         }
@@ -1193,11 +584,11 @@
         }
         _inputText = entry.Message.Content ?? string.Empty;
         entries.RemoveRange(entryIndex, entries.Count - entryIndex);
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         StateHasChanged();
     }
 
-    private static void ToggleToolDetails(ChatEntry entry)
+    private static void ToggleToolDetails(AiChatEntry entry)
     {
         entry.ShowDetails = !entry.ShowDetails;
     }
@@ -1210,12 +601,14 @@
             return;
         }
 
+        var thread = ThreadStore.ActiveThread ?? ThreadStore.EnsureThread(_activeModel);
+
         if (raw.Equals("/help", StringComparison.OrdinalIgnoreCase))
         {
             _inputText = string.Empty;
-            ActiveEntries.Add(new ChatEntry { Message = AiChatMessage.User(raw) });
-            ActiveEntries.Add(new ChatEntry { Message = AiChatMessage.Assistant("Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title.", _activeModel) });
-            await PersistThreadsAsync();
+            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(raw) });
+            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant("Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title.", _activeModel) });
+            await ThreadStore.PersistAsync(_threadsStorageKey);
             StateHasChanged();
             await ScrollToBottomAsync();
             return;
@@ -1224,23 +617,17 @@
         var text = ExpandSlashCommand(raw);
         _inputText = string.Empty;
         _mentionItems.Clear();
-        var thread = _threads.FirstOrDefault(t => t.Id == _activeThreadId);
-        if (thread is null)
-        {
-            EnsureThread();
-            thread = _threads.First(t => t.Id == _activeThreadId);
-        }
-        thread.Entries.Add(new ChatEntry { Message = AiChatMessage.User(text) });
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(text) });
         thread.Title = text.Length <= 32 ? text : string.Concat(text.AsSpan(0, 31).ToString(), "…");
         thread.UpdatedAt = DateTime.UtcNow;
-        var assistantEntry = new ChatEntry { Message = AiChatMessage.Assistant(string.Empty, _activeModel) };
+        var assistantEntry = new AiChatEntry { Message = AiChatMessage.Assistant(string.Empty, _activeModel) };
         thread.Entries.Add(assistantEntry);
         _isSending = true;
         _isStreaming = true;
         StateHasChanged();
 
         await ScrollToBottomAsync();
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
 
         if (_streamCts is not null)
         {
@@ -1320,12 +707,12 @@
             _isStreaming = false;
             thread.UpdatedAt = DateTime.UtcNow;
             StateHasChanged();
-            await PersistThreadsAsync();
+            await ThreadStore.PersistAsync(_threadsStorageKey);
             await ScrollToBottomIfNearAsync();
         }
     }
 
-    private static List<AiChatMessage> PruneContextMessages(List<ChatEntry> entries)
+    private static List<AiChatMessage> PruneContextMessages(List<AiChatEntry> entries)
     {
         var recent = entries.TakeLast(14).ToList();
         var pruned = new List<AiChatMessage>();
@@ -1351,57 +738,6 @@
         return pruned;
     }
 
-    private sealed record SuggestedActionItem(BoardSection Section, string Title);
-
-    private static List<SuggestedActionItem> ExtractSuggestions(string? content)
-    {
-        if (string.IsNullOrWhiteSpace(content))
-        {
-            return [];
-        }
-
-        var results = new List<SuggestedActionItem>();
-        var lines = content.Split('\n');
-        foreach (var line in lines)
-        {
-            var trimmed = line.Trim().TrimStart('-', '*', '•', '1', '2', '3', '4', '5', '.', ' ');
-            BoardSection? sec = null;
-            string? title = null;
-
-            if (trimmed.StartsWith("[Habit]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Habit:", StringComparison.OrdinalIgnoreCase))
-            {
-                sec = BoardSection.Habit;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
-            }
-            else if (trimmed.StartsWith("[Daily]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Daily:", StringComparison.OrdinalIgnoreCase))
-            {
-                sec = BoardSection.Daily;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
-            }
-            else if (trimmed.StartsWith("[Todo]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Todo:", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("To-do:", StringComparison.OrdinalIgnoreCase))
-            {
-                sec = BoardSection.Todo;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
-            }
-
-            if (sec.HasValue && !string.IsNullOrWhiteSpace(title) && title.Length < 60)
-            {
-                title = title.Trim('*', '"', '\'');
-                if (!results.Any(r => r.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
-                {
-                    results.Add(new SuggestedActionItem(sec.Value, title));
-                }
-            }
-
-            if (results.Count >= 4)
-            {
-                break;
-            }
-        }
-
-        return results;
-    }
-
     private async Task NotifyBoardRefreshInBackgroundAsync()
     {
         try
@@ -1415,18 +751,18 @@
         }
     }
 
-    private async Task QuickAddFromAiAsync(BoardSection section, string title)
+    private async Task QuickAddFromAiAsync(AiChatSuggestedItem item)
     {
         try
         {
-            var item = await BoardData.CreateItemAsync(section, title);
-            if (item is not null)
+            var created = await BoardData.CreateItemAsync(item.Section, item.Title);
+            if (created is not null)
             {
                 // The create is local-first and already queued a sync. Refresh
                 // other subscribers in the background so the toast does not wait
                 // on the refresh.
                 _ = NotifyBoardRefreshInBackgroundAsync();
-                Snackbar.Add($"Added {section} '{title}' to your board!", Severity.Success);
+                Snackbar.Add($"Added {item.Section} '{item.Title}' to your board!", Severity.Success);
             }
         }
         catch (Exception ex)
@@ -1435,21 +771,21 @@
         }
     }
 
-    private Task DeleteActiveThreadAsync() => DeleteThreadAsync(_activeThreadId);
+    private Task DeleteActiveThreadAsync() => DeleteThreadAsync(ThreadStore.ActiveThreadId);
 
     private async Task DeleteThreadAsync(string threadId)
     {
-        if (_threads.Count <= 1)
+        if (ThreadStore.Threads.Count <= 1)
         {
             return;
         }
-        var thread = _threads.FirstOrDefault(t => t.Id == threadId);
+        var thread = ThreadStore.Threads.FirstOrDefault(t => t.Id == threadId);
         if (thread is null)
         {
             return;
         }
 
-        if (threadId == _activeThreadId && _streamCts is not null)
+        if (threadId == ThreadStore.ActiveThreadId && _streamCts is not null)
         {
             try
             {
@@ -1461,13 +797,12 @@
             }
         }
 
-        _threads.Remove(thread);
-        if (_activeThreadId == threadId)
+        if (!ThreadStore.DeleteThread(threadId))
         {
-            _activeThreadId = _threads[0].Id;
+            return;
         }
 
-        await PersistThreadsAsync();
+        await ThreadStore.PersistAsync(_threadsStorageKey);
         StateHasChanged();
     }
 
@@ -1547,62 +882,12 @@
         }
     }
 
-    private static string GetFriendlyToolTitle(string toolName) => toolName switch
+    private async Task ClearChatAsync()
     {
-        "create_item" => "Created item",
-        "create_items" => "Created items",
-        "toggle_item" => "Toggled status",
-        "habit_plus" => "Habit +1",
-        "habit_minus" => "Habit -1",
-        "rename_item" => "Renamed item",
-        "set_due_date" => "Updated due date",
-        "archive_item" => "Archived item",
-        "update_tags" => "Updated tags",
-        "append_notes" => "Updated notes",
-        "set_daily_weekdays" => "Updated schedule",
-        "get_board_summary" => "Inspected board status",
-        "get_snapshot" => "Read board snapshot",
-        "get_timer_summary" => "Checked focus timer",
-        "get_activity_overview" => "Read activity history",
-        "list_activity_events" => "Read activity events",
-        "log_past_activity" => "Logged past activity",
-        _ => toolName
-    };
-
-    private static string GetToolIcon(string toolName) => toolName switch
-    {
-        "create_item" => Icons.Material.Filled.AddCircle,
-        "create_items" => Icons.Material.Filled.PlaylistAdd,
-        "toggle_item" => Icons.Material.Filled.CheckCircle,
-        "habit_plus" => Icons.Material.Filled.Add,
-        "habit_minus" => Icons.Material.Filled.Remove,
-        "rename_item" => Icons.Material.Filled.Edit,
-        "set_due_date" => Icons.Material.Filled.Event,
-        "archive_item" => Icons.Material.Filled.Archive,
-        "update_tags" => Icons.Material.Filled.Sell,
-        "append_notes" => Icons.Material.Filled.Notes,
-        "set_daily_weekdays" => Icons.Material.Filled.CalendarMonth,
-        "get_board_summary" => Icons.Material.Filled.Assessment,
-        "get_snapshot" => Icons.Material.Filled.Visibility,
-        "get_timer_summary" => Icons.Material.Filled.Timer,
-        "get_activity_overview" => Icons.Material.Filled.Assessment,
-        "list_activity_events" => Icons.Material.Filled.History,
-        "log_past_activity" => Icons.Material.Filled.EditCalendar,
-        _ => Icons.Material.Filled.Build
-    };
-
-    private async Task ClearChat()
-    {
-        var thread = _threads.FirstOrDefault(t => t.Id == _activeThreadId);
-        if (thread is not null)
-        {
-            thread.Entries.Clear();
-            thread.Entries.Add(new ChatEntry { Message = AiChatMessage.Assistant("Chat history cleared. How can I help you today?", _activeModel) });
-            thread.UpdatedAt = DateTime.UtcNow;
-            await PersistThreadsAsync();
-            StateHasChanged();
-            await ScrollToBottomAsync();
-        }
+        ThreadStore.ClearActive(_activeModel);
+        await ThreadStore.PersistAsync(_threadsStorageKey);
+        StateHasChanged();
+        await ScrollToBottomAsync();
     }
 
     private void NavigateToSettings()
@@ -1629,13 +914,16 @@
         Session.Changed -= OnSessionChanged;
         _streamCts?.Cancel();
         _streamCts?.Dispose();
-        try
+        if (_headerComponent is not null)
         {
-            _ = JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _sheetHeaderRef);
-        }
-        catch
-        {
-            // Ignored during disposal.
+            try
+            {
+                _ = JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _sheetHeaderRef);
+            }
+            catch
+            {
+                // Ignored during disposal.
+            }
         }
         try
         {

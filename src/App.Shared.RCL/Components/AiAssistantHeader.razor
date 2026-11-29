@@ -1,0 +1,236 @@
+@using App.Shared.RCL.Models
+@using App.Shared.RCL.Services
+@using MudBlazor
+
+<div class="ai-drawer-header px-3 py-2 d-flex align-center justify-space-between gap-1" @ref="_headerRef">
+    <div class="d-flex align-center gap-2 min-w-0 flex-shrink-1 flex-grow-1 ai-header-main">
+        <div class="ai-header-avatar flex-shrink-0" aria-hidden="true">
+            <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" Style="color: #ffffff !important;" />
+        </div>
+        @if (AiEnabled)
+        {
+            <MudMenu dense="true"
+                     Class="ai-model-menu-container"
+                     AnchorOrigin="Origin.BottomRight"
+                     TransformOrigin="Origin.TopRight"
+                     PopoverFixed="true"
+                     PopoverClass="ai-model-dropdown-popover">
+                <ActivatorContent Context="modelMenu">
+                    <button type="button"
+                            class="ai-model-pill"
+                            title="Switch AI model: @GetModelFullName(ActiveModel)"
+                            aria-label="Select AI model: @ActiveModel"
+                            @onclick="@(e => modelMenu.ToggleAsync(e))">
+                        <span class="ai-model-pill__name">@GetActiveModelShortName()</span>
+                        <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" />
+                    </button>
+                </ActivatorContent>
+                <ChildContent>
+                    <div class="px-3 py-1-5 border-bottom ai-dropdown-header">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block font-weight-bold text-truncate">
+                            Provider: @Preferences?.Ai.Provider
+                        </MudText>
+                    </div>
+                    <div class="ai-model-menu-list" role="presentation">
+                    @foreach (var opt in DisplayModelOptions)
+                    {
+                        var isCurrent = string.Equals(ActiveModel, opt.Id, StringComparison.OrdinalIgnoreCase);
+                        <MudMenuItem OnClick="() => OnSwitchModel.InvokeAsync(opt.Id)"
+                                     Class="ai-model-menu-item">
+                            <div class="d-flex align-center justify-space-between gap-2 w-100 min-w-0 ai-dropdown-row"
+                                 title="@AiModelCatalog.GetModelTooltip(opt.DisplayName, opt.Description)">
+                                <div class="min-w-0 flex-grow-1 overflow-hidden">
+                                    <div class="d-flex align-center gap-1 min-w-0">
+                                        @if (isCurrent)
+                                        {
+                                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" Class="ai-menu-check-icon flex-shrink-0" />
+                                        }
+                                        <span class="ai-dropdown-title text-truncate @(isCurrent ? "font-weight-bold text-primary" : "")">
+                                            @opt.DisplayName
+                                        </span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(opt.Description))
+                                    {
+                                        <span class="ai-dropdown-desc text-truncate d-block">
+                                            @opt.Description
+                                        </span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(opt.Badge))
+                                {
+                                    <span class="ai-dropdown-badge flex-shrink-0">@opt.Badge</span>
+                                }
+                            </div>
+                        </MudMenuItem>
+                    }
+                    </div>
+                </ChildContent>
+            </MudMenu>
+        }
+        else
+        {
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold text-truncate ai-header-title">
+                Habitinator AI
+            </MudText>
+        }
+    </div>
+    <div class="d-flex align-center gap-0 flex-shrink-0">
+        <MudMenu Icon="@Icons.Material.Filled.Forum"
+                 Size="Size.Small"
+                 Color="Color.Inherit"
+                 Class="ai-header-btn"
+                 AriaLabel="View all chat threads"
+                 Dense="true"
+                 AnchorOrigin="Origin.BottomRight"
+                 TransformOrigin="Origin.TopRight"
+                 PopoverClass="ai-model-menu-popover"
+                 PopoverFixed="true">
+            <div class="px-3 py-2 border-bottom d-flex align-center justify-space-between ai-threads-header" style="min-width: 240px;">
+                <MudText Typo="Typo.caption" Class="font-weight-bold">Chat Threads (@Threads.Count)</MudText>
+                <MudButton Size="Size.Medium" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Text" OnClick="() => OnNewThread.InvokeAsync()">New</MudButton>
+            </div>
+            <div class="ai-threads-list" role="presentation">
+            @foreach (var t in Threads)
+            {
+                var isActive = t.Id == ActiveThreadId;
+                <MudMenuItem Class="@(isActive ? "mud-theme-primary-hover font-weight-bold" : "")">
+                    <div class="d-flex align-center justify-space-between w-100 gap-2">
+                        <div class="d-flex align-center gap-1 min-w-0 flex-grow-1" @onclick="() => OnSwitchThread.InvokeAsync(t.Id)">
+                            @if (isActive)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" />
+                            }
+                            <span class="text-truncate">@t.Title</span>
+                        </div>
+                        @if (Threads.Count > 1)
+                        {
+                            <span @onclick:stopPropagation="true">
+                                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                               Size="Size.Medium"
+                                               Color="Color.Default"
+                                               Class="pa-1 ai-thread-delete"
+                                               title="Delete thread"
+                                               aria-label="@($"Delete chat {t.Title}")"
+                                               OnClick="() => OnDeleteThread.InvokeAsync(t.Id)" />
+                            </span>
+                        }
+                    </div>
+                </MudMenuItem>
+            }
+            </div>
+            <MudDivider />
+            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">Clear chat history</MudMenuItem>
+        </MudMenu>
+        <MudIconButton Icon="@Icons.Material.Filled.Add"
+                       Size="Size.Medium"
+                       Color="Color.Inherit"
+                       Class="ai-header-btn ai-header-btn--collapse"
+                       aria-label="New chat thread"
+                       OnClick="() => OnNewThread.InvokeAsync()" />
+        <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                       Size="Size.Medium"
+                       Color="Color.Inherit"
+                       Class="ai-header-btn ai-header-btn--collapse"
+                       title="Delete current chat"
+                       aria-label="Delete current chat"
+                       Disabled="@(Threads.Count <= 1)"
+                       OnClick="() => OnDeleteActiveThread.InvokeAsync()" />
+        <MudIconButton Icon="@Icons.Material.Filled.Settings"
+                       Size="Size.Medium"
+                       Color="Color.Inherit"
+                       Class="ai-header-btn ai-header-btn--collapse"
+                       aria-label="AI settings"
+                       OnClick="() => OnNavigateSettings.InvokeAsync()" />
+        <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                 Size="Size.Small"
+                 Color="Color.Inherit"
+                 Class="ai-header-more"
+                 AriaLabel="More assistant actions"
+                 Dense="true"
+                 AnchorOrigin="Origin.BottomRight"
+                 TransformOrigin="Origin.TopRight"
+                 PopoverClass="ai-model-menu-popover"
+                 PopoverFixed="true">
+            <MudMenuItem Icon="@Icons.Material.Filled.Add" OnClick="() => OnNewThread.InvokeAsync()">New chat thread</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Disabled="@(Threads.Count <= 1)" OnClick="() => OnDeleteActiveThread.InvokeAsync()">Delete current chat</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">Clear chat history</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Settings" OnClick="() => OnNavigateSettings.InvokeAsync()">AI settings</MudMenuItem>
+        </MudMenu>
+        <MudIconButton Icon="@Icons.Material.Filled.Close"
+                       Size="Size.Medium"
+                       Color="Color.Inherit"
+                       Class="ai-header-btn ai-header-btn--close"
+                       aria-label="Close assistant"
+                       OnClick="() => OnClose.InvokeAsync()" />
+    </div>
+</div>
+
+@if (Threads.Count > 1)
+{
+    <div class="ai-thread-chips px-3 py-1 d-flex align-center gap-1 flex-wrap border-bottom">
+        @foreach (var t in Threads.Take(4))
+        {
+            var isActive = t.Id == ActiveThreadId;
+            <div class="ai-thread-chip-group d-flex align-center">
+                <MudChip T="string" Size="Size.Small" Color="@(isActive ? Color.Primary : Color.Default)" OnClick="() => OnSwitchThread.InvokeAsync(t.Id)">
+                    @t.Title
+                </MudChip>
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Size="Size.Small"
+                               Color="Color.Default"
+                               Class="pa-1 ai-thread-delete ai-thread-chip-delete"
+                               title="@($"Delete {t.Title}")"
+                               aria-label="@($"Delete chat {t.Title}")"
+                               OnClick="() => OnDeleteThread.InvokeAsync(t.Id)" />
+            </div>
+        }
+        @if (Threads.Count > 4)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">+@(Threads.Count - 4) more</MudText>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public UserPreferences? Preferences { get; set; }
+
+    [Parameter] public string? ActiveModel { get; set; }
+
+    [Parameter] public IReadOnlyList<AiModelOption> ModelOptions { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<AiChatThread> Threads { get; set; } = [];
+
+    [Parameter] public string ActiveThreadId { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> OnSwitchModel { get; set; }
+
+    [Parameter] public EventCallback<string> OnSwitchThread { get; set; }
+
+    [Parameter] public EventCallback<string> OnDeleteThread { get; set; }
+
+    [Parameter] public EventCallback OnNewThread { get; set; }
+
+    [Parameter] public EventCallback OnDeleteActiveThread { get; set; }
+
+    [Parameter] public EventCallback OnClearChat { get; set; }
+
+    [Parameter] public EventCallback OnNavigateSettings { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _headerRef;
+
+    /// <summary>The header is the swipe-to-close handle on phones. The drawer reads this after the first render.</summary>
+    public ElementReference HeaderElement => _headerRef;
+
+    private bool AiEnabled => Preferences?.Ai.Enabled == true;
+
+    private IReadOnlyList<AiModelOption> DisplayModelOptions =>
+        ModelOptions.Count > 0
+            ? ModelOptions
+            : AiModelCatalog.GetModelsForProvider(Preferences?.Ai.Provider);
+
+    private string GetActiveModelShortName() => AiModelCatalog.GetModelShortName(ActiveModel);
+
+    private static string GetModelFullName(string? modelId) => AiModelCatalog.GetModelFullName(modelId);
+}

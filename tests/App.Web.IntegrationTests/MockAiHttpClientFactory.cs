@@ -36,10 +36,76 @@ internal sealed class MockAiHttpMessageHandler : HttpMessageHandler
         var isTest = content.Contains("Hello! Please reply with 'OK'", StringComparison.OrdinalIgnoreCase);
         var isResponses = url.Contains("/responses", StringComparison.OrdinalIgnoreCase) ||
                           content.Contains("muse-", StringComparison.OrdinalIgnoreCase);
+        var isStreaming = content.Contains("\"stream\":true", StringComparison.OrdinalIgnoreCase) ||
+                          content.Contains("\"stream\": true", StringComparison.OrdinalIgnoreCase);
 
         string responseJson;
+        string contentType = "application/json";
 
-        if (isResponses)
+        if (isStreaming)
+        {
+            contentType = "text/event-stream";
+            if (isTest)
+            {
+                responseJson = isResponses
+                    ? """
+                      data: {"type":"response.output_text.delta","delta":"OK"}
+
+                      data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"OK"}]}],"usage":{"input_tokens":1,"output_tokens":1}}}
+
+                      """
+                    : """
+                      data: {"choices":[{"delta":{"role":"assistant","content":"OK"}}]}
+
+                      data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+                      data: [DONE]
+
+                      """;
+            }
+            else if (isResponses)
+            {
+                responseJson = content.Contains("function_call_output", StringComparison.OrdinalIgnoreCase)
+                    ? """
+                      data: {"type":"response.output_text.delta","delta":"You have Habit on your board."}
+
+                      data: {"type":"response.completed","response":{"output":[{"type":"message","content":[{"type":"output_text","text":"You have Habit on your board."}]}],"usage":{"input_tokens":1,"output_tokens":1}}}
+
+                      """
+                    : """
+                      data: {"type":"response.output_item.added","output_index":0,"item":{"id":"item_stream_1","type":"function_call","call_id":"call_stream_1","name":"get_board_summary","arguments":""}}
+
+                      data: {"type":"response.function_call_arguments.delta","output_index":0,"item_id":"item_stream_1","delta":"{}"}
+
+                      data: {"type":"response.output_item.done","output_index":0,"item":{"id":"item_stream_1","type":"function_call","call_id":"call_stream_1","name":"get_board_summary","arguments":"{}"}}
+
+                      data: {"type":"response.completed","response":{"output":[{"type":"function_call","call_id":"call_stream_1","name":"get_board_summary","arguments":"{}"}],"usage":{"input_tokens":1,"output_tokens":1}}}
+
+                      """;
+            }
+            else
+            {
+                responseJson = content.Contains("\"role\":\"tool\"", StringComparison.OrdinalIgnoreCase) ||
+                               content.Contains("\"role\": \"tool\"", StringComparison.OrdinalIgnoreCase)
+                    ? """
+                      data: {"choices":[{"delta":{"role":"assistant","content":"You have Habit on your board."}}]}
+
+                      data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+                      data: [DONE]
+
+                      """
+                    : """
+                      data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_stream_1","type":"function","function":{"name":"get_board_summary","arguments":"{}"}}]}}]}
+
+                      data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+                      data: [DONE]
+
+                      """;
+            }
+        }
+        else if (isResponses)
         {
             if (isTest)
             {
@@ -75,7 +141,7 @@ internal sealed class MockAiHttpMessageHandler : HttpMessageHandler
 
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent(responseJson, Encoding.UTF8, "application/json")
+            Content = new StringContent(responseJson, Encoding.UTF8, contentType)
         };
     }
 

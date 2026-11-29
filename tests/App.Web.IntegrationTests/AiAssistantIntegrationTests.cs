@@ -252,31 +252,68 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         response.EnsureSuccessStatusCode();
         response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
 
-        using var stream = await response.Content.ReadAsStreamAsync();
-        using var reader = new System.IO.StreamReader(stream);
-
-        var eventsReceived = new List<AiChatStreamEvent>();
-        string? line;
-        while ((line = await reader.ReadLineAsync()) is not null)
-        {
-            if (line.StartsWith("data: ", StringComparison.Ordinal))
-            {
-                var json = line[6..].Trim();
-                if (string.IsNullOrWhiteSpace(json) || json == "[DONE]")
-                {
-                    continue;
-                }
-
-                var evt = JsonSerializer.Deserialize<AiChatStreamEvent>(json, s_json);
-                if (evt is not null)
-                {
-                    eventsReceived.Add(evt);
-                }
-            }
-        }
+        var eventsReceived = await ReadStreamEventsAsync(response);
 
         eventsReceived.Should().NotBeEmpty();
         eventsReceived.Should().Contain(e => e.Type == "done");
+    }
+
+    [Theory]
+    [InlineData("mimo-v2.5")]
+    [InlineData("muse-spark-1.3-contributor")]
+    public async Task AiChatStream_Executes_Tools_And_Streams_The_Final_Text(string model)
+    {
+        var client = await CreateSignedInClientAsync();
+
+        var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/ai/chat/stream")
+        {
+            Content = JsonContent.Create(new AiChatRequest
+            {
+                EndpointOverride = "https://opencode.ai/inference/go/openai/v1",
+                ModelOverride = model,
+                ApiKeyOverride = "test-mock-key",
+                Messages = [AiChatMessage.User("What is on my board?")]
+            })
+        };
+
+        var response = await client.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
+
+        var events = await ReadStreamEventsAsync(response);
+
+        events.Should().Contain(e => e.Type == "tool_end" && e.ToolExecution != null && e.ToolExecution.ToolName == "get_board_summary");
+        events.Should().Contain(e => e.Type == "delta" && e.Text != null && e.Text.Contains("You have", StringComparison.Ordinal));
+        events.Should().Contain(e => e.Type == "done");
+    }
+
+    private static async Task<List<AiChatStreamEvent>> ReadStreamEventsAsync(HttpResponseMessage response)
+    {
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var reader = new System.IO.StreamReader(stream);
+        var events = new List<AiChatStreamEvent>();
+        string? line;
+        while ((line = await reader.ReadLineAsync()) is not null)
+        {
+            if (!line.StartsWith("data: ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var json = line[6..].Trim();
+            if (string.IsNullOrWhiteSpace(json) || json == "[DONE]")
+            {
+                continue;
+            }
+
+            var evt = JsonSerializer.Deserialize<AiChatStreamEvent>(json, s_json);
+            if (evt is not null)
+            {
+                events.Add(evt);
+            }
+        }
+
+        return events;
     }
 
     [Fact]

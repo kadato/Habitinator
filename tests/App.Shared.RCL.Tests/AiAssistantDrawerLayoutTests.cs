@@ -253,6 +253,128 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
         cut.Markup.Should().NotContain("Safe tools");
     }
 
+    [Fact]
+    public async Task Help_command_replies_locally_without_the_provider()
+    {
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync("/help");
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Try /plan, /review, /suggest, /retro, /week, or /timer"),
+            TimeSpan.FromSeconds(5));
+        _aiService.DidNotReceive().StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("/plan", "Plan my day based on today dailies and active todos.")]
+    [InlineData("/review", "Review what dailies and todos are left for today, including overdue.")]
+    [InlineData("/suggest", "Suggest 3 positive daily habits for better focus and health.")]
+    [InlineData("/retro", "Review yesterday's dailies. Use list_activity_events for yesterday")]
+    [InlineData("/week", "Use get_activity_overview and list_activity_events for the past 7 days.")]
+    [InlineData("/timer", "Show my timer summary and focus minutes.")]
+    public async Task Slash_commands_expand_before_the_request(string command, string expectedPrefix)
+    {
+        AiChatRequest? captured = null;
+        _aiService.StreamChatAsync(Arg.Do<AiChatRequest>(request => captured = request), Arg.Any<CancellationToken>())
+            .Returns(StreamEvents(new AiChatStreamEvent { Type = "done" }));
+
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync(command);
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(() => captured.Should().NotBeNull(), TimeSpan.FromSeconds(5));
+        captured!.Messages.Should().Contain(message =>
+            message.Role == "user"
+            && message.Content != null
+            && message.Content.StartsWith(expectedPrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Provider_error_event_renders_an_error_bubble()
+    {
+        _aiService.StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>())
+            .Returns(StreamEvents(new AiChatStreamEvent { Type = "error", Error = "provider exploded" }));
+
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync("hello");
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("⚠️ provider exploded"),
+            TimeSpan.FromSeconds(5));
+        cut.FindAll(".ai-message--assistant").Should().HaveCountGreaterThanOrEqualTo(2, "the greeting and the failed reply stay visible");
+        cut.Find(".hab-visually-hidden").TextContent.Should().Contain("provider exploded");
+    }
+
+    [Fact]
+    public async Task Tool_events_render_the_board_action_card()
+    {
+        _aiService.StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>())
+            .Returns(StreamEvents(
+                new AiChatStreamEvent
+                {
+                    Type = "tool_end",
+                    ToolExecution = new AiToolExecution
+                    {
+                        ToolName = "create_item",
+                        Arguments = "{\"title\":\"Walk\"}",
+                        Result = "Created item",
+                        IsSuccess = true
+                    }
+                },
+                new AiChatStreamEvent { Type = "delta", Text = "Done." },
+                new AiChatStreamEvent { Type = "done" }));
+
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync("add a walk");
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.FindAll(".ai-tools-card").Should().ContainSingle(),
+            TimeSpan.FromSeconds(5));
+        cut.Markup.Should().Contain("Board actions (1)");
+        cut.Markup.Should().Contain("create_item");
+        cut.Markup.Should().Contain("Created item");
+    }
+
+    [Fact]
+    public async Task Storage_failure_does_not_block_sending()
+    {
+        _ctx.JSInterop.Setup<string?>("localStorage.getItem", _ => true)
+            .SetException(new InvalidOperationException("no storage"));
+        _ctx.JSInterop.SetupVoid("localStorage.setItem", _ => true)
+            .SetException(new InvalidOperationException("no storage"));
+        _aiService.StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>())
+            .Returns(StreamEvents(
+                new AiChatStreamEvent { Type = "delta", Text = "chat still works" },
+                new AiChatStreamEvent { Type = "done" }));
+
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync("hello");
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("chat still works"),
+            TimeSpan.FromSeconds(5));
+        cut.FindAll(".ai-message--user").Should().ContainSingle();
+    }
+
+    private static async IAsyncEnumerable<AiChatStreamEvent> StreamEvents(params AiChatStreamEvent[] events)
+    {
+        foreach (var evt in events)
+        {
+            yield return evt;
+        }
+
+        await Task.Yield();
+    }
+
     private static string StoredJson(params (string Id, string Title, DateTime UpdatedAt, string Question)[] threads) =>
         JsonSerializer.Serialize(threads.Select(t => new
         {

@@ -1,0 +1,266 @@
+@using App.Shared.RCL.Models
+@using App.Shared.RCL.Services
+@using MudBlazor
+
+@if (!AiEnabled)
+{
+    <div class="ai-unconfigured-card mb-4 pa-3 rounded-lg">
+        <div class="d-flex align-center justify-space-between">
+            <div>
+                <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
+                    AI is off
+                </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Turn it on in Settings.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       Size="Size.Medium"
+                       StartIcon="@Icons.Material.Filled.Settings"
+                       OnClick="() => OnNavigateSettings.InvokeAsync()">
+                Settings
+            </MudButton>
+        </div>
+    </div>
+}
+else if (!HasApiKey)
+{
+    <div class="ai-unconfigured-card mb-4 pa-3 rounded-lg">
+        <div class="d-flex align-center justify-space-between">
+            <div>
+                <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
+                    No API key saved
+                </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Chat uses the server key when one is set. Add your own key in Settings to use another provider.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Size="Size.Medium"
+                       StartIcon="@Icons.Material.Filled.Settings"
+                       OnClick="() => OnNavigateSettings.InvokeAsync()">
+                Settings
+            </MudButton>
+        </div>
+    </div>
+}
+
+@if (Entries.Count <= 1)
+{
+    <div class="ai-empty-state mb-4">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="font-weight-bold mb-1">
+            Ask about your board
+        </MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+            Plan today, check pending, or get ideas.
+        </MudText>
+
+        <div class="ai-prompts-grid">
+            @foreach (var qp in QuickPrompts)
+            {
+                <button type="button"
+                        class="ai-prompt-pill"
+                        disabled="@(!AiEnabled)"
+                        @onclick="() => OnQuickPrompt.InvokeAsync(qp.Prompt)">
+                    <MudIcon Icon="@qp.Icon" Size="Size.Small" Class="ai-prompt-pill__icon" />
+                    <span class="ai-prompt-pill__text">@qp.Label</span>
+                </button>
+            }
+        </div>
+    </div>
+}
+
+<div class="ai-message-list d-flex flex-column gap-3">
+    @for (var localIndex = 0; localIndex < Entries.Count; localIndex++)
+    {
+        var entry = Entries[localIndex];
+        if (entry.Message.Role is "system" or "tool")
+        {
+            continue;
+        }
+
+        var isUser = entry.Message.Role == "user";
+        var isLast = localIndex == Entries.Count - 1;
+        var editIndex = localIndex;
+        var isError = !isUser && (entry.Message.Content?.StartsWith("⚠️", StringComparison.Ordinal) == true);
+        <div class="ai-message @(isUser ? "ai-message--user" : "ai-message--assistant") d-flex flex-column">
+            <div class="ai-message-bubble pa-3 rounded-lg position-relative">
+                @if (!isUser)
+                {
+                    var isCurrentlyStreaming = IsStreaming && isLast;
+                    <div class="ai-rendered-markdown">
+                        @((MarkupString)MarkdownFormatter.ToHtml(entry.Message.Content))
+                        @if (isCurrentlyStreaming)
+                        {
+                            <span class="ai-streaming-cursor" aria-hidden="true">▍</span>
+                        }
+                    </div>
+                    @if (ExtractSuggestions(entry.Message.Content) is { Count: > 0 } suggestions)
+                    {
+                        <div class="d-flex flex-wrap gap-1 mt-2 pt-1 border-top">
+                            @foreach (var s in suggestions)
+                            {
+                                <button type="button"
+                                        class="ai-prompt-pill"
+                                        style="font-size: 0.75rem; padding: 2px 8px;"
+                                        @onclick="() => OnQuickAdd.InvokeAsync(s)">
+                                    <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" Class="ai-prompt-pill__icon" />
+                                    <span class="ai-prompt-pill__text">+ Add @s.Section: @s.Title</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    @if (entry.Tools.Count > 0)
+                    {
+                        <AiAssistantToolCard Tools="@entry.Tools"
+                                             ShowDetails="@entry.ShowDetails"
+                                             OnToggle="() => OnToggleDetails.InvokeAsync(entry)" />
+                    }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="white-space-pre-wrap">@entry.Message.Content</MudText>
+                }
+            </div>
+            <div class="ai-message-actions">
+                <div class="ai-message-actions-row" role="toolbar" aria-label="Message actions">
+                    @if (!isUser)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                                       Size="Size.Medium"
+                                       Color="Color.Default"
+                                       aria-label="Copy response"
+                                       OnClick="() => OnCopy.InvokeAsync(entry.Message.Content)" />
+                        @if (isLast && !IsSending)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                                           Size="Size.Medium"
+                                           Color="Color.Default"
+                                           aria-label="Regenerate response"
+                                           OnClick="() => OnRegenerate.InvokeAsync()" />
+                        }
+                        @if (isError)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Replay"
+                                           Size="Size.Medium"
+                                           Color="Color.Warning"
+                                           aria-label="Retry request"
+                                           OnClick="() => OnRetry.InvokeAsync()" />
+                        }
+                    }
+                    else
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                                       Size="Size.Medium"
+                                       Color="Color.Default"
+                                       aria-label="Copy message"
+                                       OnClick="() => OnCopy.InvokeAsync(entry.Message.Content)" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                       Size="Size.Medium"
+                                       Color="Color.Default"
+                                       aria-label="Edit and resend"
+                                       Disabled="@IsSending"
+                                       OnClick="() => OnEditUserMessage.InvokeAsync(editIndex)" />
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (IsSending && !IsStreaming)
+    {
+        <div class="ai-message ai-message--assistant d-flex flex-column">
+            <div class="ai-message-bubble ai-message-bubble--pending pa-3 rounded-lg" role="status">
+                <span class="ai-visually-hidden">Working on your request…</span>
+                <span class="ai-typing-dots" aria-hidden="true">
+                    <span class="ai-dot"></span>
+                    <span class="ai-dot"></span>
+                    <span class="ai-dot"></span>
+                </span>
+            </div>
+        </div>
+    }
+
+    <div id="ai-messages-bottom"></div>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<AiChatEntry> Entries { get; set; } = [];
+
+    [Parameter] public bool AiEnabled { get; set; }
+
+    [Parameter] public bool HasApiKey { get; set; } = true;
+
+    [Parameter] public bool IsSending { get; set; }
+
+    [Parameter] public bool IsStreaming { get; set; }
+
+    [Parameter] public IReadOnlyList<AiChatQuickPrompt> QuickPrompts { get; set; } = [];
+
+    [Parameter] public EventCallback OnNavigateSettings { get; set; }
+
+    [Parameter] public EventCallback<string> OnQuickPrompt { get; set; }
+
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+
+    [Parameter] public EventCallback OnRegenerate { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public EventCallback<int> OnEditUserMessage { get; set; }
+
+    [Parameter] public EventCallback<AiChatSuggestedItem> OnQuickAdd { get; set; }
+
+    [Parameter] public EventCallback<AiChatEntry> OnToggleDetails { get; set; }
+
+    private static List<AiChatSuggestedItem> ExtractSuggestions(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return [];
+        }
+
+        var results = new List<AiChatSuggestedItem>();
+        var lines = content.Split('\n');
+        foreach (var line in lines)
+        {
+            var trimmed = line.Trim().TrimStart('-', '*', '•', '1', '2', '3', '4', '5', '.', ' ');
+            BoardSection? sec = null;
+            string? title = null;
+
+            if (trimmed.StartsWith("[Habit]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Habit:", StringComparison.OrdinalIgnoreCase))
+            {
+                sec = BoardSection.Habit;
+                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
+            }
+            else if (trimmed.StartsWith("[Daily]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Daily:", StringComparison.OrdinalIgnoreCase))
+            {
+                sec = BoardSection.Daily;
+                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
+            }
+            else if (trimmed.StartsWith("[Todo]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Todo:", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("To-do:", StringComparison.OrdinalIgnoreCase))
+            {
+                sec = BoardSection.Todo;
+                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
+            }
+
+            if (sec.HasValue && !string.IsNullOrWhiteSpace(title) && title.Length < 60)
+            {
+                title = title.Trim('*', '"', '\'');
+                if (!results.Any(r => r.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
+                {
+                    results.Add(new AiChatSuggestedItem(sec.Value, title));
+                }
+            }
+
+            if (results.Count >= 4)
+            {
+                break;
+            }
+        }
+
+        return results;
+    }
+}

@@ -1,0 +1,120 @@
+@using App.Shared.RCL.Services
+@using Microsoft.AspNetCore.Components.Web
+@using MudBlazor
+
+<div class="ai-drawer-footer px-4 py-3">
+    @if (Mentions.Count > 0)
+    {
+        <div class="d-flex flex-column gap-1 mb-2 pa-2 rounded border">
+            @foreach (var m in Mentions)
+            {
+                <button type="button" class="ai-prompt-pill" @onclick="() => OnPickMention.InvokeAsync(m.Title)">
+                    <MudIcon Icon="@Icons.Material.Filled.Tag" Size="Size.Small" Class="ai-prompt-pill__icon" />
+                    <span class="ai-prompt-pill__text">@m.Title (@m.Section)</span>
+                </button>
+            }
+        </div>
+    }
+    <div class="ai-input-row d-flex align-stretch gap-2">
+        <MudTextField T="string"
+                      Value="@InputText"
+                      ValueChanged="OnInputTextChanged"
+                      Placeholder="@Placeholder"
+                      Variant="Variant.Outlined"
+                      dense="true"
+                      margin="Margin.None"
+                      Lines="1"
+                      Sizing="InputSizing.Auto"
+                      MaxLines="4"
+                      Immediate="true"
+                      aria-label="Message AI assistant"
+                      OnKeyDown="OnKeyDown"
+                      Disabled="@(!AiEnabled || Offline || IsSending || IsStreaming)"
+                      Class="ai-text-field flex-grow-1"
+                      InputMode="@InputMode.text"
+                      enterkeyhint="send"
+                      autocomplete="off"
+                      autocapitalize="sentences" />
+        <MudButton Variant="Variant.Filled"
+                   Color="@(IsStreaming ? Color.Error : Color.Primary)"
+                   Class="ai-send-btn"
+                   aria-label="@SendButtonAriaLabel"
+                   Disabled="@(!AiEnabled || Offline || (!IsStreaming && (IsSending || string.IsNullOrWhiteSpace(InputText))))"
+                   OnClick="() => OnSendOrStop.InvokeAsync()">
+            @if (IsStreaming)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Stop" Size="Size.Medium" />
+            }
+            else if (IsSending)
+            {
+                <span class="ai-spinner" aria-hidden="true"></span>
+            }
+            else
+            {
+                <MudIcon Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Medium" />
+            }
+        </MudButton>
+    </div>
+    <div class="ai-input-hint mt-2 d-flex align-center justify-space-between px-1">
+        <span class="ai-hint-shortcuts">
+            <kbd class="ai-kbd">Enter</kbd>
+            <span class="ai-hint-sep">send</span>
+            <span class="ai-hint-dot">,</span>
+            
+        </span>
+        <span class="ai-capability-note" title="The assistant reads your board and changes items you mention. It has no delete tool.">
+            <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" Class="ai-capability-icon" />
+            Reads your board and edits only what you ask. Never deletes.
+        </span>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string InputText { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> InputTextChanged { get; set; }
+
+    [Parameter] public IReadOnlyList<AiChatMention> Mentions { get; set; } = [];
+
+    [Parameter] public bool AiEnabled { get; set; }
+
+    [Parameter] public bool Offline { get; set; }
+
+    [Parameter] public bool IsSending { get; set; }
+
+    [Parameter] public bool IsStreaming { get; set; }
+
+    [Parameter] public EventCallback<string> OnPickMention { get; set; }
+
+    [Parameter] public EventCallback OnSendOrStop { get; set; }
+
+    [Parameter] public EventCallback<KeyboardEventArgs> OnKeyDown { get; set; }
+
+    private string Placeholder
+    {
+        get
+        {
+            if (!AiEnabled)
+            {
+                return "Turn on AI in Settings";
+            }
+
+            return Offline ? "AI needs internet" : "Ask AI...";
+        }
+    }
+
+    private string SendButtonAriaLabel
+    {
+        get
+        {
+            if (IsStreaming)
+            {
+                return "Stop streaming";
+            }
+
+            return IsSending ? "Sending message..." : "Send message";
+        }
+    }
+
+    private Task OnInputTextChanged(string value) => InputTextChanged.InvokeAsync(value);
+}

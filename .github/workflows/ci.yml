@@ -208,7 +208,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-visual-diffs
-          path: TestResults/visual/**
+          # The comparer writes next to the test binary, not the workspace root.
+          path: tests/App.Web.E2E/bin/Release/net11.0/TestResults/visual/**
 
       - name: Upload web app log
         if: failure()

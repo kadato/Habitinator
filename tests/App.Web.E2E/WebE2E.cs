@@ -64,6 +64,27 @@ internal static class WebE2E
             $"{BaseUrl}/",
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
 
+        // The demo clone always starts with yesterday's uncompleted dailies, so the retro
+        // prompt opens once the first sync lands. Its key carries the guest email, which is
+        // unknown before the guest login redirects. Answer "already resolved" for any such
+        // key until the app writes the real one, so a slow parallel run cannot leave the
+        // dialog over the board.
+        await page.AddInitScriptAsync(
+            """
+            (() => {
+              const prefix = 'habitinator.dailyRetro.ymd';
+              const original = Storage.prototype.getItem;
+              Storage.prototype.getItem = function (key) {
+                const value = original.call(this, key);
+                if (value || typeof key !== 'string' || !key.startsWith(prefix)) {
+                  return value;
+                }
+                const d = new Date();
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+              };
+            })();
+            """);
+
         await page.GetByRole(AriaRole.Button, new() { Name = "Try the demo board" })
             .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
         await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 30_000 });
@@ -82,9 +103,27 @@ internal static class WebE2E
             }
             """);
 
+        // Other collections run in parallel and each guest sign-in clones the demo
+        // board, so the runtime can boot slowly on a loaded CI runner. Use the same
+        // 60s budget as the board data wait below.
         await page.WaitForFunctionAsync(
             "() => !!window.HabitinatorKeyboardShortcuts",
-            new PageWaitForFunctionOptions { Timeout = 45_000 });
+            new PageWaitForFunctionOptions { Timeout = 60_000 });
+
+        // The demo clone pulls a large board after the runtime boots, and the first run on
+        // an empty database also seeds the template. Wait for the sync to settle before a
+        // test opens a menu that a re-render can replace. The sync icon is hidden on phones,
+        // so the wait must accept an attached but invisible node.
+        try
+        {
+            await page.WaitForSelectorAsync(
+                ".sync-state--ok",
+                new PageWaitForSelectorOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
+        }
+        catch (TimeoutException)
+        {
+            // A test that starts offline or paused does not reach the synced state.
+        }
 
         var dialog = page.Locator(".mud-dialog-container .mud-dialog").First;
         try

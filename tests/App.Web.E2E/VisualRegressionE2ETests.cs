@@ -56,6 +56,10 @@ public sealed class VisualRegressionE2ETests
         await VisualCapture.ComparePageAsync(page, "login", theme, VisualCapture.ChromeMasks(page));
 
         await WebE2E.SignInAsGuestAsync(page);
+        // The today strip grows a row when the demo seed has overdue items, and the
+        // seed depends on the day it ran. Masking does not stop the height change
+        // from moving the board, so hide it for the layout baseline.
+        await VisualCapture.HideAsync(page, "hab-visual-hide-today-strip", ".board-today-strip");
         await VisualCapture.SettleAsync(page);
         await VisualCapture.ComparePageAsync(
             page,

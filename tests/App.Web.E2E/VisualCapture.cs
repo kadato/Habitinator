@@ -25,16 +25,7 @@ internal static class VisualCapture
     {
         // The PWA update banner only exists when a published worker takes control.
         // Hiding it keeps the baseline identical with and without the worker.
-        await page.EvaluateAsync(
-            """
-            () => {
-              if (document.getElementById('hab-visual-hide-update-banner')) return;
-              const style = document.createElement('style');
-              style.id = 'hab-visual-hide-update-banner';
-              style.textContent = '#habitinator-update-banner { display: none !important; }';
-              document.head.appendChild(style);
-            }
-            """);
+        await HideAsync(page, "hab-visual-hide-update-banner", "#habitinator-update-banner");
 
         var bytes = await page.ScreenshotAsync(new PageScreenshotOptions
         {
@@ -44,6 +35,22 @@ internal static class VisualCapture
             MaskColor = "#ff00ff"
         });
         VisualRegressionComparer.AssertMatches(name, theme, bytes);
+    }
+
+    /// <summary>Hides a data-dependent surface so its size cannot move the rest of the page.</summary>
+    public static Task HideAsync(IPage page, string id, string selector)
+    {
+        return page.EvaluateAsync(
+            """
+            ({ id, selector }) => {
+              if (document.getElementById(id)) return;
+              const style = document.createElement('style');
+              style.id = id;
+              style.textContent = selector + ' { display: none !important; }';
+              document.head.appendChild(style);
+            }
+            """,
+            new { id, selector });
     }
 
     public static async Task CompareElementAsync(ILocator element, string name, string theme)

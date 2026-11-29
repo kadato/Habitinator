@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 using Npgsql;
 
@@ -64,6 +65,11 @@ public sealed class PostgresWebAppFactory : WebApplicationFactory<Program>, IAsy
     {
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(GetIntegrationConfiguration()));
+        // The suite writes thousands of rows, and every command at Information level
+        // lands in the TRX as one 24 MB text node. The report action cannot parse it.
+        builder.ConfigureLogging(logging => logging
+            .AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning)
+            .AddFilter("Npgsql.Command", LogLevel.Warning));
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IHttpClientFactory, MockAiHttpClientFactory>();

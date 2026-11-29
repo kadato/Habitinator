@@ -61,11 +61,6 @@ jobs:
       - name: Build
         run: dotnet build Habitinator.slnx --configuration Release
 
-      - name: Check WASM size budget
-        run: |
-          dotnet publish src/App.Web.Client/App.Web.Client.csproj --configuration Release -o "${{ runner.temp }}/wasm-budget"
-          bash tools/wasm-size-budget/check.sh "${{ runner.temp }}/wasm-budget/wwwroot/_framework"
-
       - name: Test App.Shared.Tests
         id: test_shared
         continue-on-error: true
@@ -158,6 +153,11 @@ jobs:
       ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=habitinator_integration;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
       ConnectionStrings__habitinatordb: Host=127.0.0.1;Port=5432;Database=habitinator_integration;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
       E2E_BASE_URL: http://127.0.0.1:5050
+      # Development normally unregisters the worker. The E2E host turns the
+      # published worker on so the offline reload test exercises the real shell.
+      Pwa__RegisterServiceWorker: true
+      # The offline test must fail rather than skip when the worker is absent.
+      E2E_REQUIRE_SERVICE_WORKER: 1
 
     steps:
       - uses: actions/checkout@v7
@@ -203,9 +203,108 @@ jobs:
           --logger "trx;LogFileName=App.Web.E2E.trx"
           --results-directory "${{ github.workspace }}/TestResults"
 
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-visual-diffs
+          path: TestResults/visual/**
+
       - name: Upload web app log
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-web-app-log
           path: app.log
+
+  # The dev host serves the worker but not the published static assets, the
+  # precompressed framework, or the publish-only trimming. This job boots the
+  # same output the deploy ships, so one run proves both the size budget and the
+  # offline reload.
+  e2e-published:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ 'postgres' }}
+          POSTGRES_DB: habitinator_published
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d habitinator_published"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DOTNET_NO_LOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # Production requires HTTPS and secure cookies. Testing serves the published
+      # output over plain HTTP on loopback with the real static assets and worker.
+      ASPNETCORE_ENVIRONMENT: Testing
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=habitinator_published;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
+      ConnectionStrings__habitinatordb: Host=127.0.0.1;Port=5432;Database=habitinator_published;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
+      # The Testing environment rejects the placeholder key from appsettings.json.
+      Jwt__SigningKey: ci-published-offline-e2e-signing-key-0123456789-abcdefghijklmnopqrstuvwxyz
+      E2E_BASE_URL: http://127.0.0.1:5052
+      E2E_REQUIRE_SERVICE_WORKER: 1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install workloads
+        run: |
+          dotnet workload install wasm-tools
+          dotnet workload restore Habitinator.slnx
+
+      - name: Build E2E tests
+        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release
+
+      - name: Publish web app
+        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -o "${{ runner.temp }}/publish-web"
+
+      - name: Check WASM size budget
+        run: bash tools/wasm-size-budget/check.sh "${{ runner.temp }}/publish-web/wwwroot/_framework"
+
+      - name: Install Playwright Chromium
+        run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+
+      - name: Start published web app
+        run: |
+          cd "${{ runner.temp }}/publish-web"
+          ./App.Web --urls http://127.0.0.1:5052 > published-app.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5052/health > /dev/null; then
+              echo "Published web app is healthy after $i attempts."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Published web app did not become healthy in time."
+          tail -100 published-app.log
+          exit 1
+
+      - name: Run published offline test
+        run: >
+          dotnet test tests/App.Web.E2E/App.Web.E2E.csproj
+          --configuration Release
+          --no-build
+          --filter "FullyQualifiedName~ServiceWorkerOfflineE2ETests"
+          --logger "trx;LogFileName=App.Web.E2E.PublishedOffline.trx"
+          --results-directory "${{ github.workspace }}/TestResults"
+
+      - name: Upload published app log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-published-app-log
+          path: ${{ runner.temp }}/publish-web/published-app.log

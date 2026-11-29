@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace App.Web.E2E;
 
 /// <summary>Shared Playwright setup. Set <c>E2E_BASE_URL</c> to the running web app.</summary>
@@ -35,5 +37,73 @@ internal static class WebE2E
 
         _isBaseUrlReachable = false;
         Skip.If(true, $"E2E_BASE_URL '{BaseUrl}' is not reachable. Start App.Web before running Playwright tests.");
+    }
+
+    /// <summary>Waits until the browser's IndexedDB mirror has board rows to read offline.</summary>
+    public static async Task WaitForLocalMirrorAsync(IPage page)
+    {
+        await page.WaitForFunctionAsync(
+            """
+            async () => {
+              if (!globalThis.habBoardStore) return false;
+              try {
+                const state = JSON.parse(await globalThis.habBoardStore.load() || '{}');
+                return Array.isArray(state.items) && state.items.length > 0;
+              } catch (err) {
+                return false;
+              }
+            }
+            """,
+            new PageWaitForFunctionOptions { Timeout = 60_000 });
+    }
+
+    /// <summary>Opens the landing page, starts a private demo clone, and waits for the board shell and scripts.</summary>
+    public static async Task SignInAsGuestAsync(IPage page)
+    {
+        await page.GotoAsync(
+            $"{BaseUrl}/",
+            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Try the demo board" })
+            .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
+        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 30_000 });
+
+        // The demo template has uncompleted dailies from yesterday, so the board
+        // offers the retro dialog on the first load. Resolve it before the prompt
+        // reads local state, then close one that already opened.
+        await page.EvaluateAsync(
+            """
+            () => {
+              const email = document.documentElement.getAttribute('data-user-email') || '';
+              if (!email) return;
+              const d = new Date();
+              const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+              localStorage.setItem('habitinator.dailyRetro.ymd_' + email, ymd);
+            }
+            """);
+
+        await page.WaitForFunctionAsync(
+            "() => !!window.HabitinatorKeyboardShortcuts",
+            new PageWaitForFunctionOptions { Timeout = 45_000 });
+
+        var dialog = page.Locator(".mud-dialog-container .mud-dialog").First;
+        try
+        {
+            await dialog.WaitForAsync(new LocatorWaitForOptions
+            {
+                State = WaitForSelectorState.Visible,
+                Timeout = 1_000
+            });
+            await page.Keyboard.PressAsync("Escape");
+            await dialog.WaitForAsync(new LocatorWaitForOptions
+            {
+                State = WaitForSelectorState.Hidden,
+                Timeout = 5_000
+            });
+        }
+        catch (TimeoutException)
+        {
+            // No prompt, or a test opens its own dialog next.
+        }
     }
 }

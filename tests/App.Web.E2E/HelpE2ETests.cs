@@ -29,16 +29,7 @@ public sealed class HelpE2ETests
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = true });
         var page = await browser.NewPageAsync();
-        await page.GotoAsync(
-            $"{WebE2E.BaseUrl}/",
-            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-
-        await page.GetByRole(AriaRole.Button, new() { Name = "Try the demo board" })
-            .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
-        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 30_000 });
-        await page.WaitForFunctionAsync(
-            "() => !!window.HabitinatorKeyboardShortcuts",
-            new PageWaitForFunctionOptions { Timeout = 15_000 });
+        await WebE2E.SignInAsGuestAsync(page);
         await page.Locator(".board-today-strip").ClickAsync();
 
         var boardResults = await page.RunAxe(BoardRunOptions);

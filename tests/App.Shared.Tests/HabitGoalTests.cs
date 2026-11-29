@@ -34,4 +34,23 @@ public sealed class HabitGoalTests
         HabitGoal.ProgressPercent(noGoal).Should().Be(0);
         HabitGoal.IsMet(noGoal).Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(HabitResetPeriod.Daily, "day", "days")]
+    [InlineData(HabitResetPeriod.Weekly, "week", "weeks")]
+    [InlineData(HabitResetPeriod.Monthly, "month", "months")]
+    public void Period_units_match_the_reset(HabitResetPeriod period, string singular, string plural)
+    {
+        HabitGoal.PeriodUnit(period).Should().Be(singular);
+        HabitGoal.PeriodUnitPlural(period).Should().Be(plural);
+    }
+
+    [Fact]
+    public void Goal_label_and_description_name_the_period()
+    {
+        HabitGoal.Label(3, HabitResetPeriod.Weekly).Should().Be("Goal 3/week");
+        HabitGoal.Description(3, HabitResetPeriod.Weekly).Should().Be("3 positive logs per week");
+        HabitGoal.Label(null, HabitResetPeriod.Daily).Should().BeNull();
+        HabitGoal.Description(0, HabitResetPeriod.Daily).Should().BeEmpty();
+    }
 }

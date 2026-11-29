@@ -24,13 +24,17 @@ public static class ActivityStatisticsCalculator
         TimeSpan? dayStartLocalTime = null)
     {
         var maxYear = referenceToday.Year;
-        UserActivityEventRecord? first = allUserEvents
+        // UserActivityEventRecord is a struct, so FirstOrDefault() on an empty list
+        // returns a default record with year 1. That used to build 2,000+ period
+        // options for any user without a completed daily.
+        var first = allUserEvents
             .Where(e => e.EventType == ActivityEventType.DailyComplete)
             .OrderBy(e => e.OccurredAtUtc)
-            .FirstOrDefault();
+            .Take(1)
+            .ToList();
 
-        var minYear = first is { } f
-            ? DailySchedule.LocalDay(f.OccurredAtUtc, timeZone, dayStartLocalTime).Year
+        var minYear = first.Count > 0
+            ? DailySchedule.LocalDay(first[0].OccurredAtUtc, timeZone, dayStartLocalTime).Year
             : maxYear;
         if (minYear > maxYear)
         {
@@ -502,7 +506,7 @@ public static class ActivityStatisticsCalculator
                 graphHeat,
                 columns,
                 maxInRange,
-                AvailablePeriodKeys(di, options, todayCutoff),
+                AvailablePeriodKeys(di.DailyStartDate ?? di.CreatedAt, options, todayCutoff),
                 current,
                 longest,
                 previous,
@@ -516,11 +520,10 @@ public static class ActivityStatisticsCalculator
     ///     day. Periods ending before the item existed would only ever show an empty grid.
     /// </summary>
     private static List<string> AvailablePeriodKeys(
-        DailyItemStatsDto item,
+        DateOnly dataStart,
         IReadOnlyList<DailyGraphPeriodOption> options,
         DateOnly todayCutoff)
     {
-        var dataStart = item.DailyStartDate ?? item.CreatedAt;
         return options
             .Where(o => ResolveActivityPeriod(o.Key, todayCutoff, options).End >= dataStart)
             .Select(o => o.Key)
@@ -542,10 +545,27 @@ public static class ActivityStatisticsCalculator
 
         var commonEnd = ClampEndToCutoff(range.RangeEnd, range.TodayCutoff);
         var earliestCreated = habitItemRows.Min(x => x.CreatedAt);
+
+        // Imported or seeded logs can predate the row. Dailies extend their grid the
+        // same way, so a habit heatmap is never narrower than the history it has.
+        foreach (var countByDay in byItem.Values)
+        {
+            if (countByDay.Count == 0)
+            {
+                continue;
+            }
+
+            var firstLog = countByDay.Keys.Min();
+            if (firstLog < earliestCreated)
+            {
+                earliestCreated = firstLog;
+            }
+        }
+
         var commonStart = ClampCommonStart(earliestCreated, range.RangeStart, commonEnd);
         var focusByItem = BuildFocusMinutesByItem(eventRowsInRange, habitIds, commonStart, commonEnd, range.TimeZone, range.DayStartLocalTime);
 
-        var graphs = BuildHabitContributionGraphs(habitItemRows, byItem, commonStart, commonEnd, focusByItem);
+        var graphs = BuildHabitContributionGraphs(habitItemRows, byItem, commonStart, commonEnd, focusByItem, range);
 
         return new HabitContributionsViewDto(
             range.PeriodKey,
@@ -592,7 +612,8 @@ public static class ActivityStatisticsCalculator
         Dictionary<Guid, Dictionary<DateOnly, int>> byItem,
         DateOnly commonStart,
         DateOnly commonEnd,
-        IReadOnlyDictionary<Guid, int>? focusByItem = null)
+        IReadOnlyDictionary<Guid, int>? focusByItem,
+        ContributionsRangeContext range)
     {
         List<HabitContributionGraphDto> graphs = [with(capacity: habitItemRows.Count)];
         foreach (var hi in habitItemRows)
@@ -631,6 +652,23 @@ public static class ActivityStatisticsCalculator
                 periodDays = 1;
             }
 
+            var streak = HabitStreakCalculator.Compute(
+                hi.CreatedAt,
+                hi.TargetCount,
+                hi.ResetPeriod,
+                range.TodayCutoff,
+                countByDay);
+
+            var dataStart = hi.CreatedAt;
+            if (countByDay.Count > 0)
+            {
+                var firstLog = countByDay.Keys.Min();
+                if (firstLog < dataStart)
+                {
+                    dataStart = firstLog;
+                }
+            }
+
             graphs.Add(new HabitContributionGraphDto(
                 hi.Id,
                 hi.Title,
@@ -641,7 +679,13 @@ public static class ActivityStatisticsCalculator
                 maxInRange,
                 hi.TargetCount,
                 hi.ResetPeriod,
-                focusByItem?.GetValueOrDefault(hi.Id) ?? 0));
+                focusByItem?.GetValueOrDefault(hi.Id) ?? 0,
+                streak.Current,
+                streak.Previous,
+                streak.Longest,
+                streak.PeriodsMet,
+                streak.PeriodsElapsed,
+                AvailablePeriodKeys(dataStart, range.Options, range.TodayCutoff)));
         }
 
         return graphs;

@@ -63,7 +63,7 @@ public sealed record DailyContributionsViewDto(
     DateOnly RangeStart,
     DateOnly RangeEnd);
 
-/// <summary>Heatmap plus active-day ratio for one habit in the selected period.</summary>
+/// <summary>Heatmap, streaks, and active-day ratio for one habit in the selected period.</summary>
 public sealed record HabitContributionGraphDto(
     Guid BoardItemId,
     string Title,
@@ -74,7 +74,13 @@ public sealed record HabitContributionGraphDto(
     int MaxDayCountInRange,
     int? TargetCount = null,
     HabitResetPeriod ResetPeriod = HabitResetPeriod.Daily,
-    int FocusMinutes = 0);
+    int FocusMinutes = 0,
+    int CurrentStreak = 0,
+    int PreviousStreak = 0,
+    int LongestStreak = 0,
+    int PeriodsMet = 0,
+    int PeriodsElapsed = 0,
+    IReadOnlyList<string>? AvailablePeriodKeys = null);
 
 public sealed record HabitContributionsViewDto(
     string PeriodKey,

@@ -96,6 +96,37 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Habit_item_does_not_offer_a_daily_check_in()
+    {
+        // Arrange
+        var itemId = Guid.NewGuid();
+        var dto = new ActivityDayDetailDto(
+            new DateOnly(2026, 8, 12),
+            [new ActivityDayEventDto(new DateTimeOffset(2026, 8, 12, 7, 30, 0, TimeSpan.Zero), ActivityEventType.HabitPlus, "", "Morning Run", null)],
+            0);
+        _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
+            .Returns(Task.FromResult(dto));
+
+        var provider = _ctx.Render<MudDialogProvider>();
+        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
+        var parameters = new DialogParameters<ActivityDayDetailDialog>
+        {
+            { x => x.Date, new DateOnly(2026, 8, 12) },
+            { x => x.BoardItemId, itemId },
+            { x => x.Section, BoardSection.Habit }
+        };
+
+        // Act
+        await provider.InvokeAsync(async () => await dialogService.ShowAsync<ActivityDayDetailDialog>(string.Empty, parameters));
+        await provider.WaitForStateAsync(() => provider.Markup.Contains("Morning Run"), TimeSpan.FromSeconds(5));
+
+        // Assert
+        provider.Markup.Should().NotContain("Done today");
+        provider.Markup.Should().NotContain("hab-modal__footer--daily");
+        await _boardData.DidNotReceive().GetItemAsync(itemId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Offers_retro_check_in_for_a_scheduled_past_day()
     {
         // Arrange

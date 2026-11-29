@@ -1,0 +1,370 @@
+@namespace App.Shared.RCL.Components.Dialogs
+@using App.Shared.RCL.Models
+@using App.Shared.RCL.Services
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
+@inject IActivityStatisticsReader Stats
+@inject IUserDayService UserDay
+@inject IUserDateFormatService DateFormatService
+@inject IUserNotifier Notifier
+@inject IDialogService DialogService
+@inject IJSRuntime JSRuntime
+@inject IServiceProvider ServiceProvider
+@inject IBoardSyncStatus BoardSync
+
+<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content" OnBackdropClick="CloseDialog">
+    <DialogContent>
+        <div class="hab-modal hab-modal--habit hab-modal--wide hab-modal--heatmap" data-dialog-label="Habit details" aria-label="Habit details" role="group" @onclick:stopPropagation="true">
+            @if (BoardSync.IsOffline)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">Offline. Saved heatmap.</MudAlert>
+            }
+            <div class="hab-modal__header">
+                <div class="hab-modal__topbar hab-modal__topbar--minimal">
+                    <DialogCloseButton OnClose="CloseDialog" />
+                </div>
+                <div class="d-flex align-center gap-2 flex-wrap">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold" Style="letter-spacing:-0.02em;">@DisplayTitle</MudText>
+                    @if (_graph is not null && GoalLabel(_graph) is { } goal)
+                    {
+                        <span class="habit-detail-goal" title="@GoalTitle(_graph)">@goal</span>
+                    }
+                </div>
+                @if (_periodOptions.Count > 1)
+                {
+                    <div class="stats-segment mt-3" role="group" aria-label="Period">
+                        @foreach (var opt in _periodOptions)
+                        {
+                            <button type="button" @attributes="GetPeriodTabAttrs(opt.Key)" class="stats-segment__btn @(_selectedPeriodKey == opt.Key ? "stats-segment__btn--active" : string.Empty)" @onclick="() => OnPeriodChangedAsync(opt.Key)">@opt.Label</button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="hab-modal__body">
+                @if (_loading && _graph is null)
+                {
+                    <div class="pa-2">
+                        <MudSkeleton Width="100%" Height="110px" SkeletonType="SkeletonType.Rectangle" />
+                        <MudSkeleton Width="60%" Height="14px" Class="mt-3" />
+                    </div>
+                }
+                else if (_error is not null && _graph is null)
+                {
+                    <div class="dialog-inline-fallback">
+                        <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Size="Size.Large" Class="dialog-inline-fallback__icon"  aria-hidden="true" />
+                        <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">Couldn't load</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Try again.</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="LoadDataAsync">Retry</MudButton>
+                    </div>
+                }
+                else if (_graph is not null)
+                {
+                    <div class="habit-detail-streaks" role="group" aria-label="@StreakSummary">
+                        <div class="habit-detail-stat">
+                            <span class="habit-detail-stat__value">@_graph.CurrentStreak</span>
+                            <span class="habit-detail-stat__label">Current streak</span>
+                        </div>
+                        <div class="habit-detail-stat">
+                            <span class="habit-detail-stat__value">@_graph.PreviousStreak</span>
+                            <span class="habit-detail-stat__label">Previous</span>
+                        </div>
+                        <div class="habit-detail-stat">
+                            <span class="habit-detail-stat__value">@_graph.LongestStreak</span>
+                            <span class="habit-detail-stat__label">Longest</span>
+                        </div>
+                        <div class="habit-detail-stat">
+                            <span class="habit-detail-stat__value">@_graph.PeriodsMet<span class="habit-detail-stat__of"> / @_graph.PeriodsElapsed</span></span>
+                            <span class="habit-detail-stat__label">Goals met</span>
+                        </div>
+                    </div>
+                    <p class="habit-detail-note">@StreakNote</p>
+                    <div class="hab-heatmap-grid-container">
+                        <StatsHeatmapGrid Columns="_graph.GridWeekColumns"
+                                           RegionLabel="@($"Activity heatmap for {DisplayTitle}")"
+                                           ContainerClass="stats-heatmap-container--large"
+                                           ShowMonthLabels="false"
+                                           Cells="_cellIndex"
+                                           IsTodayFunc="IsHeatmapToday"
+                                           CellClassFunc="HabitHeatmapCellClass"
+                                           CellTitleFunc="@(c => HabitHeatmapDayTitle(c.Date, c.Count))"
+                                           CellAriaLabelFunc="@(c => HabitHeatmapDayTitle(c.Date, c.Count))"
+                                           OnCellClick="OnCellClickAsync"/>
+                    </div>
+                    <div class="hab-heatmap-legend" aria-hidden="true">
+                        <span class="hab-heatmap-legend__label">Less</span>
+                        @for (var level = 0; level <= 4; level++)
+                        {
+                            <span class="hab-heatmap-legend__cell stats-lvl-@level"></span>
+                        }
+                        <span class="hab-heatmap-legend__label">More</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="stats-empty">
+                        <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Size="Size.Large" Class="stats-empty__icon"  aria-hidden="true" />
+                        <MudText Typo="Typo.subtitle2" Class="font-weight-bold">Nothing yet</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">Log this habit to begin.</MudText>
+                    </div>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter] [EditorRequired] public Guid BoardItemId { get; set; }
+    [Parameter] public string Title { get; set; } = "Habit";
+    [Parameter] public HabitResetPeriod ResetPeriod { get; set; } = HabitResetPeriod.Daily;
+    [Parameter] public int? TargetCount { get; set; }
+
+    private string _selectedPeriodKey = DailyGraphPeriods.Rolling370Days;
+    private IReadOnlyList<DailyGraphPeriodOption> _periodOptions = [];
+    private HabitContributionGraphDto? _graph;
+    private Dictionary<(int R, int C), ActivityHeatmapCellDto> _cellIndex = [];
+    private bool _loading = true;
+    private string? _error;
+    private bool _shouldScrollToEnd;
+    private DateOnly _heatmapToday;
+    private int _loadVersion;
+
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Habit" : Title;
+
+    private string StreakSummary => _graph is null
+        ? string.Empty
+        : $"Current streak {_graph.CurrentStreak}, previous {_graph.PreviousStreak}, longest {_graph.LongestStreak} {UnitPlural}. " +
+          $"Goals met {_graph.PeriodsMet} of {_graph.PeriodsElapsed} {UnitPlural}.";
+
+    private string StreakNote
+    {
+        get
+        {
+            var target = TargetCount ?? 0;
+            if (_graph?.TargetCount is > 0)
+            {
+                target = _graph.TargetCount.Value;
+            }
+
+            if (target <= 0)
+            {
+                target = 1;
+            }
+
+            var unit = UnitSingular;
+            var goal = target == 1
+                ? "at least one log"
+                : $"at least {target} logs";
+            return $"A {unit} counts toward the streak when it has {goal}. The current {unit} stays open until it ends.";
+        }
+    }
+
+    private string UnitSingular => HabitGoal.PeriodUnit(_graph?.ResetPeriod ?? ResetPeriod);
+    private string UnitPlural => HabitGoal.PeriodUnitPlural(_graph?.ResetPeriod ?? ResetPeriod);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await UserDay.InitializeAsync();
+        await DateFormatService.InitializeAsync();
+        _heatmapToday = UserDay.Today;
+        await LoadDataAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_shouldScrollToEnd)
+        {
+            return;
+        }
+
+        _shouldScrollToEnd = false;
+        try
+        {
+            // The helper may not exist yet on a cold open. Load it, then snap the grid to its end.
+            await JSRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/statisticsScrolling.js");
+            await JSRuntime.InvokeVoidAsync("scrollHeatmapsToEnd");
+        }
+        catch (Exception ex)
+        {
+            LogFallback(ex, "Heatmap JS init failed; the grid still renders without it.");
+        }
+    }
+
+    private async Task LoadDataAsync()
+    {
+        var version = ++_loadVersion;
+        _loading = true;
+        _error = null;
+
+        if (Stats.TryGetCachedHabitContributions(_selectedPeriodKey, null, out var cached) && cached is not null)
+        {
+            ApplyData(cached);
+            _loading = false;
+            await InvokeAsync(StateHasChanged);
+        }
+
+        try
+        {
+            var data = await Stats.GetHabitContributionsAsync(_selectedPeriodKey);
+            if (version == _loadVersion)
+            {
+                ApplyData(data);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (version != _loadVersion)
+            {
+                return;
+            }
+
+            if (await TryLoadOfflineFallbackAsync(version))
+            {
+                return;
+            }
+
+            _error = ex.Message;
+            await NotifySafeAsync("Could not load habit history. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private void ApplyData(HabitContributionsViewDto data)
+    {
+        _periodOptions = data.PeriodOptions;
+        if (!string.IsNullOrEmpty(data.PeriodKey))
+        {
+            _selectedPeriodKey = data.PeriodKey;
+        }
+
+        _graph = data.Graphs.FirstOrDefault(g => g.BoardItemId == BoardItemId)
+                 ?? (!string.IsNullOrWhiteSpace(Title)
+                     ? data.Graphs.FirstOrDefault(g => string.Equals(g.Title, Title, StringComparison.OrdinalIgnoreCase))
+                     : null);
+
+        if (_graph is null)
+        {
+            _cellIndex = [];
+            return;
+        }
+
+        _cellIndex = _graph.Heatmap.ToDictionary(x => (x.DayRow, x.WeekCol));
+        if (_graph.AvailablePeriodKeys is { Count: > 0 } keys)
+        {
+            var allowed = keys.ToHashSet(StringComparer.Ordinal);
+            var filtered = _periodOptions.Where(o => allowed.Contains(o.Key)).ToList();
+            if (filtered.Any(o => o.Key == _selectedPeriodKey))
+            {
+                _periodOptions = filtered;
+            }
+        }
+
+        _shouldScrollToEnd = true;
+    }
+
+    private async Task<bool> TryLoadOfflineFallbackAsync(int version)
+    {
+        var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
+        if (offline is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var data = await offline.BuildHabitContributionsAsync(_selectedPeriodKey, null);
+            if (version != _loadVersion)
+            {
+                return true;
+            }
+
+            ApplyData(data);
+            _error = null;
+            _loading = false;
+            await InvokeAsync(StateHasChanged);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task OnPeriodChangedAsync(string periodKey)
+    {
+        _selectedPeriodKey = periodKey;
+        await LoadDataAsync();
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("scrollHeatmapsToEnd");
+        }
+        catch (Exception ex)
+        {
+            LogFallback(ex, "Heatmap JS init failed; the grid still renders without it.");
+        }
+    }
+
+    private async Task OnCellClickAsync(int row, int col)
+    {
+        if (!_cellIndex.TryGetValue((row, col), out var cell) || !cell.InDataRange)
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<ActivityDayDetailDialog>
+        {
+            { x => x.Date, cell.Date },
+            { x => x.BoardItemId, BoardItemId },
+            { x => x.Section, BoardSection.Habit }
+        };
+        await DialogService.ShowAsync<ActivityDayDetailDialog>(string.Empty, parameters, DialogDefaults.Wide);
+    }
+
+    private string HabitHeatmapCellClass(ActivityHeatmapCellDto cell) =>
+        $"stats-cell stats-lvl-{cell.Intensity}{(IsHeatmapToday(cell.Date) ? " stats-heatmap-day--today" : "")}";
+
+    private string HabitHeatmapDayTitle(DateOnly date, int count)
+    {
+        var logs = count == 1 ? "1 log" : $"{count} logs";
+        var baseTitle = $"{DateFormatService.Format(date)}: {logs} - view details";
+        return IsHeatmapToday(date) ? $"Today, {baseTitle}" : baseTitle;
+    }
+
+    private bool IsHeatmapToday(DateOnly date) => date == _heatmapToday;
+
+    private Dictionary<string, object> GetPeriodTabAttrs(string key) => new()
+    {
+        { "aria-pressed", _selectedPeriodKey == key ? "true" : "false" }
+    };
+
+    private static string? GoalLabel(HabitContributionGraphDto graph) =>
+        HabitGoal.Label(graph.TargetCount, graph.ResetPeriod);
+
+    private static string GoalTitle(HabitContributionGraphDto graph) =>
+        HabitGoal.Description(graph.TargetCount, graph.ResetPeriod);
+
+    private async Task NotifySafeAsync(string message, Severity severity)
+    {
+        try
+        {
+            await Notifier.NotifyAsync(message, severity);
+        }
+        catch
+        {
+            // The toast is best effort. The dialog still shows the data.
+        }
+    }
+
+    private void LogFallback(Exception ex, string message) =>
+        ServiceProvider.GetService<ILogger<HabitHeatmapDialog>>()?.LogDebug(ex, "{Message}", message);
+
+    private void CloseDialog() => MudDialog.Cancel();
+}

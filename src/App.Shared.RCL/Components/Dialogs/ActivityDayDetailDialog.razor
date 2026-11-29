@@ -171,6 +171,9 @@
     /// <summary>When set, the dialog offers a retroactive check-in for this daily on the shown date.</summary>
     [Parameter] public Guid? BoardItemId { get; set; }
 
+    /// <summary>Section of <see cref="BoardItemId" />. Only dailies get the check-in footer.</summary>
+    [Parameter] public BoardSection Section { get; set; } = BoardSection.Daily;
+
     private ActivityDayDetailDto? _detail;
     private bool _loading = true;
     private string? _error;
@@ -410,7 +413,7 @@
         _isDoneToday = false;
         _showDailyFooter = false;
         _dailyItem = null;
-        if (BoardItemId is not { } itemId)
+        if (BoardItemId is not { } itemId || Section != BoardSection.Daily)
         {
             return;
         }

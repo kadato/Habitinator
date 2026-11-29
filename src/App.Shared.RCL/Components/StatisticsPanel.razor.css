@@ -568,6 +568,23 @@
 }
 
 /* Consistency blocks - similar styling for habits and dailies */
+.stats-block-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+}
+
+.stats-block-head .stats-daily-title,
+.stats-block-head .stats-habit-heading {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.stats-block-meta {
+    flex: 0 1 auto;
+    margin-left: auto;
+}
+
 .stats-habit-block,
 .stats-daily-block {
     border-radius: var(--radius-lg);
@@ -649,14 +666,14 @@
     padding: 0.15rem 0.5rem;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--hab-type-habit) 12%, transparent);
-    color: var(--hab-type-habit);
+    color: var(--hab-type-habit-ink);
     border: 1px solid color-mix(in srgb, var(--hab-type-habit) 24%, transparent);
     white-space: nowrap;
 }
 
 .stats-habit-ratio--daily {
     background: color-mix(in srgb, var(--hab-type-daily) 12%, transparent);
-    color: var(--hab-type-daily);
+    color: var(--hab-type-daily-ink);
     border-color: color-mix(in srgb, var(--hab-type-daily) 24%, transparent);
 }
 
@@ -810,7 +827,7 @@
 }
 .stats-segment__btn--active {
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-type-daily-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
 }
 .stats-segment__btn:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }

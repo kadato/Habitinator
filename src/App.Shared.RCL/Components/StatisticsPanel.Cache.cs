@@ -1,0 +1,166 @@
+#pragma warning disable S1144, S4487, S2325, IDE0051, IDE0052, S8949, S6966, IDE0011, CA1859 // Unused/private members are used by the Razor markup part. Flagged methods use services injected there.
+using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
+
+using MudBlazor;
+
+namespace App.Shared.RCL.Components;
+
+/// <summary>Restores persisted or cached statistics so the page paints before the network answers.</summary>
+public partial class StatisticsPanel
+{
+    private bool TryRestoreInitialOverview()
+    {
+        if (ApplicationState.TryTakeFromJson<ActivityOverviewDto>(OverviewStateKey, out var restoredOverview) && restoredOverview is not null)
+        {
+            ApplyOverview(restoredOverview);
+            return true;
+        }
+
+        if (Stats.TryGetCachedOverview(_selectedPeriodKey, string.IsNullOrEmpty(_tagFilter) ? null : _tagFilter, out var cached) && cached is not null)
+        {
+            ApplyOverview(cached);
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task HandleInitErrorAsync(Exception ex)
+    {
+        if (_data != null)
+        {
+            await SafeNotifyAsync("Offline: showing last available stats.", Severity.Warning);
+            return;
+        }
+
+        if (await TryApplyOfflineOverviewAsync(_selectedPeriodKey, _tagFilter))
+        {
+            await SafeNotifyAsync("Offline: showing locally computed stats.", Severity.Warning);
+            return;
+        }
+
+        _error = ex.Message;
+        await SafeNotifyAsync("Couldn't load stats. Try again.", Severity.Error);
+    }
+
+    private async Task<bool> TryApplyOfflineOverviewAsync(string periodKey, string? tagFilter, Task<Dictionary<Guid, int>>? streaksTask = null)
+    {
+        var tag = string.IsNullOrEmpty(tagFilter) ? null : tagFilter;
+        var fallback = await OfflineStats.TryBuildOverviewAsync(periodKey, tag);
+        if (fallback is null)
+        {
+            return false;
+        }
+
+        ApplyOverview(fallback);
+        if (streaksTask != null)
+        {
+            await ApplyBestStreakAsync(streaksTask);
+        }
+        return true;
+    }
+
+    private async Task SafeNotifyAsync(string message, Severity severity)
+    {
+        try
+        {
+            await Notifier.NotifyAsync(message, severity);
+        }
+        catch (Exception notifyEx)
+        {
+            LogFallback(notifyEx, "Best-effort toast failed; fallback already rendered.");
+        }
+    }
+
+    private Task PersistStatisticsData()
+    {
+        if (_data is not null && _dailyView is not null && _habitView is not null)
+        {
+            var overview = new ActivityOverviewDto(_data, _dailyView, _habitView);
+            ApplicationState.PersistAsJson(OverviewStateKey, overview);
+        }
+        return Task.CompletedTask;
+    }
+
+    private async Task PaintCachedStateIfAvailableAsync(string periodKey, string? tag, Task<Dictionary<Guid, int>> streaksTask)
+    {
+        // A cached overview paints the hero and all grids instantly. The load below
+        // then revalidates over the network so a check-in never paints stale.
+        if (Stats.TryGetCachedOverview(periodKey, tag, out var cachedOverview) && cachedOverview is not null)
+        {
+            ApplyOverview(cachedOverview);
+            await MarkCachePaintedAsync(streaksTask);
+            return;
+        }
+
+        // A cached dashboard with cached contributions paints instantly. The same revalidation runs below.
+        if (TryGetCachedDashboardParts(periodKey, tag) is { } cached)
+        {
+            ApplyDashboard(cached.Dashboard);
+            ApplyDailyContributions(cached.Daily);
+            ApplyHabitContributions(cached.Habit);
+            await MarkCachePaintedAsync(streaksTask);
+        }
+    }
+
+    private (ActivityDashboardDto Dashboard, DailyContributionsViewDto Daily, HabitContributionsViewDto Habit)? TryGetCachedDashboardParts(string periodKey, string? tag)
+    {
+        if (!Stats.TryGetCachedDashboard(periodKey, tag, out var cachedDashboard) || cachedDashboard is null)
+        {
+            return null;
+        }
+
+        if (!Stats.TryGetCachedDailyContributions(periodKey, tag, out var cachedDaily) || cachedDaily is null)
+        {
+            return null;
+        }
+
+        if (!Stats.TryGetCachedHabitContributions(periodKey, tag, out var cachedHabit) || cachedHabit is null)
+        {
+            return null;
+        }
+
+        return (cachedDashboard, cachedDaily, cachedHabit);
+    }
+
+    private async Task MarkCachePaintedAsync(Task<Dictionary<Guid, int>> streaksTask)
+    {
+        _loading = false;
+        _loadingDailies = false;
+        _loadingHabits = false;
+        await ApplyBestStreakAsync(streaksTask);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ApplyBestStreakAsync(Task<Dictionary<Guid, int>> streaksTask)
+    {
+        try
+        {
+            var streaks = await streaksTask;
+            _bestStreakDays = 0;
+            _bestStreakTitle = null;
+            if (_dailyView is not null)
+            {
+                foreach (var graph in _dailyView.Graphs)
+                {
+                    var longest = graph.LongestStreak;
+                    if (longest <= 0 && streaks.TryGetValue(graph.BoardItemId, out var current))
+                    {
+                        longest = current;
+                    }
+
+                    if (longest > _bestStreakDays)
+                    {
+                        _bestStreakDays = longest;
+                        _bestStreakTitle = graph.Title;
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Ignored. The KPI stays empty.
+        }
+    }
+}

@@ -39,4 +39,24 @@ public static class HabitGoal
         HabitResetPeriod.Monthly => "month",
         _ => "day"
     };
+
+    /// <summary>Plural unit used in streak labels, for example "3 weeks".</summary>
+    public static string PeriodUnitPlural(HabitResetPeriod period) => period switch
+    {
+        HabitResetPeriod.Weekly => "weeks",
+        HabitResetPeriod.Monthly => "months",
+        _ => "days"
+    };
+
+    /// <summary>Short goal badge for stats, for example "Goal 3/week". Null when there is no goal.</summary>
+    public static string? Label(int? targetCount, HabitResetPeriod period) =>
+        targetCount is > 0
+            ? $"Goal {targetCount}/{PeriodUnit(period)}"
+            : null;
+
+    /// <summary>Long goal description for a tooltip. Empty when there is no goal.</summary>
+    public static string Description(int? targetCount, HabitResetPeriod period) =>
+        targetCount is > 0
+            ? $"{targetCount} positive logs per {PeriodUnit(period)}"
+            : string.Empty;
 }

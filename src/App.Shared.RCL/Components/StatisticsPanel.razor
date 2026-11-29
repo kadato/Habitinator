@@ -197,9 +197,9 @@
                                         var cellIx = GetDailyCellIndex(daily);
                                         <MudItem @key="daily.BoardItemId" xs="12" md="6">
                                             <div class="stats-daily-block pa-3 border rounded stats-block-bg">
-                                                <div class="d-flex align-center justify-space-between gap-2 mb-1">
-                                                    <button type="button" class="stats-daily-title stats-daily-title--btn" title="View streaks and heatmap for @daily.Title" aria-label="View streaks and heatmap for @daily.Title" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
-                                                    <div class="d-flex align-center gap-2">
+                                                <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
+                                                    <button type="button" class="stats-daily-title stats-title-btn" title="View streaks and heatmap for @daily.Title" aria-label="View streaks and heatmap for @daily.Title" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
+                                                    <div class="stats-block-meta d-flex align-center gap-2">
                                                         @if (ItemFocusLabel(daily.FocusMinutes) is { } dailyFocus)
                                                         {
                                                             <span class="stats-item-focus">@dailyFocus</span>
@@ -241,20 +241,34 @@
                                         var cellIx = GetHabitCellIndex(habit);
                                         <MudItem @key="habit.BoardItemId" xs="12" md="6">
                                             <div class="stats-habit-block pa-3 border rounded stats-block-bg">
-                                                <div class="d-flex align-center justify-space-between gap-2 mb-2">
+                                                <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
                                                     <div class="stats-habit-heading">
-                                                        <span class="stats-habit-title">@habit.Title</span>
+                                                        <button type="button" class="stats-habit-title stats-title-btn" title="View streaks and heatmap for @habit.Title" aria-label="View streaks and heatmap for @habit.Title" @onclick="() => OpenHabitHeatmapAsync(habit)">@habit.Title</button>
                                                         @if (HabitGoalLabel(habit) is { } goalLabel)
                                                         {
                                                             <span class="stats-habit-goal" title="@HabitGoalTitle(habit)">@goalLabel</span>
                                                         }
                                                     </div>
-                                                    <div class="d-flex align-center gap-2">
+                                                    <div class="stats-block-meta d-flex align-center gap-2">
                                                         @if (ItemFocusLabel(habit.FocusMinutes) is { } habitFocus)
                                                         {
                                                             <span class="stats-item-focus">@habitFocus</span>
                                                         }
                                                         <span class="stats-habit-ratio" title="@FormatHabitRatioTooltip(habit.ActiveDayCount, habit.PeriodDayCount)">@HabitActiveRatioLabel(habit.ActiveDayCount, habit.PeriodDayCount)</span>
+                                                    </div>
+                                                </div>
+                                                <div class="stats-daily-streak-stats stats-habit-streak-stats" role="group" aria-label="@GetHabitStreakTooltip(habit)" title="@GetHabitStreakTooltip(habit)">
+                                                    <div class="stats-daily-streak-stat">
+                                                        <span class="stats-daily-streak-stat__value">@habit.CurrentStreak</span>
+                                                        <span class="stats-daily-streak-stat__label">Current</span>
+                                                    </div>
+                                                    <div class="stats-daily-streak-stat">
+                                                        <span class="stats-daily-streak-stat__value">@habit.PreviousStreak</span>
+                                                        <span class="stats-daily-streak-stat__label">Previous</span>
+                                                    </div>
+                                                    <div class="stats-daily-streak-stat">
+                                                        <span class="stats-daily-streak-stat__value">@habit.LongestStreak</span>
+                                                        <span class="stats-daily-streak-stat__label">Longest</span>
                                                     </div>
                                                 </div>
                                                 <StatsHeatmapGrid Columns="habit.GridWeekColumns"
@@ -264,7 +278,8 @@
                                                                    IsTodayFunc="IsHeatmapToday"
                                                                    CellClassFunc="HabitHeatmapCellClass"
                                                                    CellTitleFunc="@(c => HabitHeatmapDayTitle(c.Date, c.Count))"
-                                                                   CellAriaLabelFunc="@(c => HabitHeatmapDayTitle(c.Date, c.Count))"/>
+                                                                   CellAriaLabelFunc="@(c => HabitHeatmapDayTitle(c.Date, c.Count))"
+                                                                   OnCellClick="@((r, c) => OpenHabitDayDetailAsync(habit, r, c))"/>
                                             </div>
                                         </MudItem>
                                     }

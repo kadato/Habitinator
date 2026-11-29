@@ -52,6 +52,7 @@ public static class ClientServiceRegistration
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IActivityEventStore, SettingsActivityEventStore>();
         services.AddSingleton<OfflineActivityStatisticsProvider>();
+        services.AddSingleton<IOfflineStatisticsProvider>(sp => sp.GetRequiredService<OfflineActivityStatisticsProvider>());
     }
 
     private static void AddStateServices(

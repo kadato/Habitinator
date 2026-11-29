@@ -21,6 +21,16 @@
 html.light-theme #habitinator-wasm-splash {
     background: var(--hab-bg-light);
 }
+/* Keep light-dark() tokens aligned with the app theme before the client script
+   copies the system preference to the root element. */
+html.dark-theme {
+    color-scheme: dark;
+}
+
+html.light-theme {
+    color-scheme: light;
+}
+
 @media (prefers-color-scheme: light) {
     html:not(.dark-theme) #habitinator-wasm-splash {
         background: var(--hab-bg-light);
@@ -2043,8 +2053,10 @@ input[type="number"].mud-input-slot {
         order: 4 !important;
     }
 
-    /* Archive is in the Tags menu on web phones. This leaves room for search, tags, command palette, and AI assistant. */
-    .app-shell--web .board-stat-strip .board-archive-trigger {
+    /* Phones reach archive from the Tags menu. Tablets and desktops keep the
+       button, and web and MAUI follow the same rule. The layout ancestor keeps
+       this selector above the scoped rule that sets the button's display. */
+    .app-shell-layout .board-stat-strip .board-archive-trigger {
         display: none !important;
     }
 }
@@ -2783,7 +2795,7 @@ a.app-branding {
    size. The hit area grows with inline-flex and min sizes. */
 button.board-card__title,
 button.board-subtask-pill,
-button.stats-daily-title--btn,
+button.stats-title-btn,
 button.stats-week-bar-wrap,
 button.cal-row__titlebtn {
     min-height: 24px;
@@ -2808,7 +2820,7 @@ button.cal-row__titlebtn {
         min-height: 44px;
     }
     button.board-subtask-pill,
-    button.stats-daily-title--btn {
+    button.stats-title-btn {
         min-height: 44px;
     }
     .mud-icon-button {

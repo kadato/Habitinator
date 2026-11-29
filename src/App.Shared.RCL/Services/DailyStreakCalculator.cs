@@ -135,6 +135,13 @@ public static class DailyStreakCalculator
     {
         var schedule = ResolveEffectiveSchedule(dailyStart, repeat, repeatInterval, weekdays);
         var end = ResolveStreakEnd(dailyStart, today, eventsByDay, dailyLastCompletedOn, schedule);
+        if (dailyStart is { } realStart && end < realStart)
+        {
+            // The item has no scheduled history yet. Walking ten thousand days back
+            // before its start date produced no scheduled days and dominated stats reads.
+            return new DailyStreakDetails(0, 0, 0);
+        }
+
         var scheduledForward = CollectScheduledDaysForward(dailyStart, end, schedule);
 
         var (streakLengths, trailingActive) = BuildStreakLengths(scheduledForward, eventsByDay, dailyLastCompletedOn);

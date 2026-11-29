@@ -1,7 +1,10 @@
 #pragma warning disable MUD0012
 
 using App.Shared.RCL.Components;
+using App.Shared.RCL.Components.Dialogs;
+using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Board.Local;
 
 using Bunit;
 using Bunit.TestDoubles;
@@ -9,6 +12,7 @@ using Bunit.TestDoubles;
 using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using MudBlazor;
 using MudBlazor.Services;
@@ -40,6 +44,12 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
         _ctx.Services.AddSingleton(_notifier);
         _ctx.Services.AddSingleton(_dialogs);
         _ctx.Services.AddSingleton(_syncStatus);
+        _ctx.Services.AddSingleton(Substitute.For<IBoardSyncRequestor>());
+        _ctx.Services.AddLogging();
+        _ctx.Services.AddSingleton<IOfflineStatisticsProvider>(new OfflineActivityStatisticsProvider(
+            _ctx.Services,
+            Substitute.For<IActivityEventStore>(),
+            NullLogger<OfflineActivityStatisticsProvider>.Instance));
         _ctx.Services.AddSingleton<TestUserDayService>();
         _ctx.Services.AddSingleton<IUserDayService>(sp => sp.GetRequiredService<TestUserDayService>());
         _persistentState = _ctx.AddBunitPersistentComponentState();
@@ -97,6 +107,91 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
             TimeSpan.FromSeconds(5));
 
         cut.Markup.Should().Contain("Activity heatmap");
+    }
+
+    [Fact]
+    public async Task Habit_block_shows_streaks_and_opens_the_detail_dialog()
+    {
+        var itemId = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var overview = BuildOverviewWithHabit(itemId, today);
+        _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(overview));
+        _dialogs.ShowAsync<HabitHeatmapDialog>(
+                Arg.Any<string?>(),
+                Arg.Any<DialogParameters<HabitHeatmapDialog>>(),
+                Arg.Any<DialogOptions>())
+            .Returns(Task.FromResult(Substitute.For<IDialogReference>()));
+
+        var cut = _ctx.Render<StatisticsPanel>();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Meditate"),
+            TimeSpan.FromSeconds(5));
+
+        cut.Find(".stats-habit-streak-stats").GetAttribute("aria-label")
+            .Should().Contain("Current 4")
+            .And.Contain("longest 9")
+            .And.Contain("Goals met 6 of 8");
+        cut.FindAll(".stats-habit-streak-stats .stats-daily-streak-stat__value").Select(e => e.TextContent.Trim())
+            .Should().Equal("4", "2", "9");
+
+        var title = cut.Find("button[aria-label='View streaks and heatmap for Meditate']");
+        await cut.InvokeAsync(() => title.Click());
+
+        await cut.WaitForAssertionAsync(
+            () => _ = _dialogs.Received(1).ShowAsync<HabitHeatmapDialog>(
+                Arg.Any<string?>(),
+                Arg.Any<DialogParameters<HabitHeatmapDialog>>(),
+                Arg.Any<DialogOptions>()),
+            TimeSpan.FromSeconds(5));
+    }
+
+    private static ActivityOverviewDto BuildOverviewWithHabit(Guid itemId, DateOnly today)
+    {
+        var dashboard = new ActivityDashboardDto(
+            DailyGraphPeriods.Rolling370Days,
+            WeekBars: [],
+            Heatmap: [],
+            GridWeekColumns: 1,
+            TotalEvents: 0,
+            TotalFocusMinutes: 0,
+            MaxDayCount: 0,
+            BusiestDay: null,
+            RangeStart: today.AddDays(-1),
+            RangeEnd: today,
+            HeatmapDataDayCount: 1,
+            WeekBarsRangeStart: today,
+            WeekBarsRangeEnd: today,
+            AvailableTags: []);
+        var daily = new DailyContributionsViewDto(
+            DailyGraphPeriods.Rolling370Days,
+            [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
+            Graphs: [],
+            RangeStart: today.AddDays(-1),
+            RangeEnd: today);
+        var habitGraph = new HabitContributionGraphDto(
+            itemId,
+            "Meditate",
+            [new ActivityHeatmapCellDto(0, 0, today, 2, 2, true)],
+            GridWeekColumns: 1,
+            ActiveDayCount: 1,
+            PeriodDayCount: 7,
+            MaxDayCountInRange: 2,
+            TargetCount: 2,
+            ResetPeriod: HabitResetPeriod.Weekly,
+            CurrentStreak: 4,
+            PreviousStreak: 2,
+            LongestStreak: 9,
+            PeriodsMet: 6,
+            PeriodsElapsed: 8);
+        var habit = new HabitContributionsViewDto(
+            DailyGraphPeriods.Rolling370Days,
+            [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
+            [habitGraph],
+            RangeStart: today.AddDays(-6),
+            RangeEnd: today);
+        return new ActivityOverviewDto(dashboard, daily, habit);
     }
 
     private static ActivityOverviewDto BuildOverview()

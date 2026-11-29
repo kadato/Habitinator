@@ -71,6 +71,9 @@
     /* Item-type accent colors, the single source for board, cards, and dialogs */
     --hab-type-habit: #0d9488; /* teal-600 */
     --hab-type-daily: var(--mud-palette-primary);
+    /* Readable text on tinted habit and daily surfaces, light and dark */
+    --hab-type-habit-ink: light-dark(#0f766e, #5eead4); /* teal-700, teal-300 */
+    --hab-type-daily-ink: light-dark(#1d4ed8, #93c5fd); /* blue-700, blue-300 */
     --hab-type-todo: #f59e0b; /* amber-500 */
     /* Readable todo text on tinted surfaces, light and dark */
     --hab-type-todo-ink: light-dark(#b45309, #fbbf24); /* amber-700, amber-400 */

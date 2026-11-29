@@ -44,7 +44,7 @@
     gap: var(--stats-grid-gap);
     align-items: center;
     font-family: var(--hab-font-mono);
-    font-size: 0.58rem;
+    font-size: 0.66rem;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -55,7 +55,7 @@
     box-sizing: border-box;
     padding-top: 2px;
 }
-.stats-heatmap-container--large .stats-heatmap-rowlabels { font-size: 0.62rem; flex: 0 0 var(--space-5); }
+.stats-heatmap-container--large .stats-heatmap-rowlabels { font-size: 0.68rem; flex: 0 0 var(--space-5); }
 
 .stats-heatmap-months {
     display: grid;
@@ -68,7 +68,7 @@
 }
 .stats-heatmap-month {
     font-family: var(--hab-font-sans);
-    font-size: 0.6rem;
+    font-size: 0.66rem;
     font-weight: 650;
     letter-spacing: 0.01em;
     color: var(--mud-palette-text-secondary);

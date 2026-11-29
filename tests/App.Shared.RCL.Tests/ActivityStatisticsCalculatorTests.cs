@@ -21,6 +21,42 @@ public sealed class ActivityStatisticsCalculatorTests
     };
 
     [Fact]
+    public void BuildPeriodOptions_without_completed_dailies_returns_rolling_and_current_year()
+    {
+        var options = ActivityStatisticsCalculator.BuildPeriodOptions(new DateOnly(2026, 11, 28), []);
+
+        options.Should().HaveCount(2, "an empty event list must not look like a year-1 completion");
+        options[0].Key.Should().Be(DailyGraphPeriods.Rolling370Days);
+        options[1].Key.Should().Be(DailyGraphPeriods.ForCalendarYear(2026));
+    }
+
+    [Fact]
+    public void BuildPeriodOptions_starts_at_the_first_completed_daily_year()
+    {
+        var rows = new[]
+        {
+            new UserActivityEventRecord(
+                new DateTimeOffset(2024, 3, 1, 12, 0, 0, TimeSpan.Zero),
+                ActivityEventType.DailyComplete,
+                DailyId,
+                null),
+            new UserActivityEventRecord(
+                new DateTimeOffset(2025, 3, 1, 12, 0, 0, TimeSpan.Zero),
+                ActivityEventType.DailyComplete,
+                DailyId,
+                null)
+        };
+
+        var options = ActivityStatisticsCalculator.BuildPeriodOptions(new DateOnly(2026, 11, 28), rows);
+
+        options.Select(o => o.Key).Should().Equal(
+            DailyGraphPeriods.Rolling370Days,
+            DailyGraphPeriods.ForCalendarYear(2026),
+            DailyGraphPeriods.ForCalendarYear(2025),
+            DailyGraphPeriods.ForCalendarYear(2024));
+    }
+
+    [Fact]
     public void BuildDayDetail_daily_complete_then_uncomplete_shows_nothing_for_item()
     {
         var rows = new[]
@@ -180,6 +216,68 @@ public sealed class ActivityStatisticsCalculatorTests
         graph.TargetCount.Should().Be(3);
         graph.ResetPeriod.Should().Be(HabitResetPeriod.Weekly);
         graph.FocusMinutes.Should().Be(10);
+    }
+
+    [Fact]
+    public void BuildHabitContributions_adds_streaks_and_available_periods()
+    {
+        var habit = new HabitItemStatsDto(HabitId, "Meditate", new DateOnly(2026, 5, 18), 2, HabitResetPeriod.Daily);
+        var rows = new[]
+        {
+            Row(new DateOnly(2026, 5, 18), 9, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 18), 10, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 19), 9, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 19), 10, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 20), 9, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 21), 9, ActivityEventType.HabitPlus, HabitId)
+        };
+        var options = new List<DailyGraphPeriodOption>
+        {
+            new(DailyGraphPeriods.Rolling370Days, "Last 370 days"),
+            new(DailyGraphPeriods.ForCalendarYear(2025), "2025"),
+            new(DailyGraphPeriods.ForCalendarYear(2026), "2026")
+        };
+
+        var view = ActivityStatisticsCalculator.BuildHabitContributions(
+            rows,
+            [habit],
+            new ContributionsRangeContext(
+                DailyGraphPeriods.Rolling370Days,
+                options,
+                new DateOnly(2026, 5, 18),
+                new DateOnly(2026, 5, 21),
+                new DateOnly(2026, 5, 21)));
+
+        var graph = view.Graphs.Should().ContainSingle().Subject;
+        graph.CurrentStreak.Should().Be(0);
+        graph.PreviousStreak.Should().Be(2);
+        graph.LongestStreak.Should().Be(2);
+        graph.PeriodsMet.Should().Be(2);
+        graph.PeriodsElapsed.Should().Be(4);
+        graph.AvailablePeriodKeys.Should().Equal(
+            DailyGraphPeriods.Rolling370Days,
+            DailyGraphPeriods.ForCalendarYear(2026));
+    }
+
+    [Fact]
+    public void BuildHabitContributions_starts_the_grid_at_the_first_log()
+    {
+        var habit = new HabitItemStatsDto(HabitId, "Meditate", new DateOnly(2026, 5, 20));
+        var rows = new[] { Row(new DateOnly(2026, 5, 18), 9, ActivityEventType.HabitPlus, HabitId) };
+
+        var view = ActivityStatisticsCalculator.BuildHabitContributions(
+            rows,
+            [habit],
+            new ContributionsRangeContext(
+                DailyGraphPeriods.Rolling370Days,
+                [],
+                new DateOnly(2026, 5, 18),
+                new DateOnly(2026, 5, 21),
+                new DateOnly(2026, 5, 21)));
+
+        var graph = view.Graphs.Should().ContainSingle().Subject;
+        graph.Heatmap.Where(c => c.InDataRange).Min(c => c.Date).Should().Be(new DateOnly(2026, 5, 18));
+        graph.PeriodDayCount.Should().Be(4);
     }
 
     [Fact]

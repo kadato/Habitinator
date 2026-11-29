@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services;
 
-public sealed class OfflineActivityStatisticsProvider : IDisposable
+public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvider, IDisposable
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly IActivityEventStore _eventStore;
@@ -93,6 +93,23 @@ public sealed class OfflineActivityStatisticsProvider : IDisposable
         _overviewBoardHash[cacheKey] = boardHash;
         _overviewDay[cacheKey] = today;
         return overview;
+    }
+
+    public async Task<ActivityOverviewDto?> TryBuildOverviewAsync(string? periodKey, string? tag, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await BuildOverviewAsync(periodKey, tag, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Offline statistics fallback failed.");
+            return null;
+        }
     }
 
     public async Task<ActivityDashboardDto> BuildDashboardAsync(string? periodKey, string? tag, CancellationToken cancellationToken = default)

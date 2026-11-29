@@ -841,13 +841,13 @@
     color: var(--mud-palette-text-secondary);
 }
 
-.stats-daily-title--btn {
+.stats-title-btn {
     background: none; border: none; padding: 0;
     font: inherit; font-weight: 600;
     color: inherit; text-align: left; cursor: pointer;
 }
-.stats-daily-title--btn:hover { text-decoration: underline; text-underline-offset: 2px; }
-.stats-daily-title--btn:focus-visible {
+.stats-title-btn:hover { text-decoration: underline; text-underline-offset: 2px; }
+.stats-title-btn:focus-visible {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: 2px;
     border-radius: 4px;
@@ -1429,5 +1429,39 @@ html.kb-open .edit-daily-body {
     .export-textarea textarea {
         max-height: 40vh;
         max-height: 40dvh;
+    }
+}
+
+/* Heatmap grid shell inside the daily and habit detail dialogs. The grid
+   scrolls sideways to reach today, so the dialog hides the scrollbar on
+   pointer devices and shows a thin cue on phones. */
+.hab-heatmap-grid-container {
+    width: 100%;
+    overflow: hidden;
+}
+
+.hab-heatmap-grid-container .stats-heatmap-wrap {
+    overflow-x: auto;
+    padding-bottom: 4px !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+
+.hab-heatmap-grid-container .stats-heatmap-wrap::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+@media (max-width: 599.98px) {
+    .hab-heatmap-grid-container .stats-heatmap-wrap {
+        scrollbar-width: thin !important;
+        padding-bottom: 10px !important;
+    }
+
+    .hab-heatmap-grid-container .stats-heatmap-wrap::-webkit-scrollbar {
+        display: block !important;
+        width: auto !important;
+        height: 6px !important;
     }
 }

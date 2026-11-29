@@ -2,11 +2,6 @@
     max-width: 14rem;
 }
 
-.daily-heatmap-grid-container {
-    width: 100%;
-    overflow: hidden;
-}
-
 .daily-heatmap-legend {
     display: flex;
     align-items: center;

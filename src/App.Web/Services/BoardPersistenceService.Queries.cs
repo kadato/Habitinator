@@ -1,0 +1,297 @@
+using System.Collections.Frozen;
+
+using App.Shared.RCL;
+using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
+using App.Web.Data;
+
+using Microsoft.EntityFrameworkCore;
+
+namespace App.Web.Services;
+
+public sealed partial class BoardPersistenceService
+{
+    public async Task<BoardSection?> GetItemSectionAsync(
+        Guid userId,
+        Guid itemId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await readDb.BoardItems.AsNoTracking()
+            .Where(x => x.UserId == userId && x.Id == itemId && x.DeletedAtUtc == null)
+            .Select(x => (BoardSection?)x.Section)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public const int SnapshotMaxLimit = 10000;
+
+    public async Task<BoardItem?> GetItemAsync(Guid userId, Guid itemId, CancellationToken cancellationToken = default)
+    {
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var entity = await readDb.BoardItems.AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.UserId == userId && x.Id == itemId && x.DeletedAtUtc == null && !x.IsArchived,
+                cancellationToken);
+        return entity is null ? null : await ToModelWithDailyStreaksAsync(userId, entity, cancellationToken);
+    }
+
+    public async Task<BoardSnapshot> GetSnapshotAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await GetSnapshotAsync(userId, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Full board mirror. An explicit <paramref name="limit"/> caps rows for paged
+    /// consumers and bypasses the per-user cache. A caller without a limit gets the
+    /// cached full mirror.
+    /// </summary>
+    public async Task<BoardSnapshot> GetSnapshotAsync(Guid userId, int? limit, CancellationToken cancellationToken = default)
+    {
+        using var activity = AppTelemetry.Activity.StartActivity("board.snapshot");
+        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
+        if (limit is null && snapshotCache.TryGet(userId, out var cached) && cached.Today == today)
+        {
+            AppTelemetry.RecordSnapshotCache(hit: true);
+            return cached.Snapshot;
+        }
+
+        AppTelemetry.RecordSnapshotCache(hit: false);
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var query = LiveBoardItems(readDb, userId)
+            .AsNoTracking()
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.CreatedAtUtc)
+            .ThenBy(x => x.Id);
+        var take = limit is { } requested ? Math.Clamp(requested, 1, SnapshotMaxLimit) : SnapshotMaxLimit;
+        var items = await query.Take(take + 1).ToListAsync(cancellationToken);
+        var truncated = items.Count > take;
+        if (truncated)
+        {
+            items.RemoveAt(items.Count - 1);
+        }
+
+        var dailies = items.Where(x => x.Section == BoardSection.Daily).ToList();
+        var dailyStreaks = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
+        var snapshot = BuildSnapshot(items, today, dailyStreaks, truncated);
+        if (limit is null)
+        {
+            snapshotCache.Set(userId, new CachedBoardSnapshot(snapshot, today));
+            var streakMap = new Dictionary<Guid, int>(dailyStreaks);
+            streakCache.Set(userId, new CachedStreakMap(streakMap, today));
+        }
+
+        AppTelemetry.RecordSnapshot(snapshot.Habits.Count + snapshot.Dailies.Count + snapshot.Todos.Count);
+        return snapshot;
+    }
+
+    public async Task<Dictionary<Guid, int>> GetDailyStreakMapAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
+        if (streakCache.TryGet(userId, out var cached) && cached.Today == today)
+        {
+            return cached.Streaks;
+        }
+
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var dailies = await LiveBoardItems(readDb, userId).AsNoTracking()
+            .Where(x => x.Section == BoardSection.Daily)
+            .ToListAsync(cancellationToken);
+        var map = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
+        var result = new Dictionary<Guid, int>(map);
+        streakCache.Set(userId, new CachedStreakMap(result, today));
+        return result;
+    }
+
+    public async Task<BoardSnapshot> GetArchivedSnapshotAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await GetArchivedSnapshotAsync(userId, null, cancellationToken);
+    }
+
+    public async Task<BoardSnapshot> GetArchivedSnapshotAsync(Guid userId, int? limit, CancellationToken cancellationToken = default)
+    {
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var query = readDb.BoardItems
+            .AsNoTracking()
+            .Where(x => x.UserId == userId && x.DeletedAtUtc == null && x.IsArchived)
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.CreatedAtUtc)
+            .ThenBy(x => x.Id);
+        var take = limit is { } requested ? Math.Clamp(requested, 1, SnapshotMaxLimit) : SnapshotMaxLimit;
+        var items = await query.Take(take + 1).ToListAsync(cancellationToken);
+        var truncated = items.Count > take;
+        if (truncated)
+        {
+            items.RemoveAt(items.Count - 1);
+        }
+
+        var today = await TodayAsync(userId, cancellationToken);
+        return BuildSnapshot(items, today, EmptyDailyStreaks, truncated);
+    }
+
+    private static BoardSnapshot BuildSnapshot(
+        IEnumerable<BoardItemEntity> items,
+        DateOnly today,
+        IReadOnlyDictionary<Guid, int> dailyStreaks,
+        bool truncated = false)
+    {
+        var dailies = items.Where(x => x.Section == BoardSection.Daily).ToList();
+        return new BoardSnapshot(
+            [.. BoardOrdering.SortHabits(
+                items.Where(x => x.Section == BoardSection.Habit),
+                x => x.SortOrder,
+                x => x.CreatedAtUtc,
+                x => x.Id)
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+            [.. BoardOrdering.SortDailies(
+                dailies,
+                x => IsDailyEntityCompleteForToday(x, today),
+                x => x.SortOrder,
+                x => x.CreatedAtUtc,
+                x => x.Id)
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+            [.. BoardOrdering.SortTodos(
+                items.Where(x => x.Section == BoardSection.Todo),
+                x => x.IsCompleted,
+                x => x.DailyStartDate,
+                x => x.SortOrder,
+                x => x.CreatedAtUtc,
+                x => x.Id)
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+            Truncated: truncated);
+    }
+
+    public Task<IReadOnlyList<BoardItem>> SearchItemsAsync(
+        Guid userId,
+        string? query,
+        string? tag,
+        BoardSection? section,
+        int limit,
+        CancellationToken cancellationToken = default)
+        => SearchItemsAsync(userId, query, tag, section, limit, false, cancellationToken);
+
+    public async Task<IReadOnlyList<BoardItem>> SearchItemsAsync(
+        Guid userId,
+        string? query,
+        string? tag,
+        BoardSection? section,
+        int limit,
+        bool includeArchived,
+        CancellationToken cancellationToken = default)
+    {
+        var take = Math.Clamp(limit, 1, 200);
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var baseQuery = includeArchived
+            ? readDb.BoardItems.Where(x => x.UserId == userId && x.DeletedAtUtc == null)
+            : LiveBoardItems(readDb, userId);
+        var filtered = baseQuery.AsNoTracking();
+        if (section.HasValue)
+        {
+            filtered = filtered.Where(x => x.Section == section.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var pattern = "%" + EscapeLikePattern(query.Trim()) + "%";
+            filtered = filtered.Where(x =>
+                EF.Functions.ILike(x.Title, pattern) ||
+                (x.Notes != null && EF.Functions.ILike(x.Notes, pattern)) ||
+                (x.Tags != null && EF.Functions.ILike(x.Tags, pattern)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(tag))
+        {
+            // Match the tag as a whole token, not a substring. Doing this before
+            // Take keeps an exact match from being pushed out by unrelated tags
+            // that contain the same letters.
+            var wanted = EscapeLikePattern(tag.Trim());
+            var exact = wanted;
+            var prefix = wanted + ",%";
+            var middle = "%," + wanted + ",%";
+            var suffix = "%," + wanted;
+            filtered = filtered.Where(x => x.Tags != null && (
+                EF.Functions.ILike(x.Tags, exact) ||
+                EF.Functions.ILike(x.Tags, prefix) ||
+                EF.Functions.ILike(x.Tags, middle) ||
+                EF.Functions.ILike(x.Tags, suffix)));
+        }
+
+        var entities = await filtered
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.CreatedAtUtc)
+            .ThenBy(x => x.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        var (today, dayStart) = await UserDayContext.LoadAsync(readDb, userId, timeZone, cancellationToken);
+        var dailies = entities.Where(x => x.Section == BoardSection.Daily).ToList();
+        var streaks = dailies.Count == 0
+            ? EmptyDailyStreaks
+            : await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
+        return entities.Select(e => ToModelWithToday(e, today, streaks)).ToList();
+    }
+
+    /// <summary>
+    /// Finds active items whose title closely matches <paramref name="title"/>.
+    /// Used to warn before creating duplicates.
+    /// Numbered series such as "Batch 1" and "Batch 2" never match.
+    /// </summary>
+    public async Task<IReadOnlyList<(Guid Id, string Title)>> FindSimilarActiveTitlesAsync(
+        Guid userId,
+        BoardSection section,
+        string title,
+        int limit = 3,
+        CancellationToken cancellationToken = default)
+    {
+        var wanted = App.Shared.RCL.Services.BoardTitleSimilarity.Normalize(title);
+        if (wanted.Length == 0)
+        {
+            return [];
+        }
+
+        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var matches = new List<(Guid Id, string Title, int Rank)>();
+        var lastId = Guid.Empty;
+        const int pageSize = 1_000;
+        while (true)
+        {
+            // Page by id so a large board never loads every title into memory at once.
+            var page = await LiveBoardItems(readDb, userId).AsNoTracking()
+                .Where(x => x.Section == section && x.Id.CompareTo(lastId) > 0)
+                .OrderBy(x => x.Id)
+                .Select(x => new { x.Id, x.Title })
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            foreach (var candidate in page)
+            {
+                var normalized = App.Shared.RCL.Services.BoardTitleSimilarity.Normalize(candidate.Title);
+                if (normalized.Length == 0)
+                {
+                    continue;
+                }
+
+                if (string.Equals(normalized, wanted, StringComparison.Ordinal))
+                {
+                    matches.Add((candidate.Id, candidate.Title, 0));
+                }
+                else if (App.Shared.RCL.Services.BoardTitleSimilarity.IsSimilar(candidate.Title, title))
+                {
+                    matches.Add((candidate.Id, candidate.Title, 1));
+                }
+            }
+
+            if (page.Count < pageSize)
+            {
+                break;
+            }
+
+            lastId = page[^1].Id;
+        }
+
+        return [.. matches
+            .OrderBy(m => m.Rank)
+            .ThenBy(m => m.Title, StringComparer.Ordinal)
+            .Take(Math.Clamp(limit, 1, 10))
+            .Select(m => (m.Id, m.Title))];
+    }
+}

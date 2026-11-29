@@ -259,6 +259,42 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         }
     }
 
+    /// <summary>Returns a copy of every row, across all users.</summary>
+    public List<BoardLocalRow> ExportItems()
+    {
+        lock (_lock)
+        {
+            return _items.Values.Select(CloneRow).ToList();
+        }
+    }
+
+    /// <summary>Returns a copy of every outbox entry, across all users.</summary>
+    public List<BoardOutboxEntry> ExportOutbox()
+    {
+        lock (_lock)
+        {
+            return _outbox.Values.Select(CloneOutbox).ToList();
+        }
+    }
+
+    /// <summary>Returns a copy of one outbox entry by operation id.</summary>
+    public BoardOutboxEntry? ExportOutbox(Guid operationId)
+    {
+        lock (_lock)
+        {
+            return _outbox.TryGetValue(operationId, out var row) ? CloneOutbox(row) : null;
+        }
+    }
+
+    /// <summary>Returns a copy of one row by id, ignoring the user key. Used to persist dirty rows.</summary>
+    public BoardLocalRow? ExportItem(Guid id)
+    {
+        lock (_lock)
+        {
+            return _items.TryGetValue(id, out var row) ? CloneRow(row) : null;
+        }
+    }
+
     public void ImportState(BoardLocalState state)
     {
         lock (_lock)

@@ -7,7 +7,10 @@ using Microsoft.JSInterop;
 
 namespace App.Web.Client.Services;
 
-/// <summary>WASM local-first store. Reads come from an in-memory mirror. Writes persist to IndexedDB in the background.</summary>
+/// <summary>
+///     WASM local-first store. Reads come from an in-memory mirror. Writes persist only the rows
+///     they touch to IndexedDB, in the background.
+/// </summary>
 #pragma warning disable CA1001 // DI scoped: owns long-lived semaphores released with the app scope.
 public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
 {
@@ -21,6 +24,16 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     private readonly ILogger<IndexedDbBoardLocalStore> _logger;
     private readonly SemaphoreSlim _persistGate = new(1, 1);
     private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private readonly Lock _dirtyGate = new();
+    private readonly Lock _scheduleGate = new();
+    private readonly HashSet<Guid> _dirtyItemIds = [];
+    private readonly HashSet<Guid> _deletedItemIds = [];
+    private readonly HashSet<Guid> _dirtyOutboxIds = [];
+    private readonly HashSet<Guid> _deletedOutboxIds = [];
+    private bool _replaceItems;
+    private bool _replaceOutbox;
+    private bool _metaDirty;
+    private bool _clearAll;
     private bool _loaded;
     private CancellationTokenSource? _pendingPersist;
 
@@ -117,6 +130,11 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task SetMetaAsync(BoardStoreMeta meta, CancellationToken cancellationToken = default)
     {
         var task = _inner.SetMetaAsync(meta, cancellationToken);
+        lock (_dirtyGate)
+        {
+            _metaDirty = true;
+        }
+
         SchedulePersist();
         return task;
     }
@@ -130,6 +148,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task UpsertItemAsync(BoardLocalRow row, CancellationToken cancellationToken = default)
     {
         var task = _inner.UpsertItemAsync(row, cancellationToken);
+        MarkItemUpsert(row.Id);
         SchedulePersist();
         return task;
     }
@@ -137,6 +156,18 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task UpsertItemsAsync(IReadOnlyList<BoardLocalRow> rows, CancellationToken cancellationToken = default)
     {
         var task = _inner.UpsertItemsAsync(rows, cancellationToken);
+        lock (_dirtyGate)
+        {
+            if (!_replaceItems)
+            {
+                foreach (var id in rows.Select(row => row.Id))
+                {
+                    _deletedItemIds.Remove(id);
+                    _dirtyItemIds.Add(id);
+                }
+            }
+        }
+
         SchedulePersist();
         return task;
     }
@@ -144,6 +175,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task DeleteItemAsync(string userKey, Guid id, CancellationToken cancellationToken = default)
     {
         var task = _inner.DeleteItemAsync(userKey, id, cancellationToken);
+        MarkItemDelete(id);
         SchedulePersist();
         return task;
     }
@@ -151,6 +183,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task DeleteAllItemsAsync(string userKey, CancellationToken cancellationToken = default)
     {
         var task = _inner.DeleteAllItemsAsync(userKey, cancellationToken);
+        MarkItemsReplaced();
         SchedulePersist();
         return task;
     }
@@ -158,6 +191,14 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task ReplaceAllItemsAsync(string userKey, IReadOnlyList<BoardLocalRow> rows, string? cursor, CancellationToken cancellationToken = default)
     {
         var task = _inner.ReplaceAllItemsAsync(userKey, rows, cursor, cancellationToken);
+        lock (_dirtyGate)
+        {
+            _replaceItems = true;
+            _dirtyItemIds.Clear();
+            _deletedItemIds.Clear();
+            _metaDirty = true;
+        }
+
         SchedulePersist();
         return task;
     }
@@ -171,6 +212,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task EnqueueOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
     {
         var task = _inner.EnqueueOutboxAsync(entry, cancellationToken);
+        MarkOutboxUpsert(entry.OperationId);
         ScheduleImmediatePersist();
         return task;
     }
@@ -178,6 +220,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
     {
         var task = _inner.UpdateOutboxAsync(entry, cancellationToken);
+        MarkOutboxUpsert(entry.OperationId);
         ScheduleImmediatePersist();
         return task;
     }
@@ -185,6 +228,18 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task UpdateOutboxBatchAsync(IReadOnlyList<BoardOutboxEntry> entries, CancellationToken cancellationToken = default)
     {
         var task = _inner.UpdateOutboxBatchAsync(entries, cancellationToken);
+        lock (_dirtyGate)
+        {
+            if (!_replaceOutbox)
+            {
+                foreach (var id in entries.Select(entry => entry.OperationId))
+                {
+                    _deletedOutboxIds.Remove(id);
+                    _dirtyOutboxIds.Add(id);
+                }
+            }
+        }
+
         ScheduleImmediatePersist();
         return task;
     }
@@ -192,6 +247,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task DeleteOutboxAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
         var task = _inner.DeleteOutboxAsync(operationId, cancellationToken);
+        MarkOutboxDelete(operationId);
         ScheduleImmediatePersist();
         return task;
     }
@@ -199,6 +255,13 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task ClearOutboxForUserAsync(string userKey, CancellationToken cancellationToken = default)
     {
         var task = _inner.ClearOutboxForUserAsync(userKey, cancellationToken);
+        lock (_dirtyGate)
+        {
+            _replaceOutbox = true;
+            _dirtyOutboxIds.Clear();
+            _deletedOutboxIds.Clear();
+        }
+
         ScheduleImmediatePersist();
         return task;
     }
@@ -209,61 +272,143 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     public Task ClearAllStateAsync(CancellationToken cancellationToken = default)
     {
         var task = _inner.ClearAllStateAsync(cancellationToken);
+        lock (_dirtyGate)
+        {
+            _clearAll = true;
+            _replaceItems = false;
+            _replaceOutbox = false;
+            _metaDirty = false;
+            _dirtyItemIds.Clear();
+            _deletedItemIds.Clear();
+            _dirtyOutboxIds.Clear();
+            _deletedOutboxIds.Clear();
+        }
+
         SchedulePersist();
         return task;
     }
 
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
-        var pending = Interlocked.Exchange(ref _pendingPersist, null);
-        if (pending is not null)
-        {
-            try
-            {
-                await pending.CancelAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogTrace(ex, "The flush ignores cancel races on rapid writes.");
-            }
-
-            pending.Dispose();
-        }
-
+        CancelPendingPersist();
         await PersistNowAsync(cancellationToken);
+    }
+
+    private void MarkItemUpsert(Guid id)
+    {
+        lock (_dirtyGate)
+        {
+            if (_replaceItems)
+            {
+                return;
+            }
+
+            _deletedItemIds.Remove(id);
+            _dirtyItemIds.Add(id);
+        }
+    }
+
+    private void MarkItemDelete(Guid id)
+    {
+        lock (_dirtyGate)
+        {
+            if (_replaceItems)
+            {
+                return;
+            }
+
+            _dirtyItemIds.Remove(id);
+            _deletedItemIds.Add(id);
+        }
+    }
+
+    private void MarkItemsReplaced()
+    {
+        lock (_dirtyGate)
+        {
+            _replaceItems = true;
+            _dirtyItemIds.Clear();
+            _deletedItemIds.Clear();
+        }
+    }
+
+    private void MarkOutboxUpsert(Guid operationId)
+    {
+        lock (_dirtyGate)
+        {
+            if (_replaceOutbox)
+            {
+                return;
+            }
+
+            _deletedOutboxIds.Remove(operationId);
+            _dirtyOutboxIds.Add(operationId);
+        }
+    }
+
+    private void MarkOutboxDelete(Guid operationId)
+    {
+        lock (_dirtyGate)
+        {
+            if (_replaceOutbox)
+            {
+                return;
+            }
+
+            _dirtyOutboxIds.Remove(operationId);
+            _deletedOutboxIds.Add(operationId);
+        }
     }
 
     private void SchedulePersist()
     {
-        try
+        CancellationTokenSource cts;
+        lock (_scheduleGate)
         {
-            _pendingPersist?.Cancel();
-            _pendingPersist?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogTrace(ex, "The scheduler ignores cancel races on rapid writes.");
+            CancelPendingPersistLocked();
+            cts = new CancellationTokenSource();
+            _pendingPersist = cts;
         }
 
-        var cts = new CancellationTokenSource();
-        _pendingPersist = cts;
         _ = PersistAfterDelayAsync(TimeSpan.FromMilliseconds(250), cts.Token);
     }
 
     private void ScheduleImmediatePersist()
     {
+        lock (_scheduleGate)
+        {
+            CancelPendingPersistLocked();
+        }
+
+        _ = PersistNowAsync(CancellationToken.None);
+    }
+
+    private void CancelPendingPersist()
+    {
+        lock (_scheduleGate)
+        {
+            CancelPendingPersistLocked();
+        }
+    }
+
+    private void CancelPendingPersistLocked()
+    {
+        var pending = _pendingPersist;
+        _pendingPersist = null;
+        if (pending is null)
+        {
+            return;
+        }
+
         try
         {
-            _pendingPersist?.Cancel();
-            _pendingPersist?.Dispose();
+            pending.Cancel();
+            pending.Dispose();
         }
         catch (Exception ex)
         {
             _logger.LogTrace(ex, "The scheduler ignores cancel races on rapid writes.");
         }
-
-        _pendingPersist = null;
-        _ = PersistNowAsync(CancellationToken.None);
     }
 
     private async Task PersistAfterDelayAsync(TimeSpan delay, CancellationToken cancellationToken)
@@ -286,19 +431,177 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     private async Task PersistNowAsync(CancellationToken cancellationToken)
     {
         await _persistGate.WaitAsync(cancellationToken);
+        PendingPersist? pending = null;
         try
         {
-            var state = _inner.ExportState();
-            var raw = await Task.Run(() => JsonSerializer.Serialize(state, Serializer), cancellationToken);
+            pending = TakePending();
+            if (pending.IsEmpty)
+            {
+                return;
+            }
+
+            var payload = new BoardLocalPersist(
+                pending.ClearAll,
+                pending.ReplaceItems,
+                CollectItems(pending),
+                [.. pending.DeletedItemIds],
+                pending.ReplaceOutbox,
+                CollectOutbox(pending),
+                [.. pending.DeletedOutboxIds],
+                pending.MetaDirty ? await _inner.GetMetaAsync(cancellationToken) : null);
+
+            var raw = await Task.Run(() => JsonSerializer.Serialize(payload, Serializer), cancellationToken);
             await _js.InvokeVoidAsync("habBoardStore.save", cancellationToken, raw);
         }
         catch (Exception ex)
         {
+            if (pending is not null)
+            {
+                RestorePending(pending);
+            }
+
             _logger.LogTrace(ex, "IndexedDB board persist failed.");
         }
         finally
         {
             _persistGate.Release();
         }
+    }
+
+    private void RestorePending(PendingPersist pending)
+    {
+        lock (_dirtyGate)
+        {
+            if (pending.ClearAll)
+            {
+                // A clear supersedes every row change in the same payload.
+                _clearAll = true;
+                return;
+            }
+
+            if (pending.ReplaceItems)
+            {
+                _replaceItems = true;
+            }
+            else if (!_replaceItems)
+            {
+                foreach (var id in pending.DeletedItemIds.Where(id => !_dirtyItemIds.Contains(id)))
+                {
+                    _deletedItemIds.Add(id);
+                }
+
+                foreach (var id in pending.DirtyItemIds.Where(id => !_deletedItemIds.Contains(id)))
+                {
+                    _dirtyItemIds.Add(id);
+                }
+            }
+
+            if (pending.ReplaceOutbox)
+            {
+                _replaceOutbox = true;
+            }
+            else if (!_replaceOutbox)
+            {
+                foreach (var id in pending.DeletedOutboxIds.Where(id => !_dirtyOutboxIds.Contains(id)))
+                {
+                    _deletedOutboxIds.Add(id);
+                }
+
+                foreach (var id in pending.DirtyOutboxIds.Where(id => !_deletedOutboxIds.Contains(id)))
+                {
+                    _dirtyOutboxIds.Add(id);
+                }
+            }
+
+            if (pending.MetaDirty)
+            {
+                _metaDirty = true;
+            }
+        }
+    }
+
+    private PendingPersist TakePending()
+    {
+        lock (_dirtyGate)
+        {
+            var pending = new PendingPersist(
+                _clearAll,
+                _replaceItems,
+                [.. _dirtyItemIds],
+                [.. _deletedItemIds],
+                _replaceOutbox,
+                [.. _dirtyOutboxIds],
+                [.. _deletedOutboxIds],
+                _metaDirty);
+
+            _clearAll = false;
+            _replaceItems = false;
+            _replaceOutbox = false;
+            _metaDirty = false;
+            _dirtyItemIds.Clear();
+            _deletedItemIds.Clear();
+            _dirtyOutboxIds.Clear();
+            _deletedOutboxIds.Clear();
+            return pending;
+        }
+    }
+
+    private List<BoardLocalRow> CollectItems(PendingPersist pending)
+    {
+        if (pending.ReplaceItems)
+        {
+            return _inner.ExportItems();
+        }
+
+        var rows = new List<BoardLocalRow>(pending.DirtyItemIds.Length);
+        foreach (var id in pending.DirtyItemIds)
+        {
+            if (_inner.ExportItem(id) is { } row)
+            {
+                rows.Add(row);
+            }
+        }
+
+        return rows;
+    }
+
+    private List<BoardOutboxEntry> CollectOutbox(PendingPersist pending)
+    {
+        if (pending.ReplaceOutbox)
+        {
+            return _inner.ExportOutbox();
+        }
+
+        var rows = new List<BoardOutboxEntry>(pending.DirtyOutboxIds.Length);
+        foreach (var id in pending.DirtyOutboxIds)
+        {
+            if (_inner.ExportOutbox(id) is { } row)
+            {
+                rows.Add(row);
+            }
+        }
+
+        return rows;
+    }
+
+    private sealed record PendingPersist(
+        bool ClearAll,
+        bool ReplaceItems,
+        Guid[] DirtyItemIds,
+        Guid[] DeletedItemIds,
+        bool ReplaceOutbox,
+        Guid[] DirtyOutboxIds,
+        Guid[] DeletedOutboxIds,
+        bool MetaDirty)
+    {
+        public bool IsEmpty =>
+            !ClearAll
+            && !ReplaceItems
+            && !ReplaceOutbox
+            && !MetaDirty
+            && DirtyItemIds.Length == 0
+            && DeletedItemIds.Length == 0
+            && DirtyOutboxIds.Length == 0
+            && DeletedOutboxIds.Length == 0;
     }
 }

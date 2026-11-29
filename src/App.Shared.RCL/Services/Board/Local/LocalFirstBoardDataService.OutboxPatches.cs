@@ -1,0 +1,204 @@
+using System.Text.Json;
+
+using App.Shared.RCL.Models;
+using App.Shared.RCL.Services.Remote;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace App.Shared.RCL.Services.Board.Local;
+
+public sealed partial class LocalFirstBoardDataService
+{
+    private async Task CommitCreateSuccessAsync(
+        Guid operationId, Guid clientId, BoardSection section, BoardItem serverItem, string userKey, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var localRow = await store.FindItemAsync(userKey, clientId, cancellationToken);
+            if (localRow is null)
+            {
+                // The item was deleted while this create was in flight. The delete is queued, and
+                // its payload is remapped below, so keep the item deleted locally.
+                logger.LogInformation(
+                    "Create operation {OperationId} was acknowledged after its local item was removed. Keeping it deleted.",
+                    operationId);
+            }
+            else
+            {
+                await store.DeleteItemAsync(userKey, clientId, cancellationToken);
+                await store.UpsertItemAsync(BoardLocalRow.FromModel(section, userKey, serverItem, false), cancellationToken);
+            }
+
+            List<BoardOutboxEntry> remappedRows = [];
+            foreach (var row in await store.ListOutboxAsync(userKey, cancellationToken))
+            {
+                var remapped = BoardOutboxPayloadMapper.RemapClientToServerId(row.Kind, row.PayloadJson, clientId, serverItem.Id);
+                if (!string.Equals(remapped, row.PayloadJson, StringComparison.Ordinal))
+                {
+                    row.PayloadJson = remapped;
+                    remappedRows.Add(row);
+                }
+            }
+
+            if (remappedRows.Count > 0)
+            {
+                await store.UpdateOutboxBatchAsync(remappedRows, cancellationToken);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task PatchLocalAsync(Guid itemId, string userKey, BoardItem? serverItem, CancellationToken cancellationToken)
+    {
+        if (serverItem is null)
+        {
+            // The server no longer has this row. Another client hard deleted the row, or a demo reseed wiped it.
+            // Drop the ghost locally and pull a full mirror so the mirror rows converge too.
+            await DropGhostAndRefreshMirrorAsync(itemId, userKey, cancellationToken);
+            return;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var row = await store.FindItemAsync(userKey, itemId, cancellationToken);
+            if (row is null)
+            {
+                return;
+            }
+
+            var section = row.Section;
+            var awaiting = row.AwaitingServerCreate;
+            var updated = BoardLocalRow.FromModel(section, userKey, serverItem, awaiting);
+            updated.UserKey = row.UserKey;
+            await store.UpsertItemAsync(updated, cancellationToken);
+
+            // Later pending operations for the same item were built against the version
+            // that this one replaced. Rebase them onto the new version so sequential
+            // edits on one item apply on top instead of conflicting one after another.
+            if (serverItem.ServerUpdatedAtUtc is { } serverVersion)
+            {
+                await RebasePendingOperationsAsync(userKey, itemId, serverVersion, cancellationToken);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task DropGhostAndRefreshMirrorAsync(Guid itemId, string userKey, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (await store.FindItemAsync(userKey, itemId, cancellationToken) is null)
+            {
+                return;
+            }
+
+            await store.DeleteItemAsync(userKey, itemId, cancellationToken);
+            _cachedSnapshot = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        try
+        {
+            var snapshot = await remote.GetSnapshotAsync(cancellationToken);
+            await _gate.WaitAsync(cancellationToken);
+            try
+            {
+                await ReplaceMirrorAsync(userKey, snapshot, cancellationToken);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Ghost mirror refresh skipped after dropping {ItemId}.", itemId);
+        }
+    }
+
+    private static void ApplyLocalToggle(BoardSection section, BoardLocalRow row, DateOnly today)
+    {
+        switch (section)
+        {
+            case BoardSection.Habit:
+                row.IsCompleted = !row.IsCompleted;
+                break;
+            case BoardSection.Daily:
+                {
+                    (row.DailyLastCompletedOn, row.IsCompleted) = DailySchedule.ToggleForToday(
+                        row.DailyLastCompletedOn, row.IsCompleted, today);
+                    row.DailyPostponedUntil = null;
+                    row.DailyPostponedFrom = null;
+                    row.DailySkippedOn = null;
+                    break;
+                }
+            case BoardSection.Todo:
+                row.IsCompleted = !row.IsCompleted;
+                break;
+        }
+    }
+
+    private static BoardOutboxEntry BuildOutboxEntry<T>(string userKey, BoardOutboxOperationKind kind, T payload)
+    {
+        return new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = userKey,
+            Kind = kind,
+            PayloadJson = System.Text.Json.JsonSerializer.Serialize(payload, BoardOutboxJson.Options),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+    }
+
+    private async Task<bool> TryCoalesceDeletePendingCreateAsync(IBoardLocalStore local, string userKey, Guid itemId,
+        CancellationToken cancellationToken)
+    {
+        var pending = await local.ListOutboxAsync(userKey, cancellationToken);
+
+        foreach (var row in pending.Where(o => o.Kind == BoardOutboxOperationKind.Create))
+        {
+            var p = System.Text.Json.JsonSerializer.Deserialize<CreateOutboxPayload>(row.PayloadJson, BoardOutboxJson.Options);
+            if (p?.ClientItemId != itemId)
+            {
+                continue;
+            }
+
+            // The create may already be on the wire, or an earlier attempt may have reached the
+            // server before its response was lost. In both cases the delete has to travel as a
+            // real operation. The create is retried, acknowledged, and remapped to the server id,
+            // and the queued delete then removes the server row.
+            if (_inFlightOutboxOperations.Contains(row.OperationId) || row.AttemptCount > 0)
+            {
+                return false;
+            }
+
+            // The server has never seen this item. Remove every pending operation for it, not
+            // just the create, so no orphan operation is later sent with an unknown id.
+            foreach (var op in pending.Where(o => o.OperationId != row.OperationId
+                && !_inFlightOutboxOperations.Contains(o.OperationId)
+                && BoardOutboxReferencedIds.ReferencesItem(o.Kind, o.PayloadJson, itemId)))
+            {
+                await local.DeleteOutboxAsync(op.OperationId, cancellationToken);
+            }
+
+            await local.DeleteOutboxAsync(row.OperationId, cancellationToken);
+            await local.DeleteItemAsync(userKey, itemId, cancellationToken);
+            return true;
+        }
+
+        return false;
+    }
+}

@@ -75,6 +75,7 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(List<BoardOutboxEntry>))]
 [JsonSerializable(typeof(BoardStoreMeta))]
 [JsonSerializable(typeof(BoardLocalState))]
+[JsonSerializable(typeof(BoardLocalPersist))]
 [JsonSerializable(typeof(Dictionary<Guid, int>))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(List<string>))]

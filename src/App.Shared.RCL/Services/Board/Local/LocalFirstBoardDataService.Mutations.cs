@@ -1,6 +1,7 @@
 using App.Shared.RCL.Models;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services.Board.Local;
 
@@ -607,6 +608,107 @@ public sealed partial class LocalFirstBoardDataService
         catch
         {
             // Best-effort local activity log for offline stats
+        }
+    }
+
+    private async Task<T> MutateAsync<T>(Func<IBoardLocalStore, string, Task<T>> action, CancellationToken cancellationToken)
+    {
+        await store.EnsureReadyAsync(cancellationToken);
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken)
+                ?? throw new InvalidOperationException("Sign in to change your board.");
+
+            await EnsureUserScopeAsync(userKey, cancellationToken);
+            var result = await action(store, userKey);
+            _cachedSnapshot = null;
+            return result;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<T> MutateWithSyncAsync<T>(Func<IBoardLocalStore, string, Task<T>> action, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await MutateAsync(action, cancellationToken);
+            if (result is BoardItem bi)
+            {
+                InvalidateStatsCache(bi);
+            }
+            else if (result is not null)
+            {
+                InvalidateStatsCache();
+            }
+
+            try
+            {
+                Mutated?.Invoke(this, EventArgs.Empty);
+            }
+            catch
+            {
+                // Mutation event subscribers are best effort.
+            }
+
+            return result;
+        }
+        finally
+        {
+            RequestSyncSoon();
+        }
+    }
+
+    private void InvalidateStatsCache(BoardItem? item = null)
+    {
+        try
+        {
+            remote.InvalidateStreaksCache();
+            var stats = services.GetService<IActivityStatisticsReader>();
+            if (stats != null)
+            {
+                if (item != null)
+                {
+                    stats.InvalidateForItem(item);
+                }
+                else
+                {
+                    stats.InvalidateCache();
+                }
+            }
+
+            var offline = services.GetService<OfflineActivityStatisticsProvider>();
+            if (offline != null)
+            {
+                if (item != null)
+                {
+                    offline.InvalidateForTags(BoardTagUtil.ParseTags(item.Tags));
+                }
+                else
+                {
+                    offline.InvalidateForTags(null);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogTrace(ex, "Could not invalidate stats cache.");
+        }
+    }
+
+    private void RequestSyncSoon()
+    {
+        try
+        {
+            services.GetService<IBoardSyncRequestor>()?.RequestSync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogTrace(ex, "Could not request board sync.");
         }
     }
 }

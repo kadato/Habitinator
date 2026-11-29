@@ -41,4 +41,113 @@ public sealed class IndexedDbBoardLocalStoreContractTests : BoardLocalStoreContr
         Task.FromResult<IBoardLocalStore>(new IndexedDbBoardLocalStore(
             _js,
             NullLogger<IndexedDbBoardLocalStore>.Instance));
+
+    [Fact]
+    public async Task Flush_PersistsOnlyTheRowsThatChanged()
+    {
+        var first = Row("alice", "first");
+        var second = Row("alice", "second");
+        await Store.UpsertItemsAsync([first, second]);
+        await Store.FlushAsync();
+
+        _js.LastPayload.Should().NotBeNull();
+        _js.LastPayload.ReplaceItems.Should().BeFalse();
+        _js.LastPayload.Items.Should().HaveCount(2);
+
+        first.Title = "renamed";
+        await Store.UpsertItemAsync(first);
+        await Store.FlushAsync();
+
+        _js.LastPayload.ReplaceItems.Should().BeFalse();
+        _js.LastPayload.Items.Should().ContainSingle().Which.Id.Should().Be(first.Id);
+        _js.LastPayload.DeletedItemIds.Should().BeEmpty();
+
+        await Store.DeleteItemAsync("alice", second.Id);
+        await Store.FlushAsync();
+
+        _js.LastPayload.Items.Should().BeEmpty();
+        _js.LastPayload.DeletedItemIds.Should().ContainSingle().Which.Should().Be(second.Id);
+    }
+
+    [Fact]
+    public async Task Flush_PersistsOnlyTheOutboxEntriesThatChanged()
+    {
+        var first = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Create,
+            PayloadJson = """{"title":"first"}"""
+        };
+        var second = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Create,
+            PayloadJson = """{"title":"second"}"""
+        };
+        await Store.EnqueueOutboxAsync(first);
+        await Store.EnqueueOutboxAsync(second);
+        await Store.FlushAsync();
+
+        first.AttemptCount = 3;
+        await Store.UpdateOutboxAsync(first);
+        await Store.FlushAsync();
+
+        _js.LastPayload.Should().NotBeNull();
+        _js.LastPayload.ReplaceOutbox.Should().BeFalse();
+        _js.LastPayload.Outbox.Should().ContainSingle().Which.OperationId.Should().Be(first.OperationId);
+    }
+
+    [Fact]
+    public async Task FailedPersist_RetriesThePendingRowsOnTheNextFlush()
+    {
+        var row = Row("alice", "retry");
+        await Store.UpsertItemAsync(row);
+        await Store.FlushAsync();
+        var savesBefore = _js.SaveCount;
+
+        row.Title = "after failure";
+        await Store.UpsertItemAsync(row);
+        _js.FailNextSave = true;
+        await Store.FlushAsync();
+
+        _js.SaveCount.Should().Be(savesBefore, "the simulated write must fail");
+        await Store.FlushAsync();
+
+        _js.SaveCount.Should().Be(savesBefore + 1);
+        var reloaded = await CreateStore();
+        await reloaded.EnsureReadyAsync();
+        (await reloaded.FindItemAsync("alice", row.Id))!.Title.Should().Be("after failure");
+    }
+
+    [Fact]
+    public async Task ClearAllState_PersistsOneClearInsteadOfRowDeletes()
+    {
+        await Store.UpsertItemAsync(Row("alice", "item"));
+        await Store.EnqueueOutboxAsync(new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Create,
+            PayloadJson = "{}"
+        });
+        await Store.FlushAsync();
+
+        await Store.ClearAllStateAsync();
+        await Store.FlushAsync();
+
+        _js.LastPayload.Should().NotBeNull();
+        _js.LastPayload.ClearAll.Should().BeTrue();
+        _js.LastPayload.Items.Should().BeEmpty();
+        _js.LastPayload.DeletedItemIds.Should().BeEmpty();
+    }
+
+    private static BoardLocalRow Row(string userKey, string title) => new()
+    {
+        Id = Guid.NewGuid(),
+        UserKey = userKey,
+        Section = BoardSection.Habit,
+        Title = title
+    };
 }

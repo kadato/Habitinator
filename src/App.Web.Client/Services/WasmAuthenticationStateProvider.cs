@@ -4,6 +4,7 @@ using App.Shared.RCL.Models;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
 
 namespace App.Web.Client.Services;
 
@@ -11,16 +12,19 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
 {
     private readonly IHttpClientFactory _http;
     private readonly PersistentComponentState _state;
+    private readonly IJSRuntime _js;
     private readonly ILogger<WasmAuthenticationStateProvider> _logger;
     private AuthenticationState? _cache;
 
     public WasmAuthenticationStateProvider(
         IHttpClientFactory http,
         PersistentComponentState state,
+        IJSRuntime js,
         ILogger<WasmAuthenticationStateProvider> logger)
     {
         _http = http;
         _state = state;
+        _js = js;
         _logger = logger;
     }
 
@@ -33,14 +37,32 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             return _cache;
         }
 
+        // The shell may come from the service worker cache and predate the sign-in.
+        // The local identity is the only way to render the app user's board offline.
+        var cachedEmail = await ReadCachedEmailAsync();
+        var online = await IsOnlineAsync();
+
         // 1. Try to get the persisted state from the server prerendering
-        if (_state.TryTakeFromJson<AuthStatusDto>("auth_state", out var status) && status is not null)
+        if (_state.TryTakeFromJson<AuthStatusDto>("auth_state", out var status)
+            && status is { IsAuthenticated: true, Email: not null })
         {
+            await WriteCachedEmailAsync(status.Email);
             _cache = CreateAuthenticationState(status);
             return _cache;
         }
 
-        // 2. Fallback to API check if state was not persisted. Covers initial load without prerendering and re-auth.
+        // 2. Offline. The status endpoint cannot answer, and the cached shell may have
+        // been rendered for an anonymous visitor. The local identity keeps the board.
+        if (!online)
+        {
+            _cache = CreateAuthenticationState(cachedEmail is null
+                ? new AuthStatusDto(false, null)
+                : new AuthStatusDto(true, cachedEmail));
+            return _cache;
+        }
+
+        // 3. Falls back to the API check when no state was persisted. This covers an
+        // initial load without prerendering, and re-authentication.
         try
         {
             // This call runs before the app can show the authorized tree when
@@ -50,17 +72,85 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             status = await Client.GetFromJsonAsync<AuthStatusDto>("api/auth/status", cts.Token).ConfigureAwait(false);
             if (status is not null)
             {
+                if (status.IsAuthenticated && status.Email is not null)
+                {
+                    await WriteCachedEmailAsync(status.Email);
+                }
+                else
+                {
+                    await ClearCachedEmailAsync();
+                }
+
                 _cache = CreateAuthenticationState(status);
                 return _cache;
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Auth status check failed. The app falls back to anonymous.");
+            _logger.LogDebug(ex, "Auth status check failed. The app falls back to the local identity.");
+        }
+
+        // 4. The status check failed. The local mirror still belongs to the
+        // last signed-in user, so render their board until the server answers again.
+        if (cachedEmail is not null)
+        {
+            _cache = CreateAuthenticationState(new AuthStatusDto(true, cachedEmail));
+            return _cache;
         }
 
         _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
         return _cache;
+    }
+
+    private async Task<string?> ReadCachedEmailAsync()
+    {
+        try
+        {
+            var email = await _js.InvokeAsync<string?>("habitinatorAuthIdentity.get");
+            return string.IsNullOrWhiteSpace(email) ? null : email;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "The local identity could not be read.");
+            return null;
+        }
+    }
+
+    private async Task WriteCachedEmailAsync(string email)
+    {
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorAuthIdentity.set", email);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "The local identity could not be saved.");
+        }
+    }
+
+    private async Task ClearCachedEmailAsync()
+    {
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorAuthIdentity.clear");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "The local identity could not be cleared.");
+        }
+    }
+
+    private async Task<bool> IsOnlineAsync()
+    {
+        try
+        {
+            return await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isOnline");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Online state could not be read. The app tries the server.");
+            return true;
+        }
     }
 
     private static AuthenticationState CreateAuthenticationState(AuthStatusDto status)

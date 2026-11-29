@@ -1,11 +1,15 @@
-const CACHE_NAME = 'habitinator-v7';
-const FRAMEWORK_CACHE = 'habitinator-framework-v7';
+const CACHE_NAME = 'habitinator-v8';
+const FRAMEWORK_CACHE = 'habitinator-framework-v8';
 // API responses are authenticated and are not safe to share between accounts in
 // one cache. The app's local mirror already covers offline reads.
 
+// The offline shell must be interactive. An anonymous prerender would freeze the
+// app on the signed-out landing page and the local board could never render. The
+// query flag makes the server render the WASM routes for this one response.
+const OFFLINE_SHELL_URL = '/?offlineShell=1';
+
 // Shell assets are always precached for offline rendering.
 const SHELL_ASSETS = [
-    '/',
     '/manifest.webmanifest',
     '/favicon.ico',
     '/favicon.png',
@@ -35,24 +39,34 @@ const FRAMEWORK_ASSET_PATTERN = /^\/_framework\/(.+\.(wasm|js))$/i;
 const CONTENT_ASSET_PATTERN = /^\/_content\/(.+\.(wasm|js|css|woff2?))$/i;
 
 globalThis.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(async cache => {
-            await Promise.allSettled(
-                SHELL_ASSETS.map(async url => {
-                    try {
-                        const response = await fetch(url, { cache: 'reload' });
-                        if (response.ok) {
-                            await cache.put(url, response);
-                        } else {
-                            console.warn(`Habitinator SW: Failed to precache ${url} (status: ${response.status})`);
-                        }
-                    } catch (err) {
-                        console.warn(`Habitinator SW: Network error precaching ${url}:`, err);
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        try {
+            const shell = await fetch(OFFLINE_SHELL_URL, { cache: 'reload' });
+            if (shell.ok) {
+                await cache.put('/', shell);
+            } else {
+                console.warn(`Habitinator SW: Failed to precache the offline shell (status: ${shell.status})`);
+            }
+        } catch (err) {
+            console.warn('Habitinator SW: Network error precaching the offline shell:', err);
+        }
+
+        await Promise.allSettled(
+            SHELL_ASSETS.map(async url => {
+                try {
+                    const response = await fetch(url, { cache: 'reload' });
+                    if (response.ok) {
+                        await cache.put(url, response);
+                    } else {
+                        console.warn(`Habitinator SW: Failed to precache ${url} (status: ${response.status})`);
                     }
-                })
-            );
-        }).then(() => globalThis.skipWaiting())
-    );
+                } catch (err) {
+                    console.warn(`Habitinator SW: Network error precaching ${url}:`, err);
+                }
+            })
+        );
+    })().then(() => globalThis.skipWaiting()));
 });
 
 globalThis.addEventListener('activate', event => {
@@ -89,13 +103,9 @@ globalThis.addEventListener('fetch', event => {
         return;
     }
 
-    // Allow the browser to fulfill dotnet runtime scripts directly from the document link preload cache
-    // to avoid Chromium cross-world service worker resource mismatch warnings.
-    if (/^\/_framework\/dotnet\..*\.js$/i.test(url.pathname)) {
-        return;
-    }
-
     // Framework assets are cache-first because they are immutable and fingerprinted.
+    // The runtime scripts are included so an offline boot never depends on the browser
+    // HTTP cache, which Development serves with revalidation headers.
     if (FRAMEWORK_ASSET_PATTERN.test(url.pathname) || CONTENT_ASSET_PATTERN.test(url.pathname)) {
         event.respondWith((async () => {
             const cache = await caches.open(FRAMEWORK_CACHE);
@@ -173,5 +183,34 @@ globalThis.addEventListener('message', event => {
     }
     if (event.data === 'habitinator-skip-waiting') {
         globalThis.skipWaiting();
+        return;
+    }
+
+    if (event.data?.type === 'habitinator-warm-cache' && Array.isArray(event.data.urls)) {
+        event.waitUntil(warmFrameworkCache(event.data.urls));
     }
 });
+
+// The page reports the resources its boot used. Fetching them here fills
+// the cache with the fingerprinted runtime and assembly files that the shell page
+// names. That includes files the browser already served from its HTTP cache.
+async function warmFrameworkCache(urls) {
+    const cache = await caches.open(FRAMEWORK_CACHE);
+    await Promise.allSettled(urls.map(async url => {
+        try {
+            const absolute = new URL(url, globalThis.location.origin);
+            if (absolute.origin !== globalThis.location.origin || absolute.pathname.startsWith('/api/')) {
+                return;
+            }
+            if (await cache.match(absolute.href)) {
+                return;
+            }
+            const response = await fetch(absolute.href, { cache: 'reload' });
+            if (response.ok) {
+                await cache.put(absolute.href, response);
+            }
+        } catch (err) {
+            // A failed item is retried by the next boot's warm pass.
+        }
+    }));
+}

@@ -153,6 +153,15 @@
     {
         try
         {
+            await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");
+        }
+        catch
+        {
+            // Never block logout on a local identity wipe failure.
+        }
+
+        try
+        {
             await LocalBoardLifecycle.ClearAllLocalStateAsync();
         }
         catch

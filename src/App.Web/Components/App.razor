@@ -3,6 +3,7 @@
 @using global::App.Web.Client
 @using global::App.Web.Services
 @inject IWebHostEnvironment HostEnvironment
+@inject IConfiguration Configuration
 <!DOCTYPE html>
 <html lang="en" class="@GetInitialThemeClass()" data-user-email="@GetUserEmail()" data-server-theme="@GetServerTheme()" data-lighthouse="@LighthouseValue">
 
@@ -171,6 +172,7 @@
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/tokens.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/typography.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/app.css"]/>
+    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
     <link rel="stylesheet" href=@Assets["App.Web.styles.css"] media="print" onload="this.media='all'"/>
@@ -308,21 +310,26 @@
             setUpdateWaiting: function (reg) { updateWaiting = reg; }
         };
     })();
+    // The last signed-in email. It lets an offline reload restore the local board when
+    // the cached shell was rendered for an anonymous visitor. It is not an auth token,
+    // and every server call still needs the cookie.
+    globalThis.habitinatorAuthIdentity = (function () {
+        const key = 'habitinator.auth.user_v1';
+        return {
+            get: function () {
+                try { return localStorage.getItem(key) || ''; } catch (err) { return ''; }
+            },
+            set: function (email) {
+                try { if (email) localStorage.setItem(key, email); } catch (err) {}
+            },
+            clear: function () {
+                try { localStorage.removeItem(key); } catch (err) {}
+            },
+            isOnline: function () { return navigator.onLine !== false; }
+        };
+    })();
     if ('serviceWorker' in navigator) {
-        if ('@(HostEnvironment.IsDevelopment() ? "true" : "false")' === 'true') {
-            navigator.serviceWorker.getRegistrations().then(function(registrations) {
-                for (let registration of registrations) {
-                    registration.unregister();
-                }
-            });
-            if ('caches' in window) {
-                caches.keys().then(function(names) {
-                    for (let name of names) {
-                        caches.delete(name);
-                    }
-                });
-            }
-        } else {
+        if ('@(RegisterPublishedServiceWorker ? "true" : "false")' === 'true') {
             navigator.serviceWorker.register('service-worker.published.js', { scope: '/' }).then(function (reg) {
                 if (reg.waiting) {
                     globalThis.habitinatorPwa.setUpdateWaiting(reg.waiting);
@@ -361,6 +368,57 @@
                 banner.appendChild(reload);
                 document.body.appendChild(banner);
             });
+
+            // Tell the worker which fingerprinted files this boot used, so the next
+            // offline reload does not depend on the browser HTTP cache.
+            (function () {
+                // Anonymous landing pages are static SSR. They have no runtime to cache.
+                if (document.documentElement.outerHTML.indexOf('"type":"webassembly"') === -1) return;
+
+                function warm() {
+                    const controller = navigator.serviceWorker.controller;
+                    if (!controller) return;
+                    const origin = window.location.origin;
+                    const urls = performance.getEntriesByType('resource')
+                        .map(function (entry) { return entry.name; })
+                        .filter(function (name) {
+                            return name.indexOf(origin + '/_framework/') === 0 ||
+                                name.indexOf(origin + '/_content/') === 0;
+                        });
+                    if (urls.length > 0) {
+                        controller.postMessage({ type: 'habitinator-warm-cache', urls: urls });
+                    }
+                }
+                function warmWhenReady(remaining) {
+                    if (globalThis.habitinatorWasmLoaded || remaining <= 0) {
+                        warm();
+                        return;
+                    }
+                    setTimeout(function () { warmWhenReady(remaining - 1); }, 500);
+                }
+                navigator.serviceWorker.ready.then(function () {
+                    if (navigator.serviceWorker.controller) {
+                        warmWhenReady(120);
+                    } else {
+                        navigator.serviceWorker.addEventListener('controllerchange', function () {
+                            warmWhenReady(120);
+                        }, { once: true });
+                    }
+                });
+            })();
+        } else {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                for (let registration of registrations) {
+                    registration.unregister();
+                }
+            });
+            if ('caches' in window) {
+                caches.keys().then(function(names) {
+                    for (let name of names) {
+                        caches.delete(name);
+                    }
+                });
+            }
         }
     }
 </script>
@@ -382,12 +440,28 @@
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
+    /// <summary>
+    ///     The published service worker is registered everywhere except Development, where it
+    ///     would serve stale assets. The E2E host turns it on explicitly so the offline reload
+    ///     path runs against the same worker without a published build.
+    /// </summary>
+    private bool RegisterPublishedServiceWorker =>
+        Configuration.GetValue<bool?>("Pwa:RegisterServiceWorker") ?? !HostEnvironment.IsDevelopment();
+
     private IComponentRenderMode? GetRoutesRenderMode()
     {
         if (HttpContext?.User?.Identity?.IsAuthenticated == true)
         {
             return InteractiveWebAssembly;
         }
+
+        // The service worker caches this shell for offline reloads. It must stay
+        // interactive so the client can restore the local identity and board.
+        if (HttpContext?.Request.Query.ContainsKey("offlineShell") == true)
+        {
+            return InteractiveWebAssembly;
+        }
+
         return null;
     }
 
@@ -406,7 +480,10 @@
         {
             return theme == "dark" ? "dark-theme" : "light-theme";
         }
-        return "";
+        // The server-rendered theme defaults to dark, so the html class must match it
+        // before the client script copies the preference. Without the class, dark-only
+        // link and control overrides do not apply during the first paint.
+        return "dark-theme";
     }
 
     private string GetUserEmail()

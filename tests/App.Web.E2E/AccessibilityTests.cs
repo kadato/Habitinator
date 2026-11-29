@@ -20,17 +20,38 @@ public sealed class AccessibilityTests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = true });
-        var page = await browser.NewPageAsync();
+        // The public pages default to the dark palette. Pin the emulated system
+        // preference so the client theme handoff cannot reload the page mid-scan.
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions { ColorScheme = ColorScheme.Dark });
         await page.GotoAsync(
             $"{WebE2E.BaseUrl}{path}",
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
 
+        var themeState = await page.EvaluateAsync<string>(
+            """
+            () => {
+                const title = document.querySelector('.app-top-bar__title');
+                const html = document.documentElement;
+                const titleStyle = title ? getComputedStyle(title) : null;
+                const bodyStyle = getComputedStyle(document.body);
+                return JSON.stringify({
+                    classes: html.className,
+                    colorScheme: getComputedStyle(html).colorScheme,
+                    titleColor: titleStyle?.color,
+                    titleBackground: titleStyle?.backgroundColor,
+                    bodyBackground: bodyStyle.backgroundColor,
+                    dailyInk: getComputedStyle(html).getPropertyValue('--hab-type-daily-ink'),
+                    sheets: [...document.styleSheets].length
+                });
+            }
+            """);
+
         var results = await page.RunAxe();
         var failures = results.Violations
             .Where(v => v.Impact is "serious" or "critical")
-            .Select(v => $"{v.Id} ({v.Impact}): {v.Help}")
+            .Select(v => $"{v.Id} ({v.Impact}): {v.Help} at {string.Join(" | ", v.Nodes.Select(n => $"{string.Join(" ", n.Target)} => {n.Html}"))}")
             .ToList();
 
-        failures.Should().BeEmpty("axe found serious or critical violations on {0}", path);
+        failures.Should().BeEmpty("axe found serious or critical violations on {0}. Theme: {1}", path, themeState);
     }
 }

@@ -49,6 +49,7 @@
                         </MudText>
                     </div>
                     <MudSwitch T="bool"
+                               AriaLabel="Enable AI assistant"
                                Value="_model.Ai.Enabled"
                                ValueChanged="OnEnabledChanged"
                                Color="Color.Primary" />
@@ -97,6 +98,7 @@
                               InputType="@(_showKey ? InputType.Text : InputType.Password)"
                               Adornment="Adornment.End"
                               AdornmentIcon="@(_showKey ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                              AdornmentAriaLabel="@(_showKey ? "Hide API key" : "Show API key")"
                               OnAdornmentClick="() => _showKey = !_showKey"
                               Placeholder="@GetApiKeyPlaceholder()"
                               Value="_apiKeyInput"

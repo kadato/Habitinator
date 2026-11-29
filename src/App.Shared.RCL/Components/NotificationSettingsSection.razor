@@ -90,7 +90,7 @@
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">In-app messages</MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                Short on-screen messages.
+                Toasts confirm saves, mention conflicts, and report failures.
             </MudText>
             <MudStack Spacing="2">
                 <MudSwitch T="bool"
@@ -99,7 +99,7 @@
                            ValueChanged="OnInAppChanged"
                            Label="Enable in-app messages"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Hide all messages at once.
+                    Turns off every message type below.
                 </MudText>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
@@ -179,7 +179,7 @@
                            ValueChanged="OnFocusTimerAlertsEnabledChanged"
                            Label="Focus timer alerts"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Alert when timer finishes.
+                    Notifies you when a focus session or break ends.
                 </MudText>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
@@ -187,7 +187,7 @@
                            ValueChanged="OnSyncFailureAlertsEnabledChanged"
                            Label="Sync / offline issue alerts"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Alert on sync issues.
+                    Notifies you when sync pauses, fails, or reconnects.
                 </MudText>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
@@ -195,7 +195,7 @@
                            ValueChanged="OnSoundEnabledForDeviceNotificationsChanged"
                            Label="Sound for device notifications"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Sound for alerts.
+                    Plays the system notification sound with device alerts.
                 </MudText>
                 <MudDivider Class="my-2"/>
                 <MudSwitch T="bool"
@@ -204,7 +204,7 @@
                            ValueChanged="OnQuietHoursEnabledChanged"
                            Label="Quiet hours"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Hide success and warnings here. Errors still show. (@GetTimeZoneDisplay())
+                    Success and warning messages are muted during these hours. Errors still show. Times use @GetTimeZoneDisplay().
                 </MudText>
                 <MudStack Row="true" Spacing="2" Class="quiet-hours-row">
                     <MudTimePicker Label="Quiet start"

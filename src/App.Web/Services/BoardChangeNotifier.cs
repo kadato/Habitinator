@@ -12,21 +12,31 @@ public interface IBoardChangeNotifier
 }
 
 public sealed class BoardChangeNotifier(
-    MemoryCacheStore<CachedBoardSnapshot> snapshotCache,
-    ActivityStatisticsCache statsCache,
-    MemoryCacheStore<CachedStreakMap> streakCache,
+    IBoardCacheInvalidator cacheInvalidator,
+    ICacheInvalidationPublisher invalidationPublisher,
     IHubContext<BoardHub> hub,
     ILogger<BoardChangeNotifier> logger) : IBoardChangeNotifier
 {
-    public Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        snapshotCache.Invalidate(userId);
-        statsCache.Invalidate(userId);
-        streakCache.Invalidate(userId);
+        cacheInvalidator.Invalidate(userId);
+
+        // Other instances drop their caches through PostgreSQL. The mutation already
+        // committed, so the publish gets its own short deadline instead of the request
+        // token. A client that disconnects must not leave another instance stale.
+        using var publishCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        try
+        {
+            await invalidationPublisher.PublishAsync(userId, publishCts.Token);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Cache invalidation publish failed for user {UserId}.", userId);
+        }
+
         // Cache work is sync. The SignalR fanout runs in the background so a slow
         // client never blocks the mutating HTTP request.
         _ = SendAsync(userId);
-        return Task.CompletedTask;
     }
 
     private async Task SendAsync(Guid userId)

@@ -138,6 +138,7 @@ public static class DependencyInjectionExtensions
         services.AddSingleton<IBoardSyncStatus, NoOpBoardSyncStatus>();
         services.AddSingleton<IBoardLocalStoreLifecycle, NoOpBoardLocalStoreLifecycle>();
         services.AddSingleton<IBoardSyncRequestor, NoOpBoardSyncRequestor>();
+        services.AddSingleton<IOfflineStatisticsProvider, UnavailableOfflineStatisticsProvider>();
         services.AddScoped<BoardSyncStatus>();
         services.AddScoped<BoardSyncPausePreference>();
         services.AddScoped<BoardRemoteNotifyBridge>();
@@ -150,6 +151,8 @@ public static class DependencyInjectionExtensions
             "streak_map_",
             TimeSpan.FromMinutes(5)));
         services.AddSingleton<ActivityStatisticsCache>();
+        services.AddSingleton<IBoardCacheInvalidator, BoardCacheInvalidator>();
+        services.AddSingleton<ICacheInvalidationPublisher, PostgresCacheInvalidationPublisher>();
         services.AddSingleton<IBoardChangeNotifier, BoardChangeNotifier>();
         services.AddScoped<DailyStreakCalculationService>();
         services.AddScoped<BoardPersistenceService>();
@@ -160,6 +163,7 @@ public static class DependencyInjectionExtensions
 
         if (!environment.IsEnvironment(AppEnvironment.Testing))
         {
+            services.AddHostedService<CacheInvalidationListener>();
             services.AddHostedService<DemoDataInitializationHostedService>();
             services.AddHostedService<DemoGuestCloneCleanupHostedService>();
         }

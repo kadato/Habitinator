@@ -56,7 +56,7 @@ opencode mcp add habitinator --url https://habitinator.app/mcp
 
 ### Connect with personal tokens
 
-Mint tokens under Settings, AI assistant, External AI access for MCP. Tokens support three scopes. `full` gives complete access. `tracking_only` gives read tools, habit and daily completion, and timer logging. `read_only` gives read tools, prompts, and resources. The panel tests each token and copies the client config with the token filled in. The panel lists and revokes tokens. Revocation takes effect immediately.
+Mint tokens under **Settings**, **Integrations**. Tokens support three scopes. `full` gives complete access. `tracking_only` gives read tools, habit and daily completion, and timer logging. `read_only` gives read tools, prompts, and resources. The panel tests each token and copies the client config with the token filled in. The panel lists and revokes tokens. Revocation takes effect immediately.
 
 ### Client configs
 

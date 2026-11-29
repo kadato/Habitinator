@@ -45,9 +45,14 @@
 
                     <AccountActionsSection ShowTitle="false" OnAccountDeleted="HandleAccountDeleted"/>
                 }
+                else if (_settingsIndex == 3)
+                {
+                    <AiAssistantSettingsSection ShowTitle="false" PrivacyUrl="/privacy#ai"
+                                                OnOpenIntegrations="() => OnSettingsIndexChanged(4)"/>
+                }
                 else
                 {
-                    <AiAssistantSettingsSection ShowTitle="false" PrivacyUrl="/privacy#ai"/>
+                    <McpSettingsSection ShowTitle="false"/>
                 }
             </div>
         </div>

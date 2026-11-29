@@ -86,9 +86,14 @@
 
         <AccountActionsSection ShowTitle="false" OnAccountDeleted="LogoutAsync"/>
     }
+    else if (_settingsIndex == 3)
+    {
+        <AiAssistantSettingsSection ShowTitle="false"
+                                    OnOpenIntegrations="() => OnSettingsIndexChanged(4)"/>
+    }
     else
     {
-        <AiAssistantSettingsSection ShowTitle="false"/>
+        <McpSettingsSection ShowTitle="false"/>
     }
 </div>
 </div>

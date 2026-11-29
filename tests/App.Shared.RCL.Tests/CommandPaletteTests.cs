@@ -236,6 +236,17 @@ public sealed class CommandPaletteTests : IAsyncDisposable
 
         await notificationsAction();
         _uiSession.SettingsSectionIndex.Should().Be(1);
+
+        var mcp = root.Single(c => c.Id == "nav-mcp-setup");
+        var mcpAction = mcp.Action;
+        mcpAction.Should().NotBeNull();
+        if (mcpAction is null)
+        {
+            throw new InvalidOperationException("MCP setup command has no action.");
+        }
+
+        await mcpAction();
+        _uiSession.SettingsSectionIndex.Should().Be(4);
     }
 
     [Fact]

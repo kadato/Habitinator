@@ -1,13 +1,7 @@
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
-@using System.Net.Http.Headers
-@using System.Net.Http.Json
-@using System.Text
-@using System.Text.Json
 @inject IUserPreferencesService PreferencesService
 @inject IAiAssistantService AiService
-@inject IAccountActionsService AccountActions
-@inject IHttpClientFactory HttpFactory
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
@@ -343,334 +337,21 @@
         </MudPaper>
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="3">
-                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                    <div>
-                        <div class="d-flex align-center gap-2 mb-1">
-                            <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Small" Color="Color.Primary" />
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">External AI access (MCP)</MudText>
-                        </div>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                            Give an AI client its own token.
-                        </MudText>
-                    </div>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 align-end">
-                    <MudTextField T="string"
-                                  Label="Token label"
-                                  Variant="Variant.Outlined"
-                                  dense="true"
-                                  Placeholder="e.g. laptop"
-                                  Value="_mcpLabel"
-                                  ValueChanged="v => _mcpLabel = v"
-                                  Class="flex-grow-1" />
-                    <MudSelect T="string"
-                               Label="Scope"
-                               Variant="Variant.Outlined"
-                               dense="true"
-                               Value="_mcpScope"
-                               ValueChanged="v => _mcpScope = v">
-                        <MudSelectItem Value="@McpTokenScopes.Full">Full access</MudSelectItem>
-                        <MudSelectItem Value="@McpTokenScopes.TrackingOnly">Tracking only</MudSelectItem>
-                        <MudSelectItem Value="@McpTokenScopes.ReadOnly">Read only</MudSelectItem>
-                    </MudSelect>
-                    <MudSelect T="int"
-                               Label="Expiry"
-                               Variant="Variant.Outlined"
-                               dense="true"
-                               Value="_mcpDays"
-                               ValueChanged="v => _mcpDays = v">
-                        <MudSelectItem Value="7">7 days</MudSelectItem>
-                        <MudSelectItem Value="30">30 days</MudSelectItem>
-                        <MudSelectItem Value="90">90 days</MudSelectItem>
-                        <MudSelectItem Value="180">180 days</MudSelectItem>
-                        <MudSelectItem Value="365">365 days</MudSelectItem>
-                    </MudSelect>
-                    <MudButton Variant="Variant.Filled"
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1 font-weight-bold">External AI access (MCP)</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Tokens, scopes, and client setup for Claude, OpenCode, Hermes, and other MCP clients live in Integrations.
+                </MudText>
+                @if (OnOpenIntegrations.HasDelegate)
+                {
+                    <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"
-                               Style="align-self: stretch;"
-                               Class="flex-shrink-0 ms-auto"
-                               Disabled="_generatingMcpToken"
-                               StartIcon="@(_generatingMcpToken ? null : Icons.Material.Filled.Key)"
-                               OnClick="GenerateMcpTokenAsync">
-                        @if (_generatingMcpToken)
-                        {
-                            <span class="ai-spinner mr-2" aria-hidden="true"></span>
-                            <span>Generating...</span>
-                        }
-                        else
-                        {
-                            <span>New token</span>
-                        }
+                               StartIcon="@Icons.Material.Filled.Hub"
+                               OnClick="() => OnOpenIntegrations.InvokeAsync()">
+                        Open Integrations
                     </MudButton>
-                </div>
-
-                @if (_mcpTokenResponse is not null)
-                {
-                    <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2 mt-2">
-                        <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                            <MudText Typo="Typo.caption" Class="font-weight-bold">
-                                Valid until @_mcpTokenResponse.ExpiresAtUtc.ToString("u") (@_mcpTokenResponse.Days days)
-                            </MudText>
-                            <MudButton Variant="Variant.Outlined"
-                                       Size="Size.Medium"
-                                       Color="Color.Primary"
-                                       Disabled="_testingMcp"
-                                       StartIcon="@Icons.Material.Filled.Bolt"
-                                       OnClick="TestMcpConnectionAsync">
-                                @(_testingMcp ? "Testing..." : "Test connection")
-                            </MudButton>
-                        </div>
-                        @if (_mcpTestResult is not null)
-                        {
-                            <MudAlert Severity="@_mcpTestSeverity"
-                                      Variant="Variant.Outlined"
-                                      Dense="true">
-                                @_mcpTestResult
-                            </MudAlert>
-                        }
-                        <div>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Endpoint URL:</MudText>
-                            <div class="d-flex align-center gap-1 min-w-0 overflow-hidden">
-                                <code class="d-block pa-1 rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Endpoint</code>
-                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
-                                               Size="Size.Medium"
-                                               aria-label="Copy MCP endpoint"
-                                               OnClick='() => CopyTextAsync(_mcpTokenResponse.Endpoint, "Endpoint URL copied.")' />
-                            </div>
-                        </div>
-                        <div>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Bearer Token:</MudText>
-                            <div class="d-flex align-center gap-1 min-w-0 overflow-hidden">
-                                <code class="d-block pa-1 rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Token</code>
-                                <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
-                                               Size="Size.Medium"
-                                               aria-label="Copy MCP token"
-                                               OnClick='() => CopyTextAsync(_mcpTokenResponse.Token, "Bearer token copied.")' />
-                            </div>
-                        </div>
-                    </div>
                 }
-
-                @if (_mcpExpiringSoon is not null)
-                {
-                    <MudAlert Severity="Severity.Warning"
-                              Variant="Variant.Outlined"
-                              Dense="true">
-                        Token '@_mcpExpiringSoon.Value.Label' expires @_mcpExpiringSoon.Value.ExpiryText. Generate a replacement.
-                    </MudAlert>
-                }
-
-                <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2 mt-2">
-                    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                        <MudText Typo="Typo.caption" Class="font-weight-bold">
-                            Issued tokens (@_mcpActiveCount active)
-                        </MudText>
-                        @if (_mcpTokens.Any(t => t.RevokedAtUtc is null))
-                        {
-                            @if (_confirmRevokeAll)
-                            {
-                                <MudStack Row="true" Spacing="1">
-                                    <MudButton Variant="Variant.Filled"
-                                               Size="Size.Medium"
-                                               Color="Color.Error"
-                                               Disabled="_revokingAll"
-                                               OnClick="RevokeAllMcpTokensAsync">
-                                        @(_revokingAll ? "Revoking..." : "Confirm revoke all")
-                                    </MudButton>
-                                    <MudButton Variant="Variant.Text"
-                                               Size="Size.Medium"
-                                               OnClick="() => _confirmRevokeAll = false">
-                                        Cancel
-                                    </MudButton>
-                                </MudStack>
-                            }
-                            else
-                            {
-                                <MudButton Variant="Variant.Text"
-                                           Size="Size.Medium"
-                                           Color="Color.Error"
-                                           OnClick="() => _confirmRevokeAll = true">
-                                    Revoke all
-                                </MudButton>
-                            }
-                        }
-                    </div>
-                    @if (_loadingMcpTokens)
-                    {
-                        <MudSkeleton Width="100%" Height="24px" />
-                    }
-                    else if (_mcpTokens.Count == 0)
-                    {
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">No tokens yet.</MudText>
-                    }
-                    else
-                    {
-                        @foreach (var token in _mcpTokens)
-                        {
-                            <div class="d-flex align-center justify-space-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="d-flex align-center gap-1">
-                                        <MudText Typo="Typo.caption" Class="font-weight-bold text-truncate">@token.Label</MudText>
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@GetMcpScopeColor(token.Scope)">@McpTokenScopes.DisplayName(token.Scope)</MudChip>
-                                    </div>
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                        @McpTokenStatusText(token)
-                                    </MudText>
-                                </div>
-                                @if (token.RevokedAtUtc is null)
-                                {
-                                    @if (_confirmRevokeTokenId == token.Id)
-                                    {
-                                        <div class="d-flex align-center gap-1">
-                                            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                                                       Disabled="_revokingId == token.Id"
-                                                       OnClick="() => RevokeMcpTokenAsync(token.Id)">
-                                                @(_revokingId == token.Id ? "Revoking..." : "Confirm")
-                                            </MudButton>
-                                            <MudButton Variant="Variant.Text" Size="Size.Small"
-                                                       OnClick="() => _confirmRevokeTokenId = null">Cancel</MudButton>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                                       Size="Size.Small"
-                                                       aria-label="@($"Revoke token {token.Label}")"
-                                                       Disabled="_revokingId == token.Id"
-                                                       OnClick="() => _confirmRevokeTokenId = token.Id" />
-                                    }
-                                }
-                                else
-                                {
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Revoked</MudChip>
-                                }
-                            </div>
-                        }
-                    }
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        Revoking stops it right away.
-                    </MudText>
-                </div>
-
-                <MudTabs Elevation="0" Rounded="true" Outlined="true" Class="mt-1">
-                    <MudTabPanel Text="OAuth">
-                        <div class="pa-2">
-                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                                No key needed. Approve in browser.
-                            </MudAlert>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                                Claude Desktop, Cursor, or VS Code:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpClaudeOAuthSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpClaudeOAuthSnippet(), "OAuth configuration copied.")'>Copy config</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                OpenCode:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeOAuthSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpOpenCodeOAuthSnippet(), "OpenCode OAuth config copied.")'>Copy config</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Claude Code CLI:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCliOAuth()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpClaudeCodeCliOAuth(), "Claude Code CLI command copied.")'>Copy command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                OpenCode CLI:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeCliOAuth()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpOpenCodeCliOAuth(), "OpenCode CLI command copied.")'>Copy command</MudButton>
-                        </div>
-                    </MudTabPanel>
-                    <MudTabPanel Text="Claude">
-                        <div class="pa-2">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                                Paste into Claude Desktop config, then restart Claude.
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpClaudeSnippet(), "Claude configuration copied.")'>Copy Desktop config</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Or add to Claude Code CLI:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCli()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpClaudeCodeCli(), "Claude Code command copied.")'>Copy CLI command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
-                                Desktop config locations: macOS at <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>, Windows at <code>%APPDATA%\Claude\claude_desktop_config.json</code>, Linux at <code>~/.config/Claude/claude_desktop_config.json</code>.
-                            </MudText>
-                        </div>
-                    </MudTabPanel>
-                    <MudTabPanel Text="OpenCode">
-                        <div class="pa-2">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                                Save the token as an environment variable:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpExportEnv(), "Export command copied.")'>Copy export command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Add to OpenCode with the CLI:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeCli()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpOpenCodeCli(), "OpenCode command copied.")'>Copy CLI command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Or paste into <code>opencode.jsonc</code> directly:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpOpenCodeSnippet(), "OpenCode configuration copied.")'>Copy config</MudButton>
-                        </div>
-                    </MudTabPanel>
-                    <MudTabPanel Text="Hermes">
-                        <div class="pa-2">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                                Save the token as an environment variable:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpExportEnv(), "Export command copied.")'>Copy export command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Append to <code>~/.hermes/config.yaml</code>:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpHermesAppend()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpHermesAppend(), "Hermes append command copied.")'>Copy append command</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                Or paste this block under <code>mcp_servers</code> in <code>config.yaml</code>:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpHermesSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpHermesSnippet(), "Hermes configuration copied.")'>Copy Hermes config</MudButton>
-                        </div>
-                    </MudTabPanel>
-                    <MudTabPanel Text="Cursor or VS Code">
-                        <div class="pa-2">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">Paste into <code>.vscode/mcp.json</code> or Cursor MCP settings.</MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpClaudeSnippet(), "Cursor or VS Code config copied.")'>Copy config</MudButton>
-                        </div>
-                    </MudTabPanel>
-                    <MudTabPanel Text="Terminal or curl">
-                        <div class="pa-2">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                                Health check:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpHealthCheckCurl()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpHealthCheckCurl(), "Health check command copied.")'>Copy health check</MudButton>
-
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                                List tools:
-                            </MudText>
-                            <pre class="mcp-snippet-pre">@GetMcpCurlSnippet()</pre>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => CopyTextAsync(GetMcpCurlSnippet(), "curl command copied.")'>Copy curl</MudButton>
-                        </div>
-                    </MudTabPanel>
-                </MudTabs>
             </MudStack>
         </MudPaper>
 
@@ -699,7 +380,7 @@
                                        Color="Color.Primary"
                                        Class="flex-shrink-0 prompt-recipe-card__copy"
                                        StartIcon="@Icons.Material.Filled.ContentCopy"
-                                       OnClick='() => CopyTextAsync(recipe.Prompt, "Prompt copied to clipboard.")'>
+                                       OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, recipe.Prompt, "Prompt copied to clipboard.")'>
                                 Copy prompt
                             </MudButton>
                         </div>
@@ -716,50 +397,24 @@
     /// <summary>Web privacy page link. Hosts that cannot render it leave this null.</summary>
     [Parameter] public string? PrivacyUrl { get; set; }
 
+    /// <summary>Opens the Integrations tab that holds the MCP token and client setup.</summary>
+    [Parameter] public EventCallback OnOpenIntegrations { get; set; }
+
     private UserPreferences? _model;
     private bool _loading = true;
     private string? _loadError;
     private bool _saving;
     private bool _testing;
-    private bool _generatingMcpToken;
     private bool _showKey;
     private bool _confirmRemoveKey;
     private string _apiKeyInput = string.Empty;
     private AiTestConnectionResponse? _testResult;
-    private CreateMcpTokenResponse? _mcpTokenResponse;
     private bool _isCustomModel;
     private IReadOnlyList<AiModelOption> _modelOptions = [];
     private bool _loadingModels;
     private bool _modelsFromProvider;
     private string? _modelsError;
     private int _modelsRequestId;
-    private string _mcpLabel = "AI Settings";
-    private string _mcpScope = McpTokenScopes.Full;
-    private int _mcpDays = 90;
-    private bool _testingMcp;
-    private string? _mcpTestResult;
-    private Severity _mcpTestSeverity = Severity.Info;
-    private IReadOnlyList<McpTokenInfo> _mcpTokens = [];
-    private bool _loadingMcpTokens = true;
-    private Guid? _revokingId;
-    private bool _confirmRevokeAll;
-    private Guid? _confirmRevokeTokenId;
-    private bool _revokingAll;
-
-    private int _mcpActiveCount => _mcpTokens.Count(t => t.RevokedAtUtc is null && t.ExpiresAtUtc > DateTime.UtcNow);
-
-    private (string Label, string ExpiryText)? _mcpExpiringSoon
-    {
-        get
-        {
-            var soon = _mcpTokens
-                .Where(t => t.RevokedAtUtc is null && t.ExpiresAtUtc > DateTime.UtcNow)
-                .OrderBy(t => t.ExpiresAtUtc)
-                .FirstOrDefault(t => (t.ExpiresAtUtc - DateTime.UtcNow).TotalDays <= 14);
-            return soon is null ? null : (soon.Label, McpExpiryText(soon.ExpiresAtUtc));
-        }
-    }
-
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -782,131 +437,9 @@
             _loading = false;
         }
 
-        await LoadMcpTokensAsync();
     }
 
     private Task RetryLoadAsync() => LoadAsync();
-
-    private static string McpExpiryText(DateTime expiresAtUtc)
-    {
-        var days = (int)Math.Ceiling((expiresAtUtc - DateTime.UtcNow).TotalDays);
-        if (days <= 0)
-        {
-            return "today";
-        }
-
-        return days == 1 ? "tomorrow" : $"in {days} days";
-    }
-
-    private static string McpTokenStatusText(McpTokenInfo token)
-    {
-        if (token.RevokedAtUtc is not null)
-        {
-            return $"Revoked {token.RevokedAtUtc.Value:yyyy-MM-dd}.";
-        }
-
-        if (token.ExpiresAtUtc <= DateTime.UtcNow)
-        {
-            return $"Expired {token.ExpiresAtUtc:yyyy-MM-dd}.";
-        }
-
-        var expires = $"Expires {token.ExpiresAtUtc:yyyy-MM-dd} ({McpExpiryText(token.ExpiresAtUtc)}).";
-        if (token.LastUsedAtUtc is { } lastUsed)
-        {
-            return $"{expires} Last active {FormatTimeAgo(lastUsed)}.";
-        }
-
-        return $"{expires} Never used.";
-    }
-
-    private static string FormatTimeAgo(DateTime utcTime)
-    {
-        var span = DateTime.UtcNow - utcTime;
-        if (span.TotalMinutes < 1)
-        {
-            return "just now";
-        }
-
-        if (span.TotalHours < 1)
-        {
-            return $"{(int)span.TotalMinutes}m ago";
-        }
-
-        if (span.TotalDays < 1)
-        {
-            return $"{(int)span.TotalHours}h ago";
-        }
-
-        return $"{(int)span.TotalDays}d ago";
-    }
-
-    private static Color GetMcpScopeColor(string? scope) => McpTokenScopes.Normalize(scope) switch
-    {
-        McpTokenScopes.ReadOnly => Color.Info,
-        McpTokenScopes.TrackingOnly => Color.Warning,
-        _ => Color.Primary,
-    };
-
-    private async Task LoadMcpTokensAsync()
-    {
-        _loadingMcpTokens = true;
-        try
-        {
-            _mcpTokens = await AccountActions.ListMcpTokensAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Couldn't load tokens: {ex.Message}", Severity.Warning);
-            _mcpTokens = [];
-        }
-        finally
-        {
-            _loadingMcpTokens = false;
-            StateHasChanged();
-        }
-    }
-
-    private async Task RevokeMcpTokenAsync(Guid id)
-    {
-        _revokingId = id;
-        try
-        {
-            await AccountActions.RevokeMcpTokenAsync(id);
-            _confirmRevokeTokenId = null;
-            Snackbar.Add("Token revoked.", Severity.Success, o => o.VisibleStateDuration = 1200);
-            await LoadMcpTokensAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Couldn't revoke: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _revokingId = null;
-            StateHasChanged();
-        }
-    }
-
-    private async Task RevokeAllMcpTokensAsync()
-    {
-        _revokingAll = true;
-        try
-        {
-            await AccountActions.RevokeAllMcpTokensAsync();
-            Snackbar.Add("All tokens revoked.", Severity.Success);
-            _confirmRevokeAll = false;
-            await LoadMcpTokensAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Failed to revoke tokens: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _revokingAll = false;
-            StateHasChanged();
-        }
-    }
 
     private string GetSelectedDropdownValue()
     {
@@ -1253,70 +786,6 @@
         }
     }
 
-    private async Task GenerateMcpTokenAsync()
-    {
-        _generatingMcpToken = true;
-        _mcpTestResult = null;
-        StateHasChanged();
-        await Task.Yield();
-        try
-        {
-            var label = string.IsNullOrWhiteSpace(_mcpLabel) ? "AI Settings" : _mcpLabel.Trim();
-            var days = Math.Clamp(_mcpDays, 1, 365);
-            _mcpTokenResponse = await AccountActions.CreateMcpTokenAsync(new CreateMcpTokenRequest(days, label, _mcpScope));
-            Snackbar.Add("Generated MCP token.", Severity.Success);
-            await LoadMcpTokensAsync();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Couldn't create token: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _generatingMcpToken = false;
-            StateHasChanged();
-        }
-    }
-
-    private string GetMcpClaudeOAuthSnippet() =>
-        McpClientConfigSnippets.ClaudeOAuth(_mcpTokenResponse?.Endpoint);
-
-    private string GetMcpClaudeCodeCliOAuth() =>
-        McpClientConfigSnippets.ClaudeCodeCliOAuth(_mcpTokenResponse?.Endpoint);
-
-    private string GetMcpOpenCodeOAuthSnippet() =>
-        McpClientConfigSnippets.OpenCodeOAuth(_mcpTokenResponse?.Endpoint);
-
-    private string GetMcpOpenCodeCliOAuth() =>
-        McpClientConfigSnippets.OpenCodeCliOAuth(_mcpTokenResponse?.Endpoint);
-
-    private string GetMcpExportEnv() =>
-        McpClientConfigSnippets.ExportEnv(_mcpTokenResponse?.Token);
-
-    private string GetMcpClaudeSnippet() =>
-        McpClientConfigSnippets.Claude(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
-
-    private string GetMcpClaudeCodeCli() =>
-        McpClientConfigSnippets.ClaudeCodeCli(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
-
-    private string GetMcpOpenCodeSnippet() =>
-        McpClientConfigSnippets.OpenCode(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
-
-    private string GetMcpOpenCodeCli() =>
-        McpClientConfigSnippets.OpenCodeCli(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
-
-    private string GetMcpHermesSnippet() =>
-        McpClientConfigSnippets.Hermes(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
-
-    private string GetMcpHermesAppend() =>
-        McpClientConfigSnippets.HermesAppend(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
-
-    private string GetMcpCurlSnippet() =>
-        McpClientConfigSnippets.Curl(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
-
-    private string GetMcpHealthCheckCurl() =>
-        McpClientConfigSnippets.HealthCheckCurl(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
-
     private sealed record PromptRecipe(string Title, string Prompt, string Icon);
 
     private static readonly IReadOnlyList<PromptRecipe> _promptRecipes =
@@ -1338,101 +807,4 @@
             "Look at my completed items and timer sessions from this past week. Summarize my focus time, consistency, and where I can improve.",
             Icons.Material.Filled.Assessment)
     ];
-
-    private async Task TestMcpConnectionAsync()
-    {
-        if (_mcpTokenResponse is null)
-        {
-            return;
-        }
-
-        _testingMcp = true;
-        _mcpTestResult = null;
-        StateHasChanged();
-        try
-        {
-            var client = HttpFactory.CreateClient("api");
-            using var request = new HttpRequestMessage(HttpMethod.Post, _mcpTokenResponse.Endpoint);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _mcpTokenResponse.Token);
-            request.Headers.Accept.ParseAdd("application/json");
-            request.Headers.Accept.ParseAdd("text/event-stream");
-            request.Content = new StringContent(
-                """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""",
-                Encoding.UTF8,
-                "application/json");
-            using var response = await client.SendAsync(request);
-            var body = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
-            {
-                _mcpTestSeverity = Severity.Error;
-                _mcpTestResult = $"MCP test failed: {(int)response.StatusCode}. Check the token and try again.";
-                return;
-            }
-
-            var toolCount = TryCountTools(body);
-            _mcpTestSeverity = Severity.Success;
-            _mcpTestResult = toolCount is null
-                ? "MCP connected."
-                : $"MCP connected. {toolCount} tools available.";
-        }
-        catch (Exception ex)
-        {
-            _mcpTestSeverity = Severity.Error;
-            _mcpTestResult = $"MCP test failed: {ex.Message}";
-        }
-        finally
-        {
-            _testingMcp = false;
-            StateHasChanged();
-        }
-    }
-
-    private static int? TryCountTools(string body)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("result", out var result)
-                && result.TryGetProperty("tools", out var tools)
-                && tools.ValueKind == JsonValueKind.Array)
-            {
-                return tools.GetArrayLength();
-            }
-        }
-        catch (JsonException)
-        {
-            // SSE framing falls through to a plain success message.
-        }
-
-        return null;
-    }
-
-    private async Task CopyTextAsync(string text, string successMessage)
-    {
-        try
-        {
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-            }
-            catch
-            {
-                // Ignored. The copy call below will fail and be caught too.
-            }
-
-            var ok = await JS.InvokeAsync<bool>("habitinatorCopyText", text ?? string.Empty);
-            if (ok)
-            {
-                Snackbar.Add(successMessage, Severity.Success, o => o.VisibleStateDuration = 1200);
-            }
-            else
-            {
-                Snackbar.Add("Copy failed.", Severity.Warning);
-            }
-        }
-        catch
-        {
-            Snackbar.Add("Copy failed.", Severity.Warning);
-        }
-    }
 }

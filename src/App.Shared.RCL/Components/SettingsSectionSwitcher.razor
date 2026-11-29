@@ -27,6 +27,13 @@
         <MudIcon Icon="@Icons.Material.Filled.SmartToy" Size="Size.Small" aria-hidden="true" />
         <span class="settings-section-switcher__label settings-section-switcher__label--full">AI assistant</span><span class="settings-section-switcher__label settings-section-switcher__label--short">AI</span>
     </button>
+    <button type="button"
+            @attributes="GetTabAria(4)"
+            class="@GetSwitcherClass(4)"
+            @onclick="() => OnTabSelected(4)">
+        <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Small" aria-hidden="true" />
+        <span class="settings-section-switcher__label settings-section-switcher__label--full">Integrations</span><span class="settings-section-switcher__label settings-section-switcher__label--short">MCP</span>
+    </button>
 </div>
 
 @code {

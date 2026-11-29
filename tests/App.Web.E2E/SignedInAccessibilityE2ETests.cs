@@ -45,7 +45,8 @@ public sealed class SignedInAccessibilityE2ETests
                  {
                      ("Notifications", "In-app messages"),
                      ("Account", "Session"),
-                     ("AI assistant", "Enable AI assistant")
+                     ("AI assistant", "Enable AI assistant"),
+                     ("Integrations", "Give an AI client its own token.")
                  })
         {
             await page.Locator(".settings-section-switcher__btn")

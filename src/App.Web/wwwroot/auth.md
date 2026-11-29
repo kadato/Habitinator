@@ -44,7 +44,7 @@ curl -s -X POST https://habitinator.app/api/account/mcp-token \
   -d '{"days":90,"label":"Claude Desktop"}'
 ```
 
-The server clamps `days` to 1-365. The response has `token`, `expiresAtUtc`, `endpoint`, and `days`. Open **Settings**, **AI assistant**, **External AI access (MCP)** to mint the same token without curl.
+The server clamps `days` to 1-365. The response has `token`, `expiresAtUtc`, `endpoint`, and `days`. Open **Settings**, **Integrations** to mint the same token without curl.
 
 ## 5. Call MCP
 

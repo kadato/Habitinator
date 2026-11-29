@@ -445,8 +445,8 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
     }
 }
 
-/* Phones: four tabs stay in one row with the icon above the label
-   so all four labels stay in one row without truncation. */
+/* Phones: five tabs stay in one row with the icon above the label
+   so all five labels stay in one row without truncation. */
 @media (max-width: 599.98px) {
     .settings-section-switcher__btn {
         flex-direction: column;

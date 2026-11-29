@@ -38,7 +38,7 @@ internal sealed class NavigationPaletteCommands(
     private const string KwTheme = "theme";
     private const int SettingsNotificationsSection = 1;
     private const int SettingsAccountSection = 2;
-    private const int SettingsAiSection = 3;
+    private const int SettingsMcpSection = 4;
 
     public void AddNavigationCommands(List<CommandItem> list)
     {
@@ -294,14 +294,22 @@ internal sealed class NavigationPaletteCommands(
         return NavigateAsync(SettingsPath);
     }
 
-    private Task NavigateToMcpSetupAsync() => NavigateToSettingsAsync(SettingsAiSection);
+    private Task NavigateToMcpSetupAsync() => NavigateToSettingsAsync(SettingsMcpSection);
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2111",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
     private async Task OpenArchiveAsync()
     {
         _close();
         await _dialogs.ShowAsync<ArchivedItemsDialog>(string.Empty, DialogDefaults.Wide);
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2111",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
     private async Task OpenTagManagerAsync()
     {
         _close();

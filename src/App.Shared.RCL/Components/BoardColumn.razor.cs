@@ -157,6 +157,42 @@ public partial class BoardColumn : IAsyncDisposable
         _ => _todoFilter.ToString()
     };
 
+    private sealed record ColumnFilterChoice(string Label, bool IsActive, Action Select);
+
+    private IReadOnlyList<ColumnFilterChoice> GetColumnFilterChoices() => Section switch
+    {
+        BoardSection.Habit =>
+        [
+            new("All", _habitFilter == HabitListFilter.All, () => SetHabitFilter(HabitListFilter.All)),
+            new("1-2 logs", _habitFilter == HabitListFilter.Weak, () => SetHabitFilter(HabitListFilter.Weak)),
+            new("3+ logs", _habitFilter == HabitListFilter.Strong, () => SetHabitFilter(HabitListFilter.Strong))
+        ],
+        BoardSection.Daily =>
+        [
+            new("All", _dailyFilter == DailyListFilter.All, () => SetDailyFilter(DailyListFilter.All)),
+            new("Due now", _dailyFilter == DailyListFilter.Due, () => SetDailyFilter(DailyListFilter.Due)),
+            new("Later", _dailyFilter == DailyListFilter.NotDue, () => SetDailyFilter(DailyListFilter.NotDue))
+        ],
+        _ =>
+        [
+            new("Active", _todoFilter == TodoListFilter.Active, () => SetTodoFilter(TodoListFilter.Active)),
+            new("Scheduled", _todoFilter == TodoListFilter.Scheduled, () => SetTodoFilter(TodoListFilter.Scheduled)),
+            new("Done", _todoFilter == TodoListFilter.Done, () => SetTodoFilter(TodoListFilter.Done))
+        ]
+    };
+
+    private bool IsDefaultColumnFilter() => Section switch
+    {
+        BoardSection.Habit => _habitFilter == HabitListFilter.All,
+        BoardSection.Daily => _dailyFilter == DailyListFilter.Due,
+        _ => _todoFilter == TodoListFilter.Active
+    };
+
+    private string GetMobileColumnFilterButtonClass() =>
+        IsDefaultColumnFilter()
+            ? "board-mobile-filter-btn"
+            : "board-mobile-filter-btn board-mobile-filter-btn--active";
+
     private string GetResetFilterLabel() => Section switch
     {
         BoardSection.Habit => "Show all habits",

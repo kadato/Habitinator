@@ -29,7 +29,7 @@
     </MudCardHeader>
 
     <MudCardContent Class="pt-0">
-        <div class="board-filter-toolbar mb-2" role="toolbar" aria-label="@($"{GetTitle()} filters")">
+        <div class="board-filter-toolbar mb-2 app-show-desktop-only" role="toolbar" aria-label="@($"{GetTitle()} filters")">
             <div class="board-filter-segments">
                 @if (Section == BoardSection.Habit)
                 {
@@ -129,47 +129,77 @@
                 Delete all done
             </MudButton>
         }
-        <div @onkeydown="OnDraftKeyAsync" class="board-add-wrap">
-            <MudTextField @bind-Value="_draft"
-                          @bind-Value:after="ClearDraftError"
-                          Class="board-add-field"
-                          Placeholder="@GetAddPlaceholder()"
-                          aria-label="@GetAddPlaceholder()"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Adornment="Adornment.End"
-                          AdornmentIcon="@Icons.Material.Filled.Add"
-                          AdornmentAriaLabel="@GetAddPlaceholder()"
-                          OnAdornmentClick="AddFromDraftAsync"
-                          Error="@_draftError"
-                          ErrorText="Add a title."
-                          Immediate="true"
-                          InputMode="@InputMode.text"
-                          enterkeyhint="done"
-                          autocomplete="off"
-                          autocapitalize="sentences"/>
-            <span class="board-add-hint">@GetAddHint()</span>
-            @if (_duplicateExistingTitle is not null)
-            {
-                <div class="board-duplicate-warning mt-1" role="status">
-                    <MudText Typo="Typo.caption">Already exists: '@_duplicateExistingTitle'.</MudText>
-                    <div class="d-flex justify-end gap-2 mt-1">
-                        <MudButton Size="Size.Medium"
-                                   Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Class="text-transform-none"
-                                   OnClick="CreateDuplicateAnywayAsync">
-                            Add anyway
-                        </MudButton>
-                        <MudButton Size="Size.Medium"
-                                   Variant="Variant.Text"
-                                   Class="text-transform-none"
-                                   OnClick="CancelDuplicate">
-                            Cancel
-                        </MudButton>
+        <div class="board-add-row">
+            <div @onkeydown="OnDraftKeyAsync" class="board-add-wrap">
+                <MudTextField @bind-Value="_draft"
+                              @bind-Value:after="ClearDraftError"
+                              Class="board-add-field"
+                              Placeholder="@GetAddPlaceholder()"
+                              aria-label="@GetAddPlaceholder()"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@Icons.Material.Filled.Add"
+                              AdornmentAriaLabel="@GetAddPlaceholder()"
+                              OnAdornmentClick="AddFromDraftAsync"
+                              Error="@_draftError"
+                              ErrorText="Add a title."
+                              Immediate="true"
+                              InputMode="@InputMode.text"
+                              enterkeyhint="done"
+                              autocomplete="off"
+                              autocapitalize="sentences"/>
+                <span class="board-add-hint">@GetAddHint()</span>
+                @if (_duplicateExistingTitle is not null)
+                {
+                    <div class="board-duplicate-warning mt-1" role="status">
+                        <MudText Typo="Typo.caption">Already exists: '@_duplicateExistingTitle'.</MudText>
+                        <div class="d-flex justify-end gap-2 mt-1">
+                            <MudButton Size="Size.Medium"
+                                       Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Class="text-transform-none"
+                                       OnClick="CreateDuplicateAnywayAsync">
+                                Add anyway
+                            </MudButton>
+                            <MudButton Size="Size.Medium"
+                                       Variant="Variant.Text"
+                                       Class="text-transform-none"
+                                       OnClick="CancelDuplicate">
+                                Cancel
+                            </MudButton>
+                        </div>
                     </div>
-                </div>
-            }
+                }
+            </div>
+            <div class="board-mobile-filter app-show-mobile-only">
+                <MudMenu AnchorOrigin="Origin.BottomRight"
+                         TransformOrigin="Origin.TopRight"
+                         PopoverFixed="true">
+                    <ActivatorContent Context="filterMenu">
+                        <button type="button"
+                                class="@GetMobileColumnFilterButtonClass()"
+                                aria-label="@($"Filter {GetTitle()}: {GetColumnFilterName()}")"
+                                aria-haspopup="menu"
+                                title="@($"Filter: {GetColumnFilterName()}")"
+                                @onclick="@(e => filterMenu.ToggleAsync(e))">
+                            <MudIcon Icon="@Icons.Material.Filled.FilterList" Class="board-mobile-filter-icon" aria-hidden="true" />
+                        </button>
+                    </ActivatorContent>
+                    <ChildContent>
+                        @foreach (var choice in GetColumnFilterChoices())
+                        {
+                            <MudMenuItem OnClick="choice.Select" Icon="@(choice.IsActive ? Icons.Material.Filled.Check : null)">
+                                @choice.Label
+                                @if (choice.IsActive)
+                                {
+                                    <span class="hab-visually-hidden"> (current filter)</span>
+                                }
+                            </MudMenuItem>
+                        }
+                    </ChildContent>
+                </MudMenu>
+            </div>
         </div>
 
         <div class="board-list mt-2">

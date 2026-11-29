@@ -990,15 +990,13 @@ public partial class UpcomingPanel : IDisposable
             // One batch so a single undo reverts the whole add.
             using (UndoService.BeginBatch($"Added \"{title}\""))
             {
-                var item = await BoardData.CreateItemAsync(BoardSection.Todo, title);
-                if (item is not null)
-                {
-                    await BoardData.UpdateTodoAsync(item.Id, UpdateTodoArgs.From(item) with
-                    {
-                        Tags = tags ?? item.Tags,
-                        DueDate = parsedDue ?? _selected
-                    });
-                }
+                await BoardQuickAdd.CreateWithDetailsAsync(
+                    BoardData,
+                    BoardSection.Todo,
+                    title,
+                    tags,
+                    parsedDue,
+                    defaultDueDate: _selected);
             }
             _newTodoTitle = string.Empty;
             await RefreshAsync();

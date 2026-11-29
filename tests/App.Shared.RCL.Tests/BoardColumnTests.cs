@@ -58,6 +58,31 @@ public sealed class BoardColumnTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Adding_a_todo_applies_the_inline_tag_and_due_date()
+    {
+        var created = new BoardItem(Guid.NewGuid(), "Buy milk");
+        _boardData.CreateItemAsync(BoardSection.Todo, "Buy milk", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(created);
+        var cut = _ctx.Render<BoardColumn>(parameters => parameters
+            .Add(p => p.Section, BoardSection.Todo)
+            .Add(p => p.Items, []));
+
+        await cut.Find(".board-add-field input").InputAsync("Buy milk #home due:tomorrow");
+        await cut.Find("button[aria-label='Add todo']").ClickAsync();
+
+        var expectedDue = _ctx.Services.GetRequiredService<TestUserDayService>().Today.AddDays(1);
+        await _boardData.Received(1).CreateItemAsync(
+            BoardSection.Todo,
+            "Buy milk",
+            Arg.Any<Guid?>(),
+            Arg.Any<CancellationToken>());
+        await _boardData.Received(1).UpdateTodoAsync(
+            created.Id,
+            Arg.Is<UpdateTodoArgs>(args => args.Tags == "home" && args.DueDate == expectedDue),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public void Updates_Visible_Items_When_Item_Title_Changes_Without_Count_Change()
     {
         var item = new BoardItem(Guid.NewGuid(), "Original Habit Title");

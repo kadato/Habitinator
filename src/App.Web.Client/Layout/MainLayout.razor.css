@@ -71,7 +71,7 @@
     flex-shrink: 0;
     font-weight: 850 !important;
     letter-spacing: -0.03em;
-    color: var(--mud-palette-primary);
+    color: var(--hab-type-daily-ink);
     line-height: 1.15 !important;
 }
 

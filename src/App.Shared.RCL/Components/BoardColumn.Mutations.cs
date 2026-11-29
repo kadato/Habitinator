@@ -136,35 +136,7 @@ public partial class BoardColumn
             using var undoBatch = UndoService.BeginBatch($"Added \"{title}\"");
             await ApplyCreationAsync(newId, tempItem, async () =>
             {
-                var created = await BoardData.CreateItemAsync(Section, title, newId);
-                if (tags is null && todoDueDate is null)
-                {
-                    return;
-                }
-
-                try
-                {
-                    if (Section == BoardSection.Habit)
-                    {
-                        await BoardData.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(created) with { Tags = tags ?? created.Tags });
-                    }
-                    else if (Section == BoardSection.Daily)
-                    {
-                        await BoardData.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(created) with { Tags = tags ?? created.Tags });
-                    }
-                    else
-                    {
-                        await BoardData.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(created) with
-                        {
-                            Tags = tags ?? created.Tags,
-                            DueDate = todoDueDate ?? created.TodoDueDate
-                        });
-                    }
-                }
-                catch
-                {
-                    // The item exists. Tag and due-date enrichment is best effort.
-                }
+                await BoardQuickAdd.CreateWithDetailsAsync(BoardData, Section, title, tags, todoDueDate, newId);
             });
         }
         finally

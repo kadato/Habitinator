@@ -261,20 +261,22 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   function handleEditModeEscape(e, activeElement, isEdit) {
-    if (isEdit && activeElement && !activeElement.closest('.mud-popover')) {
-      if (activeElement.closest('.edit-daily-dialog, .edit-habit-dialog')) {
-        if (!activeElement.classList.contains('habit-tag-picker__search')) {
-          activeElement.blur();
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      } else {
-        activeElement.blur();
-        e.preventDefault();
-      }
-      return true;
+    if (!isEdit || !activeElement) {
+      return false;
     }
-    return false;
+
+    // The autosave editors close through MudBlazor's Escape handler, which also
+    // returns focus to the card that opened them. Swallowing the key here would
+    // blur the field, leave focus on the body, and strand the dialog open.
+    if (activeElement.closest('.edit-daily-dialog, .edit-habit-dialog')) {
+      return false;
+    }
+
+    if (!activeElement.closest('.mud-popover')) {
+      activeElement.blur();
+      e.preventDefault();
+    }
+    return true;
   }
 
   function handleEscapeKey(e, activeElement, isEdit) {

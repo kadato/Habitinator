@@ -109,7 +109,7 @@
     background: color-mix(in srgb, var(--tag-color, var(--mud-palette-primary)) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--tag-color, var(--mud-palette-primary)) 30%, transparent);
     border-radius: var(--radius-sm);
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     font-weight: 600;
     line-height: 1.25;
     color: var(--tag-color, var(--mud-palette-primary));

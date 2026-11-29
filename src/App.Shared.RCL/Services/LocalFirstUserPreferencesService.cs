@@ -27,7 +27,8 @@ public sealed class LocalFirstUserPreferencesService : LocalFirstSettingsService
                 PreferencesKey,
                 "api/settings/preferences",
                 UserPreferencesJson.DeserializeOrDefault,
-                UserPreferencesJson.Serialize))
+                UserPreferencesJson.Serialize,
+                SharedJson.Info<UserPreferences>()))
     {
     }
 }

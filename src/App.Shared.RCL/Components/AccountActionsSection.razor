@@ -165,7 +165,7 @@
                 await Notifier.NotifyAsync("Offline. Saved export.", Severity.Warning);
             }
 
-            var json = await Task.Run(() => System.Text.Json.JsonSerializer.Serialize(data, JsonDefaults.Export));
+            var json = await Task.Run(() => SharedExportJson.Serialize(data));
             var fileName = $"habitinator-export-{data.ExportedAtUtc:yyyyMMdd-HHmm}.json";
 
             bool downloaded;

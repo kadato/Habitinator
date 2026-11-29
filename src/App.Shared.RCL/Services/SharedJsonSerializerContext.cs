@@ -25,6 +25,7 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(McpTokenInfo))]
 [JsonSerializable(typeof(List<McpTokenInfo>))]
 [JsonSerializable(typeof(ChangePasswordRequest))]
+[JsonSerializable(typeof(DeleteAccountRequest))]
 [JsonSerializable(typeof(NotificationSettings))]
 [JsonSerializable(typeof(UserPreferences))]
 [JsonSerializable(typeof(AiPreferences))]
@@ -37,6 +38,9 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(List<AiToolExecution>))]
 [JsonSerializable(typeof(AiChatRequest))]
 [JsonSerializable(typeof(AiChatResponse))]
+[JsonSerializable(typeof(AiChatStreamEvent))]
+[JsonSerializable(typeof(AiModelsRequest))]
+[JsonSerializable(typeof(AiModelsResponse))]
 [JsonSerializable(typeof(AiTestConnectionRequest))]
 [JsonSerializable(typeof(AiTestConnectionResponse))]
 [JsonSerializable(typeof(BoardItem))]
@@ -44,6 +48,8 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(BoardSyncDelta))]
 [JsonSerializable(typeof(BoardSyncItem))]
 [JsonSerializable(typeof(DailyChecklistItem))]
+[JsonSerializable(typeof(DailyChecklistItem[]))]
+[JsonSerializable(typeof(List<DailyChecklistItem>))]
 [JsonSerializable(typeof(ActivityLogRequest))]
 [JsonSerializable(typeof(List<ActivityLogRequest>))]
 [JsonSerializable(typeof(UserActivityEventRecord))]
@@ -77,8 +83,9 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(BoardLocalState))]
 [JsonSerializable(typeof(BoardLocalPersist))]
 [JsonSerializable(typeof(Dictionary<Guid, int>))]
+[JsonSerializable(typeof(HashSet<string>))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(List<string>))]
-public partial class SharedJsonSerializerContext : JsonSerializerContext
+internal partial class SharedJsonSerializerContext : JsonSerializerContext
 {
 }

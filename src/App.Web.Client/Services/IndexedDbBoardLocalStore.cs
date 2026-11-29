@@ -14,11 +14,6 @@ namespace App.Web.Client.Services;
 #pragma warning disable CA1001 // DI scoped: owns long-lived semaphores released with the app scope.
 public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
 {
-    private static readonly JsonSerializerOptions Serializer = new(JsonSerializerDefaults.Web)
-    {
-        TypeInfoResolver = SharedJsonSerializerContext.Default
-    };
-
     private readonly InMemoryBoardLocalStore _inner = new();
     private readonly IJSRuntime _js;
     private readonly ILogger<IndexedDbBoardLocalStore> _logger;
@@ -74,7 +69,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
                 {
                     try
                     {
-                        var state = JsonSerializer.Deserialize<BoardLocalState>(raw, Serializer);
+                        var state = SharedJson.Deserialize<BoardLocalState>(raw);
                         if (state is not null)
                         {
                             _inner.ImportState(state);
@@ -450,7 +445,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
                 [.. pending.DeletedOutboxIds],
                 pending.MetaDirty ? await _inner.GetMetaAsync(cancellationToken) : null);
 
-            var raw = await Task.Run(() => JsonSerializer.Serialize(payload, Serializer), cancellationToken);
+            var raw = await Task.Run(() => SharedJson.Serialize(payload), cancellationToken);
             await _js.InvokeVoidAsync("habBoardStore.save", cancellationToken, raw);
         }
         catch (Exception ex)

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -28,6 +29,11 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         _logger = logger;
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. AuthStatusDto is rooted in TrimmerRoots.xml.")]
+    private AuthStatusDto? TakePersistedStatus()
+        => _state.TryTakeFromJson<AuthStatusDto>("auth_state", out var status) ? status : null;
+
     private HttpClient Client => _http.CreateClient("api");
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
@@ -43,8 +49,8 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         var online = await IsOnlineAsync();
 
         // 1. Try to get the persisted state from the server prerendering
-        if (_state.TryTakeFromJson<AuthStatusDto>("auth_state", out var status)
-            && status is { IsAuthenticated: true, Email: not null })
+        var status = TakePersistedStatus();
+        if (status is { IsAuthenticated: true, Email: not null })
         {
             await WriteCachedEmailAsync(status.Email);
             _cache = CreateAuthenticationState(status);
@@ -69,7 +75,7 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             // prerendered state is missing. The timeout keeps a stalled call
             // from holding the app on the loading screen.
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            status = await Client.GetFromJsonAsync<AuthStatusDto>("api/auth/status", cts.Token).ConfigureAwait(false);
+            status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token).ConfigureAwait(false);
             if (status is not null)
             {
                 if (status.IsAuthenticated && status.Email is not null)

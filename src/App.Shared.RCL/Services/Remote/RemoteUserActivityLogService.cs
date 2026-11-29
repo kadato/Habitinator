@@ -16,8 +16,6 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
     /// <summary>Number of pending events one flush sends at the same time. Each event carries its own id, so the server deduplicates a replay.</summary>
     private const int FlushConcurrency = 6;
 
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
-
     private readonly IHttpClientFactory _http;
     private readonly IActivityStatisticsReader? _statsReader;
     private readonly IActivityEventStore? _eventStore;
@@ -145,7 +143,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
     {
         try
         {
-            using var res = await Client.PostAsJsonAsync("api/activity/log", req, CancellationToken.None);
+            using var res = await Client.PostAsJsonAsync("api/activity/log", req, SharedJson.Info<ActivityLogRequest>(), CancellationToken.None);
             res.EnsureSuccessStatusCode();
             _statsReader?.InvalidateCache();
         }
@@ -168,14 +166,14 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             var raw = _localStore.Read(PendingKey);
             var list = string.IsNullOrEmpty(raw)
                 ? []
-                : JsonSerializer.Deserialize<List<ActivityLogRequest>>(raw, Serializer) ?? [];
+                : SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
             list.Add(req);
             if (list.Count > 1000)
             {
                 list.RemoveRange(0, list.Count - 1000);
             }
 
-            _localStore.Write(PendingKey, JsonSerializer.Serialize(list, Serializer));
+            _localStore.Write(PendingKey, SharedJson.Serialize(list));
         }
         catch (Exception ex)
         {
@@ -205,7 +203,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
                     return 0;
                 }
 
-                var list = JsonSerializer.Deserialize<List<ActivityLogRequest>>(raw, Serializer);
+                var list = SharedJson.Deserialize<List<ActivityLogRequest>>(raw);
                 return list?.Count ?? 0;
             }
             catch
@@ -258,7 +256,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
                     return;
                 }
 
-                batch = JsonSerializer.Deserialize<List<ActivityLogRequest>>(raw, Serializer) ?? [];
+                batch = SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
                 if (batch.Count == 0)
                 {
                     return;
@@ -297,7 +295,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
                 try
                 {
-                    using var res = await Client.PostAsJsonAsync("api/activity/log", batch[i], cancellationToken);
+                    using var res = await Client.PostAsJsonAsync("api/activity/log", batch[i], SharedJson.Info<ActivityLogRequest>(), cancellationToken);
                     res.EnsureSuccessStatusCode();
                     results[i] = true;
                 }
@@ -330,7 +328,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             var raw = _localStore.Read(PendingKey);
             var newer = string.IsNullOrEmpty(raw)
                 ? []
-                : JsonSerializer.Deserialize<List<ActivityLogRequest>>(raw, Serializer) ?? [];
+                : SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
             var failed = new List<ActivityLogRequest>();
             for (var i = 0; i < batch.Count; i++)
             {
@@ -341,7 +339,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             }
 
             failed.AddRange(newer);
-            _localStore.Write(PendingKey, JsonSerializer.Serialize(failed, Serializer));
+            _localStore.Write(PendingKey, SharedJson.Serialize(failed));
         }
         catch (Exception ex)
         {

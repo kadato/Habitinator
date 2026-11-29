@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using App.Shared.RCL.Services.Board.Local;
 
@@ -16,7 +16,7 @@ public sealed record LocalFirstSettingsOptions<TSettings>(
     string ApiEndpoint,
     Func<string?, TSettings> Deserialize,
     Func<TSettings, string> Serialize,
-    JsonSerializerOptions? SerializerOptions = null);
+    JsonTypeInfo<TSettings> TypeInfo);
 
 public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFlush, IDisposable
     where TSettings : class
@@ -30,7 +30,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     private readonly LocalFirstRemoteStore<TSettings> _store;
     private readonly string _storageKey;
     private readonly string _apiEndpoint;
-    private readonly JsonSerializerOptions _serializerOptions;
+    private readonly JsonTypeInfo<TSettings> _jsonTypeInfo;
     private readonly SemaphoreSlim _flushGate = new(1, 1);
     private int _saveVersion;
     private DateTime _lastRefreshStartedUtc = DateTime.MinValue;
@@ -52,7 +52,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         _logger = logger;
         _storageKey = options.StorageKey;
         _apiEndpoint = options.ApiEndpoint;
-        _serializerOptions = options.SerializerOptions ?? JsonDefaults.Api;
+        _jsonTypeInfo = options.TypeInfo;
 
         _store = new LocalFirstRemoteStore<TSettings>(
             key => options.Deserialize(localStore.Read(key)),
@@ -194,7 +194,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
                 Client,
                 _apiEndpoint,
                 pending,
-                _serializerOptions,
+                _jsonTypeInfo,
                 _logger,
                 cancellationToken).ConfigureAwait(false);
             if (ok && version == Volatile.Read(ref _saveVersion))
@@ -240,7 +240,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return null;
         }
 
-        return await res.Content.ReadFromJsonAsync<TSettings>(_serializerOptions, cancellationToken).ConfigureAwait(false);
+        return await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()

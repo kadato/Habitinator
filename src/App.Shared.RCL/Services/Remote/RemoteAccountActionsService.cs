@@ -18,7 +18,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
     public async Task ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default)
     {
         using var res = await Client.PostAsJsonAsync("api/account/change-password",
-            new ChangePasswordRequest(currentPassword, newPassword), cancellationToken);
+            new ChangePasswordRequest(currentPassword, newPassword), SharedJson.Info<ChangePasswordRequest>(), cancellationToken);
         if (res.IsSuccessStatusCode)
         {
             return;
@@ -60,7 +60,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
         using var res = await Client.PostAsJsonAsync(
             "api/account/delete",
             new DeleteAccountRequest(password),
-            JsonDefaults.Api,
+            SharedJson.Info<DeleteAccountRequest>(),
             cancellationToken);
         if (res.IsSuccessStatusCode)
         {
@@ -98,9 +98,9 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
     public async Task<CreateMcpTokenResponse> CreateMcpTokenAsync(CreateMcpTokenRequest? request = null, CancellationToken cancellationToken = default)
     {
         using var res = await Client.PostAsJsonAsync("api/account/mcp-token",
-            request ?? new CreateMcpTokenRequest(), JsonDefaults.Api, cancellationToken);
+            request ?? new CreateMcpTokenRequest(), SharedJson.Info<CreateMcpTokenRequest>(), cancellationToken);
         res.EnsureSuccessStatusCode();
-        var data = await res.Content.ReadFromJsonAsync<CreateMcpTokenResponse>(JsonDefaults.Api, cancellationToken);
+        var data = await res.Content.ReadFromJsonAsync(SharedJson.Info<CreateMcpTokenResponse>(), cancellationToken);
         return data ?? throw new InvalidOperationException("Failed to generate MCP token.");
     }
 
@@ -108,7 +108,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
     {
         using var res = await Client.GetAsync("api/account/mcp-tokens", cancellationToken);
         res.EnsureSuccessStatusCode();
-        var data = await res.Content.ReadFromJsonAsync<List<McpTokenInfo>>(JsonDefaults.Api, cancellationToken);
+        var data = await res.Content.ReadFromJsonAsync(SharedJson.Info<List<McpTokenInfo>>(), cancellationToken);
         return data ?? [];
     }
 

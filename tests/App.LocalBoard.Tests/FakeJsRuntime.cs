@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Board.Local;
 
@@ -13,11 +11,6 @@ namespace App.LocalBoard.Tests;
 /// </summary>
 internal sealed class FakeJsRuntime : IJSRuntime
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        TypeInfoResolver = SharedJsonSerializerContext.Default
-    };
-
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, BoardLocalRow> _items = [];
     private readonly Dictionary<Guid, BoardOutboxEntry> _outbox = [];
@@ -63,7 +56,7 @@ internal sealed class FakeJsRuntime : IJSRuntime
             throw new InvalidOperationException("Simulated IndexedDB write failure.");
         }
 
-        var payload = JsonSerializer.Deserialize<BoardLocalPersist>(raw, Options)
+        var payload = SharedJson.Deserialize<BoardLocalPersist>(raw)
             ?? throw new InvalidOperationException("The save payload did not parse.");
 
         lock (_gate)
@@ -143,7 +136,7 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 _items.Values.ToList(),
                 _outbox.Values.ToList(),
                 _meta);
-            return JsonSerializer.Serialize(state, Options);
+            return SharedJson.Serialize(state);
         }
     }
 }

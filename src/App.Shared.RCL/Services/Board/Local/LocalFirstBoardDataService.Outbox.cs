@@ -145,8 +145,7 @@ public sealed partial class LocalFirstBoardDataService
                 CompleteDailyOutboxPayload? payload;
                 try
                 {
-                    payload = JsonSerializer.Deserialize<CompleteDailyOutboxPayload>(
-                        entry.PayloadJson, BoardOutboxJson.Options);
+                    payload = SharedJson.Deserialize<CompleteDailyOutboxPayload>(entry.PayloadJson);
                 }
                 catch (JsonException)
                 {

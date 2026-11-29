@@ -22,7 +22,7 @@ public sealed class BoardRemoteConflictException : Exception
             using var doc = JsonDocument.Parse(responseBody);
             if (doc.RootElement.TryGetProperty("item", out var itemEl))
             {
-                ServerItem = JsonSerializer.Deserialize<BoardItem>(itemEl.GetRawText(), BoardOutboxJson.Options);
+                ServerItem = SharedJson.Deserialize<BoardItem>(itemEl.GetRawText());
             }
         }
         catch

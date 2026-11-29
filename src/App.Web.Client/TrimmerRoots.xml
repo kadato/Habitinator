@@ -1,8 +1,8 @@
 <linker>
-  <!-- MudBlazor renders components dynamically (dialogs, menus, snackbars) via
-       reflection-based discovery. Keep the assembly root until MudBlazor ships
-       full trimming annotations for these paths. -->
-  <assembly fullname="MudBlazor" />
+  <!-- MudBlazor is not rooted. Version 9 ships IsTrimmable and its reflection
+       paths are annotated, so partial trim keeps only the components the app
+       renders. If a future version breaks a dynamic path, root the specific
+       type, not the whole assembly. Rooting the whole assembly costs 1.1 MB. -->
   <!-- Blazor Router discovers @page components by reflection over the app
        assembly. Root each page explicitly instead of the whole assembly so the
        trimmer can drop the rest. Add new pages here. -->
@@ -18,15 +18,47 @@
     <type fullname="App.Web.Client.Pages.Privacy" preserve="all" />
     <type fullname="App.Web.Client.Pages.NotFound" preserve="all" />
     <type fullname="Program" preserve="all" />
+    <!-- RouteView and the host create these from typeof(...), so property
+         injection setters must survive the trim. -->
+    <type fullname="App.Web.Client.Routes" preserve="all" />
+    <type fullname="App.Web.Client.Layout.MainLayout" preserve="all" />
+    <type fullname="App.Web.Client.Layout.GuestLayout" preserve="all" />
   </assembly>
   <!-- Source-generated JSON covers the wire types, but prerender state
-       persistence serializes the board snapshot through the framework path.
-       Root the shared context plus the snapshot graph explicitly. -->
+       persistence serializes the board snapshot and the statistics overview
+       through the framework's reflection path. Root the shared context plus
+       those graphs explicitly. -->
   <assembly fullname="App.Shared.RCL">
     <type fullname="App.Shared.RCL.Services.SharedJsonSerializerContext" preserve="all" />
+    <type fullname="App.Shared.RCL.Services.ExportJsonSerializerContext" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSnapshot" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardItem" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSyncDelta" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSyncItem" preserve="all" />
+    <type fullname="App.Shared.RCL.Services.ActivityOverviewDto" preserve="all" />
+    <!-- MainLayout and GuestLayout inherit property injection from this base.
+         The trimmer cannot see the setters through RouteView's typeof(...). -->
+    <type fullname="App.Shared.RCL.Components.Layout.ThemeLayoutBase" preserve="all" />
+  </assembly>
+  <!-- MudDialogProvider creates each dialog from its Type, so the trimmer
+       cannot infer the dialog components from the ShowAsync<T> call sites.
+       Root every dialog class. Add new dialogs here. -->
+  <assembly fullname="App.Shared.RCL">
+    <type fullname="App.Shared.RCL.Components.Dialogs.ActivityDayDetailDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.ArchivedItemsDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.DailyHeatmapDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.DailyYesterdayRetroDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.EditDailyDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.EditHabitDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.EditTodoDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.ExportDataDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.HabitHeatmapDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.HelpDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.ImportDataDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.PendingOutboxDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.SetFocusDurationDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.SetSessionTargetDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.SyncConflictsDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.TagManagerDialog" preserve="all" />
   </assembly>
 </linker>

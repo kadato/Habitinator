@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using App.Shared.RCL.Models;
 
@@ -43,8 +44,6 @@ public sealed record AiChatSuggestedItem(BoardSection Section, string Title);
 /// </summary>
 public sealed class AiChatThreadStore(IJSRuntime js)
 {
-    private static readonly JsonSerializerOptions ThreadJsonOptions = new() { PropertyNameCaseInsensitive = true };
-
     private const int MaxThreads = 20;
     private const int MaxEntriesPerThread = 100;
     private const int MaxStorageCharacters = 400_000;
@@ -106,7 +105,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
             var json = await js.InvokeAsync<string?>("localStorage.getItem", CancellationToken.None, new object?[] { storageKey });
             if (!string.IsNullOrWhiteSpace(json))
             {
-                var stored = await Task.Run(() => JsonSerializer.Deserialize<List<StoredThread>>(json, ThreadJsonOptions));
+                var stored = await Task.Run(() => JsonSerializer.Deserialize(json, AiChatStorageJsonContext.Default.ListStoredThread));
                 if (stored is not null)
                 {
                     var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
@@ -176,7 +175,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
                 UpdatedAt = t.UpdatedAt,
                 Messages = t.Entries.Take(MaxEntriesPerThread).Select(e => e.Message).ToList()
             }).ToList();
-            var json = await Task.Run(() => JsonSerializer.Serialize(stored, ThreadJsonOptions));
+            var json = await Task.Run(() => JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread));
             if (json.Length < MaxStorageCharacters)
             {
                 await js.InvokeVoidAsync("localStorage.setItem", CancellationToken.None, new object?[] { storageKey, json });
@@ -252,11 +251,18 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         thread.UpdatedAt = DateTime.UtcNow;
     }
 
-    private sealed class StoredThread
+    internal sealed class StoredThread
     {
         public string? Id { get; set; }
         public string? Title { get; set; }
         public DateTime UpdatedAt { get; set; }
         public List<AiChatMessage>? Messages { get; set; }
     }
+}
+
+/// <summary>Thread storage keeps its original PascalCase shape. Reads are case-insensitive.</summary>
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(List<AiChatThreadStore.StoredThread>))]
+internal partial class AiChatStorageJsonContext : JsonSerializerContext
+{
 }

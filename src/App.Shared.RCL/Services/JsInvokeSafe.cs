@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using Microsoft.JSInterop;
 
 namespace App.Shared.RCL.Services;
@@ -29,7 +31,7 @@ public static class JsInvokeSafe
         }
     }
 
-    public static async Task<T?> InvokeAsync<T>(IJSRuntime js, string identifier, params object?[]? args)
+    public static async Task<T?> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] T>(IJSRuntime js, string identifier, params object?[]? args)
     {
         try
         {

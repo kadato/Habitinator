@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace App.Shared.RCL.Services;
 
 /// <summary>Generic JSON codec for settings models with a default fallback.</summary>
@@ -7,7 +5,7 @@ public static class SettingsJsonCodec
 {
     public static string Serialize<T>(T settings)
     {
-        return JsonSerializer.Serialize(settings, JsonDefaults.Storage);
+        return SharedStorageJson.Serialize(settings);
     }
 
     public static T DeserializeOrDefault<T>(string? json, Func<T> createDefault, Func<T, T>? normalize = null)
@@ -19,7 +17,7 @@ public static class SettingsJsonCodec
 
         try
         {
-            var parsed = JsonSerializer.Deserialize<T>(json, JsonDefaults.Storage);
+            var parsed = SharedStorageJson.Deserialize<T>(json);
             if (parsed is null)
             {
                 return createDefault();
@@ -27,7 +25,7 @@ public static class SettingsJsonCodec
 
             return normalize is null ? parsed : normalize(parsed);
         }
-        catch (JsonException)
+        catch (System.Text.Json.JsonException)
         {
             return createDefault();
         }

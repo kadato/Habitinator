@@ -79,7 +79,7 @@
                     _swipeRef = DotNetObjectReference.Create(this);
                     await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/modalSwipe.js");
                     await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _headerRef, _swipeRef,
-                        new { horizontal = false, dismissDown = true });
+                        ModalSwipeOptions.DismissDown());
                 }
                 catch
                 {

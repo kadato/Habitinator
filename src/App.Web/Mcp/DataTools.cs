@@ -26,7 +26,7 @@ public sealed class DataTools(
         await McpProgress.ReportAsync(server, ctx, 0, 1, "Starting export.", cancellationToken);
         var dto = await export.BuildAsync(McpUser.RequireId(http), cancellationToken);
         await McpProgress.ReportAsync(server, ctx, 1, 1, "Export done.", cancellationToken);
-        return JsonSerializer.Serialize(dto, App.Shared.RCL.Services.JsonDefaults.Export);
+        return App.Shared.RCL.Services.SharedExportJson.Serialize(dto);
     }
 
     [McpServerTool(Name = "import_data", Title = "Import user data", Destructive = true, OpenWorld = true)]

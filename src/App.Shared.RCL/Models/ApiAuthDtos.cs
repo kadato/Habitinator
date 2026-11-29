@@ -41,12 +41,15 @@ public sealed record LoginResponse(string AccessToken, string Email);
 public sealed record ForgotPasswordRequest(
     [Required, EmailAddress] string Email);
 
+// MinLength(8) on a string reads Length, so the attribute's reflected Count path never runs.
+#pragma warning disable IL2026
 [ValidatableType]
 public sealed record ResetPasswordRequest(
     [Required, EmailAddress] string Email,
     [Required] string Token,
     [Required, MinLength(8)] string NewPassword);
 
+#pragma warning restore IL2026
 [ValidatableType]
 public sealed record DeleteAccountRequest(
     [Required] string Password);

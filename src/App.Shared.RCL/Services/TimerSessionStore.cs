@@ -12,12 +12,6 @@ public sealed class TimerSessionStore(
     private const string Key = "habitinator.timer.session";
     private string _lastWritten = "\0";
     private DateTimeOffset _lastWriteUtc = DateTimeOffset.MinValue;
-
-    private static readonly JsonSerializerOptions Serializer = new(JsonSerializerDefaults.Web)
-    {
-        TypeInfoResolver = SharedJsonSerializerContext.Default
-    };
-
     /// <summary>Writes the live session. Writes blank when the timer is idle, clearing the last session. Coalesces 1 Hz ticks.</summary>
     public void Save(GlobalTimerService timer)
     {
@@ -25,7 +19,7 @@ public sealed class TimerSessionStore(
         {
             var snapshot = timer.CaptureState();
             var isIdle = IsIdle(snapshot);
-            var raw = isIdle ? string.Empty : JsonSerializer.Serialize(snapshot, Serializer);
+            var raw = isIdle ? string.Empty : SharedJson.Serialize(snapshot);
             var now = DateTimeOffset.UtcNow;
             if (raw == _lastWritten && now - _lastWriteUtc < TimeSpan.FromSeconds(5))
             {
@@ -63,7 +57,7 @@ public sealed class TimerSessionStore(
                 return false;
             }
 
-            var snapshot = JsonSerializer.Deserialize<TimerSessionSnapshot>(raw, Serializer);
+            var snapshot = SharedJson.Deserialize<TimerSessionSnapshot>(raw);
             return timer.RestoreState(snapshot);
         }
         catch (Exception ex)

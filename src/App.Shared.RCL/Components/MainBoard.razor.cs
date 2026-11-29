@@ -35,8 +35,7 @@ public partial class MainBoard : IAsyncDisposable
         _quickFilter = UiSessionState.QuickFilter;
         _mobileSectionIndex = UiSessionState.MobileSectionIndex;
 
-        if (ApplicationState.TryTakeFromJson<BoardSnapshot>("board_snapshot", out var restored)
-            && restored is not null
+        if (TakeRestoredSnapshot() is { } restored
             && IsNonEmptySnapshot(restored))
         {
             Habits = restored.Habits.ToList();
@@ -256,6 +255,16 @@ public partial class MainBoard : IAsyncDisposable
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. BoardSnapshot is rooted in TrimmerRoots.xml.")]
+    private BoardSnapshot? TakeRestoredSnapshot()
+        => ApplicationState.TryTakeFromJson<BoardSnapshot>("board_snapshot", out var restored) ? restored : null;
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. BoardSnapshot is rooted in TrimmerRoots.xml.")]
+    private void PersistBoardSnapshot(BoardSnapshot snapshot)
+        => ApplicationState.PersistAsJson("board_snapshot", snapshot);
+
     private Task PersistBoardData()
     {
         // Prerender registers this before the local mirror loads. An
@@ -271,7 +280,7 @@ public partial class MainBoard : IAsyncDisposable
             Dailies,
             Todos
         );
-        ApplicationState.PersistAsJson("board_snapshot", snapshot);
+        PersistBoardSnapshot(snapshot);
         return Task.CompletedTask;
     }
 
@@ -349,8 +358,7 @@ public partial class MainBoard : IAsyncDisposable
     private async Task LoadBoardAsync(bool usePrerenderedState = true)
     {
         if (usePrerenderedState
-            && ApplicationState.TryTakeFromJson<BoardSnapshot>("board_snapshot", out var restored)
-            && restored is not null)
+            && TakeRestoredSnapshot() is { } restored)
         {
             Habits = restored.Habits.ToList();
             Dailies = restored.Dailies.ToList();

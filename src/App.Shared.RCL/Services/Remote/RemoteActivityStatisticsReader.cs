@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using Microsoft.Extensions.Logging;
 
@@ -16,8 +17,6 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
     private const string StatsPersistentPrefix = "habitinator_stats_v3_";
     private const string StatsIndexKey = "habitinator_stats_index_v3";
     private const string OverviewEndpoint = "api/activity/overview";
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
-
     private readonly IHttpClientFactory _http;
     private readonly ILocalSettingsStore? _localStore;
     private readonly ILogger<RemoteActivityStatisticsReader>? _logger;
@@ -39,7 +38,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             {
                 try
                 {
-                    var cached = JsonSerializer.Deserialize<ActivityOverviewDto>(raw, Serializer);
+                    var cached = SharedJson.Deserialize<ActivityOverviewDto>(raw);
                     if (cached != null)
                     {
                         // Serve the persisted copy for instant paint and offline fallback,
@@ -63,13 +62,13 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         CancellationToken cancellationToken = default)
     {
         var path = OverviewEndpoint + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync<ActivityOverviewDto>(path, DefaultCacheTtl, cancellationToken);
-        WritePersistent(path, result);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityOverviewDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<ActivityOverviewDto>());
         if (_localStore != null && (string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal)) && string.IsNullOrEmpty(tag))
         {
             try
             {
-                _localStore.Write(StatsOverviewCacheKeyPrefix, JsonSerializer.Serialize(result, Serializer));
+                _localStore.Write(StatsOverviewCacheKeyPrefix, SharedJson.Serialize(result));
             }
             catch (Exception ex)
             {
@@ -84,8 +83,8 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/dashboard" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync<ActivityDashboardDto>(path, DefaultCacheTtl, cancellationToken);
-        WritePersistent(path, result);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDashboardDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<ActivityDashboardDto>());
         return result;
     }
 
@@ -93,8 +92,8 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/daily-contributions" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync<DailyContributionsViewDto>(path, DefaultCacheTtl, cancellationToken);
-        WritePersistent(path, result);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<DailyContributionsViewDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<DailyContributionsViewDto>());
         return result;
     }
 
@@ -102,8 +101,8 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/habit-contributions" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync<HabitContributionsViewDto>(path, DefaultCacheTtl, cancellationToken);
-        WritePersistent(path, result);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<HabitContributionsViewDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<HabitContributionsViewDto>());
         return result;
     }
 
@@ -113,8 +112,8 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         var s = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var path = "api/activity/day?date=" + Uri.EscapeDataString(s) +
                    (string.IsNullOrEmpty(tag) ? string.Empty : "&tag=" + Uri.EscapeDataString(tag));
-        var result = await GetJsonCachedOrThrowAsync<ActivityDayDetailDto>(path, DefaultCacheTtl, cancellationToken);
-        WritePersistent(path, result);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDayDetailDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<ActivityDayDetailDto>());
         return result;
     }
 
@@ -140,7 +139,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
                 return;
             }
 
-            var keys = JsonSerializer.Deserialize<HashSet<string>>(indexRaw, Serializer);
+            var keys = SharedJson.Deserialize<HashSet<string>>(indexRaw);
             if (keys == null)
             {
                 return;
@@ -278,10 +277,10 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             var indexRaw = _localStore.Read(StatsIndexKey);
             if (!string.IsNullOrEmpty(indexRaw))
             {
-                var index = JsonSerializer.Deserialize<HashSet<string>>(indexRaw, Serializer);
+                var index = SharedJson.Deserialize<HashSet<string>>(indexRaw);
                 if (index != null && index.Remove(key))
                 {
-                    _localStore.Write(StatsIndexKey, JsonSerializer.Serialize(index, Serializer));
+                    _localStore.Write(StatsIndexKey, SharedJson.Serialize(index));
                 }
             }
         }
@@ -311,7 +310,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             return true;
         }
 
-        if (TryReadPersistent(path, out ActivityOverviewDto? persisted) && persisted != null)
+        if (TryReadPersistent(path, out ActivityOverviewDto? persisted, SharedJson.Info<ActivityOverviewDto>()) && persisted != null)
         {
             overview = persisted;
             SetCache(path, persisted, DateTime.MinValue);
@@ -337,7 +336,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             return true;
         }
 
-        if (TryReadPersistent(path, out ActivityDashboardDto? persisted) && persisted != null)
+        if (TryReadPersistent(path, out ActivityDashboardDto? persisted, SharedJson.Info<ActivityDashboardDto>()) && persisted != null)
         {
             dashboard = persisted;
             SetCache(path, persisted, DateTime.MinValue);
@@ -366,7 +365,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             return true;
         }
 
-        if (TryReadPersistent(path, out DailyContributionsViewDto? persisted) && persisted != null)
+        if (TryReadPersistent(path, out DailyContributionsViewDto? persisted, SharedJson.Info<DailyContributionsViewDto>()) && persisted != null)
         {
             view = persisted;
             SetCache(path, persisted, DateTime.MinValue);
@@ -393,7 +392,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             return true;
         }
 
-        if (TryReadPersistent(path, out HabitContributionsViewDto? persisted) && persisted != null)
+        if (TryReadPersistent(path, out HabitContributionsViewDto? persisted, SharedJson.Info<HabitContributionsViewDto>()) && persisted != null)
         {
             view = persisted;
             SetCache(path, persisted, DateTime.MinValue);
@@ -428,7 +427,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
 
         try
         {
-            overview = JsonSerializer.Deserialize<ActivityOverviewDto>(raw, Serializer);
+            overview = SharedJson.Deserialize<ActivityOverviewDto>(raw);
             return overview != null;
         }
         catch (Exception ex)
@@ -444,7 +443,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         return $"{StatsPersistentPrefix}{Convert.ToHexString(hash)[..16]}";
     }
 
-    private void WritePersistent<T>(string requestUri, T value) where T : class
+    private void WritePersistent<T>(string requestUri, T value, JsonTypeInfo<T> jsonTypeInfo) where T : class
     {
         if (_localStore == null)
         {
@@ -454,15 +453,15 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         try
         {
             var key = PersistentKey(requestUri);
-            var json = JsonSerializer.Serialize(value, Serializer);
+            var json = JsonSerializer.Serialize(value, jsonTypeInfo);
             _localStore.Write(key, json);
             var indexRaw = _localStore.Read(StatsIndexKey);
             var index = string.IsNullOrEmpty(indexRaw)
                 ? []
-                : JsonSerializer.Deserialize<HashSet<string>>(indexRaw, Serializer) ?? [];
+                : SharedJson.Deserialize<HashSet<string>>(indexRaw) ?? [];
             if (index.Add(key))
             {
-                _localStore.Write(StatsIndexKey, JsonSerializer.Serialize(index, Serializer));
+                _localStore.Write(StatsIndexKey, SharedJson.Serialize(index));
             }
         }
         catch (Exception ex)
@@ -471,7 +470,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         }
     }
 
-    private bool TryReadPersistent<T>(string requestUri, out T? value) where T : class
+    private bool TryReadPersistent<T>(string requestUri, out T? value, JsonTypeInfo<T> jsonTypeInfo) where T : class
     {
         value = default;
         if (_localStore == null)
@@ -488,7 +487,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
                 return false;
             }
 
-            var des = JsonSerializer.Deserialize<T>(raw, Serializer);
+            var des = JsonSerializer.Deserialize(raw, jsonTypeInfo);
             if (des is not null)
             {
                 value = des;
@@ -572,7 +571,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         }
     }
 
-    private async Task<T> GetJsonCachedOrThrowAsync<T>(string requestUri, TimeSpan ttl, CancellationToken cancellationToken) where T : class
+    private async Task<T> GetJsonCachedOrThrowAsync<T>(string requestUri, TimeSpan ttl, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken) where T : class
     {
         var now = DateTime.UtcNow;
         if (_cache.TryGetValue(requestUri, out var entry) && entry.ExpiresAtUtc > now && entry.Value is T cachedValue)
@@ -582,7 +581,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
 
         try
         {
-            var result = await GetJsonOrThrowAsync<T>(requestUri, cancellationToken);
+            var result = await GetJsonOrThrowAsync(requestUri, jsonTypeInfo, cancellationToken);
             SetCache(requestUri, result, now.Add(ttl));
             return result;
         }
@@ -599,7 +598,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
                 return staleVal;
             }
 
-            if (TryReadPersistent(requestUri, out T? persisted) && persisted != null)
+            if (TryReadPersistent(requestUri, out T? persisted, jsonTypeInfo) && persisted != null)
             {
                 SetCache(requestUri, persisted, now.Add(ttl));
                 return persisted;
@@ -609,7 +608,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         }
     }
 
-    private async Task<T> GetJsonOrThrowAsync<T>(string requestUri, CancellationToken cancellationToken) where T : class
+    private async Task<T> GetJsonOrThrowAsync<T>(string requestUri, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken) where T : class
     {
         using var res = await Client.GetAsync(requestUri, cancellationToken);
         if (res.StatusCode == HttpStatusCode.Unauthorized)
@@ -618,7 +617,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         }
 
         res.EnsureSuccessStatusCode();
-        var body = await res.Content.ReadFromJsonAsync<T>(Serializer, cancellationToken);
+        var body = await res.Content.ReadFromJsonAsync(jsonTypeInfo, cancellationToken);
         return body is null
             ? throw new InvalidOperationException("Empty response from the statistics API.")
             : body;

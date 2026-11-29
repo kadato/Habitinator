@@ -30,7 +30,7 @@ public sealed class JsBoardColumnStateStore : IBoardColumnStateStore
 
         try
         {
-            return Task.FromResult(JsonSerializer.Deserialize<BoardColumnFilterState>(raw, JsonDefaults.Api));
+            return Task.FromResult(SharedJson.Deserialize<BoardColumnFilterState>(raw));
         }
         catch
         {
@@ -40,7 +40,7 @@ public sealed class JsBoardColumnStateStore : IBoardColumnStateStore
 
     public Task SetAsync(BoardColumnFilterState state, CancellationToken cancellationToken = default)
     {
-        var json = JsonSerializer.Serialize(state, JsonDefaults.Api);
+        var json = SharedJson.Serialize(state);
         _localStore.Write(GetKey(), json);
         return Task.CompletedTask;
     }

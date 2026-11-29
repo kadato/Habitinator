@@ -184,7 +184,7 @@
             {
                 _sheetHeaderRef = _headerComponent.HeaderElement;
                 await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _sheetHeaderRef, _sheetRef,
-                    new { horizontal = false, dismissDown = true });
+                    ModalSwipeOptions.DismissDown());
             }
             await JS.InvokeVoidAsync("HabitinatorAiChat.initScrollArea");
             if (_isPhoneSheet)

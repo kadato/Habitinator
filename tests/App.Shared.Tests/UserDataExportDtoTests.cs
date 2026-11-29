@@ -32,8 +32,8 @@ public sealed class UserDataExportDtoTests
             new NotificationSettings { DailyReminderEnabled = false },
             new DateOnly(2024, 1, 8));
 
-        var json = JsonSerializer.Serialize(dto, JsonDefaults.Export);
-        var back = JsonSerializer.Deserialize<UserDataExportDto>(json, JsonDefaults.Api);
+        var json = SharedExportJson.Serialize(dto);
+        var back = SharedJson.Deserialize<UserDataExportDto>(json);
         Assert.NotNull(back);
         back.Items.Should().ContainSingle().Which.Section.Should().Be(BoardSection.Todo);
         back.Preferences!.DisplayName.Should().Be("Ada");

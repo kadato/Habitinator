@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using App.Shared.RCL.Models;
 
 namespace App.Shared.RCL.Services;
@@ -22,16 +20,16 @@ public static class BoardOutboxReferencedIds
     {
         return kind switch
         {
-            BoardOutboxOperationKind.Create => JsonSerializer.Deserialize<CreateOutboxPayload>(json, BoardOutboxJson.Options)?.ClientItemId,
-            BoardOutboxOperationKind.Rename => JsonSerializer.Deserialize<RenameOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => JsonSerializer.Deserialize<SectionItemOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.CompleteDailyForDate => JsonSerializer.Deserialize<CompleteDailyOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.SkipDailyForDate => JsonSerializer.Deserialize<SkipDailyOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.PostponeDaily => JsonSerializer.Deserialize<PostponeDailyOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => JsonSerializer.Deserialize<ItemIdOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.UpdateHabit => JsonSerializer.Deserialize<UpdateHabitOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.UpdateTodo => JsonSerializer.Deserialize<UpdateTodoOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
-            BoardOutboxOperationKind.UpdateDaily => JsonSerializer.Deserialize<UpdateDailyOutboxPayload>(json, BoardOutboxJson.Options)?.ItemId,
+            BoardOutboxOperationKind.Create => SharedJson.Deserialize<CreateOutboxPayload>(json)?.ClientItemId,
+            BoardOutboxOperationKind.Rename => SharedJson.Deserialize<RenameOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => SharedJson.Deserialize<SectionItemOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.CompleteDailyForDate => SharedJson.Deserialize<CompleteDailyOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.SkipDailyForDate => SharedJson.Deserialize<SkipDailyOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.PostponeDaily => SharedJson.Deserialize<PostponeDailyOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => SharedJson.Deserialize<ItemIdOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.UpdateHabit => SharedJson.Deserialize<UpdateHabitOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.UpdateTodo => SharedJson.Deserialize<UpdateTodoOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.UpdateDaily => SharedJson.Deserialize<UpdateDailyOutboxPayload>(json)?.ItemId,
             _ => null
         };
     }

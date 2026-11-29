@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using App.Shared.RCL.Models;
 
@@ -101,15 +102,15 @@ public static class BoardOutboxPayloadMapper
         return kind switch
         {
             BoardOutboxOperationKind.Create => payloadJson,
-            BoardOutboxOperationKind.Rename => RemapItemId(payloadJson, clientId, serverId, (RenameOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => RemapItemId(payloadJson, clientId, serverId, (SectionItemOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.CompleteDailyForDate => RemapItemId(payloadJson, clientId, serverId, (CompleteDailyOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.SkipDailyForDate => RemapItemId(payloadJson, clientId, serverId, (SkipDailyOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.PostponeDaily => RemapItemId(payloadJson, clientId, serverId, (PostponeDailyOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => RemapItemId(payloadJson, clientId, serverId, (ItemIdOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.UpdateHabit => RemapItemId(payloadJson, clientId, serverId, (UpdateHabitOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.UpdateTodo => RemapItemId(payloadJson, clientId, serverId, (UpdateTodoOutboxPayload p, Guid id) => p with { ItemId = id }),
-            BoardOutboxOperationKind.UpdateDaily => RemapItemId(payloadJson, clientId, serverId, (UpdateDailyOutboxPayload p, Guid id) => p with { ItemId = id }),
+            BoardOutboxOperationKind.Rename => RemapItemId(payloadJson, clientId, serverId, (RenameOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<RenameOutboxPayload>()),
+            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => RemapItemId(payloadJson, clientId, serverId, (SectionItemOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<SectionItemOutboxPayload>()),
+            BoardOutboxOperationKind.CompleteDailyForDate => RemapItemId(payloadJson, clientId, serverId, (CompleteDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<CompleteDailyOutboxPayload>()),
+            BoardOutboxOperationKind.SkipDailyForDate => RemapItemId(payloadJson, clientId, serverId, (SkipDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<SkipDailyOutboxPayload>()),
+            BoardOutboxOperationKind.PostponeDaily => RemapItemId(payloadJson, clientId, serverId, (PostponeDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<PostponeDailyOutboxPayload>()),
+            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => RemapItemId(payloadJson, clientId, serverId, (ItemIdOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<ItemIdOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateHabit => RemapItemId(payloadJson, clientId, serverId, (UpdateHabitOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<UpdateHabitOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateTodo => RemapItemId(payloadJson, clientId, serverId, (UpdateTodoOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<UpdateTodoOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateDaily => RemapItemId(payloadJson, clientId, serverId, (UpdateDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<UpdateDailyOutboxPayload>()),
             _ => payloadJson
         };
     }
@@ -122,34 +123,34 @@ public static class BoardOutboxPayloadMapper
     {
         return kind switch
         {
-            BoardOutboxOperationKind.Rename => RemapExpectedVersion(payloadJson, newVersion, (RenameOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => RemapExpectedVersion(payloadJson, newVersion, (SectionItemOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.CompleteDailyForDate => RemapExpectedVersion(payloadJson, newVersion, (CompleteDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.SkipDailyForDate => RemapExpectedVersion(payloadJson, newVersion, (SkipDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.PostponeDaily => RemapExpectedVersion(payloadJson, newVersion, (PostponeDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => RemapExpectedVersion(payloadJson, newVersion, (ItemIdOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.UpdateHabit => RemapExpectedVersion(payloadJson, newVersion, (UpdateHabitOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.UpdateTodo => RemapExpectedVersion(payloadJson, newVersion, (UpdateTodoOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
-            BoardOutboxOperationKind.UpdateDaily => RemapExpectedVersion(payloadJson, newVersion, (UpdateDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }),
+            BoardOutboxOperationKind.Rename => RemapExpectedVersion(payloadJson, newVersion, (RenameOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<RenameOutboxPayload>()),
+            BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Toggle or BoardOutboxOperationKind.Archive or BoardOutboxOperationKind.Unarchive => RemapExpectedVersion(payloadJson, newVersion, (SectionItemOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<SectionItemOutboxPayload>()),
+            BoardOutboxOperationKind.CompleteDailyForDate => RemapExpectedVersion(payloadJson, newVersion, (CompleteDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<CompleteDailyOutboxPayload>()),
+            BoardOutboxOperationKind.SkipDailyForDate => RemapExpectedVersion(payloadJson, newVersion, (SkipDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<SkipDailyOutboxPayload>()),
+            BoardOutboxOperationKind.PostponeDaily => RemapExpectedVersion(payloadJson, newVersion, (PostponeDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<PostponeDailyOutboxPayload>()),
+            BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => RemapExpectedVersion(payloadJson, newVersion, (ItemIdOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<ItemIdOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateHabit => RemapExpectedVersion(payloadJson, newVersion, (UpdateHabitOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<UpdateHabitOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateTodo => RemapExpectedVersion(payloadJson, newVersion, (UpdateTodoOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<UpdateTodoOutboxPayload>()),
+            BoardOutboxOperationKind.UpdateDaily => RemapExpectedVersion(payloadJson, newVersion, (UpdateDailyOutboxPayload p, DateTimeOffset? v) => p with { ExpectedServerUpdatedAtUtc = v }, SharedJson.Info<UpdateDailyOutboxPayload>()),
             _ => payloadJson
         };
     }
 
     private static Guid MapId(Guid id, Guid clientId, Guid serverId) => id == clientId ? serverId : id;
 
-    private static string RemapItemId<T>(string json, Guid clientId, Guid serverId, Func<T, Guid, T> withItemId)
+    private static string RemapItemId<T>(string json, Guid clientId, Guid serverId, Func<T, Guid, T> withItemId, JsonTypeInfo<T> jsonTypeInfo)
         where T : class, IOutboxItemIdPayload
     {
-        var p = JsonSerializer.Deserialize<T>(json, BoardOutboxJson.Options);
+        var p = JsonSerializer.Deserialize(json, jsonTypeInfo);
         var updated = p is null ? null : withItemId(p, MapId(p.ItemId, clientId, serverId));
-        return JsonSerializer.Serialize(updated, BoardOutboxJson.Options);
+        return updated is null ? "null" : JsonSerializer.Serialize(updated, jsonTypeInfo);
     }
 
-    private static string RemapExpectedVersion<T>(string json, DateTimeOffset newVersion, Func<T, DateTimeOffset?, T> withVersion)
+    private static string RemapExpectedVersion<T>(string json, DateTimeOffset newVersion, Func<T, DateTimeOffset?, T> withVersion, JsonTypeInfo<T> jsonTypeInfo)
         where T : class, IOutboxItemIdPayload
     {
-        var p = JsonSerializer.Deserialize<T>(json, BoardOutboxJson.Options);
+        var p = JsonSerializer.Deserialize(json, jsonTypeInfo);
         var updated = p is null ? null : withVersion(p, newVersion);
-        return JsonSerializer.Serialize(updated, BoardOutboxJson.Options);
+        return updated is null ? "null" : JsonSerializer.Serialize(updated, jsonTypeInfo);
     }
 }

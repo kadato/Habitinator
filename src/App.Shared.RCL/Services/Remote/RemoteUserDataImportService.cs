@@ -12,7 +12,6 @@ public sealed class RemoteUserDataImportService(
     IBoardSyncRequestor syncRequestor,
     ILocalSettingsStore? localStore = null) : IUserDataImportService
 {
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
     private const string PendingImportKey = "habitinator_import_pending_v1";
 
     private HttpClient Client => http.CreateClient("api");
@@ -36,7 +35,7 @@ public sealed class RemoteUserDataImportService(
             }
 
             res.EnsureSuccessStatusCode();
-            var result = await res.Content.ReadFromJsonAsync<UserDataImportResult>(Serializer, cancellationToken)
+            var result = await res.Content.ReadFromJsonAsync(SharedJson.Info<UserDataImportResult>(), cancellationToken)
                 ?? throw new InvalidOperationException("Empty response from the import API.");
             ClearPendingImport();
             try

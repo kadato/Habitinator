@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -11,18 +12,26 @@ public static class JsonDefaults
     public static readonly JsonSerializerOptions Api = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        TypeInfoResolver = JsonTypeInfoResolver.Combine(SharedJsonSerializerContext.Default, new DefaultJsonTypeInfoResolver())
+        TypeInfoResolver = CreateApiResolver()
     };
 
-    /// <summary>CamelCase for local persistence.</summary>
-    public static readonly JsonSerializerOptions Storage = new()
+    /// <summary>
+    ///     Builds the resolver for the API options. The source-generated context covers every
+    ///     wire type. Hosts with reflection enabled also keep the fallback for types that never
+    ///     reach the client. Client code must use <see cref="SharedJson" /> so the app also runs
+    ///     on a host without the fallback.
+    /// </summary>
+    private static IJsonTypeInfoResolver CreateApiResolver()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
+        if (!JsonSerializer.IsReflectionEnabledByDefault)
+        {
+            return SharedJsonSerializerContext.Default;
+        }
 
-    /// <summary>Human-readable export files. Default naming, indented output.</summary>
-    public static readonly JsonSerializerOptions Export = new()
-    {
-        WriteIndented = true
-    };
+        return JsonTypeInfoResolver.Combine(SharedJsonSerializerContext.Default, CreateReflectionResolver());
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Only reached when JsonSerializer.IsReflectionEnabledByDefault is true, as in the server, tests, and the Blazor WASM client.")]
+    private static DefaultJsonTypeInfoResolver CreateReflectionResolver() => new();
 }

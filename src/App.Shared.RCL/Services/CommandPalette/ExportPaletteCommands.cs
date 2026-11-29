@@ -45,13 +45,13 @@ internal sealed class ExportPaletteCommands(
             if (_export is not null)
             {
                 var data = await _export.ExportAsync();
-                json = System.Text.Json.JsonSerializer.Serialize(data, JsonDefaults.Export);
+                json = SharedExportJson.Serialize(data);
                 exportedAt = data.ExportedAtUtc;
             }
             else
             {
                 var snapshot = await _boardData.GetSnapshotAsync();
-                json = System.Text.Json.JsonSerializer.Serialize(snapshot, JsonDefaults.Export);
+                json = SharedJson.Serialize(snapshot);
                 exportedAt = DateTimeOffset.UtcNow;
             }
 

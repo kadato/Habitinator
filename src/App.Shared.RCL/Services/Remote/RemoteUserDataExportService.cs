@@ -5,7 +5,6 @@ namespace App.Shared.RCL.Services.Remote;
 
 public sealed class RemoteUserDataExportService : IUserDataExportService
 {
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
     private const string LastExportKey = "habitinator_export_last_v1";
     private const string LastExportTsKey = "habitinator_export_last_v1_ts";
 
@@ -29,7 +28,7 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
         }
 
         res.EnsureSuccessStatusCode();
-        var dto = await res.Content.ReadFromJsonAsync<UserDataExportDto>(Serializer, cancellationToken)
+        var dto = await res.Content.ReadFromJsonAsync(SharedJson.Info<UserDataExportDto>(), cancellationToken)
                ?? throw new InvalidOperationException("Empty response from the export API.");
         SaveLastExport(dto);
         return dto;
@@ -52,7 +51,7 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
                 return false;
             }
 
-            dto = JsonSerializer.Deserialize<UserDataExportDto>(raw, Serializer);
+            dto = SharedJson.Deserialize<UserDataExportDto>(raw);
             var tsRaw = _localStore.Read(LastExportTsKey);
             if (DateTimeOffset.TryParse(tsRaw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var ts))
             {
@@ -81,7 +80,7 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
 
         try
         {
-            _localStore.Write(LastExportKey, JsonSerializer.Serialize(dto, Serializer));
+            _localStore.Write(LastExportKey, SharedJson.Serialize(dto));
             _localStore.Write(LastExportTsKey, DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
         }
         catch

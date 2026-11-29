@@ -145,7 +145,7 @@
             UserDataExportDto? data;
             try
             {
-                data = await Task.Run(() => System.Text.Json.JsonSerializer.Deserialize<UserDataExportDto>(json, JsonDefaults.Api));
+                data = await Task.Run(() => SharedJson.Deserialize<UserDataExportDto>(json));
             }
             catch (System.Text.Json.JsonException)
             {

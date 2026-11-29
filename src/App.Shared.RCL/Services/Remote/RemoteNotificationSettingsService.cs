@@ -22,7 +22,8 @@ public sealed class RemoteNotificationSettingsService : LocalFirstSettingsServic
                 PreferencesKey,
                 "api/settings/notifications",
                 NotificationSettingsJson.DeserializeOrDefault,
-                NotificationSettingsJson.Serialize))
+                NotificationSettingsJson.Serialize,
+                SharedJson.Info<NotificationSettings>()))
     {
     }
 }

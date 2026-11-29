@@ -9,9 +9,19 @@ namespace App.Shared.RCL.Components;
 /// <summary>Restores persisted or cached statistics so the page paints before the network answers.</summary>
 public partial class StatisticsPanel
 {
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. ActivityOverviewDto is rooted in TrimmerRoots.xml.")]
+    private ActivityOverviewDto? TakeRestoredOverview()
+        => ApplicationState.TryTakeFromJson<ActivityOverviewDto>(OverviewStateKey, out var restored) ? restored : null;
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. ActivityOverviewDto is rooted in TrimmerRoots.xml.")]
+    private void PersistOverview(ActivityOverviewDto overview)
+        => ApplicationState.PersistAsJson(OverviewStateKey, overview);
+
     private bool TryRestoreInitialOverview()
     {
-        if (ApplicationState.TryTakeFromJson<ActivityOverviewDto>(OverviewStateKey, out var restoredOverview) && restoredOverview is not null)
+        if (TakeRestoredOverview() is { } restoredOverview)
         {
             ApplyOverview(restoredOverview);
             return true;
@@ -78,7 +88,7 @@ public partial class StatisticsPanel
         if (_data is not null && _dailyView is not null && _habitView is not null)
         {
             var overview = new ActivityOverviewDto(_data, _dailyView, _habitView);
-            ApplicationState.PersistAsJson(OverviewStateKey, overview);
+            PersistOverview(overview);
         }
         return Task.CompletedTask;
     }

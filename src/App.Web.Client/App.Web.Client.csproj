@@ -8,7 +8,11 @@
     <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
-    <HybridGlobalization>true</HybridGlobalization>
+    <!-- The UI is English-only and formats dates with explicit invariant patterns.
+         Invariant globalization drops the ICU data files and the ICU code in the
+         native runtime. That saves about 0.7 MB of first-load transfer and 1.1 MB
+         in the size gate. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Fast WASM load: disable full AOT to reduce initial download payload by ~50-65%, relying on .NET tiered Jiterpreter -->
     <RunAOTCompilation>false</RunAOTCompilation>
     <!-- Webcil: repackage DLLs as .wasm for better CDN and proxy compatibility -->
@@ -30,16 +34,16 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
 
     <!-- Trim safety -->
-    <!-- JsonSerializerIsReflectionEnabledByDefault is NOT set here because
-         the Blazor WASM runtime itself uses reflection-based JSON internally
-         for component parameter marshaling and state persistence. Keeping it
-         enabled allows the framework to work while our app code still benefits
-         from the TrimmerRootDescriptor for MudBlazor reflection safety. -->
-    <!-- Suppress known-safe framework trim warnings, for JS interop and the Blazor router -->
-    <NoWarn>$(NoWarn);IL2026;IL2111;IL2110</NoWarn>
+    <!-- JsonSerializerIsReflectionEnabledByDefault stays unset. The Blazor WASM
+         runtime uses reflection-based JSON for component parameters and prerender
+         state. MudBlazor 9 and the framework carry their own IsTrimmable annotations.
+         App JSON calls go through SharedJson and its source-generated context, and
+         every reflected dialog is rooted in TrimmerRoots.xml. -->
   </PropertyGroup>
 
-  <!-- Trim-root descriptor for reflection-dependent libraries -->
+  <!-- Roots the router pages and the JSON snapshot graph. MudBlazor is not
+       rooted because it ships IsTrimmable in 9.x. Rooting the whole assembly
+       cost 1.1 MB of first-load transfer. -->
   <ItemGroup>
     <TrimmerRootDescriptor Include="TrimmerRoots.xml" />
   </ItemGroup>

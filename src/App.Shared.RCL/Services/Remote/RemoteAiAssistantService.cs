@@ -12,10 +12,10 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
     {
         try
         {
-            using var response = await Client.PostAsJsonAsync("api/ai/models", request, JsonDefaults.Api, cancellationToken);
+            using var response = await Client.PostAsJsonAsync("api/ai/models", request, SharedJson.Info<AiModelsRequest>(), cancellationToken);
             if (response.IsSuccessStatusCode)
             {
-                var result = await response.Content.ReadFromJsonAsync<AiModelsResponse>(JsonDefaults.Api, cancellationToken);
+                var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiModelsResponse>(), cancellationToken);
                 if (result is { Models.Count: > 0 })
                 {
                     return result;
@@ -42,7 +42,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
     {
         try
         {
-            using var response = await Client.PostAsJsonAsync("api/ai/test", request, JsonDefaults.Api, cancellationToken);
+            using var response = await Client.PostAsJsonAsync("api/ai/test", request, SharedJson.Info<AiTestConnectionRequest>(), cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -53,7 +53,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
                 };
             }
 
-            var result = await response.Content.ReadFromJsonAsync<AiTestConnectionResponse>(JsonDefaults.Api, cancellationToken);
+            var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiTestConnectionResponse>(), cancellationToken);
             return result ?? new AiTestConnectionResponse { Success = false, Message = "Empty response from server." };
         }
         catch (Exception ex)
@@ -68,7 +68,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
     {
         try
         {
-            using var response = await Client.PostAsJsonAsync("api/ai/chat", request, JsonDefaults.Api, cancellationToken);
+            using var response = await Client.PostAsJsonAsync("api/ai/chat", request, SharedJson.Info<AiChatRequest>(), cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -79,7 +79,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
                 };
             }
 
-            var result = await response.Content.ReadFromJsonAsync<AiChatResponse>(JsonDefaults.Api, cancellationToken);
+            var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiChatResponse>(), cancellationToken);
             return result ?? new AiChatResponse { Success = false, Error = "Empty response from server." };
         }
         catch (Exception ex)
@@ -110,7 +110,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, "api/ai/chat/stream");
-            req.Content = JsonContent.Create(request, options: JsonDefaults.Api);
+            req.Content = JsonContent.Create(request, SharedJson.Info<AiChatRequest>());
             req.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("text/event-stream"));
 
             using var response = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -144,7 +144,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
 
                 try
                 {
-                    var evt = System.Text.Json.JsonSerializer.Deserialize<AiChatStreamEvent>(data, JsonDefaults.Api);
+                    var evt = SharedJson.Deserialize<AiChatStreamEvent>(data);
                     if (evt is not null)
                     {
                         emittedAny = true;

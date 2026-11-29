@@ -151,14 +151,14 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    private static BoardOutboxEntry BuildOutboxEntry<T>(string userKey, BoardOutboxOperationKind kind, T payload)
+    private static BoardOutboxEntry BuildOutboxEntry(string userKey, BoardOutboxOperationKind kind, object payload)
     {
         return new BoardOutboxEntry
         {
             OperationId = Guid.NewGuid(),
             UserKey = userKey,
             Kind = kind,
-            PayloadJson = System.Text.Json.JsonSerializer.Serialize(payload, BoardOutboxJson.Options),
+            PayloadJson = SharedJson.SerializeObject(payload),
             CreatedAtUtc = DateTime.UtcNow
         };
     }
@@ -170,7 +170,7 @@ public sealed partial class LocalFirstBoardDataService
 
         foreach (var row in pending.Where(o => o.Kind == BoardOutboxOperationKind.Create))
         {
-            var p = System.Text.Json.JsonSerializer.Deserialize<CreateOutboxPayload>(row.PayloadJson, BoardOutboxJson.Options);
+            var p = SharedJson.Deserialize<CreateOutboxPayload>(row.PayloadJson);
             if (p?.ClientItemId != itemId)
             {
                 continue;

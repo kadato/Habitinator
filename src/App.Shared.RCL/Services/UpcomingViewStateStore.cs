@@ -32,7 +32,7 @@ public sealed class UpcomingViewStateStore : IUpcomingViewStateStore
 
         try
         {
-            return Task.FromResult(JsonSerializer.Deserialize<UpcomingViewState>(raw, JsonDefaults.Api));
+            return Task.FromResult(SharedJson.Deserialize<UpcomingViewState>(raw));
         }
         catch
         {
@@ -42,7 +42,7 @@ public sealed class UpcomingViewStateStore : IUpcomingViewStateStore
 
     public Task SetAsync(UpcomingViewState state, CancellationToken cancellationToken = default)
     {
-        var json = JsonSerializer.Serialize(state, JsonDefaults.Api);
+        var json = SharedJson.Serialize(state);
         _localStore.Write(GetKey(), json);
         return Task.CompletedTask;
     }

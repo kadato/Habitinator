@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 using Microsoft.Extensions.Logging;
 
@@ -11,7 +11,7 @@ public static class LocalFirstSaves
         HttpClient client,
         string relativeUrl,
         T payload,
-        JsonSerializerOptions serializer,
+        JsonTypeInfo<T> serializer,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -23,7 +23,7 @@ public static class LocalFirstSaves
         HttpClient client,
         string relativeUrl,
         T payload,
-        JsonSerializerOptions serializer,
+        JsonTypeInfo<T> serializer,
         ILogger logger,
         CancellationToken cancellationToken)
     {

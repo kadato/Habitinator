@@ -4,8 +4,11 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The WebAssembly client trims this assembly, so JSON uses the
+         source-generated contexts. JsonDefaults adds the reflection fallback
+         only when the host keeps reflection on. -->
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
-
 
   <ItemGroup>
     <SupportedPlatform Include="browser" />

@@ -7,8 +7,6 @@ namespace App.Shared.RCL.Services.Remote;
 
 public sealed class RemoteBoardDataService : IBoardDataService
 {
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
-
     private readonly IHttpClientFactory _http;
     private readonly IActivityStatisticsReader? _statsReader;
     private Dictionary<Guid, int>? _cachedStreaks;
@@ -78,7 +76,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             await EnsureSuccessWithBodyAsync(res, cancellationToken);
         }
 
-        var delta = await res.Content.ReadFromJsonAsync<BoardSyncDelta>(Serializer, cancellationToken);
+        var delta = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardSyncDelta>(), cancellationToken);
         if (delta is { ProtocolVersion: 0 })
         {
             delta = delta with { ProtocolVersion = BoardProtocolVersion.Current };
@@ -109,7 +107,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             BoardSnapshot? snapshot;
             try
             {
-                snapshot = await res.Content.ReadFromJsonAsync<BoardSnapshot>(Serializer, cancellationToken);
+                snapshot = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardSnapshot>(), cancellationToken);
             }
             catch (JsonException)
             {
@@ -155,7 +153,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
         using var res = await Client.GetAsync("api/board/streaks", cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        var result = (await res.Content.ReadFromJsonAsync<Dictionary<Guid, int>>(Serializer, cancellationToken))
+        var result = (await res.Content.ReadFromJsonAsync(SharedJson.Info<Dictionary<Guid, int>>(), cancellationToken))
                ?? [];
         _cachedStreaks = result;
         _streaksCachedAtUtc = DateTime.UtcNow;
@@ -175,13 +173,13 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/{section}")
         {
-            Content = JsonContent.Create(new ItemTitleRequest(title, itemId), options: Serializer)
+            Content = JsonContent.Create(new ItemTitleRequest(title, itemId), SharedJson.Info<ItemTitleRequest>())
         };
         AddMutationHeaders(req, operationId, null);
         using var res = await Client.SendAsync(req, cancellationToken);
         await ThrowIfConflictAsync(res, cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        var item = await res.Content.ReadFromJsonAsync<BoardItem>(Serializer, cancellationToken)
+        var item = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardItem>(), cancellationToken)
                ?? throw new InvalidOperationException("Server returned an empty create response.");
         _statsReader?.InvalidateCache();
         InvalidateStreaksCache();
@@ -202,7 +200,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/{section}/{itemId}")
         {
-            Content = JsonContent.Create(new ItemTitleRequest(title), options: Serializer)
+            Content = JsonContent.Create(new ItemTitleRequest(title), SharedJson.Info<ItemTitleRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -271,7 +269,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using var res = await Client.GetAsync("api/board/archived", cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        return await res.Content.ReadFromJsonAsync<BoardSnapshot>(Serializer, cancellationToken)
+        return await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardSnapshot>(), cancellationToken)
                ?? throw new InvalidOperationException("Server returned an empty snapshot response.");
     }
 
@@ -305,7 +303,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/complete-for-date")
         {
-            Content = JsonContent.Create(new DailyCompleteForDateRequest(completedOn), options: Serializer)
+            Content = JsonContent.Create(new DailyCompleteForDateRequest(completedOn), SharedJson.Info<DailyCompleteForDateRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -325,7 +323,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/skip-for-date")
         {
-            Content = JsonContent.Create(new DailySkipForDateRequest(skippedOn), options: Serializer)
+            Content = JsonContent.Create(new DailySkipForDateRequest(skippedOn), SharedJson.Info<DailySkipForDateRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -345,7 +343,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
     {
         using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/postpone")
         {
-            Content = JsonContent.Create(new DailyPostponeRequest(until), options: Serializer)
+            Content = JsonContent.Create(new DailyPostponeRequest(until), SharedJson.Info<DailyPostponeRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -414,7 +412,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.TargetCount);
         using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/habits/{itemId}")
         {
-            Content = JsonContent.Create(body, options: Serializer)
+            Content = JsonContent.Create(body, SharedJson.Info<HabitUpdateRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -448,7 +446,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.SortOrder);
         using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/todos/{itemId}")
         {
-            Content = JsonContent.Create(body, options: Serializer)
+            Content = JsonContent.Create(body, SharedJson.Info<TodoUpdateRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -486,7 +484,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.Weekdays);
         using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/dailies/{itemId}")
         {
-            Content = JsonContent.Create(body, options: Serializer)
+            Content = JsonContent.Create(body, SharedJson.Info<DailyUpdateRequest>())
         };
         AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
         using var res = await Client.SendAsync(req, cancellationToken);
@@ -533,7 +531,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
         await ThrowIfConflictAsync(res, cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        var item = await res.Content.ReadFromJsonAsync<BoardItem>(Serializer, cancellationToken);
+        var item = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardItem>(), cancellationToken);
         if (item is not null)
         {
             _statsReader?.InvalidateCache();

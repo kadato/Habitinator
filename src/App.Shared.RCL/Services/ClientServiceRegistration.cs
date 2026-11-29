@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using App.Shared.RCL.Services.Board.Local;
 using App.Shared.RCL.Services.CommandPalette;
 using App.Shared.RCL.Services.Remote;
@@ -114,7 +116,7 @@ public static class ClientServiceRegistration
             sp => sp.GetRequiredService<BoardSyncCoordinator>(),
             lifetime));
 
-        void Add(ServiceLifetime serviceLifetime, Type serviceType, Type implementationType) =>
+        void Add(ServiceLifetime serviceLifetime, Type serviceType, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type implementationType) =>
             services.Add(new ServiceDescriptor(serviceType, implementationType, serviceLifetime));
     }
 

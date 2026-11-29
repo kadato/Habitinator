@@ -66,7 +66,7 @@ public sealed partial class LocalFirstBoardDataService
 
     private static T DeserializePayload<T>(BoardOutboxEntry head, string failureMessage)
     {
-        return System.Text.Json.JsonSerializer.Deserialize<T>(head.PayloadJson, BoardOutboxJson.Options)
+        return SharedJson.Deserialize<T>(head.PayloadJson)
                ?? throw new InvalidOperationException(failureMessage);
     }
 

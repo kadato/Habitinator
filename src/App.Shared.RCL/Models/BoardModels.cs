@@ -164,7 +164,7 @@ public static class DailyChecklistJson
 
         try
         {
-            var rows = JsonSerializer.Deserialize<DailyChecklistItem[]>(json, JsonDefaults.Storage);
+            var rows = SharedJson.Deserialize<DailyChecklistItem[]>(json);
             return rows?.Where(x => !string.IsNullOrWhiteSpace(x.Text)).ToList() ?? [];
         }
         catch (JsonException)
@@ -188,7 +188,7 @@ public static class DailyChecklistJson
             return null;
         }
 
-        return JsonSerializer.Serialize(cleaned, JsonDefaults.Storage);
+        return SharedJson.Serialize(cleaned);
     }
 
     public static string? Normalize(string? json) => Serialize(Parse(json));

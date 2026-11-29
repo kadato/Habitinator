@@ -649,5 +649,6 @@ public sealed class BoardSyncPauseTests
                 "pause_test_prefs_v1",
                 "api/settings/preferences",
                 UserPreferencesJson.DeserializeOrDefault,
-                UserPreferencesJson.Serialize));
+                UserPreferencesJson.Serialize,
+                SharedJson.Info<UserPreferences>()));
 }

@@ -6,7 +6,7 @@
 # The budget counts what a browser downloads on a first load. Each logical file
 # counts once, at its smallest published encoding: brotli, gzip, or raw. Source
 # maps and the duplicate encodings of the same file do not count.
-# The last measured payload was 6.1 MB against the 7 MB budget. Raise the budget
+# The last measured payload was 3.8 MB against the 4.2 MB budget. Raise the budget
 # only with a reason recorded in the PR, never to silence the gate.
 set -euo pipefail
 

@@ -7,7 +7,6 @@ namespace App.Shared.RCL.Services;
 public sealed class SettingsActivityEventStore : IActivityEventStore, IDisposable
 {
     private const string EventsKey = "habitinator_activity_events_v1";
-    private static readonly JsonSerializerOptions Serializer = JsonDefaults.Api;
     private readonly ILocalSettingsStore? _store;
     private readonly ILogger<SettingsActivityEventStore>? _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -147,7 +146,7 @@ public sealed class SettingsActivityEventStore : IActivityEventStore, IDisposabl
 
         try
         {
-            var deserialized = JsonSerializer.Deserialize<List<UserActivityEventRecord>>(raw, Serializer);
+            var deserialized = SharedJson.Deserialize<List<UserActivityEventRecord>>(raw);
             _memory = deserialized ?? [];
             return Task.FromResult(_memory);
         }
@@ -180,7 +179,7 @@ public sealed class SettingsActivityEventStore : IActivityEventStore, IDisposabl
 
                 try
                 {
-                    var json = JsonSerializer.Serialize(_memory, Serializer);
+                    var json = SharedJson.Serialize(_memory);
                     _store.Write(EventsKey, json);
                 }
                 catch (Exception ex)

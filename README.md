@@ -186,6 +186,7 @@ flowchart LR
   App_Web --> App_Shared_RCL
   App_Web --> App_Web_Client
   App_Web_Client --> App_Shared_RCL
+  App_Web_E2E --> App_Shared_RCL
   App_Web_IntegrationTests --> App_Web
 ```
 <!-- HABITINATOR_MERMAID_END:solution-graph -->

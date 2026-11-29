@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using Microsoft.Playwright;
 
 // Local dev default. Overridable via CLI argument or the E2E_BASE_URL environment variable.
@@ -12,6 +10,7 @@ if (args.Length > 0 && (args[0] == "-h" || args[0] == "--help"))
     await Console.Out.WriteLineAsync("Usage: Habitinator.Screenshots [baseUrl]");
     await Console.Out.WriteLineAsync($"  Default baseUrl: {DefaultBaseUrl} (or env E2E_BASE_URL)");
     await Console.Out.WriteLineAsync("  Output: docs/automation/screenshots/{name}-{light|dark}.png (or env E2E_SCREENSHOT_DIR)");
+    await Console.Out.WriteLineAsync("  The AI drawer shot requires AiQuota__AllowSharedKeyForGuests=true on the host.");
     return;
 }
 
@@ -100,40 +99,52 @@ async Task CaptureAuthScreensAsync(IPage page, string baseUrl, string theme)
     await CaptureAsync(page, "register", theme);
 }
 
-async Task LoginAsGuestAsync(IPage page, string baseUrl)
+static async Task LoginAsGuestAsync(IPage page, string baseUrl)
 {
     await GotoAsync(page, baseUrl, "/");
     await page.GetByText("Welcome to Habitinator").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
     await Task.Delay(500);
 
-    // Before the board first loads, mark the yesterday-retro prompt resolved
-    // so the catch-up dialog never covers the board screenshots.
-    await page.EvaluateAsync("""
-        () => {
-            const d = new Date();
-            const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-            try { localStorage.setItem('habitinator.dailyRetro.ymd_guest@habitinator.local', ymd); } catch {}
-        }
-        """);
-
-    await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("demo guest", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(10)) }).ClickAsync(new() { Timeout = 30_000 });
+    await page.GetByRole(AriaRole.Button, new() { Name = "Try the demo board" })
+        .ClickAsync(new() { Timeout = 30_000 });
     await page.WaitForURLAsync(u => u.StartsWith(baseUrl, StringComparison.OrdinalIgnoreCase) &&
                                     !u.Contains("/auth/login", StringComparison.OrdinalIgnoreCase),
         new() { Timeout = 60_000 });
-
-    await DismissCatchUpDialogIfPresentAsync(page);
     await page.Locator(".board-shell").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 60_000 });
+
+    // The clone gets its own email. Mark the yesterday-retro prompt resolved for
+    // that key before the board scripts read local state. The catch-up dialog then
+    // never covers the board screenshots.
+    await page.EvaluateAsync("""
+        () => {
+            const email = document.documentElement.getAttribute('data-user-email') || '';
+            if (!email) return;
+            const d = new Date();
+            const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            try { localStorage.setItem('habitinator.dailyRetro.ymd_' + email, ymd); } catch {}
+        }
+        """);
+
+    await page.WaitForFunctionAsync(
+        "() => !!window.HabitinatorKeyboardShortcuts",
+        null,
+        new PageWaitForFunctionOptions { Timeout = 15_000 });
+    await DismissCatchUpDialogIfPresentAsync(page);
     await Task.Delay(800);
 }
 
 async Task CaptureBoardScreensAsync(IPage page, string baseUrl, string theme)
 {
-    // Board. Mobile tab layout, Habits tab is default.
+    // Board. Mobile tab layout. Select Habits so the preview shows the habit cards
+    // as the README describes, and the habit editor has a card to open.
     await GotoAsync(page, baseUrl, "/");
     await page.Locator(".board-shell").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 60_000 });
     await DismissCatchUpDialogIfPresentAsync(page);
     await page.Locator(".board-section-switcher").WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 60_000 });
     await page.Locator("[data-dialog-label=\"Yesterday\"]").WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 15_000 });
+    await page.Locator("#board-tab-0").ClickAsync();
+    await page.Locator(".board-column--habit .board-card__title").First
+        .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
     await Task.Delay(500);
     await CaptureAsync(page, "board", theme);
 
@@ -221,6 +232,12 @@ async Task CaptureTimerAsync(IPage page, string theme)
         await Task.Delay(500);
     }
 
+    // The board opens on the section with due work. Select Habits so a habit title
+    // is available as the session target.
+    await page.Locator("#board-tab-0").ClickAsync();
+    await page.Locator(".board-column--habit .board-card__title-text").First
+        .WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
+
     // Set a session target from the first habit title
     var habitTitle = (await page.Locator(".board-column--habit .board-card__title-text").First.TextContentAsync())?.Trim()
         ?? "Deep work";
@@ -235,6 +252,12 @@ async Task CaptureTimerAsync(IPage page, string theme)
     await startBtn.First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 10_000 });
     await startBtn.First.ClickAsync();
     await Task.Delay(3000);
+
+    // The target field keeps a focus tooltip open over the controls. Drop focus
+    // and move the pointer away so the screenshot shows the session, not the tooltip.
+    await page.EvaluateAsync("() => document.activeElement?.blur()");
+    await page.Mouse.MoveAsync(10, 10);
+    await Task.Delay(1000);
 
     await CaptureAsync(page, "timer", theme);
 
@@ -256,8 +279,9 @@ async Task CaptureTimerAsync(IPage page, string theme)
 async Task CaptureStatisticsScreensAsync(IPage page, string baseUrl, string theme)
 {
     await GotoAsync(page, baseUrl, "/stats");
+    await WaitForInteractiveAsync(page);
     await page.Locator(".stats-heatmap-day-btn").First.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
-    await Task.Delay(800);
+    await Task.Delay(1000);
     await CaptureAsync(page, "statistics", theme);
 
     await ClickDiverseHeatmapDayAsync(page);
@@ -298,7 +322,7 @@ async Task CaptureSettingsAsync(IPage page, string baseUrl, string theme)
     await CaptureAsync(page, "settings", theme);
 }
 
-async Task<ILocator> OpenEditDialogAsync(IPage page, string section)
+static async Task<ILocator> OpenEditDialogAsync(IPage page, string section)
 {
     var cardTitle = page.Locator($".board-column--{section} .board-card__title").First;
     await cardTitle.WaitForAsync(new() { State = WaitForSelectorState.Visible, Timeout = 30_000 });
@@ -336,6 +360,17 @@ static async Task GotoAsync(IPage page, string baseUrl, string relativeUrl)
     // The board holds a SignalR socket open, so NetworkIdle never settles.
     // The Load event fires first. The selector waits after every navigation and proves the page loaded.
     await page.GotoAsync($"{baseUrl}{relativeUrl}", new PageGotoOptions { WaitUntil = WaitUntilState.Load });
+}
+
+static async Task WaitForInteractiveAsync(IPage page)
+{
+    // A prerendered page looks complete before the WebAssembly runtime takes over.
+    // Capturing in that window catches the blank handoff instead of the page.
+    await page.WaitForFunctionAsync(
+        "() => window.habitinatorWasmLoaded === true",
+        null,
+        new PageWaitForFunctionOptions { Timeout = 60_000 });
+    await Task.Delay(800);
 }
 
 async Task CaptureAsync(IPage page, string name, string theme)

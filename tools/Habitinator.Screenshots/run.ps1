@@ -5,6 +5,9 @@
 
   Outputs PNG pairs like board-light.png and board-dark.png to docs/automation/screenshots/.
   Requires the web app to be running, for example via AppHost, with the demo guest seeded.
+  The AI drawer screenshot needs an answer. Start the host with
+  AiQuota__AllowSharedKeyForGuests=true so the demo guest can use the operator key
+  from the repo .env.
 
   Example:
     pwsh ./tools/Habitinator.Screenshots/run.ps1

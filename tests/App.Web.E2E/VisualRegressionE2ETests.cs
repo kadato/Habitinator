@@ -1,0 +1,156 @@
+using Microsoft.Playwright;
+
+namespace App.Web.E2E;
+
+/// <summary>
+///     Screenshot baselines for stable surfaces. Dynamic data such as dates, counters,
+///     sync state, and the guest email is masked, so a baseline only changes when the
+///     UI changes.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class VisualRegressionCollectionDefinition
+{
+    public const string Name = "Visual regression";
+
+    private VisualRegressionCollectionDefinition()
+    {
+    }
+}
+
+[Collection(VisualRegressionCollectionDefinition.Name)]
+public sealed class VisualRegressionE2ETests
+{
+    private const int ViewportWidth = 390;
+    private const int ViewportHeight = 844;
+
+    internal static string BaselineDirectory { get; } = VisualCapture.FindBaselineDirectory();
+
+    [SkippableTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Visual_surfaces_match_their_baselines(string theme)
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
+            DeviceScaleFactor = 1,
+            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light
+        });
+        var page = await context.NewPageAsync();
+
+        await page.GotoAsync(
+            WebE2E.BaseUrl,
+            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.ComparePageAsync(page, "landing", theme, VisualCapture.ChromeMasks(page));
+
+        await page.GotoAsync(
+            $"{WebE2E.BaseUrl}/auth/login",
+            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.ComparePageAsync(page, "login", theme, VisualCapture.ChromeMasks(page));
+
+        await WebE2E.SignInAsGuestAsync(page);
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.ComparePageAsync(
+            page,
+            "board",
+            theme,
+            [.. VisualCapture.ChromeMasks(page), .. BoardMasks(page)]);
+
+        await page.Locator("#board-tab-0").ClickAsync();
+        var habitCard = page.Locator(".board-card")
+            .Filter(new LocatorFilterOptions { HasText = "Drink a glass of water" })
+            .First;
+        await Assertions.Expect(habitCard)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await VisualCapture.CompareElementAsync(habitCard, "board-habit-card", theme);
+
+        await page.Keyboard.PressAsync("?");
+        var dialog = page.Locator(".mud-dialog-container .mud-dialog").First;
+        await Assertions.Expect(dialog)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.CompareElementAsync(dialog, "help-dialog", theme);
+    }
+
+    [SkippableTheory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task Statistics_and_upcoming_match_their_baselines_with_fixed_data(string theme)
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
+            DeviceScaleFactor = 1,
+            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
+            TimezoneId = "UTC"
+        });
+        var page = await context.NewPageAsync();
+        await page.Clock.SetFixedTimeAsync(VisualFixture.AnchorInstant);
+
+        await WebE2E.SignInAsGuestAsync(page);
+        await VisualFixture.ImportAsync(page);
+
+        // The import writes the server. Reload until the local-first mirror shows the
+        // fixture rows, so the stats streaks and the upcoming digest read the same data.
+        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.Locator("#board-tab-0").ClickAsync();
+        await Assertions.Expect(page.Locator(".board-card__title")
+                .Filter(new LocatorFilterOptions { HasText = "Practice guitar" }).First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+        await VisualFixture.WaitForMirrorAsync(page);
+
+        // Navigate in-app. A full reload boots a new local-first mirror, and the
+        // panel can read it before the background sync has written the fixture.
+        await page.GetByRole(AriaRole.Link, new() { Name = "Statistics" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".stats-hero-title"))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await VisualCapture.SettleAsync(page);
+
+        // The rolling window ends today, so its range and heatmap move daily. The 2025
+        // year is complete, so every cell, bar, and KPI in it stays fixed.
+        await page.Locator(".stats-filter-trigger[title='Change period']").ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "2025" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".stats-hero-subtitle"))
+            .ToContainTextAsync(
+                "2025/01/01 - 2025/12/31",
+                new LocatorAssertionsToContainTextOptions { Timeout = 30_000 });
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.ComparePageAsync(page, "stats", theme, VisualCapture.ChromeMasks(page));
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Upcoming" }).ClickAsync();
+        await Assertions.Expect(page.Locator(".upcoming-panel"))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await Assertions.Expect(page.GetByText("2026/11/12").First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await Assertions.Expect(page.GetByText("Return library books").First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await VisualCapture.SettleAsync(page);
+        await VisualCapture.ComparePageAsync(page, "upcoming", theme, VisualCapture.ChromeMasks(page));
+    }
+
+    private static IReadOnlyList<ILocator> BoardMasks(IPage page) =>
+    [
+        page.Locator(".board-today-strip"),
+        page.Locator(".board-count-badge"),
+        page.Locator(".board-section-switcher__count"),
+        page.Locator(".board-todo-due__date"),
+        page.Locator(".board-todo-due__relative"),
+        page.Locator(".board-daily-delayed"),
+        page.Locator(".board-daily-overdue"),
+        page.Locator(".board-habit-counters"),
+        page.Locator(".board-streak"),
+        page.Locator(".board-focus-chip")
+    ];
+}

@@ -4,6 +4,7 @@ using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Data;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -31,7 +32,7 @@ public sealed class ReminderTools(
         IReadOnlyList<DueDigestEntry> DueTomorrow,
         int Total);
 
-    [McpServerTool(Name = "get_due_digest", Title = "Get due digest", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetDueDigest, Title = "Get due digest", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Returns one batched digest of dated todos: overdue, due today, and due tomorrow. Each todo appears at most once. Pass snoozed item ids to exclude them. Honors notification settings. The digest stays empty when daily reminders are off, when in-app messages are off, or during quiet hours.")]
     public async Task<DueDigest> GetDueDigest(
         [Description("Snoozed item ids to exclude, or null.")]
@@ -66,7 +67,7 @@ public sealed class ReminderTools(
     }
 
     internal static DueDigest BuildDigest(
-        IReadOnlyList<BoardItem> todos,
+        IReadOnlyList<TodoItem> todos,
         DateOnly today,
         DateOnly tomorrow,
         HashSet<Guid> snoozed)

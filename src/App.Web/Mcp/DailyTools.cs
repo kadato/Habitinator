@@ -4,6 +4,7 @@ using System.Globalization;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -13,7 +14,7 @@ namespace App.Web.Mcp;
 [McpServerToolType]
 public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "daily_complete_for_date", Title = "Complete daily for date", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.DailyCompleteForDate, Title = "Complete daily for date", OpenWorld = true, Destructive = false)]
     [Description("Marks a daily complete for a past calendar date in yyyy-MM-dd form or 'yesterday'. Resolves by itemId or title. For today, use toggle_item instead. Returns the updated daily. Throws when not found.")]
     public async Task<BoardItem> CompleteForDate(
         [Description("Date as yyyy-MM-dd or 'yesterday'.")] string date,
@@ -35,7 +36,7 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
                 $"expected a date before today ({today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}), got {McpInput.PreviewReceived(date)}. Past daily completion is append-only.");
     }
 
-    [McpServerTool(Name = "daily_skip_for_date", Title = "Skip daily for date", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.DailySkipForDate, Title = "Skip daily for date", OpenWorld = true, Destructive = false)]
     [Description("Marks a scheduled day, including today, as skipped using yyyy-MM-dd or 'yesterday'. Resolves by itemId or title. The skipped day bridges the streak and is not due. Returns the updated daily.")]
     public async Task<BoardItem> SkipForDate(
         [Description("Date as yyyy-MM-dd or 'yesterday'.")] string date,
@@ -57,7 +58,7 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
                 $"expected a date before today ({today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}), got {McpInput.PreviewReceived(date)}. Past daily completion is append-only.");
     }
 
-    [McpServerTool(Name = "update_daily", Title = "Update daily", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.UpdateDaily, Title = "Update daily", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates daily fields: title, notes, tags, start date, repeat schedule, streak counter, weekdays mask, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, start date, or the checklist.")]
     public async Task<BoardItem> UpdateDaily(
         [Description("Daily item id.")] Guid itemId,
@@ -75,7 +76,7 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        var current = await boards.GetItemAsync(userId, itemId, cancellationToken)
+        var current = await boards.GetItemAsync(userId, itemId, cancellationToken) as DailyItem
             ?? throw new McpFieldException("itemId",
                 $"no daily found with id {itemId:D}. Check it with get_snapshot or search_items.");
 

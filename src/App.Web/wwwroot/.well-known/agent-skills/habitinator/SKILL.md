@@ -74,7 +74,7 @@ The markers below mirror docs/mcp.md. `McpSchemaConformanceTests` parses both fi
 <!-- mcp-tool-schema: update_daily required(itemId:string) optional(title:string,notes:string,tags:string,startDate:string,repeat:string,repeatInterval:integer,counter:integer,weekdays:integer,weekdayNames:array,checklistJson:string,sortOrder:number) -->
 <!-- mcp-tool-schema: habit_plus required() optional(itemId:string,title:string) -->
 <!-- mcp-tool-schema: habit_minus required() optional(itemId:string,title:string) -->
-<!-- mcp-tool-schema: update_habit required(itemId:string) optional(title:string,notes:string,tags:string,trackPlus:boolean,trackMinus:boolean,resetPeriod:string,counter:integer,negativeCounter:integer,targetCount:integer,checklistJson:string,sortOrder:number) -->
+<!-- mcp-tool-schema: update_habit required(itemId:string) optional(title:string,notes:string,tags:string,trackPlus:boolean,trackMinus:boolean,resetPeriod:string,counter:integer,negativeCounter:integer,targetCount:integer,weekdays:integer,weekdayNames:array,checklistJson:string,sortOrder:number) -->
 <!-- mcp-tool-schema: update_todo required(itemId:string) optional(title:string,notes:string,tags:string,dueDate:string,checklistJson:string,sortOrder:number) -->
 <!-- mcp-tool-schema: get_overview required() optional(period:string,tag:string) -->
 <!-- mcp-tool-schema: get_dashboard required() optional(period:string,tag:string) -->

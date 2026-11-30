@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Web.Data;
+using App.Web.Tooling;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ namespace App.Web.Mcp;
 [McpServerToolType]
 public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFactory, IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "get_preferences", Title = "Get preferences", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetPreferences, Title = "Get preferences", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads user preferences: date format, day start, timezone override, display name, theme, pomodoro setup, keyboard shortcuts.")]
     public async Task<UserPreferences> GetPreferences(CancellationToken cancellationToken = default)
     {
@@ -23,7 +24,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         return row?.UserPreferences ?? UserPreferences.CreateDefault();
     }
 
-    [McpServerTool(Name = "put_preferences", Title = "Update preferences", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.PutPreferences, Title = "Update preferences", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates user preferences field by field. Omit a field to keep its value. For a full replace use set_preferences_json.")]
     public async Task<UserPreferences> PutPreferences(
         [Description("Date format or null to keep.")] string? dateFormat = null,
@@ -113,7 +114,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         return row.UserPreferences;
     }
 
-    [McpServerTool(Name = "set_preferences_json", Title = "Replace preferences", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.SetPreferencesJson, Title = "Replace preferences", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Replaces all user preferences with a JSON document. Read get_preferences first and keep every field you do not mean to change.")]
     public async Task<UserPreferences> SetPreferencesJson(
         [Description("Full preferences JSON document.")] string json,
@@ -153,7 +154,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         return row.UserPreferences;
     }
 
-    [McpServerTool(Name = "get_notification_settings", Title = "Get notification settings", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetNotificationSettings, Title = "Get notification settings", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads notification settings: toasts, daily reminder, focus timer and sync alerts, sound, quiet hours.")]
     public async Task<NotificationSettings> GetNotificationSettings(CancellationToken cancellationToken = default)
     {
@@ -163,7 +164,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         return row?.NotificationSettings ?? NotificationSettings.CreateDefault();
     }
 
-    [McpServerTool(Name = "put_notification_settings", Title = "Update notification settings", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.PutNotificationSettings, Title = "Update notification settings", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates notification settings field by field. Omit a field to keep its value. For a full replace use set_notification_settings_json.")]
     public async Task<NotificationSettings> PutNotificationSettings(
         [Description("In-app messages on or off, or null to keep.")] bool? inAppMessagesEnabled = null,
@@ -276,7 +277,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         return settings;
     }
 
-    [McpServerTool(Name = "set_notification_settings_json", Title = "Replace notification settings", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.SetNotificationSettingsJson, Title = "Replace notification settings", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Replaces all notification settings with a JSON document. Read get_notification_settings first and keep every field you do not mean to change.")]
     public async Task<NotificationSettings> SetNotificationSettingsJson(
         [Description("Full notification settings JSON document.")] string json,

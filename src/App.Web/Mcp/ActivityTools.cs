@@ -3,6 +3,7 @@ using System.ComponentModel;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol.Server;
 
@@ -14,7 +15,7 @@ public sealed class ActivityTools(
     BoardPersistenceService boards,
     IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "get_overview", Title = "Get activity overview", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetOverview, Title = "Get activity overview", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads activity overview: dashboard plus daily and habit contributions for a period and optional tag.")]
     public async Task<ActivityOverviewDto> GetOverview(
         [Description("Period key such as last_7_days, last_30_days, or null for default.")] string? period = null,
@@ -22,7 +23,7 @@ public sealed class ActivityTools(
         CancellationToken cancellationToken = default)
         => await stats.GetOverviewAsync(McpUser.RequireId(http), period, tag, cancellationToken);
 
-    [McpServerTool(Name = "get_dashboard", Title = "Get activity dashboard", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetDashboard, Title = "Get activity dashboard", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads the activity dashboard heatmap data for a period and optional tag.")]
     public async Task<ActivityDashboardDto> GetDashboard(
         [Description("Period key or null for default.")] string? period = null,
@@ -30,7 +31,7 @@ public sealed class ActivityTools(
         CancellationToken cancellationToken = default)
         => await stats.GetDashboardAsync(McpUser.RequireId(http), period, tag, cancellationToken);
 
-    [McpServerTool(Name = "get_daily_contributions", Title = "Get daily contributions", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetDailyContributions, Title = "Get daily contributions", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads daily contribution rows for a period and optional tag.")]
     public async Task<DailyContributionsViewDto> GetDailyContributions(
         [Description("Period key or null for default.")] string? period = null,
@@ -38,7 +39,7 @@ public sealed class ActivityTools(
         CancellationToken cancellationToken = default)
         => await stats.GetDailyContributionsAsync(McpUser.RequireId(http), period, tag, cancellationToken);
 
-    [McpServerTool(Name = "get_habit_contributions", Title = "Get habit contributions", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetHabitContributions, Title = "Get habit contributions", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads habit contribution rows for a period and optional tag.")]
     public async Task<HabitContributionsViewDto> GetHabitContributions(
         [Description("Period key or null for default.")] string? period = null,
@@ -46,7 +47,7 @@ public sealed class ActivityTools(
         CancellationToken cancellationToken = default)
         => await stats.GetHabitContributionsAsync(McpUser.RequireId(http), period, tag, cancellationToken);
 
-    [McpServerTool(Name = "get_day_detail", Title = "Get activity day detail", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetDayDetail, Title = "Get activity day detail", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads activity detail for one calendar date in yyyy-MM-dd form with an optional tag filter.")]
     public async Task<ActivityDayDetailDto> GetDayDetail(
         [Description("Date as yyyy-MM-dd.")] string date,
@@ -60,7 +61,7 @@ public sealed class ActivityTools(
         return await stats.GetActivityDayDetailAsync(userId, day, tag, cancellationToken);
     }
 
-    [McpServerTool(Name = "list_activity_events", Title = "List activity events", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ListActivityEvents, Title = "List activity events", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Queries activity events across a date range with optional filtering by event type and board item. Pass offset to read the next page.")]
     public async Task<IReadOnlyList<ActivityDayEventDto>> ListActivityEvents(
         [Description("Start date as yyyy-MM-dd.")] string startDate,
@@ -92,7 +93,7 @@ public sealed class ActivityTools(
             cancellationToken);
     }
 
-    [McpServerTool(Name = "log_activity", Title = "Log activity event", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.LogActivity, Title = "Log activity event", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Logs one activity event such as a habit tick or daily completion. Set date to backfill a past local day. Reuse eventId on retry so the server logs the event once. For focus timer sessions, use log_timer_session instead.")]
     public async Task<string> LogActivity(
         [Description("Event type: HabitPlus, HabitMinus, DailyComplete, DailyUncomplete, TodoComplete, TodoUncomplete, DailySkip.")] ActivityEventType eventType,

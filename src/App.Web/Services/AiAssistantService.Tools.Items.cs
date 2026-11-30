@@ -38,7 +38,7 @@ public sealed partial class AiAssistantService
                     }
 
                     var current = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = current.Habits.Concat(current.Dailies).Concat(current.Todos).FirstOrDefault(i => i.Id == itemId);
+                    var item = current.Habits.Cast<BoardItem>().Concat(current.Dailies).Concat(current.Todos).FirstOrDefault(i => i.Id == itemId);
                     if (item is null)
                     {
                         exec.Result = $"Error: item {itemId} not found.";
@@ -47,11 +47,12 @@ public sealed partial class AiAssistantService
                     }
 
                     var clean = title.Trim();
-                    BoardMutationResult result = section switch
+                    BoardMutationResult result = item switch
                     {
-                        BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(item) with { Title = clean }, cancellationToken),
-                        BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(item) with { Title = clean }, cancellationToken),
-                        _ => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(item) with { Title = clean }, cancellationToken)
+                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Title = clean }, cancellationToken),
+                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Title = clean }, cancellationToken),
+                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Title = clean }, cancellationToken),
+                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
                     };
                     exec.Result = $"Renamed to '{clean}'.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
@@ -141,7 +142,7 @@ public sealed partial class AiAssistantService
                     }
 
                     var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
+                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
                     if (item is null)
                     {
                         exec.Result = $"Error: item {itemId} not found.";
@@ -149,11 +150,12 @@ public sealed partial class AiAssistantService
                         break;
                     }
 
-                    BoardMutationResult result = section.Value switch
+                    BoardMutationResult result = item switch
                     {
-                        BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(item) with { Tags = tagsStr }, cancellationToken),
-                        BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(item) with { Tags = tagsStr }, cancellationToken),
-                        _ => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(item) with { Tags = tagsStr }, cancellationToken)
+                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Tags = tagsStr }, cancellationToken),
+                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Tags = tagsStr }, cancellationToken),
+                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Tags = tagsStr }, cancellationToken),
+                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
                     };
                     exec.Result = $"Tags updated to '{tagsStr ?? "(cleared)"}'.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
@@ -180,7 +182,7 @@ public sealed partial class AiAssistantService
                     }
 
                     var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
+                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
                     if (item is null)
                     {
                         exec.Result = $"Error: item {itemId} not found.";
@@ -189,11 +191,12 @@ public sealed partial class AiAssistantService
                     }
 
                     var mergedNotes = string.IsNullOrWhiteSpace(item.Notes) ? notesToAppend.Trim() : $"{item.Notes}\n{notesToAppend.Trim()}";
-                    BoardMutationResult result = section.Value switch
+                    BoardMutationResult result = item switch
                     {
-                        BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(item) with { Notes = mergedNotes }, cancellationToken),
-                        BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(item) with { Notes = mergedNotes }, cancellationToken),
-                        _ => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(item) with { Notes = mergedNotes }, cancellationToken)
+                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Notes = mergedNotes }, cancellationToken),
+                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Notes = mergedNotes }, cancellationToken),
+                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Notes = mergedNotes }, cancellationToken),
+                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
                     };
                     exec.Result = "Notes updated successfully.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
@@ -210,37 +213,11 @@ public sealed partial class AiAssistantService
                         break;
                     }
 
-                    var mask = DailyWeekdays.All;
-                    var propFound = root.TryGetProperty("days", out var wProp) || root.TryGetProperty("weekdays", out wProp);
-                    if (propFound)
+                    if (!TryReadWeekdayMask(root, out var mask))
                     {
-                        if (wProp.ValueKind == JsonValueKind.Number)
-                        {
-                            mask = DailyWeekdays.Normalize(wProp.GetInt32());
-                        }
-                        else if (wProp.ValueKind == JsonValueKind.String)
-                        {
-                            var s = wProp.GetString()?.ToLowerInvariant();
-                            mask = s switch
-                            {
-                                "weekdays" => DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday),
-                                "weekends" => DailyWeekdays.From(DayOfWeek.Saturday, DayOfWeek.Sunday),
-                                "all" or "everyday" => DailyWeekdays.All,
-                                _ => DailyWeekdays.All
-                            };
-                        }
-                        else if (wProp.ValueKind == JsonValueKind.Array)
-                        {
-                            var days = new List<DayOfWeek>();
-                            foreach (var elem in wProp.EnumerateArray())
-                            {
-                                if (elem.GetString() is { } str && Enum.TryParse<DayOfWeek>(str, true, out var dow))
-                                {
-                                    days.Add(dow);
-                                }
-                            }
-                            mask = days.Count > 0 ? DailyWeekdays.From([.. days]) : DailyWeekdays.All;
-                        }
+                        exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
+                        exec.IsSuccess = false;
+                        break;
                     }
 
                     var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
@@ -261,6 +238,85 @@ public sealed partial class AiAssistantService
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }
+
+            case "set_habit_weekdays":
+                {
+                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
+                    if (!Guid.TryParse(idStr, out var itemId))
+                    {
+                        exec.Result = "Error: valid itemId GUID is required.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    if (!TryReadWeekdayMask(root, out var rawMask))
+                    {
+                        exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var mask = HabitSchedule.Normalize(rawMask);
+
+                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+                    var habit = snapshot.Habits.FirstOrDefault(h => h.Id == itemId);
+                    if (habit is null)
+                    {
+                        exec.Result = $"Error: habit {itemId} not found.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var result = await boards.UpdateHabitAsync(
+                        userId,
+                        itemId,
+                        UpdateHabitArgs.From(habit) with { Weekdays = mask },
+                        cancellationToken);
+                    exec.Result = mask == HabitSchedule.EveryDay
+                        ? "Habit schedule set to every day."
+                        : $"Habit schedule updated ({HabitSchedule.Label(mask)}).";
+                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+                    break;
+                }
+        }
+    }
+
+    /// <summary>
+    ///     Reads the weekday spec from the numeric/string/array <c>weekdays</c> or <c>days</c>
+    ///     property with the shared parser. Invalid values fail instead of silently using every day.
+    /// </summary>
+    private static bool TryReadWeekdayMask(JsonElement root, out int mask)
+    {
+        mask = DailyWeekdays.None;
+        if (!root.TryGetProperty("days", out var prop) && !root.TryGetProperty("weekdays", out prop))
+        {
+            return false;
+        }
+
+        switch (prop.ValueKind)
+        {
+            case JsonValueKind.Number:
+                return prop.TryGetInt32(out var numeric)
+                       && ToolInputRules.TryParseWeekdaySpec(
+                           numeric.ToString(CultureInfo.InvariantCulture),
+                           out mask);
+            case JsonValueKind.String:
+                return ToolInputRules.TryParseWeekdaySpec(prop.GetString(), out mask);
+            case JsonValueKind.Array:
+                List<string> names = [];
+                foreach (var element in prop.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.String || element.GetString() is not { } name)
+                    {
+                        return false;
+                    }
+
+                    names.Add(name);
+                }
+
+                return ToolInputRules.TryParseWeekdayNames(names, out mask, out _);
+            default:
+                return false;
         }
     }
 }

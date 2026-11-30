@@ -41,6 +41,7 @@ public sealed partial class AiAssistantService
                 case "update_tags":
                 case "append_notes":
                 case "set_daily_weekdays":
+                case "set_habit_weekdays":
                     await ExecuteItemToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 

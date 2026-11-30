@@ -1,6 +1,7 @@
 using System.ComponentModel;
 
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol.Server;
 
@@ -12,7 +13,7 @@ public sealed class TimerTools(
     ActivityStatisticsService stats,
     IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "get_timer_summary", Title = "Get focus timer summary", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetTimerSummary, Title = "Get focus timer summary", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Returns a summary of focus timer sessions for a date: total focus minutes, session count, and breakdown. Defaults to today.")]
     public async Task<TimerSummaryDto> GetTimerSummary(
         [Description("Date as yyyy-MM-dd. Defaults to today.")] string? date = null,
@@ -24,7 +25,7 @@ public sealed class TimerTools(
         return await stats.GetTimerSummaryAsync(userId, day, cancellationToken);
     }
 
-    [McpServerTool(Name = "log_timer_session", Title = "Log focus timer session", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.LogTimerSession, Title = "Log focus timer session", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Logs a focus timer session of 1 second to 24 hours. Reuse eventId on retry so the server logs the session once. To link the session to a board item, pass boardItemId.")]
     public async Task<string> LogTimerSession(
         [Description("Duration in seconds, 1 to 86400.")] int durationSeconds,

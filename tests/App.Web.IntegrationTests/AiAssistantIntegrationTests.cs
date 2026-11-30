@@ -494,6 +494,29 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     }
 
     [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_set_habit_weekdays()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-habit-weekdays-{suffix}@test.local", Email = $"tool-habit-weekdays-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var created = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Read", itemId: null, cancellationToken: CancellationToken.None);
+
+        var weekdaysArgs = $$"""{ "itemId": "{{created.Id}}", "days": ["Monday", "Wednesday", "Friday"] }""";
+        var result = await aiService.ExecuteToolAsync(user.Id, "set_habit_weekdays", weekdaysArgs, CancellationToken.None);
+        result.IsSuccess.Should().BeTrue();
+
+        var snapshot = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        var updated = snapshot.Habits.First(h => h.Id == created.Id);
+        updated.HabitWeekdays.Should().Be(DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday));
+    }
+
+    [Fact]
     public async Task AiAssistantService_ExecuteToolCall_log_past_activity_backfills_the_local_day()
     {
         using var scope = factory.Services.CreateScope();

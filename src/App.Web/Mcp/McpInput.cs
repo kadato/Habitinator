@@ -8,11 +8,11 @@ namespace App.Web.Mcp;
 
 internal static class McpInput
 {
-    public const int MaxTitleLength = 200;
-    public const int MaxNotesLength = 4000;
-    public const int MaxTagsLength = BoardTagUtil.MaxTagsLength;
-    public const int MaxChecklistLength = 8000;
-    public const int MaxCustomLabelLength = 500;
+    public const int MaxTitleLength = ToolInputRules.MaxTitleLength;
+    public const int MaxNotesLength = ToolInputRules.MaxNotesLength;
+    public const int MaxTagsLength = ToolInputRules.MaxTagsLength;
+    public const int MaxChecklistLength = ToolInputRules.MaxChecklistLength;
+    public const int MaxCustomLabelLength = ToolInputRules.MaxCustomLabelLength;
     public const int MaxDisplayNameLength = 100;
     public const int MaxDateFormatLength = 20;
     public const int MaxTimeZoneLength = 100;
@@ -226,40 +226,22 @@ internal static class McpInput
                 }
 
                 var trimmed = name.Trim();
-                if (int.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dayInt) && dayInt >= 0 && dayInt <= 6)
+                if (ToolInputRules.TryParseDayOfWeek(trimmed, out var day))
                 {
-                    mask |= 1 << dayInt;
-                }
-                else if (Enum.TryParse<DayOfWeek>(trimmed, ignoreCase: true, out var dow))
-                {
-                    mask |= 1 << (int)dow;
+                    mask |= 1 << (int)day;
                 }
                 else
                 {
-                    var matched = trimmed.ToUpperInvariant() switch
-                    {
-                        "SUN" => DayOfWeek.Sunday,
-                        "MON" => DayOfWeek.Monday,
-                        "TUE" => DayOfWeek.Tuesday,
-                        "WED" => DayOfWeek.Wednesday,
-                        "THU" => DayOfWeek.Thursday,
-                        "FRI" => DayOfWeek.Friday,
-                        "SAT" => DayOfWeek.Saturday,
-                        _ => (DayOfWeek?)null,
-                    };
-                    if (matched.HasValue)
-                    {
-                        mask |= 1 << (int)matched.Value;
-                    }
-                    else
-                    {
-                        throw new McpFieldException(field,
-                            $"unrecognized weekday name {PreviewReceived(trimmed)}. Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
-                    }
+                    throw new McpFieldException(field,
+                        $"unrecognized weekday name {PreviewReceived(trimmed)}. Use Mon, Tue, Wed, Thu, Fri, Sat, Sun.");
                 }
             }
 
-            return DailyWeekdays.Normalize(mask);
+            // An all-blank list carries no days, so keep the current value instead of
+            // clearing the schedule by accident.
+            return mask == DailyWeekdays.None
+                ? ResolveWeekdays(weekdays, current, field)
+                : DailyWeekdays.Normalize(mask);
         }
 
         return ResolveWeekdays(weekdays, current, field);

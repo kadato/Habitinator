@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -20,7 +21,7 @@ public sealed class BoardTools(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    [McpServerTool(Name = "get_board_summary", Title = "Get board summary", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetBoardSummary, Title = "Get board summary", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Returns a summary of active habits, completed and pending dailies, active and overdue todos, and streaks. Output format is markdown or json. Optional tag filters to one exact tag (case-insensitive).")]
     public async Task<string> GetBoardSummary(
         [Description("Output format: markdown or json. Defaults to markdown.")] string? format = "markdown",
@@ -101,13 +102,14 @@ public sealed class BoardTools(
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Habits:** {habits.Count} tracked");
         foreach (var h in habits.Take(5))
         {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{(h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty)}");
+            var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $", due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{(h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty)}{schedule}");
         }
 
         return sb.ToString();
     }
 
-    [McpServerTool(Name = "get_snapshot", Title = "Get board snapshot", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetSnapshot, Title = "Get board snapshot", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads the full board mirror: habits, dailies, and todos. Read this to get item IDs before mutations. Output format is json or markdown.")]
     public async Task<object> GetSnapshot(
         McpServer server,
@@ -133,7 +135,8 @@ public sealed class BoardTools(
             sb.AppendLine("### Habits");
             foreach (var h in snapshot.Habits)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{h.Id:D}` **{h.Title}** (+{h.Counter}/-{h.NegativeCounter}){(h.TargetCount is > 0 ? $" goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)}" : string.Empty)}{(string.IsNullOrWhiteSpace(h.Tags) ? "" : $" [Tags: {h.Tags}]")}");
+                var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $" due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{h.Id:D}` **{h.Title}** (+{h.Counter}/-{h.NegativeCounter}){(h.TargetCount is > 0 ? $" goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)}" : string.Empty)}{schedule}{(string.IsNullOrWhiteSpace(h.Tags) ? "" : $" [Tags: {h.Tags}]")}");
             }
             sb.AppendLine();
             sb.AppendLine("### Dailies");
@@ -153,7 +156,7 @@ public sealed class BoardTools(
         return snapshot;
     }
 
-    [McpServerTool(Name = "get_item", Title = "Get board item", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetItem, Title = "Get board item", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads one active board item by id or title. Throws when not found.")]
     public async Task<BoardItem> GetItem(
         [Description("Board item id as GUID string. Optional if title is provided.")]
@@ -170,7 +173,7 @@ public sealed class BoardTools(
             ?? throw new McpProtocolException($"Item not found: {resolvedId:D}", McpErrorCode.InvalidParams);
     }
 
-    [McpServerTool(Name = "get_archived", Title = "Get archived items", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetArchived, Title = "Get archived items", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads archived items hidden from the active board.")]
     public async Task<BoardSnapshot> GetArchived(
         [Description("Max rows to return, 1 to 10000. Default 200.")]
@@ -182,7 +185,7 @@ public sealed class BoardTools(
         return await boards.GetArchivedSnapshotAsync(userId, take, cancellationToken);
     }
 
-    [McpServerTool(Name = "get_sync_delta", Title = "Get board sync delta", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetSyncDelta, Title = "Get board sync delta", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads incremental board changes after a cursor. Use for sync, not for the first read. Cursor is an ISO 8601 watermark or watermark|id composite from a prior call.")]
     public async Task<BoardSyncDelta> GetSyncDelta(
         McpServer server,
@@ -207,7 +210,7 @@ public sealed class BoardTools(
         return delta;
     }
 
-    [McpServerTool(Name = "get_streaks", Title = "Get daily streaks", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetStreaks, Title = "Get daily streaks", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads the daily streak map: item id to current streak count.")]
     public async Task<Dictionary<Guid, int>> GetStreaks(CancellationToken cancellationToken = default)
     {
@@ -215,7 +218,7 @@ public sealed class BoardTools(
         return await boards.GetDailyStreakMapAsync(userId, cancellationToken);
     }
 
-    [McpServerTool(Name = "search_items", Title = "Search board items", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.SearchItems, Title = "Search board items", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Searches board items by title, exact tag, and section. Use this to find an item without pulling the full snapshot. Output format is json or markdown.")]
     public async Task<object> SearchItems(
         McpServer server,
@@ -244,7 +247,13 @@ public sealed class BoardTools(
             sb.AppendLine();
             foreach (var item in items)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{item.Id:D}` **{item.Title}** [{(item.IsCompleted ? "done" : "open")}]{(string.IsNullOrWhiteSpace(item.Tags) ? "" : $" (tags: {item.Tags})")}{(item.IsArchived ? " [Archived]" : "")}");
+                var done = item switch
+                {
+                    DailyItem daily => daily.IsCompleted,
+                    TodoItem todo => todo.IsCompleted,
+                    _ => false
+                };
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{item.Id:D}` **{item.Title}** [{(done ? "done" : "open")}]{(string.IsNullOrWhiteSpace(item.Tags) ? "" : $" (tags: {item.Tags})")}{(item.IsArchived ? " [Archived]" : "")}");
             }
             return sb.ToString();
         }
@@ -252,7 +261,7 @@ public sealed class BoardTools(
         return items;
     }
 
-    [McpServerTool(Name = "list_tags", Title = "List tags", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ListTags, Title = "List tags", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Lists distinct tags used across habits, dailies, and todos, sorted alphabetically.")]
     public async Task<string[]> ListTags(CancellationToken cancellationToken = default)
     {
@@ -260,7 +269,7 @@ public sealed class BoardTools(
         return await boards.GetDistinctTagsAsync(userId, cancellationToken);
     }
 
-    [McpServerTool(Name = "reorder_item", Title = "Reorder board item", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ReorderItem, Title = "Reorder board item", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Moves an item to a zero-based position within its section list. Position 0 puts it first. Values past the end put it last. Returns the updated item. Throws when not found.")]
     public async Task<BoardItem> ReorderItem(
         McpServer server,
@@ -287,7 +296,7 @@ public sealed class BoardTools(
         return item;
     }
 
-    [McpServerTool(Name = "create_item", Title = "Create board item", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.CreateItem, Title = "Create board item", OpenWorld = true, Destructive = false)]
     [Description("Creates a habit, daily, or todo with title, schedule, tracking, and optional checklist. Warns on near-duplicate titles unless force or allowDuplicate is true.")]
     public async Task<BoardItem> CreateItem(
         McpServer server,
@@ -303,8 +312,8 @@ public sealed class BoardTools(
         string? checklistJson = null,
         [Description("Repeat schedule for Daily: Daily, Weekly, Monthly, or Yearly, or null.")] DailyRepeatType? repeat = null,
         [Description("Repeat interval for Daily, 1 to 999, or null.")] int? repeatInterval = null,
-        [Description("Weekday bitmask for weekly Daily, or null.")] int? weekdays = null,
-        [Description("Weekday names like [\"Mon\", \"Wed\", \"Fri\"] for weekly Daily, or null.")] IReadOnlyList<string>? weekdayNames = null,
+        [Description("Weekday bitmask for a weekly Daily or a Habit schedule, or null.")] int? weekdays = null,
+        [Description("Weekday names like [\"Mon\", \"Wed\", \"Fri\"] for a weekly Daily or Habit, or null.")] IReadOnlyList<string>? weekdayNames = null,
         [Description("Habit reset period: Daily, Weekly, or Monthly, or null.")] HabitResetPeriod? resetPeriod = null,
         [Description("Track plus ticks for Habit, or null.")] bool? trackPlus = null,
         [Description("Track minus ticks for Habit, or null.")] bool? trackMinus = null,
@@ -386,7 +395,7 @@ public sealed class BoardTools(
         string? Message,
         bool DryRun);
 
-    [McpServerTool(Name = "batch_create_items", Title = "Batch create board items", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.BatchCreateItems, Title = "Batch create board items", OpenWorld = true, Destructive = false)]
     [Description("Creates multiple habits, dailies, or todos in one call. Returns one per-item result per input: ok results carry the created id, failed results carry field, error, and message. Valid items persist even when siblings fail.")]
     public async Task<IReadOnlyList<BatchCreateItemResult>> BatchCreateItems(
         McpServer server,
@@ -599,31 +608,52 @@ public sealed class BoardTools(
         }
     }
 
-    private static BoardItem PreviewItem(ValidatedCreate validated) =>
-        new(
-            Guid.NewGuid(),
-            validated.Title,
-            false,
-            validated.Counter ?? 0,
-            validated.Notes,
-            validated.Tags,
-            validated.TrackPlus ?? true,
-            validated.TrackMinus ?? true,
-            validated.NegativeCounter ?? 0,
-            validated.ResetPeriod ?? HabitResetPeriod.Daily,
-            validated.Section == BoardSection.Daily ? validated.Date : null,
-            validated.Repeat ?? DailyRepeatType.Daily,
-            validated.RepeatInterval ?? 1,
-            validated.ChecklistJson,
-            null,
-            validated.Section == BoardSection.Todo ? validated.Date : null,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow,
-            null,
-            false,
-            null,
-            validated.Weekdays ?? 0,
-            TargetCount: validated.TargetCount);
+    private static BoardItem PreviewItem(ValidatedCreate validated)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return validated.Section switch
+        {
+            BoardSection.Habit => new HabitItem
+            {
+                Id = Guid.NewGuid(),
+                Title = validated.Title,
+                Notes = validated.Notes,
+                Tags = validated.Tags,
+                ChecklistJson = validated.ChecklistJson,
+                CreatedAtUtc = now,
+                Counter = validated.Counter ?? 0,
+                NegativeCounter = validated.NegativeCounter ?? 0,
+                TrackPlus = validated.TrackPlus ?? true,
+                TrackMinus = validated.TrackMinus ?? true,
+                ResetPeriod = validated.ResetPeriod ?? HabitResetPeriod.Daily,
+                TargetCount = validated.TargetCount,
+                HabitWeekdays = HabitSchedule.Normalize(validated.Weekdays)
+            },
+            BoardSection.Daily => new DailyItem
+            {
+                Id = Guid.NewGuid(),
+                Title = validated.Title,
+                Notes = validated.Notes,
+                Tags = validated.Tags,
+                ChecklistJson = validated.ChecklistJson,
+                CreatedAtUtc = now,
+                DailyStartDate = validated.Date,
+                DailyRepeat = validated.Repeat ?? DailyRepeatType.Daily,
+                DailyRepeatInterval = validated.RepeatInterval ?? 1,
+                DailyWeekdays = validated.Weekdays ?? 0
+            },
+            _ => new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = validated.Title,
+                Notes = validated.Notes,
+                Tags = validated.Tags,
+                ChecklistJson = validated.ChecklistJson,
+                CreatedAtUtc = now,
+                TodoDueDate = validated.Date
+            }
+        };
+    }
 
     private async Task<BoardItem> PersistValidatedAsync(
         McpServer server,
@@ -654,7 +684,7 @@ public sealed class BoardTools(
         return created;
     }
 
-    [McpServerTool(Name = "rename_item", Title = "Rename board item", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.RenameItem, Title = "Rename board item", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Renames a board item. Returns the updated item. Throws when not found.")]
     public async Task<BoardItem> RenameItem(
         McpServer server,
@@ -675,7 +705,7 @@ public sealed class BoardTools(
         return item;
     }
 
-    [McpServerTool(Name = "toggle_item", Title = "Toggle daily or todo", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ToggleItem, Title = "Toggle daily or todo", OpenWorld = true, Destructive = false)]
     [Description("Toggles a daily or todo for today. Resolves by itemId or title. You cannot uncomplete a past date. Completion there is append-only. For habits, use habit_plus and habit_minus instead. Returns the updated item.")]
     public async Task<BoardItem> ToggleItem(
         McpServer server,
@@ -700,7 +730,7 @@ public sealed class BoardTools(
         return item;
     }
 
-    [McpServerTool(Name = "batch_toggle_items", Title = "Batch toggle dailies or todos", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.BatchToggleItems, Title = "Batch toggle dailies or todos", OpenWorld = true, Destructive = false)]
     [Description("Toggles multiple dailies or todos for today in one call. Habits cannot be toggled. Returns array of updated items.")]
     public async Task<IReadOnlyList<BoardItem>> BatchToggleItems(
         McpServer server,
@@ -734,7 +764,7 @@ public sealed class BoardTools(
         return updated;
     }
 
-    [McpServerTool(Name = "archive_item", Title = "Archive board item", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ArchiveItem, Title = "Archive board item", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Archives an item so it hides from the active board. Resolves by itemId or title. Returns the updated item.")]
     public async Task<BoardItem> ArchiveItem(
         McpServer server,
@@ -754,7 +784,7 @@ public sealed class BoardTools(
         return item;
     }
 
-    [McpServerTool(Name = "bulk_archive", Title = "Bulk archive items", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.BulkArchive, Title = "Bulk archive items", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Archives multiple items so they hide from the active board. Returns array of updated items. Archiving more than 5 items requests confirmation.")]
     public async Task<IReadOnlyList<BoardItem>> BulkArchive(
         McpServer server,
@@ -792,7 +822,7 @@ public sealed class BoardTools(
         }
     }
 
-    [McpServerTool(Name = "unarchive_item", Title = "Unarchive board item", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.UnarchiveItem, Title = "Unarchive board item", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Restores an archived item to the active board. Resolves by itemId or title. Returns the updated item.")]
     public async Task<BoardItem> UnarchiveItem(
         McpServer server,
@@ -812,7 +842,7 @@ public sealed class BoardTools(
         return item;
     }
 
-    [McpServerTool(Name = "bulk_unarchive", Title = "Bulk unarchive items", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.BulkUnarchive, Title = "Bulk unarchive items", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Restores multiple archived items to the active board. Returns array of updated items.")]
     public async Task<IReadOnlyList<BoardItem>> BulkUnarchive(
         McpServer server,
@@ -838,7 +868,7 @@ public sealed class BoardTools(
         }
     }
 
-    [McpServerTool(Name = "rename_tag", Title = "Rename tag across items", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.RenameTag, Title = "Rename tag across items", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Renames a tag across all items for the current user. Returns status message.")]
     public async Task<string> RenameTag(
         McpServer server,
@@ -864,7 +894,7 @@ public sealed class BoardTools(
         return $"Renamed tag '{oldTag}' to '{newTag}' on {count} items.";
     }
 
-    [McpServerTool(Name = "delete_tag", Title = "Delete tag across items", Destructive = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.DeleteTag, Title = "Delete tag across items", Destructive = true, OpenWorld = true)]
     [Description("Removes a tag from all items for the current user. Returns status message.")]
     public async Task<string> DeleteTag(
         McpServer server,
@@ -883,7 +913,7 @@ public sealed class BoardTools(
         return $"Removed tag '{tag}' from {count} items.";
     }
 
-    [McpServerTool(Name = "delete_item", Title = "Delete board item", Destructive = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.DeleteItem, Title = "Delete board item", Destructive = true, OpenWorld = true)]
     [Description("Soft deletes an item. The row hides from the board. Creating the item again with the same id restores it. Ask the user for confirmation first, then retry with confirmToken set to the item id string.")]
     public async Task<string> DeleteItem(
         McpServer server,

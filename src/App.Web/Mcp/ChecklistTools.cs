@@ -4,6 +4,7 @@ using System.Text.Json;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -13,7 +14,7 @@ namespace App.Web.Mcp;
 [McpServerToolType]
 public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "get_checklist", Title = "Get checklist", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.GetChecklist, Title = "Get checklist", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Reads the checklist subtasks of a habit, daily, or todo. Returns an empty list when it has none. Throws when the item is missing.")]
     public async Task<IReadOnlyList<DailyChecklistItem>> GetChecklist(
         [Description("Item id.")] Guid itemId,
@@ -26,7 +27,7 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         return DailyChecklistJson.Parse(current.ChecklistJson);
     }
 
-    [McpServerTool(Name = "add_checklist_item", Title = "Add checklist item", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.AddChecklistItem, Title = "Add checklist item", OpenWorld = true, Destructive = false)]
     [Description("Adds one subtask to the checklist of a habit, daily, or todo. Returns the updated checklist.")]
     public async Task<IReadOnlyList<DailyChecklistItem>> AddChecklistItem(
         [Description("Item id.")] Guid itemId,
@@ -44,7 +45,7 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         return await SaveChecklistAsync(userId, resolvedSection, itemId, current, items, cancellationToken);
     }
 
-    [McpServerTool(Name = "set_checklist_item_done", Title = "Set checklist item done", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.SetChecklistItemDone, Title = "Set checklist item done", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Checks or unchecks one subtask. Returns the updated checklist.")]
     public async Task<IReadOnlyList<DailyChecklistItem>> SetChecklistItemDone(
         [Description("Item id.")] Guid itemId,
@@ -70,7 +71,7 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         return await SaveChecklistAsync(userId, resolvedSection, itemId, current, items, cancellationToken);
     }
 
-    [McpServerTool(Name = "remove_checklist_item", Title = "Remove checklist item", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.RemoveChecklistItem, Title = "Remove checklist item", OpenWorld = true, Destructive = false)]
     [Description("Removes one subtask from the checklist. Returns the updated checklist.")]
     public async Task<IReadOnlyList<DailyChecklistItem>> RemoveChecklistItem(
         [Description("Item id.")] Guid itemId,
@@ -93,7 +94,7 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         return await SaveChecklistAsync(userId, resolvedSection, itemId, current, items, cancellationToken);
     }
 
-    [McpServerTool(Name = "set_checklist", Title = "Set checklist", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.SetChecklist, Title = "Set checklist", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Replaces the whole checklist. Accepts a JSON string or a native array of {text, isDone} objects. An empty array clears it. Returns the updated checklist.")]
     public async Task<IReadOnlyList<DailyChecklistItem>> SetChecklist(
         [Description("Item id.")] Guid itemId,
@@ -145,14 +146,15 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
                 $"expected 8000 chars or fewer, got {json.Length} chars.");
         }
 
-        BoardItem? updated = section switch
+        BoardItem? updated = current switch
         {
-            BoardSection.Habit => (await boards.UpdateHabitAsync(
-                userId, itemId, UpdateHabitArgs.From(current) with { ChecklistJson = json }, cancellationToken)).Item,
-            BoardSection.Daily => (await boards.UpdateDailyAsync(
-                userId, itemId, UpdateDailyArgs.From(current) with { ChecklistJson = json }, cancellationToken)).Item,
-            _ => (await boards.UpdateTodoAsync(
-                userId, itemId, UpdateTodoArgs.From(current) with { ChecklistJson = json }, cancellationToken)).Item,
+            HabitItem habit when section == BoardSection.Habit => (await boards.UpdateHabitAsync(
+                userId, itemId, UpdateHabitArgs.From(habit) with { ChecklistJson = json }, cancellationToken)).Item,
+            DailyItem daily when section == BoardSection.Daily => (await boards.UpdateDailyAsync(
+                userId, itemId, UpdateDailyArgs.From(daily) with { ChecklistJson = json }, cancellationToken)).Item,
+            TodoItem todo when section == BoardSection.Todo => (await boards.UpdateTodoAsync(
+                userId, itemId, UpdateTodoArgs.From(todo) with { ChecklistJson = json }, cancellationToken)).Item,
+            _ => null
         };
         return updated is null ? [] : DailyChecklistJson.Parse(updated.ChecklistJson);
     }

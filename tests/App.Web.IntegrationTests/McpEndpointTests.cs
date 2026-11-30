@@ -153,12 +153,12 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var json = TestJson;
         var stamp = Guid.NewGuid().ToString("N")[..8];
 
-        var daily = JsonSerializer.Deserialize<BoardItem>(
+        var daily = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "create_item", new Dictionary<string, object?> { ["section"] = "Daily", ["title"] = $"MCP dated daily {stamp}", ["notes"] = "n", ["tags"] = "t", ["date"] = "2026-01-05" }), json)!;
         daily.DailyStartDate.Should().Be(new DateOnly(2026, 1, 5));
         daily.Notes.Should().Be("n");
 
-        var todo = JsonSerializer.Deserialize<BoardItem>(
+        var todo = JsonSerializer.Deserialize<TodoItem>(
             await CallTextAsync(mcp, "create_item", new Dictionary<string, object?> { ["section"] = "Todo", ["title"] = $"MCP dated todo {stamp}", ["date"] = "2026-02-06" }), json)!;
         todo.TodoDueDate.Should().Be(new DateOnly(2026, 2, 6));
 
@@ -265,7 +265,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var dueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(60));
         var created = JsonSerializer.Deserialize<BoardItem>(
             await CallTextAsync(mcp, "create_item", new Dictionary<string, object?> { ["section"] = "Todo", ["title"] = "MCP coverage todo" }), json)!;
-        var updated = JsonSerializer.Deserialize<BoardItem>(
+        var updated = JsonSerializer.Deserialize<TodoItem>(
             await CallTextAsync(mcp, "update_todo", new()
             {
                 ["itemId"] = created.Id,
@@ -313,9 +313,9 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         // Use dates relative to today so the streak backfill always has room:
         // a start 10 days ago leaves 3 scheduled days before today for counter 3.
         var dailyStart = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var daily = JsonSerializer.Deserialize<BoardItem>(
+        var daily = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "create_item", new() { ["section"] = "Daily", ["title"] = "MCP daily" }), json)!;
-        var updatedDaily = JsonSerializer.Deserialize<BoardItem>(
+        var updatedDaily = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "update_daily", new()
             {
                 ["itemId"] = daily.Id,
@@ -329,7 +329,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         updatedDaily.Counter.Should().Be(3);
 
         var weeklyStart = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var weekly = JsonSerializer.Deserialize<BoardItem>(
+        var weekly = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "update_daily", new()
             {
                 ["itemId"] = daily.Id,
@@ -342,20 +342,22 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         weekly.DailyRepeatInterval.Should().Be(2);
         weekly.DailyWeekdays.Should().Be(65);
 
-        var habit = JsonSerializer.Deserialize<BoardItem>(
+        var habit = JsonSerializer.Deserialize<HabitItem>(
             await CallTextAsync(mcp, "create_item", new() { ["section"] = "Habit", ["title"] = "MCP habit" }), json)!;
-        var updatedHabit = JsonSerializer.Deserialize<BoardItem>(
+        var updatedHabit = JsonSerializer.Deserialize<HabitItem>(
             await CallTextAsync(mcp, "update_habit", new()
             {
                 ["itemId"] = habit.Id,
                 ["resetPeriod"] = "Weekly",
                 ["counter"] = 4,
                 ["negativeCounter"] = 1,
+                ["weekdays"] = 42,
                 ["notes"] = "habit notes",
             }), json)!;
         updatedHabit.ResetPeriod.Should().Be(HabitResetPeriod.Weekly);
         updatedHabit.Counter.Should().Be(4);
         updatedHabit.NegativeCounter.Should().Be(1);
+        updatedHabit.HabitWeekdays.Should().Be(42);
 
         // Full settings round trip.
         var prefs = JsonSerializer.Deserialize<UserPreferences>(
@@ -416,7 +418,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
             await CallTextAsync(mcp, "create_item", new() { ["section"] = "Todo", ["title"] = $"Batch 2 {stamp}" }), json)!;
 
         // Batch toggle items
-        var toggled = JsonSerializer.Deserialize<BoardItem[]>(
+        var toggled = JsonSerializer.Deserialize<TodoItem[]>(
             await CallTextAsync(mcp, "batch_toggle_items", new()
             {
                 ["section"] = "Todo",
@@ -650,7 +652,8 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var created = results.Select(r => r.Item!).ToList();
         created.Select(i => i.Title).Should().Contain($"Batch todo 1 {stamp}");
         created.Select(i => i.Title).Should().Contain($"Batch todo 2 {stamp}");
-        created.First(i => i.Title == $"Batch daily {stamp}").DailyRepeat.Should().Be(DailyRepeatType.Weekly);
+        created.First(i => i.Title == $"Batch daily {stamp}").Should().BeOfType<DailyItem>()
+            .Which.DailyRepeat.Should().Be(DailyRepeatType.Weekly);
     }
 
     [Fact]
@@ -660,7 +663,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var json = TestJson;
         var stamp = Guid.NewGuid().ToString("N")[..8];
 
-        var daily = JsonSerializer.Deserialize<BoardItem>(
+        var daily = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "create_item", new()
             {
                 ["section"] = "Daily",
@@ -673,7 +676,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         daily.DailyRepeat.Should().Be(DailyRepeatType.Weekly);
         daily.DailyRepeatInterval.Should().Be(2);
 
-        var habit = JsonSerializer.Deserialize<BoardItem>(
+        var habit = JsonSerializer.Deserialize<HabitItem>(
             await CallTextAsync(mcp, "create_item", new()
             {
                 ["section"] = "Habit",
@@ -704,7 +707,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         renamed.Title.Should().Be($"Renamed todo {stamp}");
 
         // Toggle without section
-        var toggled = JsonSerializer.Deserialize<BoardItem>(
+        var toggled = JsonSerializer.Deserialize<TodoItem>(
             await CallTextAsync(mcp, "toggle_item", new() { ["itemId"] = todo.Id }), json)!;
         toggled.IsCompleted.Should().BeTrue();
 
@@ -899,7 +902,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         breakdown.Messages.Should().NotBeEmpty();
         breakdown.Messages[0].Content.ToString().Should().Contain("Break down my todo");
 
-        var daily = JsonSerializer.Deserialize<BoardItem>(
+        var daily = JsonSerializer.Deserialize<DailyItem>(
             await CallTextAsync(mcp, "create_item", new() { ["section"] = "Daily", ["title"] = "Prompt test daily" }), TestJson)!;
 
         var recovery = await mcp.GetPromptAsync("streak_recovery", new Dictionary<string, object?> { ["dailyId"] = daily.Id.ToString() });
@@ -922,13 +925,13 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
 
         // Toggle daily by title
         var toggledJson = await CallTextAsync(mcp, "toggle_item", new() { ["title"] = "Drink Water" });
-        var toggled = JsonSerializer.Deserialize<BoardItem>(toggledJson, json)!;
+        var toggled = JsonSerializer.Deserialize<DailyItem>(toggledJson, json)!;
         toggled.Title.Should().Be("Drink Water");
         toggled.IsCompleted.Should().BeTrue();
 
         // Plus habit by title
         var habitJson = await CallTextAsync(mcp, "habit_plus", new() { ["title"] = "Morning Pushups" });
-        var habit = JsonSerializer.Deserialize<BoardItem>(habitJson, json)!;
+        var habit = JsonSerializer.Deserialize<HabitItem>(habitJson, json)!;
         habit.Title.Should().Be("Morning Pushups");
         habit.Counter.Should().Be(1);
 

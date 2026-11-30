@@ -486,13 +486,13 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
         var laterId = Guid.NewGuid();
         var doneId = Guid.NewGuid();
         var stamp = "frozen";
-        List<BoardItem> todos =
+        List<TodoItem> todos =
         [
-            new(overdueId, $"Overdue {stamp}", false, 0, null, null, true, true, 0, HabitResetPeriod.Daily, null, DailyRepeatType.Daily, 1, null, null, today.AddDays(-1), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false, null, 0),
-            new(todayId, $"Today {stamp}", false, 0, null, null, true, true, 0, HabitResetPeriod.Daily, null, DailyRepeatType.Daily, 1, null, null, today, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false, null, 0),
-            new(tomorrowId, $"Tomorrow {stamp}", false, 0, null, null, true, true, 0, HabitResetPeriod.Daily, null, DailyRepeatType.Daily, 1, null, null, tomorrow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false, null, 0),
-            new(laterId, $"Later {stamp}", false, 0, null, null, true, true, 0, HabitResetPeriod.Daily, null, DailyRepeatType.Daily, 1, null, null, today.AddDays(5), DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false, null, 0),
-            new(doneId, $"Done {stamp}", true, 0, null, null, true, true, 0, HabitResetPeriod.Daily, null, DailyRepeatType.Daily, 1, null, null, tomorrow, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false, null, 0),
+            new() { Id = overdueId, Title = $"Overdue {stamp}", TodoDueDate = today.AddDays(-1), CreatedAtUtc = DateTimeOffset.UtcNow, ServerUpdatedAtUtc = DateTimeOffset.UtcNow },
+            new() { Id = todayId, Title = $"Today {stamp}", TodoDueDate = today, CreatedAtUtc = DateTimeOffset.UtcNow, ServerUpdatedAtUtc = DateTimeOffset.UtcNow },
+            new() { Id = tomorrowId, Title = $"Tomorrow {stamp}", TodoDueDate = tomorrow, CreatedAtUtc = DateTimeOffset.UtcNow, ServerUpdatedAtUtc = DateTimeOffset.UtcNow },
+            new() { Id = laterId, Title = $"Later {stamp}", TodoDueDate = today.AddDays(5), CreatedAtUtc = DateTimeOffset.UtcNow, ServerUpdatedAtUtc = DateTimeOffset.UtcNow },
+            new() { Id = doneId, Title = $"Done {stamp}", IsCompleted = true, TodoDueDate = tomorrow, CreatedAtUtc = DateTimeOffset.UtcNow, ServerUpdatedAtUtc = DateTimeOffset.UtcNow },
         ];
 
         var digest = ReminderTools.BuildDigest(todos, today, tomorrow, []);

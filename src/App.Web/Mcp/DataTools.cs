@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -16,7 +17,7 @@ public sealed class DataTools(
     UserDataImportService import,
     IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "export_data", Title = "Export user data", ReadOnly = true, OpenWorld = false)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ExportData, Title = "Export user data", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Exports the full user board, activity events, and settings as a JSON document. The server refuses exports above 50000 rows. Feed the JSON back to import_data to restore.")]
     public async Task<string> ExportData(
         McpServer server,
@@ -29,7 +30,7 @@ public sealed class DataTools(
         return App.Shared.RCL.Services.SharedExportJson.Serialize(dto);
     }
 
-    [McpServerTool(Name = "import_data", Title = "Import user data", Destructive = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.ImportData, Title = "Import user data", Destructive = true, OpenWorld = true)]
     [Description("Restores a board from the JSON document that export_data returns. Items missing from the file become tombstones. Ask the user for confirmation first, then retry with confirmToken set to CONFIRM.")]
     public async Task<string> ImportData(
         McpServer server,
@@ -64,7 +65,7 @@ public sealed class DataTools(
                             Required = ["confirm"],
                         },
                     }),
-                }, requestState: JsonSerializer.Serialize(new { tool = "import_data" }));
+                }, requestState: JsonSerializer.Serialize(new { tool = BoardToolCatalog.Names.ImportData }));
             }
 
             throw new McpProtocolException(

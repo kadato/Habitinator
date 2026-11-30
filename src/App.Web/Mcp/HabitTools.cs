@@ -3,6 +3,7 @@ using System.ComponentModel;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -12,7 +13,7 @@ namespace App.Web.Mcp;
 [McpServerToolType]
 public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "habit_plus", Title = "Add habit plus tick", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.HabitPlus, Title = "Add habit plus tick", OpenWorld = true, Destructive = false)]
     [Description("Adds one plus tick to a habit. Resolves by itemId or title. Returns the updated habit. Throws when not found.")]
     public async Task<BoardItem> HabitPlus(
         [Description("Habit item id. Optional if title is provided.")] Guid? itemId = null,
@@ -27,7 +28,7 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
                 $"no habit found with id {itemId:D}. Check it with get_snapshot or search_items.");
     }
 
-    [McpServerTool(Name = "habit_minus", Title = "Add habit minus tick", OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.HabitMinus, Title = "Add habit minus tick", OpenWorld = true, Destructive = false)]
     [Description("Adds one minus tick to a habit. Resolves by itemId or title. Returns the updated habit. Throws when not found.")]
     public async Task<BoardItem> HabitMinus(
         [Description("Habit item id. Optional if title is provided.")] Guid? itemId = null,
@@ -42,8 +43,8 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
                 $"no habit found with id {itemId:D}. Check it with get_snapshot or search_items.");
     }
 
-    [McpServerTool(Name = "update_habit", Title = "Update habit", Idempotent = true, OpenWorld = true)]
-    [Description("Updates habit fields: title, notes, tags, tracking flags, reset period, counters, goal, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, or the checklist. Pass 0 as targetCount to clear the goal.")]
+    [McpServerTool(Name = BoardToolCatalog.Names.UpdateHabit, Title = "Update habit", Idempotent = true, OpenWorld = true, Destructive = false)]
+    [Description("Updates habit fields: title, notes, tags, tracking flags, reset period, due weekdays, counters, goal, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, or the checklist. Pass 0 as targetCount to clear the goal.")]
     public async Task<BoardItem> UpdateHabit(
         [Description("Habit item id.")] Guid itemId,
         [Description("Title, 1 to 200 chars.")] string? title = null,
@@ -55,12 +56,14 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
         [Description("Plus counter, zero or more, or null to keep.")] int? counter = null,
         [Description("Minus counter, zero or more, or null to keep.")] int? negativeCounter = null,
         [Description("Habit goal for the current reset period, or null to keep. Pass 0 to clear the goal.")] int? targetCount = null,
+        [Description("Due weekday bitmask, or null to keep. 0 means every day. Bit 1 << (int)DayOfWeek.")] int? weekdays = null,
+        [Description("Due weekday names like [\"Mon\", \"Wed\", \"Fri\"], or null. 'all' means every day.")] IReadOnlyList<string>? weekdayNames = null,
         [Description("Checklist as JSON string or native array of {text, isDone}, or null to keep. Empty string clears.")] string? checklistJson = null,
         [Description("Sort order position value, or null to keep. Prefer reorder_item to move items.")] double? sortOrder = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        var current = await boards.GetItemAsync(userId, itemId, cancellationToken)
+        var current = await boards.GetItemAsync(userId, itemId, cancellationToken) as HabitItem
             ?? throw new McpFieldException("itemId",
                 $"no habit found with id {itemId:D}. Check it with get_snapshot or search_items.");
 
@@ -78,6 +81,9 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
             Counter = McpInput.ResolveHabitCounter(counter, current.Counter, "Counter"),
             NegativeCounter = McpInput.ResolveHabitCounter(negativeCounter, current.NegativeCounter, "Negative counter"),
             TargetCount = targetCount is null ? current.TargetCount : HabitGoal.Normalize(targetCount),
+            Weekdays = weekdays is null && weekdayNames is null
+                ? current.HabitWeekdays
+                : HabitSchedule.Normalize(McpInput.ResolveWeekdaysWithNames(weekdays, weekdayNames, current.HabitWeekdays)),
             ChecklistJson = checklistJson is null ? current.ChecklistJson : McpInput.NormalizedChecklist(EmptyToNull(checklistJson)),
             SortOrder = sortOrder ?? current.SortOrder,
         };

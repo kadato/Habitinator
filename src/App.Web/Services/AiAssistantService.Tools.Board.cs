@@ -100,7 +100,7 @@ public sealed partial class AiAssistantService
                         break;
                     }
 
-                    if (!Enum.TryParse<BoardSection>(sectionStr, true, out var section))
+                    if (!ToolInputRules.TryParseSection(sectionStr, out var section))
                     {
                         exec.Result = $"Error: unknown section '{sectionStr}'. Use Habit, Daily, or Todo.";
                         exec.IsSuccess = false;
@@ -108,8 +108,15 @@ public sealed partial class AiAssistantService
                     }
 
                     DateOnly? parsedDate = null;
-                    if (!string.IsNullOrWhiteSpace(dueDateStr) && DateOnly.TryParseExact(dueDateStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                    if (!string.IsNullOrWhiteSpace(dueDateStr))
                     {
+                        if (!ToolInputRules.TryParseIsoDate(dueDateStr, out var dt))
+                        {
+                            exec.Result = "Error: dueDate must be yyyy-MM-dd.";
+                            exec.IsSuccess = false;
+                            break;
+                        }
+
                         parsedDate = dt;
                     }
 
@@ -149,9 +156,18 @@ public sealed partial class AiAssistantService
                     foreach (var el in requested)
                     {
                         var sStr = el.TryGetProperty("section", out var s) ? s.GetString() : "Todo";
-                        if (!Enum.TryParse<BoardSection>(sStr, true, out _))
+                        if (!ToolInputRules.TryParseSection(sStr, out _))
                         {
                             exec.Result = $"Error: unknown section '{sStr}'. Use Habit, Daily, or Todo.";
+                            exec.IsSuccess = false;
+                            return;
+                        }
+
+                        if (el.TryGetProperty("dueDate", out var d)
+                            && d.GetString() is { Length: > 0 } dateText
+                            && !ToolInputRules.TryParseIsoDate(dateText, out _))
+                        {
+                            exec.Result = "Error: dueDate must be yyyy-MM-dd.";
                             exec.IsSuccess = false;
                             return;
                         }
@@ -173,10 +189,10 @@ public sealed partial class AiAssistantService
                         var dStr = el.TryGetProperty("dueDate", out var d) ? d.GetString() : null;
 
                         // Validated above. The fallback keeps the compiler satisfied.
-                        _ = Enum.TryParse<BoardSection>(sStr, true, out var sec);
+                        _ = ToolInputRules.TryParseSection(sStr, out var sec);
 
                         DateOnly? dDate = null;
-                        if (!string.IsNullOrWhiteSpace(dStr) && DateOnly.TryParseExact(dStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                        if (!string.IsNullOrWhiteSpace(dStr) && ToolInputRules.TryParseIsoDate(dStr, out var dt))
                         {
                             dDate = dt;
                         }
@@ -211,7 +227,7 @@ public sealed partial class AiAssistantService
 
                     var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken) ?? BoardSection.Todo;
                     var result = await boards.ToggleItemAsync(userId, section, itemId, null, cancellationToken);
-                    exec.Result = $"Item {itemId} toggled. IsCompleted: {result.Item?.IsCompleted}.";
+                    exec.Result = $"Item {itemId} toggled. IsCompleted: {result.Item switch { DailyItem daily => daily.IsCompleted, TodoItem todo => todo.IsCompleted, _ => (bool?)null }}.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }
@@ -227,7 +243,7 @@ public sealed partial class AiAssistantService
                     }
 
                     var result = await boards.IncrementHabitPlusAsync(userId, itemId, null, cancellationToken);
-                    exec.Result = $"Habit incremented (+). New positive count: {result.Item?.Counter}.";
+                    exec.Result = $"Habit incremented (+). New positive count: {(result.Item as HabitItem)?.Counter}.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }
@@ -243,7 +259,7 @@ public sealed partial class AiAssistantService
                     }
 
                     var result = await boards.IncrementHabitMinusAsync(userId, itemId, null, cancellationToken);
-                    exec.Result = $"Habit decremented (-). New negative count: {result.Item?.NegativeCounter}.";
+                    exec.Result = $"Habit decremented (-). New negative count: {(result.Item as HabitItem)?.NegativeCounter}.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }

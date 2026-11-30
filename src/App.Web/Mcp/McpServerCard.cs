@@ -8,6 +8,14 @@ using ModelContextProtocol.Server;
 
 namespace App.Web.Mcp;
 
+internal sealed record McpToolMetadata(
+    string Name,
+    string Title,
+    bool ReadOnly,
+    bool Destructive,
+    bool OpenWorld,
+    bool Idempotent);
+
 /// <summary>Builds the public MCP server card at /.well-known/mcp/server-card.json.</summary>
 internal static class McpServerCard
 {
@@ -59,8 +67,20 @@ internal static class McpServerCard
 
     internal static IReadOnlyList<object> ListTools()
     {
+        return ListToolMetadata()
+            .Select(tool => (object)new Dictionary<string, object?>
+            {
+                ["name"] = tool.Name,
+                ["title"] = tool.Title
+            })
+            .ToList();
+    }
+
+    /// <summary>Reflects the registered MCP tools for the catalog tests and the server card.</summary>
+    internal static IReadOnlyList<McpToolMetadata> ListToolMetadata()
+    {
         var asm = typeof(McpRegistration).Assembly;
-        var found = new List<object>();
+        var found = new List<McpToolMetadata>();
         foreach (var type in asm.GetTypes())
         {
             if (type.GetCustomAttribute<McpServerToolTypeAttribute>() is null)
@@ -76,12 +96,18 @@ internal static class McpServerCard
                     continue;
                 }
 
-                found.Add(new Dictionary<string, object?> { ["name"] = attr.Name, ["title"] = attr.Title ?? attr.Name });
+                found.Add(new McpToolMetadata(
+                    attr.Name,
+                    attr.Title ?? attr.Name,
+                    attr.ReadOnly,
+                    attr.Destructive,
+                    attr.OpenWorld,
+                    attr.Idempotent));
             }
         }
 
         return found
-            .OrderBy(t => ((Dictionary<string, object?>)t)["name"] as string, StringComparer.Ordinal)
+            .OrderBy(tool => tool.Name, StringComparer.Ordinal)
             .ToList();
     }
 

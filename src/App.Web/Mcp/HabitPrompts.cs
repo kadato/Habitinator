@@ -39,8 +39,8 @@ public sealed class HabitPrompts(
         var detail = await stats.GetActivityDayDetailAsync(userId, day, tag, cancellationToken);
 
         const int maxRows = 30;
-        IEnumerable<BoardItem> dailiesSource = snapshot.Dailies;
-        IEnumerable<BoardItem> todosSource = snapshot.Todos;
+        IEnumerable<DailyItem> dailiesSource = snapshot.Dailies;
+        IEnumerable<TodoItem> todosSource = snapshot.Todos;
         if (!string.IsNullOrWhiteSpace(tag))
         {
             var wanted = tag.Trim();
@@ -98,12 +98,16 @@ public sealed class HabitPrompts(
                 $"expected a GUID, got {McpInput.PreviewReceived(habitId)}.");
         }
 
-        var item = await boards.GetItemAsync(userId, id, cancellationToken)
+        var item = await boards.GetItemAsync(userId, id, cancellationToken) as HabitItem
             ?? throw new McpProtocolException($"Habit not found: {habitId}", McpErrorCode.InvalidParams);
+
+        var schedule = HabitSchedule.HasSchedule(item.HabitWeekdays)
+            ? $", due {HabitSchedule.Label(item.HabitWeekdays)}"
+            : string.Empty;
 
         return [
             new(ChatRole.User,
-                $"Coach my habit '{item.Title}': plus {item.Counter}, minus {item.NegativeCounter}, reset {item.ResetPeriod}.\n" +
+                $"Coach my habit '{item.Title}': plus {item.Counter}, minus {item.NegativeCounter}, reset {item.ResetPeriod}{schedule}.\n" +
                 "Reply with one small next step I can do today.")
         ];
     }
@@ -129,9 +133,9 @@ public sealed class HabitPrompts(
         var yesterdayDetail = await stats.GetActivityDayDetailAsync(userId, yesterday, tag, cancellationToken);
         var yesterdayCompleted = yesterdayDetail.Events.Count(e => e.EventType is ActivityEventType.DailyComplete or ActivityEventType.TodoComplete);
 
-        IEnumerable<BoardItem> habits = snapshot.Habits;
-        IEnumerable<BoardItem> dailies = snapshot.Dailies;
-        IEnumerable<BoardItem> todos = snapshot.Todos;
+        IEnumerable<HabitItem> habits = snapshot.Habits;
+        IEnumerable<DailyItem> dailies = snapshot.Dailies;
+        IEnumerable<TodoItem> todos = snapshot.Todos;
 
         if (!string.IsNullOrWhiteSpace(tag))
         {
@@ -229,7 +233,7 @@ public sealed class HabitPrompts(
                 $"expected a GUID, got {McpInput.PreviewReceived(todoId)}.");
         }
 
-        var item = await boards.GetItemAsync(userId, id, cancellationToken)
+        var item = await boards.GetItemAsync(userId, id, cancellationToken) as TodoItem
             ?? throw new McpProtocolException($"Todo not found: {todoId}", McpErrorCode.InvalidParams);
 
         var checklistInfo = string.IsNullOrWhiteSpace(item.ChecklistJson)
@@ -258,7 +262,7 @@ public sealed class HabitPrompts(
                 $"expected a GUID, got {McpInput.PreviewReceived(dailyId)}.");
         }
 
-        var item = await boards.GetItemAsync(userId, id, cancellationToken)
+        var item = await boards.GetItemAsync(userId, id, cancellationToken) as DailyItem
             ?? throw new McpProtocolException($"Daily not found: {dailyId}", McpErrorCode.InvalidParams);
 
         var today = await boards.TodayAsync(userId, cancellationToken);

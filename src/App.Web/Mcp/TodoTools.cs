@@ -3,6 +3,7 @@ using System.ComponentModel;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -12,7 +13,7 @@ namespace App.Web.Mcp;
 [McpServerToolType]
 public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccessor http)
 {
-    [McpServerTool(Name = "update_todo", Title = "Update todo", Idempotent = true, OpenWorld = true)]
+    [McpServerTool(Name = BoardToolCatalog.Names.UpdateTodo, Title = "Update todo", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates todo fields: title, notes, tags, due date, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, due date, or the checklist.")]
     public async Task<BoardItem> UpdateTodo(
         [Description("Todo item id.")] Guid itemId,
@@ -25,7 +26,7 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        var current = await boards.GetItemAsync(userId, itemId, cancellationToken)
+        var current = await boards.GetItemAsync(userId, itemId, cancellationToken) as TodoItem
             ?? throw new McpFieldException("itemId",
                 $"no todo found with id {itemId:D}. Check it with get_snapshot or search_items.");
 

@@ -99,20 +99,34 @@ public sealed class BoardResources(
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"# {item.Title}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **ID:** `{item.Id:D}`");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Completed:** {item.IsCompleted}");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Counter:** +{item.Counter} / -{item.NegativeCounter}");
-        if (item.TargetCount is > 0)
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Section:** {item.Section}");
+        switch (item)
         {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Goal:** {item.TargetCount} per {HabitGoal.PeriodUnit(item.ResetPeriod)}");
-        }
-        if (item.DailyStartDate.HasValue)
-        {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Start Date:** {item.DailyStartDate.Value:yyyy-MM-dd}");
-        }
+            case HabitItem habit:
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- **Counter:** +{habit.Counter} / -{habit.NegativeCounter}");
+                if (habit.TargetCount is > 0)
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"- **Goal:** {habit.TargetCount} per {HabitGoal.PeriodUnit(habit.ResetPeriod)}");
+                }
 
-        if (item.TodoDueDate.HasValue)
-        {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Due Date:** {item.TodoDueDate.Value:yyyy-MM-dd}");
+                break;
+            case DailyItem daily:
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- **Completed:** {daily.IsCompleted}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- **Streak:** {daily.Counter}");
+                if (daily.DailyStartDate.HasValue)
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"- **Start Date:** {daily.DailyStartDate.Value:yyyy-MM-dd}");
+                }
+
+                break;
+            case TodoItem todo:
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- **Completed:** {todo.IsCompleted}");
+                if (todo.TodoDueDate.HasValue)
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"- **Due Date:** {todo.TodoDueDate.Value:yyyy-MM-dd}");
+                }
+
+                break;
         }
 
         if (!string.IsNullOrWhiteSpace(item.Tags))

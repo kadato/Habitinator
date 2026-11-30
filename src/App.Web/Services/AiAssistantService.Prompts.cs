@@ -36,6 +36,7 @@ public sealed partial class AiAssistantService
             "- update_tags: Updates tags on any board item by ID.\n" +
             "- append_notes: Appends notes to any board item by ID.\n" +
             "- set_daily_weekdays: Sets weekly schedule for a Daily (weekdays, weekends, all).\n" +
+            "- set_habit_weekdays: Sets the due days for a Habit (weekdays, weekends, all).\n" +
             "- set_due_date: Sets or clears a Todo due date (yyyy-MM-dd or empty to clear).\n" +
             "- archive_item: Archives a Habit, Daily, or Todo by ID.\n" +
             "- get_timer_summary: Inspects focus timer and Pomodoro minutes.\n" +

@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Web.Tooling;
 
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,7 @@ namespace App.Web.Services;
 
 public sealed partial class AiAssistantService
 {
-    private static JsonArray GetToolsSchema()
+    internal static JsonArray GetToolsSchema()
     {
         return
         [
@@ -25,7 +26,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "get_board_summary",
+                    ["name"] = BoardToolCatalog.Names.GetBoardSummary,
                     ["description"] = "Returns a summary of today's active habits, completed/pending dailies, overdue and active todos, and streaks.",
                     ["parameters"] = new JsonObject
                     {
@@ -47,7 +48,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "get_snapshot",
+                    ["name"] = BoardToolCatalog.Names.GetSnapshot,
                     ["description"] = "Reads the full list of habits, dailies, and todos with their IDs for mutations.",
                     ["parameters"] = new JsonObject
                     {
@@ -61,7 +62,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "create_item",
+                    ["name"] = BoardToolCatalog.Names.CreateItem,
                     ["description"] = "Creates a new item on the user's board (Habit, Daily, or Todo).",
                     ["parameters"] = new JsonObject
                     {
@@ -104,7 +105,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "toggle_item",
+                    ["name"] = BoardToolCatalog.Names.ToggleItem,
                     ["description"] = "Toggles a Daily or Todo item between done and pending.",
                     ["parameters"] = new JsonObject
                     {
@@ -126,7 +127,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "habit_plus",
+                    ["name"] = BoardToolCatalog.Names.HabitPlus,
                     ["description"] = "Increments a habit's positive counter.",
                     ["parameters"] = new JsonObject
                     {
@@ -148,7 +149,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "habit_minus",
+                    ["name"] = BoardToolCatalog.Names.HabitMinus,
                     ["description"] = "Increments a habit's negative counter.",
                     ["parameters"] = new JsonObject
                     {
@@ -170,7 +171,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "get_timer_summary",
+                    ["name"] = BoardToolCatalog.Names.GetTimerSummary,
                     ["description"] = "Returns focus timer statistics, Pomodoro sessions, and total focus minutes.",
                     ["parameters"] = new JsonObject
                     {
@@ -184,7 +185,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "get_activity_overview",
+                    ["name"] = BoardToolCatalog.Names.GetActivityOverview,
                     ["description"] = "Reads activity totals, focus minutes, streaks, and consistency for the last 370 days or a calendar year. Use for weekly or monthly reviews.",
                     ["parameters"] = new JsonObject
                     {
@@ -210,7 +211,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "list_activity_events",
+                    ["name"] = BoardToolCatalog.Names.ListActivityEvents,
                     ["description"] = "Lists activity events between two dates, newest first. Use for backfill checks and weekly retrospectives. Pass offset to read the next page.",
                     ["parameters"] = new JsonObject
                     {
@@ -257,7 +258,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "log_past_activity",
+                    ["name"] = BoardToolCatalog.Names.LogPastActivity,
                     ["description"] = "Logs a habit tick or a daily/to-do completion on a past date. Use toggle_item or habit_plus for today. Never guess: only log what the user confirms.",
                     ["parameters"] = new JsonObject
                     {
@@ -299,7 +300,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "rename_item",
+                    ["name"] = BoardToolCatalog.Names.RenameItem,
                     ["description"] = "Renames any habit, daily, or to-do by ID.",
                     ["parameters"] = new JsonObject
                     {
@@ -326,7 +327,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "set_due_date",
+                    ["name"] = BoardToolCatalog.Names.SetDueDate,
                     ["description"] = "Sets or clears a to-do due date. Use yyyy-MM-dd, or empty to clear.",
                     ["parameters"] = new JsonObject
                     {
@@ -353,7 +354,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "archive_item",
+                    ["name"] = BoardToolCatalog.Names.ArchiveItem,
                     ["description"] = "Archives a habit, daily, or to-do by ID.",
                     ["parameters"] = new JsonObject
                     {
@@ -375,7 +376,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "create_items",
+                    ["name"] = BoardToolCatalog.Names.CreateItems,
                     ["description"] = "Creates multiple Habits, Dailies, or Todos in a single batch operation.",
                     ["parameters"] = new JsonObject
                     {
@@ -431,7 +432,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "update_tags",
+                    ["name"] = BoardToolCatalog.Names.UpdateTags,
                     ["description"] = "Updates comma-separated tags for any item by ID.",
                     ["parameters"] = new JsonObject
                     {
@@ -458,7 +459,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "append_notes",
+                    ["name"] = BoardToolCatalog.Names.AppendNotes,
                     ["description"] = "Appends notes/description to any item by ID.",
                     ["parameters"] = new JsonObject
                     {
@@ -485,7 +486,7 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = "set_daily_weekdays",
+                    ["name"] = BoardToolCatalog.Names.SetDailyWeekdays,
                     ["description"] = "Sets which days of the week a Daily repeats on ('weekdays', 'weekends', 'all', or an integer bitmask 0-127).",
                     ["parameters"] = new JsonObject
                     {
@@ -496,6 +497,32 @@ public sealed partial class AiAssistantService
                             {
                                 ["type"] = "string",
                                 ["description"] = "The GUID of the Daily."
+                            },
+                            ["weekdays"] = new JsonObject
+                            {
+                                ["description"] = "Schedule specification: 'weekdays', 'weekends', 'all', or integer bitmask (0-127)."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemId", "weekdays" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.SetHabitWeekdays,
+                    ["description"] = "Sets which days of the week a Habit is due ('weekdays', 'weekends', 'all', or an integer bitmask 0-127). Use 'all' for every day.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemId"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The GUID of the Habit."
                             },
                             ["weekdays"] = new JsonObject
                             {

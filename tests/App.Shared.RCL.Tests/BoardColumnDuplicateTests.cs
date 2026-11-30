@@ -60,7 +60,11 @@ public sealed class BoardColumnDuplicateTests : IAsyncDisposable
     [Fact]
     public void Duplicate_Title_Shows_Warning_Before_Creating()
     {
-        var existing = new BoardItem(Guid.NewGuid(), "Resume and portfolio polish");
+        var existing = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Resume and portfolio polish",
+        };
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Todo)
             .Add(p => p.Items, [existing]));
@@ -77,12 +81,20 @@ public sealed class BoardColumnDuplicateTests : IAsyncDisposable
     [Fact]
     public void Create_Anyway_Creates_Duplicate_Title()
     {
-        var created = new BoardItem(Guid.NewGuid(), "Resume and portfolio polish");
+        var created = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Resume and portfolio polish",
+        };
         _boardData.CreateItemAsync(
                 Arg.Any<BoardSection>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(created);
 
-        var existing = new BoardItem(Guid.NewGuid(), "Resume and portfolio polish");
+        var existing = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Resume and portfolio polish",
+        };
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Todo)
             .Add(p => p.Items, [existing]));
@@ -103,7 +115,11 @@ public sealed class BoardColumnDuplicateTests : IAsyncDisposable
     {
         var userDay = _ctx.Services.GetRequiredService<TestUserDayService>();
         userDay.Today = new DateOnly(2026, 8, 12);
-        var created = new BoardItem(Guid.NewGuid(), "Buy milk");
+        var created = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Buy milk",
+        };
         _boardData.CreateItemAsync(
                 Arg.Any<BoardSection>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(created);
@@ -128,10 +144,18 @@ public sealed class BoardColumnDuplicateTests : IAsyncDisposable
     [Fact]
     public void Distinct_Title_Creates_Without_Warning()
     {
-        var existing = new BoardItem(Guid.NewGuid(), "Batch 1 abc12345");
+        var existing = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Batch 1 abc12345",
+        };
         _boardData.CreateItemAsync(
                 Arg.Any<BoardSection>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new BoardItem(Guid.NewGuid(), "Batch 2 abc12345"));
+            .Returns(new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = "Batch 2 abc12345",
+            });
 
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Todo)

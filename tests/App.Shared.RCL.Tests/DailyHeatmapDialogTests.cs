@@ -26,7 +26,7 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     private readonly IUserTimeZoneService _timeZoneService = Substitute.For<IUserTimeZoneService>();
     private readonly IUserDateFormatService _dateFormatService = Substitute.For<IUserDateFormatService>();
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
-    private readonly IBoardDataService _boardData = Substitute.For<IBoardDataService>();
+    private readonly IBoardReadService _boardData = Substitute.For<IBoardReadService>();
 
     public DailyHeatmapDialogTests()
     {
@@ -218,11 +218,13 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
         _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(dto));
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(new BoardItem(
-                itemId,
-                "Gym",
-                DailyStartDate: new DateOnly(2026, 8, 3),
-                DailyRepeat: DailyRepeatType.Weekly)));
+            .Returns(Task.FromResult<BoardItem?>(new DailyItem
+            {
+                Id = itemId,
+                Title = "Gym",
+                DailyStartDate = new DateOnly(2026, 8, 3),
+                DailyRepeat = DailyRepeatType.Weekly,
+            }));
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogService = _ctx.Services.GetRequiredService<IDialogService>();

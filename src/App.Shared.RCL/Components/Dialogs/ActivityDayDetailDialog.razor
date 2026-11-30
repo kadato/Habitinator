@@ -183,7 +183,7 @@
     private ElementReference _bodyRef;
     private DotNetObjectReference<ActivityDayDetailDialog>? _swipeRef;
     private bool _swipeStarted;
-    private BoardItem? _dailyItem;
+    private DailyItem? _dailyItem;
     private bool _canCompleteShownDate;
     private bool _canToggleToday;
     private bool _isDoneToday;
@@ -421,23 +421,23 @@
         try
         {
             var item = await BoardData.GetItemAsync(itemId);
-            if (item is null)
+            if (item is not DailyItem daily)
             {
                 return;
             }
 
             var today = Today();
-            _dailyItem = item;
+            _dailyItem = daily;
             _showDailyFooter = _shownDate <= today;
             if (_shownDate == today)
             {
-                _canToggleToday = DailySchedule.IsScheduledOn(item, today);
-                _isDoneToday = DailySchedule.IsCompletedForToday(item.DailyLastCompletedOn, item.IsCompleted, today);
+                _canToggleToday = DailySchedule.IsScheduledOn(daily, today);
+                _isDoneToday = DailySchedule.IsCompletedForToday(daily.DailyLastCompletedOn, daily.IsCompleted, today);
             }
             else if (_shownDate < today)
             {
                 _canCompleteShownDate = DailySchedule.CanCompleteForDate(
-                    item.DailyLastCompletedOn,
+                    daily.DailyLastCompletedOn,
                     _shownDate,
                     today);
             }
@@ -449,7 +449,7 @@
     }
 
     /// <summary>Describes the due state of the selected daily on the shown date with its repeat schedule.</summary>
-    private string DueNoteFor(BoardItem item)
+    private string DueNoteFor(DailyItem item)
     {
         var today = Today();
         var due = DailySchedule.IsScheduledOn(item.DailyStartDate, item.DailyRepeat, item.DailyRepeatInterval, _shownDate, item.DailyWeekdays);

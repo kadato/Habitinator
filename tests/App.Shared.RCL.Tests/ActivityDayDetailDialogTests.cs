@@ -131,12 +131,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     {
         // Arrange
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: new DateOnly(2026, 8, 1),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = new DateOnly(2026, 8, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(new DateOnly(2026, 8, 11), [], 0)));
@@ -164,15 +166,17 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     public async Task Retro_check_in_repaints_without_waiting_for_board_sync()
     {
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: new DateOnly(2026, 8, 1),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = new DateOnly(2026, 8, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _boardData.CompleteDailyForDateAsync(itemId, new DateOnly(2026, 8, 11), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(daily));
+            .Returns(Task.FromResult<DailyItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(new DateOnly(2026, 8, 11), [], 0)));
 
@@ -206,15 +210,17 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     public async Task Close_reports_mutation_so_parents_reload()
     {
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: new DateOnly(2026, 8, 1),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = new DateOnly(2026, 8, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _boardData.CompleteDailyForDateAsync(itemId, new DateOnly(2026, 8, 11), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(daily));
+            .Returns(Task.FromResult<DailyItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(new DateOnly(2026, 8, 11), [], 0)));
 
@@ -290,12 +296,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     public async Task RetroactiveActions_RenderInPinnedFooter_WhenActionable()
     {
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: new DateOnly(2026, 8, 1),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = new DateOnly(2026, 8, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(new DateOnly(2026, 8, 11), [], 0)));
@@ -340,12 +348,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     {
         var today = DailySchedule.LocalToday(_timeZoneService);
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(today, [], 0)));
@@ -373,13 +383,15 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-1);
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1,
-            DailyLastCompletedOn: today);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+            DailyLastCompletedOn = today,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));
@@ -411,12 +423,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-2);
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Workout",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Workout",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
@@ -443,12 +457,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-3);
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Workout",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Workout",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
@@ -479,12 +495,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         }
 
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Workout",
-            DailyStartDate: new DateOnly(past.Year, past.Month, 15).AddMonths(-1),
-            DailyRepeat: DailyRepeatType.Monthly,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Workout",
+            DailyStartDate = new DateOnly(past.Year, past.Month, 15).AddMonths(-1),
+            DailyRepeat = DailyRepeatType.Monthly,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past,
@@ -519,12 +537,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-4);
         var missingId = Guid.NewGuid();
-        var daily = new BoardItem(
-            Guid.NewGuid(),
-            "Workout",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Workout",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(missingId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(null));
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
@@ -557,12 +577,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         }
 
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Workout",
-            DailyStartDate: new DateOnly(past.Year, past.Month, 15).AddMonths(-1),
-            DailyRepeat: DailyRepeatType.Monthly,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Workout",
+            DailyStartDate = new DateOnly(past.Year, past.Month, 15).AddMonths(-1),
+            DailyRepeat = DailyRepeatType.Monthly,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));
@@ -592,12 +614,14 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-2);
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(
-            itemId,
-            "Meditate",
-            DailyStartDate: today.AddDays(-10),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = itemId,
+            Title = "Meditate",
+            DailyStartDate = today.AddDays(-10),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(daily));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));

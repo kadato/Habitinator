@@ -60,7 +60,11 @@ public sealed class BoardColumnTests : IAsyncDisposable
     [Fact]
     public async Task Adding_a_todo_applies_the_inline_tag_and_due_date()
     {
-        var created = new BoardItem(Guid.NewGuid(), "Buy milk");
+        var created = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Buy milk",
+        };
         _boardData.CreateItemAsync(BoardSection.Todo, "Buy milk", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(created);
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
@@ -85,7 +89,11 @@ public sealed class BoardColumnTests : IAsyncDisposable
     [Fact]
     public void Updates_Visible_Items_When_Item_Title_Changes_Without_Count_Change()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Original Habit Title");
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Original Habit Title",
+        };
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Habit)
             .Add(p => p.Items, [item]));
@@ -103,7 +111,12 @@ public sealed class BoardColumnTests : IAsyncDisposable
     [Fact]
     public void Updates_Visible_Items_When_Todo_Completed_State_Changes()
     {
-        var todo = new BoardItem(Guid.NewGuid(), "My Todo", IsCompleted: false);
+        var todo = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "My Todo",
+            IsCompleted = false,
+        };
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Todo)
             .Add(p => p.Items, [todo]));
@@ -124,12 +137,14 @@ public sealed class BoardColumnTests : IAsyncDisposable
     {
         var userDay = _ctx.Services.GetRequiredService<TestUserDayService>();
         userDay.Today = new DateOnly(2026, 8, 12);
-        var daily = new BoardItem(
-            Guid.NewGuid(),
-            "Gym",
-            DailyStartDate: userDay.Today.AddDays(-10),
-            DailyLastCompletedOn: userDay.Today.AddDays(-2),
-            DailyPostponedUntil: userDay.Today.AddDays(1));
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = userDay.Today.AddDays(-10),
+            DailyLastCompletedOn = userDay.Today.AddDays(-2),
+            DailyPostponedUntil = userDay.Today.AddDays(1),
+        };
 
         var cut = _ctx.Render<BoardColumn>(parameters => parameters
             .Add(p => p.Section, BoardSection.Daily)

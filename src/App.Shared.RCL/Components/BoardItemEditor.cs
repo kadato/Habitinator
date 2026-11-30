@@ -12,16 +12,16 @@ internal sealed class BoardItemEditor(
     Func<BoardItem, Task> delete,
     Func<Task> refresh)
 {
-    public Task OpenAsync(BoardSection section, BoardItem item) =>
-        section switch
+    public Task OpenAsync(BoardItem item) =>
+        item switch
         {
-            BoardSection.Habit => OpenEditHabitAsync(item),
-            BoardSection.Daily => OpenEditDailyAsync(item),
-            BoardSection.Todo => OpenEditTodoAsync(item),
+            HabitItem habit => OpenEditHabitAsync(habit),
+            DailyItem daily => OpenEditDailyAsync(daily),
+            TodoItem todo => OpenEditTodoAsync(todo),
             _ => Task.CompletedTask
         };
 
-    private async Task OpenEditHabitAsync(BoardItem item)
+    private async Task OpenEditHabitAsync(HabitItem item)
     {
         DialogParameters<EditHabitDialog> parameters = new() { { x => x.Item, item } };
         var dialog = await dialogs.ShowAsync<EditHabitDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
@@ -35,7 +35,7 @@ internal sealed class BoardItemEditor(
         await refresh();
     }
 
-    private async Task OpenEditDailyAsync(BoardItem item)
+    private async Task OpenEditDailyAsync(DailyItem item)
     {
         DialogParameters<EditDailyDialog> parameters = new() { { x => x.Item, item } };
         var dialog = await dialogs.ShowAsync<EditDailyDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
@@ -49,7 +49,7 @@ internal sealed class BoardItemEditor(
         await refresh();
     }
 
-    private async Task OpenEditTodoAsync(BoardItem item)
+    private async Task OpenEditTodoAsync(TodoItem item)
     {
         DialogParameters<EditTodoDialog> parameters = new() { { x => x.Item, item } };
         var dialog = await dialogs.ShowAsync<EditTodoDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);

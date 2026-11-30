@@ -50,8 +50,8 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     public async Task Renders_Yesterday_Dailies_And_Save_Footer_Button()
     {
         // Arrange
-        var daily1 = new BoardItem(Guid.NewGuid(), "Drink 2L Water", false, 0);
-        var daily2 = new BoardItem(Guid.NewGuid(), "Read 20 pages", false, 0);
+        var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Drink 2L Water", IsCompleted = false, Counter = 0 };
+        var daily2 = new DailyItem { Id = Guid.NewGuid(), Title = "Read 20 pages", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -59,7 +59,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1, daily2 } }
+            { x => x.Items, new List<DailyItem> { daily1, daily2 } }
         };
 
         // Act
@@ -77,18 +77,18 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     {
         // Arrange
         var daily1Id = Guid.NewGuid();
-        var daily1 = new BoardItem(daily1Id, "Morning Meditation", false, 0);
+        var daily1 = new DailyItem { Id = daily1Id, Title = "Morning Meditation", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
-            .Returns(Task.FromResult<BoardItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
+            .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         // Act
@@ -118,18 +118,18 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     {
         // Arrange
         var daily1Id = Guid.NewGuid();
-        var daily1 = new BoardItem(daily1Id, "Evening Walk", false, 0);
+        var daily1 = new DailyItem { Id = daily1Id, Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
-            .Returns(Task.FromResult<BoardItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
+            .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         // Act
@@ -165,18 +165,18 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     {
         // Arrange
         var daily1Id = Guid.NewGuid();
-        var daily1 = new BoardItem(daily1Id, "Evening Walk", false, 0);
+        var daily1 = new DailyItem { Id = daily1Id, Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
-            .Returns(Task.FromResult<BoardItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
+            .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         // Act
@@ -210,7 +210,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     [Fact]
     public async Task Keep_Editing_Hides_The_Discard_Confirmation()
     {
-        var daily1 = new BoardItem(Guid.NewGuid(), "Evening Walk", false, 0);
+        var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -218,7 +218,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         await provider.InvokeAsync(async () =>
@@ -242,7 +242,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     [Fact]
     public async Task Escape_With_Changed_Checks_Asks_Before_Discarding()
     {
-        var daily1 = new BoardItem(Guid.NewGuid(), "Evening Walk", false, 0);
+        var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -250,7 +250,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         await provider.InvokeAsync(async () =>
@@ -270,7 +270,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     [Fact]
     public async Task Dismissing_Without_Changes_Closes_Without_Confirmation()
     {
-        var daily1 = new BoardItem(Guid.NewGuid(), "Evening Walk", false, 0);
+        var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -278,7 +278,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         IDialogReference? dialogRef = null;
@@ -304,18 +304,18 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     {
         // Arrange
         var daily1Id = Guid.NewGuid();
-        var daily1 = new BoardItem(daily1Id, "Stretch", false, 0);
+        var daily1 = new DailyItem { Id = daily1Id, Title = "Stretch", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
-            .Returns(Task.FromResult<BoardItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
+            .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         // Act
@@ -346,7 +346,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         // Arrange
         _syncRequestor.ClearReceivedCalls();
         var daily1Id = Guid.NewGuid();
-        var daily1 = new BoardItem(daily1Id, "Stretch", false, 0);
+        var daily1 = new DailyItem { Id = daily1Id, Title = "Stretch", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -354,7 +354,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyYesterdayRetroDialog>
         {
             { x => x.DueOn, yesterday },
-            { x => x.Items, new List<BoardItem> { daily1 } }
+            { x => x.Items, new List<DailyItem> { daily1 } }
         };
 
         // Act
@@ -384,18 +384,18 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         try
         {
             var daily1Id = Guid.NewGuid();
-            var daily1 = new BoardItem(daily1Id, "Stretch", false, 0);
+            var daily1 = new DailyItem { Id = daily1Id, Title = "Stretch", IsCompleted = false, Counter = 0 };
             var yesterday = new DateOnly(2026, 8, 11);
 
             _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
-                .Returns(Task.FromResult<BoardItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
+                .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
             var provider = _ctx.Render<MudDialogProvider>();
             var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
             var parameters = new DialogParameters<DailyYesterdayRetroDialog>
             {
                 { x => x.DueOn, yesterday },
-                { x => x.Items, new List<BoardItem> { daily1 } }
+                { x => x.Items, new List<DailyItem> { daily1 } }
             };
 
             // Act

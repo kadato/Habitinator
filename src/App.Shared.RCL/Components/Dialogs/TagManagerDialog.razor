@@ -180,7 +180,7 @@
     private ElementReference _renameInput;
     private bool _renameFocusPending;
 
-    private sealed record ManagedItem(BoardSection Section, BoardItem Item);
+    private sealed record ManagedItem(BoardItem Item);
 
     private sealed record TagUsage(string Name, int Count);
 
@@ -285,18 +285,18 @@
     {
         _items.Clear();
         var seen = new HashSet<Guid>();
-        AddItems(active.Habits, BoardSection.Habit);
-        AddItems(active.Dailies, BoardSection.Daily);
-        AddItems(active.Todos, BoardSection.Todo);
-        AddItems(archived.Habits, BoardSection.Habit);
-        AddItems(archived.Dailies, BoardSection.Daily);
-        AddItems(archived.Todos, BoardSection.Todo);
+        AddItems(active.Habits);
+        AddItems(active.Dailies);
+        AddItems(active.Todos);
+        AddItems(archived.Habits);
+        AddItems(archived.Dailies);
+        AddItems(archived.Todos);
 
-        void AddItems(IReadOnlyList<BoardItem> items, BoardSection section)
+        void AddItems(IReadOnlyList<BoardItem> items)
         {
             foreach (var item in items.Where(item => seen.Add(item.Id)))
             {
-                _items.Add(new ManagedItem(section, item));
+                _items.Add(new ManagedItem(item));
             }
         }
     }
@@ -527,20 +527,21 @@
 
         try
         {
-            var result = entry.Section switch
+            var result = item switch
             {
-                BoardSection.Habit => await BoardData.UpdateHabitAsync(
+                HabitItem habit => await BoardData.UpdateHabitAsync(
                     item.Id,
-                    UpdateHabitArgs.From(item) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
+                    UpdateHabitArgs.From(habit) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
                     CancellationToken.None),
-                BoardSection.Daily => await BoardData.UpdateDailyAsync(
+                DailyItem daily => await BoardData.UpdateDailyAsync(
                     item.Id,
-                    UpdateDailyArgs.From(item) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
+                    UpdateDailyArgs.From(daily) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
                     CancellationToken.None),
-                _ => await BoardData.UpdateTodoAsync(
+                TodoItem todo => await BoardData.UpdateTodoAsync(
                     item.Id,
-                    UpdateTodoArgs.From(item) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
-                    CancellationToken.None)
+                    UpdateTodoArgs.From(todo) with { Tags = tags, ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc },
+                    CancellationToken.None),
+                _ => null
             };
 
             return result is not null;

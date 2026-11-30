@@ -17,7 +17,13 @@ public sealed class TimerSessionLogServiceTests
     public async Task DailyTarget_AlreadyCompletedToday_DoesNotToggleItOff()
     {
         var id = Guid.NewGuid();
-        var daily = new BoardItem(id, "Water", IsCompleted: true, DailyLastCompletedOn: BoardToday());
+        var daily = new DailyItem
+        {
+            Id = id,
+            Title = "Water",
+            IsCompleted = true,
+            DailyLastCompletedOn = BoardToday(),
+        };
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
 
@@ -33,7 +39,12 @@ public sealed class TimerSessionLogServiceTests
     public async Task DailyTarget_OpenToday_TogglesItOnce()
     {
         var id = Guid.NewGuid();
-        var daily = new BoardItem(id, "Water", IsCompleted: false);
+        var daily = new DailyItem
+        {
+            Id = id,
+            Title = "Water",
+            IsCompleted = false
+        };
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
         _boardData.ToggleItemAsync(BoardSection.Daily, id, Arg.Any<CancellationToken>())

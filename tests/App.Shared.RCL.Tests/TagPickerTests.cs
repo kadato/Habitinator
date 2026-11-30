@@ -19,7 +19,7 @@ namespace App.Shared.RCL.Tests;
 public sealed class TagPickerTests : IAsyncDisposable
 {
     private readonly BunitContext _ctx = new();
-    private readonly IBoardDataService _boardData = Substitute.For<IBoardDataService>();
+    private readonly IBoardReadService _boardData = Substitute.For<IBoardReadService>();
 
     public TagPickerTests()
     {
@@ -37,7 +37,12 @@ public sealed class TagPickerTests : IAsyncDisposable
     public void Arrow_Keys_Move_The_Active_Tag_And_Enter_Adds_It()
     {
         var changed = string.Empty;
-        var habit = new BoardItem(Guid.NewGuid(), "Run", Tags: "health,home");
+        var habit = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Run",
+            Tags = "health,home",
+        };
         var cut = _ctx.Render<TagPicker>(parameters => parameters
             .Add(p => p.Habits, [habit])
             .Add(p => p.Dailies, Array.Empty<BoardItem>())
@@ -63,7 +68,12 @@ public sealed class TagPickerTests : IAsyncDisposable
     [Fact]
     public void First_Arrow_Up_Selects_The_Last_Option()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Run", Tags: "health,home");
+        var habit = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Run",
+            Tags = "health,home",
+        };
         var cut = _ctx.Render<TagPicker>(parameters => parameters
             .Add(p => p.Habits, [habit])
             .Add(p => p.Dailies, Array.Empty<BoardItem>())

@@ -59,7 +59,12 @@ public sealed class EditDailyDialogChecklistTests : IAsyncDisposable
             new DailyChecklistItem(Guid.NewGuid(), "Subtask one"),
             new DailyChecklistItem(Guid.NewGuid(), "Subtask two", true),
         ])!;
-        var item = new BoardItem(Guid.NewGuid(), "Morning routine", ChecklistJson: checklist);
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Morning routine",
+            ChecklistJson = checklist,
+        };
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogs = _ctx.Services.GetRequiredService<IDialogService>();
@@ -76,7 +81,11 @@ public sealed class EditDailyDialogChecklistTests : IAsyncDisposable
     [Fact]
     public async Task Shows_checklist_editor_when_empty()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Empty daily");
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Empty daily",
+        };
 
         var provider = _ctx.Render<MudDialogProvider>();
         var dialogs = _ctx.Services.GetRequiredService<IDialogService>();

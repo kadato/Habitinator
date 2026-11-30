@@ -58,23 +58,27 @@ public partial class BoardColumn
 
         var optimistic = item with { ChecklistJson = json };
         Task mutation;
-        if (Section == BoardSection.Daily)
+        if (item is DailyItem daily)
         {
             mutation = BoardData.UpdateDailyAsync(
                 item.Id,
-                UpdateDailyArgs.From(item) with { ChecklistJson = json });
+                UpdateDailyArgs.From(daily) with { ChecklistJson = json });
         }
-        else if (Section == BoardSection.Todo)
+        else if (item is TodoItem todo)
         {
             mutation = BoardData.UpdateTodoAsync(
                 item.Id,
-                UpdateTodoArgs.From(item) with { ChecklistJson = json });
+                UpdateTodoArgs.From(todo) with { ChecklistJson = json });
         }
-        else
+        else if (item is HabitItem habit)
         {
             mutation = BoardData.UpdateHabitAsync(
                 item.Id,
-                UpdateHabitArgs.From(item) with { ChecklistJson = json });
+                UpdateHabitArgs.From(habit) with { ChecklistJson = json });
+        }
+        else
+        {
+            return;
         }
 
         await ApplyOverrideAsync(item.Id, optimistic, () => mutation);
@@ -123,14 +127,34 @@ public partial class BoardColumn
             _duplicateConfirmed = false;
             var newId = Guid.NewGuid();
             var todoDueDate = Section == BoardSection.Todo ? dueDate : null;
-            BoardItem tempItem = new(
-                Id: newId,
-                Title: title,
-                Tags: tags,
-                TodoDueDate: todoDueDate,
-                CreatedAtUtc: DateTimeOffset.UtcNow,
-                SortOrder: GetInitialSortOrderForOptimisticCreation()
-            );
+            BoardItem tempItem = Section switch
+            {
+                BoardSection.Habit => new HabitItem
+                {
+                    Id = newId,
+                    Title = title,
+                    Tags = tags,
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                    SortOrder = GetInitialSortOrderForOptimisticCreation()
+                },
+                BoardSection.Daily => new DailyItem
+                {
+                    Id = newId,
+                    Title = title,
+                    Tags = tags,
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                    SortOrder = GetInitialSortOrderForOptimisticCreation()
+                },
+                _ => new TodoItem
+                {
+                    Id = newId,
+                    Title = title,
+                    Tags = tags,
+                    TodoDueDate = todoDueDate,
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                    SortOrder = GetInitialSortOrderForOptimisticCreation()
+                }
+            };
             _draft = string.Empty;
 
             using var undoBatch = UndoService.BeginBatch($"Added \"{title}\"");
@@ -193,22 +217,43 @@ public partial class BoardColumn
 
     private Task HabitUpAsync(BoardItem item)
     {
-        var optimistic = item with { Counter = item.Counter + 1 };
+        if (item is not HabitItem habit)
+        {
+            return Task.CompletedTask;
+        }
+
+        var optimistic = habit with { Counter = habit.Counter + 1 };
         return ApplyOverrideAsync(item.Id, optimistic, () => BoardData.IncrementHabitPlusAsync(item.Id));
     }
 
     private Task HabitDownAsync(BoardItem item)
     {
-        var optimistic = item with { NegativeCounter = item.NegativeCounter + 1 };
+        if (item is not HabitItem habit)
+        {
+            return Task.CompletedTask;
+        }
+
+        var optimistic = habit with { NegativeCounter = habit.NegativeCounter + 1 };
         return ApplyOverrideAsync(item.Id, optimistic, () => BoardData.IncrementHabitMinusAsync(item.Id));
     }
 
     private Task ToggleAsync(BoardItem item)
     {
+        if (item is TodoItem todo)
+        {
+            var toggledTodo = todo with { IsCompleted = !todo.IsCompleted };
+            return ApplyOverrideAsync(item.Id, toggledTodo, () => BoardData.ToggleItemAsync(Section, item.Id));
+        }
+
+        if (item is not DailyItem daily)
+        {
+            return Task.CompletedTask;
+        }
+
         var today = BoardToday();
         var (lastCompleted, isCompleted) = DailySchedule.ToggleForToday(
-            item.DailyLastCompletedOn, item.IsCompleted, today);
-        var optimistic = item with
+            daily.DailyLastCompletedOn, daily.IsCompleted, today);
+        var optimistic = daily with
         {
             IsCompleted = isCompleted,
             DailyLastCompletedOn = lastCompleted,
@@ -221,12 +266,17 @@ public partial class BoardColumn
 
     private async Task PostponeDailyAsync(BoardItem item)
     {
+        if (item is not DailyItem daily)
+        {
+            return;
+        }
+
         var today = BoardToday();
         var tomorrow = today.AddDays(1);
-        var from = item.DailyPostponedUntil == today
-            ? item.DailyPostponedFrom ?? today.AddDays(-1)
+        var from = daily.DailyPostponedUntil == today
+            ? daily.DailyPostponedFrom ?? today.AddDays(-1)
             : today;
-        var optimistic = item with
+        var optimistic = daily with
         {
             DailyPostponedUntil = tomorrow,
             DailyPostponedFrom = from,
@@ -240,18 +290,23 @@ public partial class BoardColumn
 
     private Task DelayTodoAsync(BoardItem item)
     {
+        if (item is not TodoItem todo)
+        {
+            return Task.CompletedTask;
+        }
+
         var tomorrow = BoardToday().AddDays(1);
-        var optimistic = item with { TodoDueDate = tomorrow };
+        var optimistic = todo with { TodoDueDate = tomorrow };
         return ApplyOverrideAsync(
             item.Id,
             optimistic,
-            () => BoardData.UpdateTodoAsync(item.Id, UpdateTodoArgs.From(item) with { DueDate = tomorrow }));
+            () => BoardData.UpdateTodoAsync(item.Id, UpdateTodoArgs.From(todo) with { DueDate = tomorrow }));
     }
 
     private Task OpenItemEditorAsync(BoardItem item)
     {
         _editor ??= new BoardItemEditor(DialogService, ArchiveItemAsync, DeleteItemAsync, () => OnChanged.InvokeAsync());
-        return _editor.OpenAsync(Section, item);
+        return _editor.OpenAsync(item);
     }
 
     private Task ArchiveItemAsync(BoardItem item) =>
@@ -269,7 +324,7 @@ public partial class BoardColumn
             return;
         }
 
-        List<BoardItem> toDelete = [.. EffectiveItems.Where(x => x.IsCompleted)];
+        List<TodoItem> toDelete = [.. EffectiveItems.OfType<TodoItem>().Where(x => x.IsCompleted)];
         if (toDelete.Count == 0)
         {
             return;

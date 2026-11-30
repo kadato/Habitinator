@@ -75,11 +75,16 @@
     line-height: 1.15 !important;
 }
 
-::deep .app-header-profile-btn.mud-icon-button {
+::deep .app-header-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: var(--space-8);
     height: var(--space-8);
     border-radius: var(--radius-lg) !important;
+    color: var(--mud-palette-primary);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent) !important;
+    cursor: pointer;
 }
 
 /* Account rail */
@@ -89,10 +94,21 @@
 }
 
 ::deep .app-header-username-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     max-width: 12rem;
+    height: 2.25rem;
+    padding: 0 0.9rem;
+    border-radius: var(--radius-lg);
+    color: var(--mud-palette-primary-text);
+    background-color: var(--mud-palette-primary);
     font-weight: 600;
     font-size: 0.9rem;
     text-transform: none !important;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* Profile menu dropdown popover */
@@ -183,7 +199,7 @@
         align-items: center !important;
     }
 
-    ::deep .app-header-profile-btn.mud-icon-button {
+    ::deep .app-header-profile-btn {
         width: 2.25rem !important;
         height: 2.25rem !important;
         border-radius: var(--radius-lg) !important;

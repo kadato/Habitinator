@@ -4,7 +4,7 @@
 @using Microsoft.JSInterop
 @using Microsoft.Extensions.DependencyInjection
 @inject IActivityStatisticsReader Stats
-@inject IBoardDataService BoardData
+@inject IBoardReadService BoardData
 @inject IUserDayService UserDay
 @inject IDialogService DialogService
 @inject IJSRuntime JSRuntime
@@ -110,7 +110,7 @@
     private string? _error;
     private DateOnly _heatmapToday;
     private bool _mutatedBelow;
-    private BoardItem? _scheduleItem;
+    private DailyItem? _scheduleItem;
     private int _reloadVersion;
     private int _loadVersion;
 
@@ -178,7 +178,7 @@
     {
         try
         {
-            _scheduleItem = await BoardData.GetItemAsync(BoardItemId);
+            _scheduleItem = await BoardData.GetItemAsync(BoardItemId) as DailyItem;
         }
         catch
         {

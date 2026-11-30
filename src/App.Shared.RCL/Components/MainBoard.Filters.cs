@@ -13,9 +13,9 @@ namespace App.Shared.RCL.Components;
 
 public partial class MainBoard
 {
-    private List<BoardItem> _filteredHabits = [];
-    private List<BoardItem> _filteredDailies = [];
-    private List<BoardItem> _filteredTodos = [];
+    private List<HabitItem> _filteredHabits = [];
+    private List<DailyItem> _filteredDailies = [];
+    private List<TodoItem> _filteredTodos = [];
     private string _searchText = string.Empty;
     private readonly HashSet<string> _selectedFilterTags = [];
     private bool _requireAllFilterTags;
@@ -29,12 +29,12 @@ public partial class MainBoard
     private CancellationTokenSource? _searchDebounceCts;
     private MudMenu? _tagsMenu;
 
-    private List<BoardItem> FilteredHabits => _filteredHabits;
-    private List<BoardItem> FilteredDailies => _filteredDailies;
+    private List<HabitItem> FilteredHabits => _filteredHabits;
+    private List<DailyItem> FilteredDailies => _filteredDailies;
 
     private int DailiesDueOpenCount => _cachedDailiesDueOpenCount;
 
-    private List<BoardItem> FilteredTodos => _filteredTodos;
+    private List<TodoItem> FilteredTodos => _filteredTodos;
 
     private int OpenTodoCount => _cachedOpenTodoCount;
 
@@ -209,7 +209,7 @@ public partial class MainBoard
         var today = UserDay.Today;
         _cachedDailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
         _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
-        _cachedTagMenu = Habits.Concat(Dailies).Concat(Todos)
+        _cachedTagMenu = Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
             .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
             .ToHashSet(StringComparer.OrdinalIgnoreCase)
             .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
@@ -225,7 +225,8 @@ public partial class MainBoard
         ];
     }
 
-    private List<BoardItem> FilterItems(IReadOnlyList<BoardItem> source, BoardSection section)
+    private List<TItem> FilterItems<TItem>(IReadOnlyList<TItem> source, BoardSection section)
+        where TItem : BoardItem
     {
         var today = UserDay.Today;
         return source

@@ -8,7 +8,7 @@
 @inherits ThemeLayoutBase
 @inject IClientSessionProvider SessionProvider
 @inject IActivityStatisticsReader StatsReader
-@inject IBoardDataService BoardData
+@inject IBoardReadService BoardData
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
 @inject ICommandPaletteService PaletteService
 
@@ -64,20 +64,16 @@
                                          PopoverFixed="true"
                                          PopoverClass="app-profile-menu-popover">
                                     <ActivatorContent Context="profileMenu">
-                                        <MudIconButton Icon="@Icons.Material.Filled.AccountCircle"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Medium"
-                                                       Class="app-header-profile-btn app-show-mobile-only"
-                                                       aria-label="Account menu"
-                                                       OnClick="@(e => profileMenu.ToggleAsync(e))" />
-                                        <MudButton StartIcon="@Icons.Material.Filled.AccountCircle"
-                                                   Color="Color.Primary"
-                                                   Variant="Variant.Filled"
-                                                   Size="Size.Medium"
-                                                   Class="app-header-username-btn text-transform-none app-show-desktop-only"
-                                                   OnClick="@(e => profileMenu.ToggleAsync(e))">
+                                        <span class="app-header-profile-btn app-show-mobile-only"
+                                              @onclick="@(e => profileMenu.ToggleAsync(e))">
+                                            <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
+                                            <span class="hab-visually-hidden">Account menu</span>
+                                        </span>
+                                        <span class="app-header-username-btn text-transform-none app-show-desktop-only"
+                                              @onclick="@(e => profileMenu.ToggleAsync(e))">
+                                            <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
                                             @GetDisplayName(auth)
-                                        </MudButton>
+                                        </span>
                                     </ActivatorContent>
                                     <ChildContent>
                                         <div class="px-4 py-3 border-bottom d-flex flex-column dropdown-header" style="min-width: 220px;">

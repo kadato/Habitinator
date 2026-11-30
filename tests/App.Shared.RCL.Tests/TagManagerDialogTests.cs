@@ -51,11 +51,11 @@ public sealed class TagManagerDialogTests : IAsyncDisposable
         });
 
         _board.UpdateHabitAsync(Arg.Any<Guid>(), Arg.Any<UpdateHabitArgs>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(Item(HabitId, "Read", "tag")));
+            .Returns(Task.FromResult<BoardItem?>(new HabitItem { Id = HabitId, Title = "Read", Tags = "tag" }));
         _board.UpdateDailyAsync(Arg.Any<Guid>(), Arg.Any<UpdateDailyArgs>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(Item(DailyId, "Run", "tag")));
+            .Returns(Task.FromResult<BoardItem?>(new DailyItem { Id = DailyId, Title = "Run", Tags = "tag" }));
         _board.UpdateTodoAsync(Arg.Any<Guid>(), Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(Item(TodoId, "Report", "tag")));
+            .Returns(Task.FromResult<BoardItem?>(new TodoItem { Id = TodoId, Title = "Report", Tags = "tag" }));
     }
 
     public async ValueTask DisposeAsync()
@@ -246,13 +246,10 @@ public sealed class TagManagerDialogTests : IAsyncDisposable
 
     private static BoardSnapshot BuildActiveSnapshot() =>
         new(
-            [Item(HabitId, "Read", "health,work")],
-            [Item(DailyId, "Run", "health")],
-            [Item(TodoId, "Report", "work")]);
+            [new HabitItem { Id = HabitId, Title = "Read", Tags = "health,work" }],
+            [new DailyItem { Id = DailyId, Title = "Run", Tags = "health" }],
+            [new TodoItem { Id = TodoId, Title = "Report", Tags = "work" }]);
 
     private static BoardSnapshot BuildArchivedSnapshot() =>
-        new([Item(ArchivedId, "Old habit", "health", isArchived: true)], [], []);
-
-    private static BoardItem Item(Guid id, string title, string? tags, bool isArchived = false) =>
-        new(id, title, Tags: tags, IsArchived: isArchived);
+        new([new HabitItem { Id = ArchivedId, Title = "Old habit", Tags = "health", IsArchived = true }], [], []);
 }

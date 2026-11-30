@@ -102,11 +102,12 @@
                                 BoardSection.Todo => Icons.Material.Filled.FormatListBulleted,
                                 _ => Icons.Material.Filled.Help
                             };
-                            var metaText = section switch
+                            var metaText = item switch
                             {
-                                BoardSection.Habit => $"Resets {item.ResetPeriod}, {item.Counter} logged, {item.NegativeCounter} negative logs",
-                                BoardSection.Daily => $"Streak {item.Counter} days",
-                                _ => item.TodoDueDate is { } due ? $"Due {DateFormatService.Format(due)}" : "No due date"
+                                HabitItem habit => $"Resets {habit.ResetPeriod}, {habit.Counter} logged, {habit.NegativeCounter} negative logs",
+                                DailyItem daily => $"Streak {daily.Counter} days",
+                                TodoItem todo => todo.TodoDueDate is { } due ? $"Due {DateFormatService.Format(due)}" : "No due date",
+                                _ => string.Empty
                             };
 
                             <div class="archive-row" @key="item.Id">
@@ -120,7 +121,7 @@
                                                Color="Color.Primary"
                                                Variant="Variant.Text"
                                                Size="Size.Medium"
-                                               OnClick="@(() => UnarchiveAsync(section, item))"
+                                               OnClick="@(() => UnarchiveAsync(item))"
                                                Disabled="_isClosing">
                                         Restore
                                     </MudButton>
@@ -128,7 +129,7 @@
                                                Color="Color.Error"
                                                Variant="Variant.Text"
                                                Size="Size.Medium"
-                                               OnClick="@(() => DeletePermanentlyAsync(section, item))"
+                                               OnClick="@(() => DeletePermanentlyAsync(item))"
                                                Disabled="_isClosing">
                                         Delete
                                     </MudButton>
@@ -375,13 +376,13 @@
 
     private delegate Task<bool> AsyncPredicate();
 
-    private Task UnarchiveAsync(BoardSection section, BoardItem item) =>
+    private Task UnarchiveAsync(BoardItem item) =>
         ExecuteWithOptimisticRemovalAsync(
             item,
-            async () => (await BoardData.UnarchiveItemAsync(section, item.Id)) is not null,
+            async () => (await BoardData.UnarchiveItemAsync(item.Section, item.Id)) is not null,
             "restore");
 
-    private async Task DeletePermanentlyAsync(BoardSection section, BoardItem item)
+    private async Task DeletePermanentlyAsync(BoardItem item)
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
             "Delete permanently?",
@@ -396,7 +397,7 @@
 
         await ExecuteWithOptimisticRemovalAsync(
             item,
-            () => BoardData.DeleteItemAsync(section, item.Id),
+            () => BoardData.DeleteItemAsync(item.Section, item.Id),
             "delete");
     }
 

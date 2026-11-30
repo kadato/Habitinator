@@ -229,7 +229,7 @@ public partial class GlobalTimerPanel : IDisposable
                     : item.Title;
                 if (_sessionLabelToTarget.ContainsKey(key))
                 {
-                    var detail = DuplicateDetail(section, item);
+                    var detail = DuplicateDetail(item);
                     var candidate = detail is null ? key : key + ", " + detail;
                     var n = 2;
                     while (_sessionLabelToTarget.ContainsKey(candidate))
@@ -292,11 +292,11 @@ public partial class GlobalTimerPanel : IDisposable
         return BoardSectionVisuals.GetMudIconForTargetType(TimerService.TargetType);
     }
 
-    private static string? DuplicateDetail(BoardSection section, BoardItem item) => section switch
+    private static string? DuplicateDetail(BoardItem item) => item switch
     {
-        BoardSection.Todo when item.TodoDueDate is { } due => "due " + due.ToString("d", CultureInfo.InvariantCulture),
-        BoardSection.Habit => "×" + item.Counter.ToString(CultureInfo.InvariantCulture),
-        BoardSection.Daily => "streak " + item.Counter.ToString(CultureInfo.InvariantCulture),
+        TodoItem { TodoDueDate: { } due } => "due " + due.ToString("d", CultureInfo.InvariantCulture),
+        HabitItem habit => "×" + habit.Counter.ToString(CultureInfo.InvariantCulture),
+        DailyItem daily => "streak " + daily.Counter.ToString(CultureInfo.InvariantCulture),
         _ => null
     };
 

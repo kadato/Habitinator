@@ -48,13 +48,17 @@ public partial class BoardColumn
         var serverIds = new HashSet<Guid>([.. Items.Select(x => x.Id)]);
         var creations = _optimisticCreations.Values.Where(x => !serverIds.Contains(x.Id));
         _effectiveCache = [.. baseItems.Concat(creations)];
-        _visibleCache = Section switch
-        {
-            BoardSection.Habit => OrderBySort(FilterHabits()),
-            BoardSection.Daily => OrderBySort(FilterDailies()),
-            BoardSection.Todo => OrderTodos(FilterTodos()),
-            _ => OrderBySort(_effectiveCache)
-        };
+        // Selection mode hides the column filters, so show every item the board
+        // filter passed through. Select all then matches what the user can see.
+        _visibleCache = SelectionMode
+            ? OrderBySort(_effectiveCache)
+            : Section switch
+            {
+                BoardSection.Habit => OrderBySort(FilterHabits()),
+                BoardSection.Daily => OrderBySort(FilterDailies()),
+                BoardSection.Todo => [.. OrderTodos(FilterTodos())],
+                _ => OrderBySort(_effectiveCache)
+            };
     }
 
     private int CountOptimisticState() =>
@@ -91,44 +95,48 @@ public partial class BoardColumn
             }
 
             var overrideItem = _optimisticOverrides[id];
-            var match = serverItem.IsCompleted == overrideItem.IsCompleted
-                && serverItem.Title == overrideItem.Title
-                && serverItem.Notes == overrideItem.Notes
-                && serverItem.Tags == overrideItem.Tags
-                && serverItem.ChecklistJson == overrideItem.ChecklistJson;
-
-            if (Section == BoardSection.Habit)
+            var match = CommonMatches(serverItem, overrideItem) && Section switch
             {
-                match = match
-                    && serverItem.Counter == overrideItem.Counter
-                    && serverItem.NegativeCounter == overrideItem.NegativeCounter
-                    && serverItem.TrackPlus == overrideItem.TrackPlus
-                    && serverItem.TrackMinus == overrideItem.TrackMinus
-                    && serverItem.ResetPeriod == overrideItem.ResetPeriod;
-            }
-            else if (Section == BoardSection.Daily)
-            {
-                match = match
-                    && serverItem.DailyStartDate == overrideItem.DailyStartDate
-                    && serverItem.DailyRepeat == overrideItem.DailyRepeat
-                    && serverItem.DailyRepeatInterval == overrideItem.DailyRepeatInterval
-                    && serverItem.DailyWeekdays == overrideItem.DailyWeekdays
-                    && serverItem.DailyPostponedUntil == overrideItem.DailyPostponedUntil
-                    && serverItem.DailyPostponedFrom == overrideItem.DailyPostponedFrom;
+                BoardSection.Habit => serverItem is HabitItem serverHabit && overrideItem is HabitItem overrideHabit
+                    && serverHabit.Counter == overrideHabit.Counter
+                    && serverHabit.NegativeCounter == overrideHabit.NegativeCounter
+                    && serverHabit.TrackPlus == overrideHabit.TrackPlus
+                    && serverHabit.TrackMinus == overrideHabit.TrackMinus
+                    && serverHabit.ResetPeriod == overrideHabit.ResetPeriod,
+                BoardSection.Daily => serverItem is DailyItem serverDaily && overrideItem is DailyItem overrideDaily
+                    && serverDaily.DailyStartDate == overrideDaily.DailyStartDate
+                    && serverDaily.DailyRepeat == overrideDaily.DailyRepeat
+                    && serverDaily.DailyRepeatInterval == overrideDaily.DailyRepeatInterval
+                    && serverDaily.DailyWeekdays == overrideDaily.DailyWeekdays
+                    && serverDaily.DailyPostponedUntil == overrideDaily.DailyPostponedUntil
+                    && serverDaily.DailyPostponedFrom == overrideDaily.DailyPostponedFrom,
                 // The server increments the streak on completion, so Counter is not compared
                 // here. Otherwise a server-corrected streak would keep the override around.
-            }
-            else if (Section == BoardSection.Todo)
-            {
-                match = match
-                    && serverItem.TodoDueDate == overrideItem.TodoDueDate;
-            }
+                BoardSection.Todo => serverItem is TodoItem serverTodo && overrideItem is TodoItem overrideTodo
+                    && serverTodo.TodoDueDate == overrideTodo.TodoDueDate,
+                _ => false
+            };
 
             if (match)
             {
                 _optimisticOverrides.Remove(id);
             }
         }
+    }
+
+    private static bool CommonMatches(BoardItem serverItem, BoardItem overrideItem)
+    {
+        var completedMatches = (serverItem, overrideItem) switch
+        {
+            (DailyItem serverDaily, DailyItem overrideDaily) => serverDaily.IsCompleted == overrideDaily.IsCompleted,
+            (TodoItem serverTodo, TodoItem overrideTodo) => serverTodo.IsCompleted == overrideTodo.IsCompleted,
+            _ => true
+        };
+        return completedMatches
+               && serverItem.Title == overrideItem.Title
+               && serverItem.Notes == overrideItem.Notes
+               && serverItem.Tags == overrideItem.Tags
+               && serverItem.ChecklistJson == overrideItem.ChecklistJson;
     }
 
     private void PruneOptimisticDeletions()
@@ -184,55 +192,55 @@ public partial class BoardColumn
 
     private List<BoardItem> FilterHabits()
     {
+        var habits = EffectiveItems.OfType<HabitItem>();
         return _habitFilter switch
         {
-            HabitListFilter.Weak => [.. EffectiveItems.Where(x => x.Counter < 3)],
-            HabitListFilter.Strong => [.. EffectiveItems.Where(x => x.Counter >= 3)],
-            _ => [.. EffectiveItems]
+            HabitListFilter.Weak => [.. habits.Where(x => x.Counter < 3)],
+            HabitListFilter.Strong => [.. habits.Where(x => x.Counter >= 3)],
+            _ => [.. habits]
         };
     }
 
     private List<BoardItem> FilterDailies()
     {
         var today = BoardToday();
-        var overdue = DailyRollover.GetOverdueSince([.. EffectiveItems], today, TimeZoneService);
+        var dailies = EffectiveItems.OfType<DailyItem>().ToList();
+        var overdue = DailyRollover.GetOverdueSince(dailies, today, TimeZoneService);
         return _dailyFilter switch
         {
-            DailyListFilter.Due => [.. EffectiveItems.Where(d => !DailySchedule.IsPostponedAwayFrom(d, today)
+            DailyListFilter.Due => [.. dailies.Where(d => !DailySchedule.IsPostponedAwayFrom(d, today)
                 && (DailySchedule.IsDueOnDate(d, today) || overdue.ContainsKey(d.Id)))],
-            DailyListFilter.NotDue => [.. EffectiveItems.Where(d => DailySchedule.IsPostponedAwayFrom(d, today)
+            DailyListFilter.NotDue => [.. dailies.Where(d => DailySchedule.IsPostponedAwayFrom(d, today)
                 || (!DailySchedule.IsDueOnDate(d, today) && !overdue.ContainsKey(d.Id)))],
-            _ => [.. EffectiveItems]
+            _ => [.. dailies]
         };
     }
 
     private DateOnly? GetDailyOverdueSince(BoardItem item)
     {
-        if (Section != BoardSection.Daily)
-        {
-            return null;
-        }
-
-        return DailyRollover.GetOldestMiss(item, BoardToday(), TimeZoneService);
+        return item is DailyItem daily
+            ? DailyRollover.GetOldestMiss(daily, BoardToday(), TimeZoneService)
+            : null;
     }
 
-    private List<BoardItem> FilterTodos()
+    private List<TodoItem> FilterTodos()
     {
+        var todos = EffectiveItems.OfType<TodoItem>();
         return _todoFilter switch
         {
-            TodoListFilter.Active => [.. EffectiveItems.Where(x => !x.IsCompleted)],
-            TodoListFilter.Scheduled => [.. EffectiveItems.Where(x => !x.IsCompleted && x.TodoDueDate is not null)],
-            TodoListFilter.Done => [.. EffectiveItems.Where(x => x.IsCompleted)],
-            _ => [.. EffectiveItems]
+            TodoListFilter.Active => [.. todos.Where(x => !x.IsCompleted)],
+            TodoListFilter.Scheduled => [.. todos.Where(x => !x.IsCompleted && x.TodoDueDate is not null)],
+            TodoListFilter.Done => [.. todos.Where(x => x.IsCompleted)],
+            _ => [.. todos]
         };
     }
 
-    private IReadOnlyList<BoardItem> OrderTodos(IReadOnlyList<BoardItem> items) =>
+    private IReadOnlyList<TodoItem> OrderTodos(IReadOnlyList<TodoItem> items) =>
         _todoFilter switch
         {
             TodoListFilter.Active => TodoOrdering.OrderForActiveTab(items, GetEffectiveSortOrder),
             TodoListFilter.Scheduled => TodoOrdering.OrderForScheduledTab(items),
-            _ => OrderBySort(items)
+            _ => [.. items.OrderBy(x => GetEffectiveSortOrder(x) ?? double.MaxValue).ThenBy(x => x.Id)]
         };
 
     private bool IsItemBusy(Guid id) => _optimisticOverrides.ContainsKey(id);

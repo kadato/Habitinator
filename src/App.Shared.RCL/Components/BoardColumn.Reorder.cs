@@ -67,7 +67,7 @@ public partial class BoardColumn
         reordered.Insert(newIndex, sourceItem);
 
         var newSortOrder = Section == BoardSection.Todo && _todoFilter == TodoListFilter.Active
-            ? TodoOrdering.ComputeMidpointSortOrderForActiveTab(reordered, newIndex, GetEffectiveSortOrder)
+            ? TodoOrdering.ComputeMidpointSortOrderForActiveTab([.. reordered.OfType<TodoItem>()], newIndex, GetEffectiveSortOrder)
             : BoardItemReorder.ComputeMidpointSortOrder(reordered, newIndex, GetEffectiveSortOrder);
 
         if (newSortOrder is not { } sortOrder)
@@ -82,19 +82,19 @@ public partial class BoardColumn
 
     private Task PersistReorderAsync(BoardItem item, double newSortOrder)
     {
-        return Section switch
+        return item switch
         {
-            BoardSection.Habit => BoardData.UpdateHabitAsync(
+            HabitItem habit => BoardData.UpdateHabitAsync(
                 item.Id,
-                UpdateHabitArgs.From(item) with { SortOrder = newSortOrder }),
+                UpdateHabitArgs.From(habit) with { SortOrder = newSortOrder }),
 
-            BoardSection.Daily => BoardData.UpdateDailyAsync(
+            DailyItem daily => BoardData.UpdateDailyAsync(
                 item.Id,
-                UpdateDailyArgs.From(item) with { SortOrder = newSortOrder }),
+                UpdateDailyArgs.From(daily) with { SortOrder = newSortOrder }),
 
-            BoardSection.Todo => BoardData.UpdateTodoAsync(
+            TodoItem todo => BoardData.UpdateTodoAsync(
                 item.Id,
-                UpdateTodoArgs.From(item) with { SortOrder = newSortOrder }),
+                UpdateTodoArgs.From(todo) with { SortOrder = newSortOrder }),
 
             _ => Task.CompletedTask
         };
@@ -142,7 +142,7 @@ public partial class BoardColumn
         reordered.Insert(targetIndex, item);
 
         var newSortOrder = Section == BoardSection.Todo && _todoFilter == TodoListFilter.Active
-            ? TodoOrdering.ComputeMidpointSortOrderForActiveTab(reordered, targetIndex, GetEffectiveSortOrder)
+            ? TodoOrdering.ComputeMidpointSortOrderForActiveTab([.. reordered.OfType<TodoItem>()], targetIndex, GetEffectiveSortOrder)
             : BoardItemReorder.ComputeMidpointSortOrder(reordered, targetIndex, GetEffectiveSortOrder);
 
         if (newSortOrder is not { } sortOrder)

@@ -85,10 +85,10 @@ public partial class MainBoard
             if (item is not null)
             {
                 await OnBoardChanged();
-                var result = await OpenItemEditorForCreatedAsync(section, item);
+                var result = await OpenItemEditorForCreatedAsync(item);
                 if (result is { Canceled: false, Data: not null })
                 {
-                    await HandleCreatedItemDialogActionAsync(section, item.Id, result.Data);
+                    await HandleCreatedItemDialogActionAsync(item, result.Data);
                 }
 
                 // The dialog autosaves every change, so an item that is still identical to the
@@ -112,7 +112,7 @@ public partial class MainBoard
         }
     }
 
-    private async Task HandleCreatedItemDialogActionAsync(BoardSection section, Guid itemId, object data)
+    private async Task HandleCreatedItemDialogActionAsync(BoardItem item, object data)
     {
         EditDialogAction? action = data switch
         {
@@ -124,29 +124,30 @@ public partial class MainBoard
 
         if (action == EditDialogAction.Archive)
         {
-            await BoardDataService.ArchiveItemAsync(section, itemId);
+            await BoardDataService.ArchiveItemAsync(item.Section, item.Id);
         }
         else if (action == EditDialogAction.Delete)
         {
-            await BoardDataService.DeleteItemAsync(section, itemId);
+            await BoardDataService.DeleteItemAsync(item.Section, item.Id);
         }
     }
 
-    private async Task<DialogResult?> OpenItemEditorForCreatedAsync(BoardSection section, BoardItem item)
+    private async Task<DialogResult?> OpenItemEditorForCreatedAsync(BoardItem item)
     {
         var options = DialogDefaults.SmallEditor;
 
-        var dialog = section switch
+        var dialog = item switch
         {
-            BoardSection.Habit => await DialogService.ShowAsync<EditHabitDialog>(
-                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, item } }, options),
-            BoardSection.Daily => await DialogService.ShowAsync<EditDailyDialog>(
-                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, item } }, options),
-            _ => await DialogService.ShowAsync<EditTodoDialog>(
-                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, item } }, options)
+            HabitItem habit => await DialogService.ShowAsync<EditHabitDialog>(
+                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, habit } }, options),
+            DailyItem daily => await DialogService.ShowAsync<EditDailyDialog>(
+                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, daily } }, options),
+            TodoItem todo => await DialogService.ShowAsync<EditTodoDialog>(
+                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, todo } }, options),
+            _ => null
         };
 
-        return await dialog.Result;
+        return dialog is null ? null : await dialog.Result;
     }
 
     private async Task OpenTagManagerAsync()

@@ -156,22 +156,22 @@ public partial class MainBoard
                     continue;
                 }
 
-                if (spec.Section == BoardSection.Habit)
+                if (created is HabitItem habit)
                 {
-                    await BoardDataService.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(created) with
+                    await BoardDataService.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(habit) with
                     {
                         Tags = spec.Tags ?? created.Tags,
-                        ResetPeriod = spec.ResetPeriod ?? created.ResetPeriod,
+                        ResetPeriod = spec.ResetPeriod ?? habit.ResetPeriod,
                         TargetCount = spec.TargetCount
                     });
                 }
-                else if (spec.Section == BoardSection.Daily)
+                else if (created is DailyItem daily)
                 {
-                    await BoardDataService.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(created) with { Tags = spec.Tags });
+                    await BoardDataService.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(daily) with { Tags = spec.Tags });
                 }
-                else
+                else if (created is TodoItem todo)
                 {
-                    await BoardDataService.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(created) with { Tags = spec.Tags });
+                    await BoardDataService.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(todo) with { Tags = spec.Tags });
                 }
             }
 

@@ -93,7 +93,7 @@
     {
         try
         {
-            if (Services.GetService(typeof(IBoardDataService)) is IBoardDataService board)
+            if (Services.GetService(typeof(IBoardReadService)) is IBoardReadService board)
             {
                 var snapshot = await board.GetSnapshotAsync();
                 foreach (var h in snapshot.Habits) _itemTitles[h.Id] = h.Title;

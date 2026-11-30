@@ -37,7 +37,12 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
     [Fact]
     public void Renders_Overdue_Pill_With_Since_Date_For_Daily()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Gym", DailyStartDate: new DateOnly(2026, 8, 3));
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = new DateOnly(2026, 8, 3),
+        };
 
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
@@ -49,9 +54,58 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Habit_Card_Shows_The_Weekday_Schedule()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            HabitWeekdays = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday),
+        };
+
+        var cut = _ctx.Render<BoardItemCard>(parameters => parameters
+            .Add(p => p.Item, item)
+            .Add(p => p.Section, BoardSection.Habit)
+            .Add(p => p.Today, monday));
+
+        var schedule = cut.Find(".board-habit-schedule");
+        schedule.TextContent.Should().Contain("Mon, Wed, Fri");
+        schedule.GetAttribute("title").Should().Be("Due today. Mon, Wed, Fri");
+        schedule.ClassList.Should().Contain("board-habit-schedule--due");
+    }
+
+    [Fact]
+    public void Habit_Card_Dims_A_Schedule_That_Is_Not_Due_Today()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            HabitWeekdays = DailyWeekdays.From(DayOfWeek.Tuesday),
+        };
+
+        var cut = _ctx.Render<BoardItemCard>(parameters => parameters
+            .Add(p => p.Item, item)
+            .Add(p => p.Section, BoardSection.Habit)
+            .Add(p => p.Today, monday));
+
+        var schedule = cut.Find(".board-habit-schedule");
+        schedule.GetAttribute("title").Should().Be("Not due today. Tue");
+        schedule.ClassList.Should().Contain("board-habit-schedule--off");
+    }
+
+    [Fact]
     public void Habit_Counter_Is_A_Live_Region()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Meditate", Counter: 3, NegativeCounter: 1);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Meditate",
+            Counter = 3,
+            NegativeCounter = 1,
+        };
 
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
@@ -65,7 +119,12 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
     [Fact]
     public void Omits_Overdue_Pill_When_Not_Overdue()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Gym", DailyStartDate: new DateOnly(2026, 8, 3));
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = new DateOnly(2026, 8, 3),
+        };
 
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
@@ -78,11 +137,13 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
     public void Renders_Delayed_Pill_While_Postponed()
     {
         var today = new DateOnly(2026, 8, 11);
-        var item = new BoardItem(
-            Guid.NewGuid(),
-            "Gym",
-            DailyStartDate: today.AddDays(-1),
-            DailyPostponedUntil: today.AddDays(1));
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = today.AddDays(-1),
+            DailyPostponedUntil = today.AddDays(1),
+        };
 
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
@@ -97,11 +158,13 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
     public void Omits_Delayed_Pill_On_Target_Day()
     {
         var today = new DateOnly(2026, 8, 12);
-        var item = new BoardItem(
-            Guid.NewGuid(),
-            "Gym",
-            DailyStartDate: today.AddDays(-2),
-            DailyPostponedUntil: today);
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = today.AddDays(-2),
+            DailyPostponedUntil = today,
+        };
 
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)

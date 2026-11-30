@@ -11,7 +11,9 @@ using Microsoft.Extensions.Logging;
 #pragma warning restore IDE0005
 
 using Plugin.LocalNotification;
+using Plugin.LocalNotification.Core.Models;
 using Plugin.LocalNotification.Core.Models.AndroidOption;
+using Plugin.LocalNotification.Core.Models.AppleOption;
 
 namespace App.MAUI;
 
@@ -31,6 +33,24 @@ public static class MauiProgram
             });
         builder.UseLocalNotification(config =>
         {
+            _ = config.AddCategory(new NotificationCategory(NotificationCategoryType.Reminder)
+            {
+                ActionList = new HashSet<NotificationAction>
+                {
+                    new(DailyReminderActionIds.Complete)
+                    {
+                        Title = "Done",
+                        Android = { LaunchAppWhenTapped = true },
+                        Apple = { Action = AppleActionType.Foreground }
+                    },
+                    new(DailyReminderActionIds.Skip)
+                    {
+                        Title = "Skip",
+                        Android = { LaunchAppWhenTapped = true },
+                        Apple = { Action = AppleActionType.Foreground }
+                    }
+                }
+            });
             _ = config.AddAndroid(a => a.AddChannel(new AndroidNotificationChannelRequest
             {
                 Id = MauiDailyReminderService.AndroidChannelId,

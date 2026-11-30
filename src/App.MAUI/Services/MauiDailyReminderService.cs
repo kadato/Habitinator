@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 
 using Plugin.LocalNotification;
 using Plugin.LocalNotification.Core.Models;
+using Plugin.LocalNotification.EventArgs;
 
 namespace App.MAUI.Services;
 
@@ -28,6 +29,10 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private readonly IClock _clock;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
+    private readonly Lock _lastActionGate = new();
+    private string? _lastActionKey;
+    private DateTimeOffset _lastActionAt;
+    private bool _launchActionChecked;
     private int _syncRequested;
     private int _syncLoopRunning;
 
@@ -52,6 +57,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         _notificationSettings.Changed += OnSettingsChanged;
         _board.Mutated += OnBoardMutated;
         _remoteRefresh?.RegisterForRemoteRefresh(OnRemoteRefreshedAsync);
+        LocalNotificationCenter.Current.NotificationActionTapped += OnNotificationActionTapped;
     }
 
     private Task OnRemoteRefreshedAsync()
@@ -64,6 +70,89 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private void OnBoardMutated(object? sender, EventArgs e) => RequestSynchronize();
 
     private void OnSettingsChanged(object? sender, EventArgs e) => RequestSynchronize();
+
+    private void OnNotificationActionTapped(NotificationActionEventArgs e)
+    {
+        if (!DailyReminderActionIds.IsReminderAction(e.ActionId))
+        {
+            return;
+        }
+
+        _ = HandleActionAsync(e.ActionId, e.Request);
+    }
+
+    /// <summary>
+    ///     A cold start delivers the action through <see cref="LocalNotificationCenter.LaunchNotificationDetails" />,
+    ///     because the action can arrive before this service subscribes. Read it once per process and
+    ///     let the event path handle later taps.
+    /// </summary>
+    private async Task ProcessLaunchActionAsync()
+    {
+        if (_launchActionChecked)
+        {
+            return;
+        }
+
+        _launchActionChecked = true;
+        var launch = LocalNotificationCenter.LaunchNotificationDetails;
+        if (launch is { DidNotificationLaunchApp: true, ActionId: { } actionId, Request: { } request })
+        {
+            await HandleActionAsync(actionId, request).ConfigureAwait(false);
+        }
+    }
+
+    private async Task HandleActionAsync(int actionId, NotificationRequest request)
+    {
+        if (!DailyReminderActionIds.IsReminderAction(actionId))
+        {
+            return;
+        }
+
+        var key = $"{actionId}:{request.NotificationId}:{request.ReturningData}";
+        if (!ShouldHandleAction(key))
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await DailyReminderActionHandler
+                .ApplyAsync(actionId, request.ReturningData, _board)
+                .ConfigureAwait(false);
+            if (outcome is DailyReminderActionOutcome.Invalid or DailyReminderActionOutcome.NoLongerApplies)
+            {
+                _logger.LogInformation(
+                    "Daily reminder action {ActionId} did not apply: {Outcome}.",
+                    actionId,
+                    outcome);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to apply daily reminder action {ActionId}.", actionId);
+        }
+    }
+
+    /// <summary>
+    ///     A cold start can reach both the event and the launch details for the same tap. The key
+    ///     window drops the duplicate without blocking a later tap on the same notification.
+    /// </summary>
+    private bool ShouldHandleAction(string key)
+    {
+        var now = _clock.UtcNow;
+        lock (_lastActionGate)
+        {
+            if (string.Equals(_lastActionKey, key, StringComparison.Ordinal)
+                && now - _lastActionAt < TimeSpan.FromSeconds(30))
+            {
+                return false;
+            }
+
+            _lastActionKey = key;
+            _lastActionAt = now;
+            return true;
+        }
+    }
 
     /// <summary>
     ///     Coalesces bursts of board mutations into one reschedule. A bulk
@@ -119,6 +208,8 @@ public sealed partial class MauiDailyReminderService : IDisposable
         await _syncGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            await ProcessLaunchActionAsync().ConfigureAwait(false);
+
             var center = LocalNotificationCenter.Current;
             center.Cancel(NotificationId);
 
@@ -148,7 +239,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
             var snapshot = await _board.GetSnapshotAsync(cancellationToken);
             // Use the same calendar the board uses. The notification then lists what the app shows.
             var localToday = DailyReminderSchedule.ResolveToday(utcNow, _timeZoneService, dayStart);
-            var (title, body) = DailyReminderText.Build(snapshot, localToday, _dateFormatService.DateFormat);
+            var plan = DailyReminderText.BuildPlan(snapshot, localToday, _dateFormatService.DateFormat);
 
             var perm = new NotificationPermission { AskPermission = true };
             if (!await center.AreNotificationsEnabled(perm).ConfigureAwait(false)
@@ -162,9 +253,13 @@ public sealed partial class MauiDailyReminderService : IDisposable
             var request = new NotificationRequest
             {
                 NotificationId = NotificationId,
-                Title = title,
+                Title = plan.Title,
                 Subtitle = "Daily reminder",
-                Description = body,
+                Description = plan.Body,
+                CategoryType = plan.CanAct
+                    ? NotificationCategoryType.Reminder
+                    : NotificationCategoryType.None,
+                ReturningData = plan.Action is null ? string.Empty : SharedJson.Serialize(plan.Action),
                 Silent = !settings.SoundEnabledForDeviceNotifications,
                 Android =
                 {
@@ -200,6 +295,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         _notificationSettings.Changed -= OnSettingsChanged;
         _board.Mutated -= OnBoardMutated;
         _remoteRefresh?.UnregisterForRemoteRefresh(OnRemoteRefreshedAsync);
+        LocalNotificationCenter.Current.NotificationActionTapped -= OnNotificationActionTapped;
 
         _syncGate.Dispose();
     }

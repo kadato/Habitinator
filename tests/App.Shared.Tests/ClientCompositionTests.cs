@@ -50,6 +50,8 @@ public sealed class ClientCompositionTests
 
         scope.ServiceProvider.GetRequiredService<IUserDayService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IBoardDataService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IBoardReadService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IBoardMutationService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<ICommandPaletteService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<ITimerSessionLogService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IUserNotifier>().Should().NotBeNull();

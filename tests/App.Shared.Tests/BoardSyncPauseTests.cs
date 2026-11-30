@@ -135,7 +135,7 @@ public sealed class BoardSyncPauseTests
         await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
         await harness.Board.GetSnapshotAsync(ct);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,
@@ -168,7 +168,14 @@ public sealed class BoardSyncPauseTests
             {
                 return JsonResponse(
                     HttpStatusCode.OK,
-                    new BoardItem(id, "Read", ServerUpdatedAtUtc: serverTime, CreatedAtUtc: serverTime, SortOrder: 1));
+                    new TodoItem
+                    {
+                        Id = id,
+                        Title = "Read",
+                        ServerUpdatedAtUtc = serverTime,
+                        CreatedAtUtc = serverTime,
+                        SortOrder = 1,
+                    });
             }
 
             return JsonResponse(HttpStatusCode.OK, new BoardSnapshot([], [], []));
@@ -324,7 +331,7 @@ public sealed class BoardSyncPauseTests
         await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
         await harness.Board.GetSnapshotAsync(ct);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,
@@ -355,7 +362,7 @@ public sealed class BoardSyncPauseTests
         await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
         await harness.Board.GetSnapshotAsync(ct);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,
@@ -380,7 +387,7 @@ public sealed class BoardSyncPauseTests
         var ct = CancellationToken.None;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,
@@ -409,7 +416,7 @@ public sealed class BoardSyncPauseTests
         await harness.Board.CreateItemAsync(BoardSection.Daily, "Meditate", id, ct);
         await harness.Board.GetSnapshotAsync(ct);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,
@@ -438,7 +445,7 @@ public sealed class BoardSyncPauseTests
         await harness.Board.CreateItemAsync(BoardSection.Daily, "Yoga", id, ct);
         await harness.Board.GetSnapshotAsync(ct);
         var services = new ServiceCollection();
-        services.AddSingleton<IBoardDataService>(harness.Board);
+        services.AddSingleton<IBoardReadService>(harness.Board);
         var provider = services.BuildServiceProvider();
         using var offline = new OfflineActivityStatisticsProvider(
             provider,

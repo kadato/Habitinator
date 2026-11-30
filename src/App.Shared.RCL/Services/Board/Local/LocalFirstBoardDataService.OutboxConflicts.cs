@@ -12,28 +12,53 @@ public sealed partial class LocalFirstBoardDataService
 {
     private static bool AreItemsContentEqual(BoardItem a, BoardItem b)
     {
-        return string.Equals(a.Title, b.Title, StringComparison.Ordinal) &&
-               a.IsCompleted == b.IsCompleted &&
-               a.Counter == b.Counter &&
-               string.Equals(a.Notes ?? string.Empty, b.Notes ?? string.Empty, StringComparison.Ordinal) &&
-               string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal) &&
-               a.TrackPlus == b.TrackPlus &&
-               a.TrackMinus == b.TrackMinus &&
-               a.NegativeCounter == b.NegativeCounter &&
-               a.ResetPeriod == b.ResetPeriod &&
-               a.HabitPeriodStart == b.HabitPeriodStart &&
-               a.DailyStartDate == b.DailyStartDate &&
-               a.DailyRepeat == b.DailyRepeat &&
-               a.DailyRepeatInterval == b.DailyRepeatInterval &&
-               a.DailyWeekdays == b.DailyWeekdays &&
-               a.DailyPostponedUntil == b.DailyPostponedUntil &&
-               a.DailyPostponedFrom == b.DailyPostponedFrom &&
-               string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal) &&
-               a.DailyLastCompletedOn == b.DailyLastCompletedOn &&
-               a.TodoDueDate == b.TodoDueDate &&
-               NullableDoubleEquals(a.SortOrder, b.SortOrder) &&
-               a.IsArchived == b.IsArchived;
+        return (a, b) switch
+        {
+            (HabitItem habitA, HabitItem habitB) => HabitContentEquals(habitA, habitB),
+            (DailyItem dailyA, DailyItem dailyB) => DailyContentEquals(dailyA, dailyB),
+            (TodoItem todoA, TodoItem todoB) => TodoContentEquals(todoA, todoB),
+            _ => false
+        };
     }
+
+    private static bool CommonContentEquals(BoardItem a, BoardItem b)
+    {
+        return string.Equals(a.Title, b.Title, StringComparison.Ordinal)
+               && string.Equals(a.Notes ?? string.Empty, b.Notes ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal)
+               && NullableDoubleEquals(a.SortOrder, b.SortOrder)
+               && a.IsArchived == b.IsArchived;
+    }
+
+    private static bool HabitContentEquals(HabitItem a, HabitItem b) =>
+        CommonContentEquals(a, b)
+        && a.Counter == b.Counter
+        && a.ResetPeriod == b.ResetPeriod
+        && a.HabitPeriodStart == b.HabitPeriodStart
+        && a.TrackPlus == b.TrackPlus
+        && a.TrackMinus == b.TrackMinus
+        && a.NegativeCounter == b.NegativeCounter
+        && a.TargetCount == b.TargetCount
+        && HabitSchedule.Normalize(a.HabitWeekdays) == HabitSchedule.Normalize(b.HabitWeekdays);
+
+    private static bool DailyContentEquals(DailyItem a, DailyItem b) =>
+        CommonContentEquals(a, b)
+        && a.IsCompleted == b.IsCompleted
+        && a.Counter == b.Counter
+        && a.DailyStartDate == b.DailyStartDate
+        && a.DailyRepeat == b.DailyRepeat
+        && a.DailyRepeatInterval == b.DailyRepeatInterval
+        && a.DailyWeekdays == b.DailyWeekdays
+        && a.DailyPostponedUntil == b.DailyPostponedUntil
+        && a.DailyPostponedFrom == b.DailyPostponedFrom
+        && a.DailyLastCompletedOn == b.DailyLastCompletedOn
+        && a.DailySkippedOn == b.DailySkippedOn;
+
+    private static bool TodoContentEquals(TodoItem a, TodoItem b) =>
+        CommonContentEquals(a, b)
+        && a.IsCompleted == b.IsCompleted
+        && a.TodoDueDate == b.TodoDueDate;
 
     private static bool NullableDoubleEquals(double? a, double? b)
     {
@@ -68,7 +93,6 @@ public sealed partial class LocalFirstBoardDataService
 
         var today = await TodayAsync(cancellationToken);
         BoardItem? localItem = null;
-        var section = BoardSection.Todo;
         var localTime = DateTimeOffset.MinValue;
         var opKind = (BoardOutboxOperationKind?)null;
 
@@ -80,8 +104,7 @@ public sealed partial class LocalFirstBoardDataService
             {
                 // Map the local row to the current day before comparing it with the server row.
                 // The raw row can keep subtask checks from an earlier cycle until a pull rewrites it.
-                localItem = BoardItemMapper.WithLocalDay(row.ToModel(), row.Section, today);
-                section = row.Section;
+                localItem = BoardItemMapper.WithLocalDay(row.ToModel(), today);
             }
 
             var opRow = await store.FindOutboxAsync(operationId, cancellationToken);
@@ -113,7 +136,7 @@ public sealed partial class LocalFirstBoardDataService
                 localItem.Title,
                 BoardSyncConflictOutcome.Identical,
                 string.Empty));
-            await ResolveConflictKeepServerAsync(operationId, serverItem, section, cancellationToken);
+            await ResolveConflictKeepServerAsync(operationId, serverItem, cancellationToken);
             return false;
         }
 
@@ -172,7 +195,7 @@ public sealed partial class LocalFirstBoardDataService
                 localItem.Title,
                 BoardSyncConflictOutcome.KeptServer,
                 DescribeChangedFields(localItem, serverItem)));
-            await ResolveConflictKeepServerAsync(operationId, serverItem, section, cancellationToken);
+            await ResolveConflictKeepServerAsync(operationId, serverItem, cancellationToken);
         }
 
         return false;
@@ -186,16 +209,6 @@ public sealed partial class LocalFirstBoardDataService
             fields.Add("title");
         }
 
-        if (a.IsCompleted != b.IsCompleted)
-        {
-            fields.Add("completed");
-        }
-
-        if (a.Counter != b.Counter || a.NegativeCounter != b.NegativeCounter)
-        {
-            fields.Add("counter");
-        }
-
         if (!string.Equals(a.Notes ?? string.Empty, b.Notes ?? string.Empty, StringComparison.Ordinal))
         {
             fields.Add("notes");
@@ -206,35 +219,9 @@ public sealed partial class LocalFirstBoardDataService
             fields.Add("tags");
         }
 
-        if (a.TrackPlus != b.TrackPlus || a.TrackMinus != b.TrackMinus)
-        {
-            fields.Add("tracking");
-        }
-
-        if (a.ResetPeriod != b.ResetPeriod || a.HabitPeriodStart != b.HabitPeriodStart)
-        {
-            fields.Add("reset schedule");
-        }
-
-        if (a.DailyStartDate != b.DailyStartDate
-            || a.DailyRepeat != b.DailyRepeat
-            || a.DailyRepeatInterval != b.DailyRepeatInterval
-            || a.DailyWeekdays != b.DailyWeekdays
-            || a.DailyPostponedUntil != b.DailyPostponedUntil
-            || a.DailyPostponedFrom != b.DailyPostponedFrom
-            || a.DailyLastCompletedOn != b.DailyLastCompletedOn)
-        {
-            fields.Add("daily schedule");
-        }
-
         if (!string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal))
         {
             fields.Add("checklist");
-        }
-
-        if (a.TodoDueDate != b.TodoDueDate)
-        {
-            fields.Add("due date");
         }
 
         if (!NullableDoubleEquals(a.SortOrder, b.SortOrder))
@@ -245,6 +232,68 @@ public sealed partial class LocalFirstBoardDataService
         if (a.IsArchived != b.IsArchived)
         {
             fields.Add("archived");
+        }
+
+        switch (a)
+        {
+            case HabitItem habitA when b is HabitItem habitB:
+                if (habitA.Counter != habitB.Counter || habitA.NegativeCounter != habitB.NegativeCounter)
+                {
+                    fields.Add("counter");
+                }
+
+                if (habitA.TrackPlus != habitB.TrackPlus || habitA.TrackMinus != habitB.TrackMinus)
+                {
+                    fields.Add("tracking");
+                }
+
+                if (habitA.ResetPeriod != habitB.ResetPeriod || habitA.HabitPeriodStart != habitB.HabitPeriodStart)
+                {
+                    fields.Add("reset schedule");
+                }
+
+                if (HabitSchedule.Normalize(habitA.HabitWeekdays) != HabitSchedule.Normalize(habitB.HabitWeekdays))
+                {
+                    fields.Add("weekday schedule");
+                }
+
+                if (habitA.TargetCount != habitB.TargetCount)
+                {
+                    fields.Add("goal");
+                }
+
+                break;
+            case DailyItem dailyA when b is DailyItem dailyB:
+                if (dailyA.IsCompleted != dailyB.IsCompleted || dailyA.Counter != dailyB.Counter)
+                {
+                    fields.Add("completed");
+                }
+
+                if (dailyA.DailyStartDate != dailyB.DailyStartDate
+                    || dailyA.DailyRepeat != dailyB.DailyRepeat
+                    || dailyA.DailyRepeatInterval != dailyB.DailyRepeatInterval
+                    || dailyA.DailyWeekdays != dailyB.DailyWeekdays
+                    || dailyA.DailyPostponedUntil != dailyB.DailyPostponedUntil
+                    || dailyA.DailyPostponedFrom != dailyB.DailyPostponedFrom
+                    || dailyA.DailyLastCompletedOn != dailyB.DailyLastCompletedOn
+                    || dailyA.DailySkippedOn != dailyB.DailySkippedOn)
+                {
+                    fields.Add("daily schedule");
+                }
+
+                break;
+            case TodoItem todoA when b is TodoItem todoB:
+                if (todoA.IsCompleted != todoB.IsCompleted)
+                {
+                    fields.Add("completed");
+                }
+
+                if (todoA.TodoDueDate != todoB.TodoDueDate)
+                {
+                    fields.Add("due date");
+                }
+
+                break;
         }
 
         return string.Join(", ", fields);
@@ -302,7 +351,6 @@ public sealed partial class LocalFirstBoardDataService
     private async Task ResolveConflictKeepServerAsync(
         Guid operationId,
         BoardItem serverItem,
-        BoardSection section,
         CancellationToken cancellationToken)
     {
         logger.LogInformation("Conflict auto-resolved: keeping the server version.");
@@ -315,7 +363,7 @@ public sealed partial class LocalFirstBoardDataService
             if (localRow is not null)
             {
                 var userKey = localRow.UserKey;
-                var updated = BoardLocalRow.FromModel(section, userKey, serverItem, false);
+                var updated = BoardLocalRow.FromModel(userKey, serverItem, false);
                 updated.UserKey = userKey;
                 await store.UpsertItemAsync(updated, cancellationToken);
 

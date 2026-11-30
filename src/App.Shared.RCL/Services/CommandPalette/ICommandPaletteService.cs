@@ -34,7 +34,7 @@ public interface ICommandPaletteService
 
     Task CreateItemWithTitleAsync(BoardSection section, string title);
 
-    Task DeleteItemAsync(BoardSection section, Guid itemId);
+    Task DeleteItemAsync(BoardItem item);
 
     Task DeleteCompletedTodosAsync();
 

@@ -59,7 +59,8 @@ public sealed record UpdateHabitOutboxPayload(
     string? ChecklistJson,
     DateTimeOffset? ExpectedServerUpdatedAtUtc = null,
     double? SortOrder = null,
-    int? TargetCount = null) : IOutboxItemIdPayload;
+    int? TargetCount = null,
+    int Weekdays = 0) : IOutboxItemIdPayload;
 
 public sealed record UpdateTodoOutboxPayload(
     Guid ItemId,

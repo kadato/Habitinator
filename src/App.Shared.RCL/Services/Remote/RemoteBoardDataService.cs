@@ -190,22 +190,20 @@ public sealed class RemoteBoardDataService : IBoardDataService
         CancellationToken cancellationToken = default) =>
         RenameItemAsync(section, itemId, title, Guid.Empty, null, cancellationToken);
 
-    public async Task<BoardItem?> RenameItemAsync(
+    public Task<BoardItem?> RenameItemAsync(
         BoardSection section,
         Guid itemId,
         string title,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/{section}/{itemId}")
-        {
-            Content = JsonContent.Create(new ItemTitleRequest(title), SharedJson.Info<ItemTitleRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Put,
+            $"api/board/{section}/{itemId}",
+            JsonContent.Create(new ItemTitleRequest(title), SharedJson.Info<ItemTitleRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
     public Task<bool> DeleteItemAsync(BoardSection section, Guid itemId,
         CancellationToken cancellationToken = default) =>
@@ -236,34 +234,36 @@ public sealed class RemoteBoardDataService : IBoardDataService
     public Task<BoardItem?> ArchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default) =>
         ArchiveItemAsync(section, itemId, Guid.Empty, null, cancellationToken);
 
-    public async Task<BoardItem?> ArchiveItemAsync(
+    public Task<BoardItem?> ArchiveItemAsync(
         BoardSection section,
         Guid itemId,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/{section}/{itemId}/archive");
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/{section}/{itemId}/archive",
+            content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
     public Task<BoardItem?> UnarchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default) =>
         UnarchiveItemAsync(section, itemId, Guid.Empty, null, cancellationToken);
 
-    public async Task<BoardItem?> UnarchiveItemAsync(
+    public Task<BoardItem?> UnarchiveItemAsync(
         BoardSection section,
         Guid itemId,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/{section}/{itemId}/unarchive");
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/{section}/{itemId}/unarchive",
+            content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
     public async Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default)
     {
@@ -277,108 +277,105 @@ public sealed class RemoteBoardDataService : IBoardDataService
         CancellationToken cancellationToken = default) =>
         ToggleItemAsync(section, itemId, Guid.Empty, null, cancellationToken);
 
-    public async Task<BoardItem?> ToggleItemAsync(
+    public Task<BoardItem?> ToggleItemAsync(
         BoardSection section,
         Guid itemId,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/{section}/{itemId}/toggle");
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
-
-    public Task<BoardItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default) =>
-        CompleteDailyForDateAsync(itemId, completedOn, Guid.Empty, null, cancellationToken);
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/{section}/{itemId}/toggle",
+            content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
-    public async Task<BoardItem?> CompleteDailyForDateAsync(
+    public async Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
+        CancellationToken cancellationToken = default) =>
+        await CompleteDailyForDateAsync(itemId, completedOn, Guid.Empty, null, cancellationToken) as DailyItem;
+
+    public Task<BoardItem?> CompleteDailyForDateAsync(
         Guid itemId,
         DateOnly completedOn,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/complete-for-date")
-        {
-            Content = JsonContent.Create(new DailyCompleteForDateRequest(completedOn), SharedJson.Info<DailyCompleteForDateRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
-
-    public Task<BoardItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
         CancellationToken cancellationToken = default) =>
-        SkipDailyForDateAsync(itemId, skippedOn, Guid.Empty, null, cancellationToken);
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/dailies/{itemId}/complete-for-date",
+            JsonContent.Create(new DailyCompleteForDateRequest(completedOn), SharedJson.Info<DailyCompleteForDateRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
-    public async Task<BoardItem?> SkipDailyForDateAsync(
+    public async Task<DailyItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
+        CancellationToken cancellationToken = default) =>
+        await SkipDailyForDateAsync(itemId, skippedOn, Guid.Empty, null, cancellationToken) as DailyItem;
+
+    public Task<BoardItem?> SkipDailyForDateAsync(
         Guid itemId,
         DateOnly skippedOn,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/skip-for-date")
-        {
-            Content = JsonContent.Create(new DailySkipForDateRequest(skippedOn), SharedJson.Info<DailySkipForDateRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
-
-    public Task<BoardItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
         CancellationToken cancellationToken = default) =>
-        PostponeDailyAsync(itemId, until, Guid.Empty, null, cancellationToken);
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/dailies/{itemId}/skip-for-date",
+            JsonContent.Create(new DailySkipForDateRequest(skippedOn), SharedJson.Info<DailySkipForDateRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
-    public async Task<BoardItem?> PostponeDailyAsync(
+    public async Task<DailyItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
+        CancellationToken cancellationToken = default) =>
+        await PostponeDailyAsync(itemId, until, Guid.Empty, null, cancellationToken) as DailyItem;
+
+    public Task<BoardItem?> PostponeDailyAsync(
         Guid itemId,
         DateOnly until,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/dailies/{itemId}/postpone")
-        {
-            Content = JsonContent.Create(new DailyPostponeRequest(until), SharedJson.Info<DailyPostponeRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/dailies/{itemId}/postpone",
+            JsonContent.Create(new DailyPostponeRequest(until), SharedJson.Info<DailyPostponeRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
-    public Task<BoardItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        IncrementHabitPlusAsync(itemId, Guid.Empty, null, cancellationToken);
+    public async Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        await IncrementHabitPlusAsync(itemId, Guid.Empty, null, cancellationToken) as HabitItem;
 
-    public async Task<BoardItem?> IncrementHabitPlusAsync(
+    public Task<BoardItem?> IncrementHabitPlusAsync(
         Guid itemId,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/habits/{itemId}/increment");
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/habits/{itemId}/increment",
+            content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
-    public Task<BoardItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        IncrementHabitMinusAsync(itemId, Guid.Empty, null, cancellationToken);
+    public async Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        await IncrementHabitMinusAsync(itemId, Guid.Empty, null, cancellationToken) as HabitItem;
 
-    public async Task<BoardItem?> IncrementHabitMinusAsync(
+    public Task<BoardItem?> IncrementHabitMinusAsync(
         Guid itemId,
         Guid operationId,
         DateTimeOffset? expectedServerUpdatedAtUtc,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpRequestMessage req = new(HttpMethod.Post, $"api/board/habits/{itemId}/decrement");
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/habits/{itemId}/decrement",
+            content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
 
     public Task<BoardItem?> UpdateHabitAsync(
         Guid itemId,
@@ -391,7 +388,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             null,
             cancellationToken);
 
-    public async Task<BoardItem?> UpdateHabitAsync(
+    public Task<BoardItem?> UpdateHabitAsync(
         Guid itemId,
         UpdateHabitArgs args,
         Guid operationId,
@@ -409,14 +406,15 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.NegativeCounter,
             args.ChecklistJson,
             args.SortOrder,
-            args.TargetCount);
-        using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/habits/{itemId}")
-        {
-            Content = JsonContent.Create(body, SharedJson.Info<HabitUpdateRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
+            args.TargetCount,
+            HabitSchedule.Normalize(args.Weekdays));
+        return SendBoardItemMutationAsync(
+            HttpMethod.Put,
+            $"api/board/habits/{itemId}",
+            JsonContent.Create(body, SharedJson.Info<HabitUpdateRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
     }
 
     public Task<BoardItem?> UpdateTodoAsync(
@@ -430,7 +428,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             null,
             cancellationToken);
 
-    public async Task<BoardItem?> UpdateTodoAsync(
+    public Task<BoardItem?> UpdateTodoAsync(
         Guid itemId,
         UpdateTodoArgs args,
         Guid operationId,
@@ -444,13 +442,13 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.ChecklistJson,
             args.DueDate,
             args.SortOrder);
-        using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/todos/{itemId}")
-        {
-            Content = JsonContent.Create(body, SharedJson.Info<TodoUpdateRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
+        return SendBoardItemMutationAsync(
+            HttpMethod.Put,
+            $"api/board/todos/{itemId}",
+            JsonContent.Create(body, SharedJson.Info<TodoUpdateRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
     }
 
     public Task<BoardItem?> UpdateDailyAsync(
@@ -464,7 +462,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
             null,
             cancellationToken);
 
-    public async Task<BoardItem?> UpdateDailyAsync(
+    public Task<BoardItem?> UpdateDailyAsync(
         Guid itemId,
         UpdateDailyArgs args,
         Guid operationId,
@@ -482,13 +480,13 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.Counter,
             args.SortOrder,
             args.Weekdays);
-        using HttpRequestMessage req = new(HttpMethod.Put, $"api/board/dailies/{itemId}")
-        {
-            Content = JsonContent.Create(body, SharedJson.Info<DailyUpdateRequest>())
-        };
-        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
-        using var res = await Client.SendAsync(req, cancellationToken);
-        return await ReadBoardItemOrNullAsync(res, cancellationToken);
+        return SendBoardItemMutationAsync(
+            HttpMethod.Put,
+            $"api/board/dailies/{itemId}",
+            JsonContent.Create(body, SharedJson.Info<DailyUpdateRequest>()),
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
     }
 
     /// <summary>
@@ -521,7 +519,32 @@ public sealed class RemoteBoardDataService : IBoardDataService
             $"Board API returned {(int)res.StatusCode} {res.ReasonPhrase}. Response body: {body}");
     }
 
-    private async Task<BoardItem?> ReadBoardItemOrNullAsync(HttpResponseMessage res,
+    /// <summary>
+    ///     Sends a mutation that answers with the updated item, or 404, and
+    ///     invalidates the statistics and streak caches when the server accepted it.
+    /// </summary>
+    private async Task<BoardItem?> SendBoardItemMutationAsync(
+        HttpMethod method,
+        string uri,
+        HttpContent? content,
+        Guid operationId,
+        DateTimeOffset? expectedServerUpdatedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage req = new(method, uri) { Content = content };
+        AddMutationHeaders(req, operationId, expectedServerUpdatedAtUtc);
+        using var res = await Client.SendAsync(req, cancellationToken);
+        var item = await ReadBoardItemOrNullAsync(res, cancellationToken);
+        if (item is not null)
+        {
+            _statsReader?.InvalidateCache();
+            InvalidateStreaksCache();
+        }
+
+        return item;
+    }
+
+    private static async Task<BoardItem?> ReadBoardItemOrNullAsync(HttpResponseMessage res,
         CancellationToken cancellationToken)
     {
         if (res.StatusCode == HttpStatusCode.NotFound)
@@ -531,12 +554,6 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
         await ThrowIfConflictAsync(res, cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        var item = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardItem>(), cancellationToken);
-        if (item is not null)
-        {
-            _statsReader?.InvalidateCache();
-            InvalidateStreaksCache();
-        }
-        return item;
+        return await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardItem>(), cancellationToken);
     }
 }

@@ -178,6 +178,8 @@ public static class DependencyInjectionExtensions
             var undoService = sp.GetRequiredService<IUndoService>();
             return new UndoableBoardDataService(inner, undoService);
         });
+        services.AddScoped<IBoardReadService>(sp => sp.GetRequiredService<IBoardDataService>());
+        services.AddScoped<IBoardMutationService>(sp => sp.GetRequiredService<IBoardDataService>());
 
         services.AddScoped<ActivityStatisticsService>();
         services.AddScoped<IActivityStatisticsReader, WebActivityStatisticsReader>();
@@ -196,6 +198,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IUserDataExportService, WebUserDataExportService>();
         services.AddScoped<UserDataImportService>();
         services.AddScoped<IUserDataImportService, WebUserDataImportService>();
+        services.AddScoped<ICalendarFeedService, CalendarFeedService>();
         services.AddScoped<IBoardColumnStateStore, JsBoardColumnStateStore>();
         services.AddScoped<IUpcomingViewStateStore, UpcomingViewStateStore>();
         services.AddScoped<BoardUiSessionState>();

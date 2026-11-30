@@ -26,7 +26,14 @@ public sealed class LocalFirstBoardSyncTests
         await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", id, CancellationToken.None);
         harness.Server.Responder = _ => JsonResponse(
             HttpStatusCode.OK,
-            new BoardItem(id, "Read", ServerUpdatedAtUtc: serverTime, CreatedAtUtc: serverTime, SortOrder: 1));
+            new HabitItem
+            {
+                Id = id,
+                Title = "Read",
+                ServerUpdatedAtUtc = serverTime,
+                CreatedAtUtc = serverTime,
+                SortOrder = 1,
+            });
 
         var drained = await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None);
 
@@ -50,9 +57,15 @@ public sealed class LocalFirstBoardSyncTests
         foreach (var id in ids)
         {
             await harness.Store.UpsertItemAsync(
-                BoardLocalRow.FromModel(BoardSection.Daily, Harness.UserKey,
-                    new BoardItem(id, $"Daily {id:N}", DailyStartDate: today.AddDays(-10),
-                        ServerUpdatedAtUtc: created, CreatedAtUtc: created), false), ct);
+                BoardLocalRow.FromModel(Harness.UserKey,
+                    new DailyItem
+                    {
+                        Id = id,
+                        Title = $"Daily {id:N}",
+                        DailyStartDate = today.AddDays(-10),
+                        ServerUpdatedAtUtc = created,
+                        CreatedAtUtc = created,
+                    }, false), ct);
             await harness.Board.CompleteDailyForDateAsync(id, yesterday, ct);
         }
 
@@ -75,9 +88,14 @@ public sealed class LocalFirstBoardSyncTests
             Interlocked.Decrement(ref inFlight);
 
             var id = Guid.Parse(request.RequestUri!.Segments[^2].TrimEnd('/'));
-            return JsonResponse(HttpStatusCode.OK, new BoardItem(
-                id, "Done", DailyLastCompletedOn: yesterday,
-                ServerUpdatedAtUtc: created.AddMinutes(1), CreatedAtUtc: created));
+            return JsonResponse(HttpStatusCode.OK, new DailyItem
+            {
+                Id = id,
+                Title = "Done",
+                DailyLastCompletedOn = yesterday,
+                ServerUpdatedAtUtc = created.AddMinutes(1),
+                CreatedAtUtc = created,
+            });
         };
 
         var drained = await harness.Board.TryDrainRetroCompletionBatchAsync(
@@ -98,9 +116,15 @@ public sealed class LocalFirstBoardSyncTests
         var created = DateTimeOffset.UtcNow.AddMinutes(-5);
         var dailyId = Guid.NewGuid();
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Daily, Harness.UserKey,
-                new BoardItem(dailyId, "Water", DailyStartDate: today.AddDays(-10),
-                    ServerUpdatedAtUtc: created, CreatedAtUtc: created), false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new DailyItem
+                {
+                    Id = dailyId,
+                    Title = "Water",
+                    DailyStartDate = today.AddDays(-10),
+                    ServerUpdatedAtUtc = created,
+                    CreatedAtUtc = created,
+                }, false), ct);
 
         await harness.Board.RenameItemAsync(BoardSection.Daily, dailyId, "Water plants", ct);
         await harness.Board.CompleteDailyForDateAsync(dailyId, yesterday, ct);
@@ -125,8 +149,14 @@ public sealed class LocalFirstBoardSyncTests
         foreach (var id in ids)
         {
             await harness.Store.UpsertItemAsync(
-                BoardLocalRow.FromModel(BoardSection.Todo, Harness.UserKey,
-                    new BoardItem(id, $"Todo {id:N}", ServerUpdatedAtUtc: created, CreatedAtUtc: created), false), ct);
+                BoardLocalRow.FromModel(Harness.UserKey,
+                    new TodoItem
+                    {
+                        Id = id,
+                        Title = $"Todo {id:N}",
+                        ServerUpdatedAtUtc = created,
+                        CreatedAtUtc = created,
+                    }, false), ct);
             await harness.Board.ArchiveItemAsync(BoardSection.Todo, id, ct);
         }
 
@@ -146,9 +176,14 @@ public sealed class LocalFirstBoardSyncTests
             Interlocked.Decrement(ref inFlight);
 
             var id = Guid.Parse(request.RequestUri!.Segments[^2].TrimEnd('/'));
-            return JsonResponse(HttpStatusCode.OK, new BoardItem(
-                id, "Archived", IsArchived: true,
-                ServerUpdatedAtUtc: created.AddMinutes(1), CreatedAtUtc: created));
+            return JsonResponse(HttpStatusCode.OK, new TodoItem
+            {
+                Id = id,
+                Title = "Archived",
+                IsArchived = true,
+                ServerUpdatedAtUtc = created.AddMinutes(1),
+                CreatedAtUtc = created,
+            });
         };
 
         var drained = await harness.Board.TryDrainIndependentBatchAsync(
@@ -168,9 +203,15 @@ public sealed class LocalFirstBoardSyncTests
         var created = DateTimeOffset.UtcNow.AddMinutes(-5);
         var dailyId = Guid.NewGuid();
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Daily, Harness.UserKey,
-                new BoardItem(dailyId, "Water", DailyStartDate: today.AddDays(-10),
-                    ServerUpdatedAtUtc: created, CreatedAtUtc: created), false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new DailyItem
+                {
+                    Id = dailyId,
+                    Title = "Water",
+                    DailyStartDate = today.AddDays(-10),
+                    ServerUpdatedAtUtc = created,
+                    CreatedAtUtc = created,
+                }, false), ct);
 
         await harness.Board.CompleteDailyForDateAsync(dailyId, today.AddDays(-1), ct);
         await harness.Board.CompleteDailyForDateAsync(dailyId, today.AddDays(-2), ct);
@@ -188,9 +229,17 @@ public sealed class LocalFirstBoardSyncTests
         var harness = new Harness();
         var ct = CancellationToken.None;
         var ghostId = Guid.NewGuid();
-        var current = new BoardItem(Guid.NewGuid(), "Current");
+        var current = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Current",
+        };
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Habit, Harness.UserKey, new BoardItem(ghostId, "Ghost"), false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey, new HabitItem
+            {
+                Id = ghostId,
+                Title = "Ghost",
+            }, false), ct);
         await harness.Store.SetMetaAsync(new BoardStoreMeta
         {
             BoundUserKey = Harness.UserKey,
@@ -225,9 +274,17 @@ public sealed class LocalFirstBoardSyncTests
 
         var pageSize = RemoteBoardDataService.SyncPageSize;
         var firstPage = Enumerable.Range(0, pageSize)
-            .Select(i => new BoardSyncItem(BoardSection.Todo, new BoardItem(Guid.NewGuid(), $"Paged {i}")))
+            .Select(i => new BoardSyncItem(BoardSection.Todo, new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = $"Paged {i}",
+            }))
             .ToList();
-        var lastItem = new BoardItem(Guid.NewGuid(), "Paged last");
+        var lastItem = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Paged last",
+        };
         var cursor1 = DateTimeOffset.UtcNow.ToString("O");
         var cursor2 = DateTimeOffset.UtcNow.AddMinutes(1).ToString("O");
         var calls = 0;
@@ -257,9 +314,13 @@ public sealed class LocalFirstBoardSyncTests
     {
         var harness = new Harness();
         var ct = CancellationToken.None;
-        var local = new BoardItem(Guid.NewGuid(), "Local");
+        var local = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Local",
+        };
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Habit, Harness.UserKey, local, false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey, local, false), ct);
         harness.Server.Responder = _ => JsonResponse(
             HttpStatusCode.OK,
             new BoardSnapshot([], [], [], Truncated: true));
@@ -278,9 +339,13 @@ public sealed class LocalFirstBoardSyncTests
     {
         var harness = new Harness();
         var ct = CancellationToken.None;
-        var current = new BoardItem(Guid.NewGuid(), "Current");
+        var current = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Current",
+        };
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Habit, Harness.UserKey, current, false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey, current, false), ct);
         await harness.Store.SetMetaAsync(new BoardStoreMeta
         {
             BoundUserKey = Harness.UserKey,
@@ -310,11 +375,19 @@ public sealed class LocalFirstBoardSyncTests
         var harness = new Harness();
         var ct = CancellationToken.None;
         var ghostId = Guid.NewGuid();
-        var current = new BoardItem(Guid.NewGuid(), "Current");
+        var current = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Current",
+        };
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Habit, Harness.UserKey, new BoardItem(ghostId, "Ghost"), false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey, new HabitItem
+            {
+                Id = ghostId,
+                Title = "Ghost",
+            }, false), ct);
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Habit, Harness.UserKey, current, false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey, current, false), ct);
         var payload = JsonSerializer.Serialize(
             new UpdateHabitOutboxPayload(ghostId, "Ghost", null, null, true, true, HabitResetPeriod.Daily, 0, 0, null),
             BoardOutboxJson.Options);
@@ -353,8 +426,22 @@ public sealed class LocalFirstBoardSyncTests
     public async Task PullMirrorAsync_SnapshotThenDeltaAppliesUpsertsDeletesAndCursor()
     {
         var harness = new Harness();
-        var kept = new BoardItem(Guid.NewGuid(), "Kept", ServerUpdatedAtUtc: DateTimeOffset.UtcNow.AddMinutes(-10), CreatedAtUtc: DateTimeOffset.UtcNow.AddMinutes(-10), SortOrder: 1);
-        var added = new BoardItem(Guid.NewGuid(), "Added", ServerUpdatedAtUtc: DateTimeOffset.UtcNow, CreatedAtUtc: DateTimeOffset.UtcNow, SortOrder: 2);
+        var kept = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Kept",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-10),
+            CreatedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-10),
+            SortOrder = 1,
+        };
+        var added = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Added",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            SortOrder = 2,
+        };
         var nextCursor = DateTimeOffset.UtcNow.ToString("O");
         harness.Server.Responder = request =>
         {
@@ -389,12 +476,14 @@ public sealed class LocalFirstBoardSyncTests
         var harness = new Harness();
         var id = Guid.NewGuid();
         await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", id, CancellationToken.None);
-        var staleServer = new BoardItem(
-            id,
-            "Server title",
-            ServerUpdatedAtUtc: DateTimeOffset.UtcNow.AddHours(-1),
-            CreatedAtUtc: DateTimeOffset.UtcNow.AddHours(-1),
-            SortOrder: 1);
+        var staleServer = new HabitItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(-1),
+            CreatedAtUtc = DateTimeOffset.UtcNow.AddHours(-1),
+            SortOrder = 1,
+        };
         harness.Server.Responder = _ => ConflictResponse(staleServer);
 
         var conflicted = await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None);
@@ -410,7 +499,14 @@ public sealed class LocalFirstBoardSyncTests
         var serverTime = DateTimeOffset.UtcNow;
         harness.Server.Responder = _ => JsonResponse(
             HttpStatusCode.OK,
-            new BoardItem(id, "Read", ServerUpdatedAtUtc: serverTime, CreatedAtUtc: serverTime, SortOrder: 1));
+            new HabitItem
+            {
+                Id = id,
+                Title = "Read",
+                ServerUpdatedAtUtc = serverTime,
+                CreatedAtUtc = serverTime,
+                SortOrder = 1,
+            });
         pending[0].LastAttemptUtc = DateTime.UtcNow.AddMinutes(-10);
         await harness.Store.UpdateOutboxAsync(pending[0], CancellationToken.None);
         var retried = await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None);
@@ -425,12 +521,14 @@ public sealed class LocalFirstBoardSyncTests
         var harness = new Harness();
         var id = Guid.NewGuid();
         await harness.Board.CreateItemAsync(BoardSection.Todo, "Local", id, CancellationToken.None);
-        var freshServer = new BoardItem(
-            id,
-            "Server wins",
-            ServerUpdatedAtUtc: DateTimeOffset.UtcNow.AddMinutes(5),
-            CreatedAtUtc: DateTimeOffset.UtcNow.AddMinutes(5),
-            SortOrder: 1);
+        var freshServer = new TodoItem
+        {
+            Id = id,
+            Title = "Server wins",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddMinutes(5),
+            CreatedAtUtc = DateTimeOffset.UtcNow.AddMinutes(5),
+            SortOrder = 1,
+        };
         harness.Server.Responder = _ => ConflictResponse(freshServer);
 
         var conflicted = await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None);
@@ -462,7 +560,14 @@ public sealed class LocalFirstBoardSyncTests
                 var serverTime = DateTimeOffset.UtcNow;
                 return JsonResponse(
                     HttpStatusCode.OK,
-                    new BoardItem(serverId, "Read", ServerUpdatedAtUtc: serverTime, CreatedAtUtc: serverTime, SortOrder: 1));
+                    new HabitItem
+                    {
+                        Id = serverId,
+                        Title = "Read",
+                        ServerUpdatedAtUtc = serverTime,
+                        CreatedAtUtc = serverTime,
+                        SortOrder = 1,
+                    });
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK);
@@ -544,7 +649,14 @@ public sealed class LocalFirstBoardSyncTests
                 var serverTime = DateTimeOffset.UtcNow;
                 return Task.FromResult(JsonResponse(
                     HttpStatusCode.OK,
-                    new BoardItem(serverId, "Read", ServerUpdatedAtUtc: serverTime, CreatedAtUtc: serverTime, SortOrder: 1)));
+                    new HabitItem
+                    {
+                        Id = serverId,
+                        Title = "Read",
+                        ServerUpdatedAtUtc = serverTime,
+                        CreatedAtUtc = serverTime,
+                        SortOrder = 1,
+                    }));
             }
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
@@ -572,12 +684,14 @@ public sealed class LocalFirstBoardSyncTests
         // The server clock runs two hours ahead. Its row was last updated five minutes ago in
         // server time, which is older than the local edit in real time.
         var serverNow = DateTimeOffset.UtcNow.AddHours(2);
-        var serverItem = new BoardItem(
-            id,
-            "Server title",
-            ServerUpdatedAtUtc: serverNow.AddMinutes(-5),
-            CreatedAtUtc: serverNow.AddDays(-1),
-            SortOrder: 1);
+        var serverItem = new HabitItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = serverNow.AddMinutes(-5),
+            CreatedAtUtc = serverNow.AddDays(-1),
+            SortOrder = 1,
+        };
         harness.Server.Responder = _ =>
         {
             var response = ConflictResponse(serverItem);
@@ -603,12 +717,14 @@ public sealed class LocalFirstBoardSyncTests
         // The server clock runs two hours behind. Its row was updated five minutes after the
         // local edit in real time, so the server version must win once the skew is corrected.
         var serverNow = DateTimeOffset.UtcNow.AddHours(-2);
-        var serverItem = new BoardItem(
-            id,
-            "Server wins",
-            ServerUpdatedAtUtc: serverNow.AddMinutes(5),
-            CreatedAtUtc: serverNow.AddDays(-1),
-            SortOrder: 1);
+        var serverItem = new TodoItem
+        {
+            Id = id,
+            Title = "Server wins",
+            ServerUpdatedAtUtc = serverNow.AddMinutes(5),
+            CreatedAtUtc = serverNow.AddDays(-1),
+            SortOrder = 1,
+        };
         harness.Server.Responder = _ =>
         {
             var response = ConflictResponse(serverItem);
@@ -634,7 +750,14 @@ public sealed class LocalFirstBoardSyncTests
         await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", id, CancellationToken.None);
         harness.Server.Responder = _ => JsonResponse(
             HttpStatusCode.OK,
-            new BoardItem(id, "Read", ServerUpdatedAtUtc: v1, CreatedAtUtc: v1, SortOrder: 1));
+            new HabitItem
+            {
+                Id = id,
+                Title = "Read",
+                ServerUpdatedAtUtc = v1,
+                CreatedAtUtc = v1,
+                SortOrder = 1,
+            });
         (await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None)).Should().BeTrue();
 
         // Two newer edits, both built against v1.
@@ -642,7 +765,14 @@ public sealed class LocalFirstBoardSyncTests
         await harness.Board.RenameItemAsync(BoardSection.Habit, id, "Read even more", CancellationToken.None);
 
         var v2 = DateTimeOffset.UtcNow.AddMinutes(5);
-        var serverItem = new BoardItem(id, "Server title", ServerUpdatedAtUtc: v2, CreatedAtUtc: v1, SortOrder: 1);
+        var serverItem = new HabitItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = v2,
+            CreatedAtUtc = v1,
+            SortOrder = 1,
+        };
         var expectedHeaders = new List<string?>();
         harness.Server.Responder = request =>
         {
@@ -689,15 +819,30 @@ public sealed class LocalFirstBoardSyncTests
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var yesterday = today.AddDays(-1);
         await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(BoardSection.Daily, Harness.UserKey,
-                new BoardItem(id, "Water", DailyStartDate: today.AddDays(-10), ServerUpdatedAtUtc: v0, CreatedAtUtc: v0), false), ct);
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new DailyItem
+                {
+                    Id = id,
+                    Title = "Water",
+                    DailyStartDate = today.AddDays(-10),
+                    ServerUpdatedAtUtc = v0,
+                    CreatedAtUtc = v0,
+                }, false), ct);
 
         var serverVersion = v0;
         var conflicts = 0;
         var expectedHeaders = new List<string?>();
-        BoardItem ServerItem(DateTimeOffset v, DateOnly? lastCompleted, bool completed) =>
-            new(id, "Water", IsCompleted: completed, DailyStartDate: today.AddDays(-10),
-                DailyLastCompletedOn: lastCompleted, ServerUpdatedAtUtc: v, CreatedAtUtc: v0);
+        DailyItem ServerItem(DateTimeOffset v, DateOnly? lastCompleted, bool completed) =>
+            new()
+            {
+                Id = id,
+                Title = "Water",
+                IsCompleted = completed,
+                DailyStartDate = today.AddDays(-10),
+                DailyLastCompletedOn = lastCompleted,
+                ServerUpdatedAtUtc = v,
+                CreatedAtUtc = v0
+            };
         harness.Server.Responder = request =>
         {
             expectedHeaders.Add(request.Headers.TryGetValues("X-Board-Expected-Updated-At-Utc", out var values)

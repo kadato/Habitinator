@@ -386,8 +386,8 @@ public sealed class CommandPaletteService : ICommandPaletteService
     public Task CreateItemWithTitleAsync(BoardSection section, string title) =>
         _board.CreateItemWithTitleAsync(section, title);
 
-    public Task DeleteItemAsync(BoardSection section, Guid itemId) =>
-        _board.DeleteItemAsync(section, itemId);
+    public Task DeleteItemAsync(BoardItem item) =>
+        _board.DeleteItemAsync(item);
 
     public Task DeleteCompletedTodosAsync() =>
         _board.DeleteCompletedTodosAsync();

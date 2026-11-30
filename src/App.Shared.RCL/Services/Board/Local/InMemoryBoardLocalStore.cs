@@ -46,7 +46,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         {
             IReadOnlyList<BoardLocalRow> rows = _items.Values
                 .Where(x => x.UserKey == userKey && (includeArchived || !x.IsArchived))
-                .Select(CloneRow)
+                .Select(row => row.Clone())
                 .ToList();
             return Task.FromResult(rows);
         }
@@ -58,7 +58,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         {
             if (_items.TryGetValue(id, out var row) && row.UserKey == userKey)
             {
-                return Task.FromResult<BoardLocalRow?>(CloneRow(row));
+                return Task.FromResult<BoardLocalRow?>(row.Clone());
             }
 
             return Task.FromResult<BoardLocalRow?>(null);
@@ -69,7 +69,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
     {
         lock (_lock)
         {
-            _items[row.Id] = CloneRow(row);
+            _items[row.Id] = row.Clone();
         }
 
         return Task.CompletedTask;
@@ -81,7 +81,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         {
             foreach (var row in rows)
             {
-                _items[row.Id] = CloneRow(row);
+                _items[row.Id] = row.Clone();
             }
         }
 
@@ -125,7 +125,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
 
             foreach (var row in rows)
             {
-                _items[row.Id] = CloneRow(row);
+                _items[row.Id] = row.Clone();
             }
 
             _meta.LastSyncCursorUtc = cursor;
@@ -248,7 +248,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         lock (_lock)
         {
             return new BoardLocalState(
-                _items.Values.Select(CloneRow).ToList(),
+                _items.Values.Select(row => row.Clone()).ToList(),
                 _outbox.Values.Select(CloneOutbox).ToList(),
                 new BoardStoreMeta
                 {
@@ -264,7 +264,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
     {
         lock (_lock)
         {
-            return _items.Values.Select(CloneRow).ToList();
+            return _items.Values.Select(row => row.Clone()).ToList();
         }
     }
 
@@ -291,7 +291,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
     {
         lock (_lock)
         {
-            return _items.TryGetValue(id, out var row) ? CloneRow(row) : null;
+            return _items.TryGetValue(id, out var row) ? row.Clone() : null;
         }
     }
 
@@ -302,7 +302,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             _items.Clear();
             foreach (var row in state.Items)
             {
-                _items[row.Id] = CloneRow(row);
+                _items[row.Id] = row.Clone();
             }
 
             _outbox.Clear();
@@ -319,39 +319,6 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             };
         }
     }
-
-    private static BoardLocalRow CloneRow(BoardLocalRow source) => new()
-    {
-        Id = source.Id,
-        UserKey = source.UserKey,
-        Section = source.Section,
-        Title = source.Title,
-        IsCompleted = source.IsCompleted,
-        Counter = source.Counter,
-        Notes = source.Notes,
-        Tags = source.Tags,
-        TrackPlus = source.TrackPlus,
-        TrackMinus = source.TrackMinus,
-        NegativeCounter = source.NegativeCounter,
-        TargetCount = source.TargetCount,
-        ResetPeriod = source.ResetPeriod,
-        HabitPeriodStart = source.HabitPeriodStart,
-        DailyStartDate = source.DailyStartDate,
-        DailyRepeat = source.DailyRepeat,
-        DailyRepeatInterval = source.DailyRepeatInterval,
-        DailyWeekdays = source.DailyWeekdays,
-        ChecklistJson = source.ChecklistJson,
-        DailyLastCompletedOn = source.DailyLastCompletedOn,
-        DailyPostponedUntil = source.DailyPostponedUntil,
-        DailyPostponedFrom = source.DailyPostponedFrom,
-        DailySkippedOn = source.DailySkippedOn,
-        TodoDueDate = source.TodoDueDate,
-        IsArchived = source.IsArchived,
-        AwaitingServerCreate = source.AwaitingServerCreate,
-        ServerUpdatedAtUtc = source.ServerUpdatedAtUtc,
-        CreatedAtUtc = source.CreatedAtUtc,
-        SortOrder = source.SortOrder
-    };
 
     private static BoardOutboxEntry CloneOutbox(BoardOutboxEntry source) => new()
     {

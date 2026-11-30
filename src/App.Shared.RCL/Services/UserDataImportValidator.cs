@@ -80,6 +80,11 @@ public static class UserDataImportValidator
             return $"Item {n} has an unknown section.";
         }
 
+        if (entry.Section != item.Section)
+        {
+            return $"Item {n} says it is a {entry.Section} but holds {item.Section} data.";
+        }
+
         var title = item.Title?.Trim();
         if (string.IsNullOrEmpty(title))
         {
@@ -106,12 +111,12 @@ public static class UserDataImportValidator
             return $"Item {n} has a checklist above the 8000 character limit.";
         }
 
-        if (!Enum.IsDefined(item.DailyRepeat))
+        if (item is DailyItem daily && !Enum.IsDefined(daily.DailyRepeat))
         {
             return $"Item {n} has an unknown repeat type.";
         }
 
-        if (!Enum.IsDefined(item.ResetPeriod))
+        if (item is HabitItem habit && !Enum.IsDefined(habit.ResetPeriod))
         {
             return $"Item {n} has an unknown reset period.";
         }

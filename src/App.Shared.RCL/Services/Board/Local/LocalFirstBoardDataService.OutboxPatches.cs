@@ -11,7 +11,7 @@ namespace App.Shared.RCL.Services.Board.Local;
 public sealed partial class LocalFirstBoardDataService
 {
     private async Task CommitCreateSuccessAsync(
-        Guid operationId, Guid clientId, BoardSection section, BoardItem serverItem, string userKey, CancellationToken cancellationToken)
+        Guid operationId, Guid clientId, BoardItem serverItem, string userKey, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -28,7 +28,7 @@ public sealed partial class LocalFirstBoardDataService
             else
             {
                 await store.DeleteItemAsync(userKey, clientId, cancellationToken);
-                await store.UpsertItemAsync(BoardLocalRow.FromModel(section, userKey, serverItem, false), cancellationToken);
+                await store.UpsertItemAsync(BoardLocalRow.FromModel(userKey, serverItem, false), cancellationToken);
             }
 
             List<BoardOutboxEntry> remappedRows = [];
@@ -72,9 +72,8 @@ public sealed partial class LocalFirstBoardDataService
                 return;
             }
 
-            var section = row.Section;
             var awaiting = row.AwaitingServerCreate;
-            var updated = BoardLocalRow.FromModel(section, userKey, serverItem, awaiting);
+            var updated = BoardLocalRow.FromModel(userKey, serverItem, awaiting);
             updated.UserKey = row.UserKey;
             await store.UpsertItemAsync(updated, cancellationToken);
 
@@ -129,9 +128,9 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    private static void ApplyLocalToggle(BoardSection section, BoardLocalRow row, DateOnly today)
+    private static void ApplyLocalToggle(BoardLocalRow row, DateOnly today)
     {
-        switch (section)
+        switch (row.Section)
         {
             case BoardSection.Habit:
                 row.IsCompleted = !row.IsCompleted;

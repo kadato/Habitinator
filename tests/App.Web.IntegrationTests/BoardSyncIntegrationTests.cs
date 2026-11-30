@@ -33,18 +33,18 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest("Water"), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
 
         var idem = Guid.NewGuid().ToString();
         using var inc1 = IncrementRequest(token, created.Id, idem);
         var r1 = await client.SendAsync(inc1);
         r1.EnsureSuccessStatusCode();
-        var after1 = (await r1.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var after1 = (await r1.Content.ReadFromJsonAsync<HabitItem>(s_json))!;
 
         using var inc2 = IncrementRequest(token, created.Id, idem);
         var r2 = await client.SendAsync(inc2);
         r2.EnsureSuccessStatusCode();
-        var after2 = (await r2.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var after2 = (await r2.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
 
         after2.Counter.Should().Be(after1.Counter);
         after2.ServerUpdatedAtUtc.Should().Be(after1.ServerUpdatedAtUtc);
@@ -83,7 +83,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest("Pushups"), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
 
         var idem = Guid.NewGuid().ToString();
         var responses = await Task.WhenAll(
@@ -123,7 +123,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest("Temp"), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
         var cursor0 = created.ServerUpdatedAtUtc!.Value.ToString("O");
 
         using var del = new HttpRequestMessage(HttpMethod.Delete, $"/api/board/Todo/{created.Id}");
@@ -157,7 +157,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest("Morning"), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
 
         var stale = created.ServerUpdatedAtUtc!.Value.AddMinutes(-5);
 
@@ -192,7 +192,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
             var body = await response.Content.ReadAsStringAsync();
             response.StatusCode.Should().Be(HttpStatusCode.OK, $"update {i} sent the version from update {i - 1}: {body}");
 
-            current = (await response.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+            current = (await response.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
             current.Title.Should().Be($"Water {i}");
 
             // PostgreSQL stores microseconds. A timestamp with finer ticks is a value
@@ -217,7 +217,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         using var response = await client.SendAsync(update);
         response.EnsureSuccessStatusCode();
 
-        var updated = (await response.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var updated = (await response.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
         var row = DailyChecklistJson.Parse(updated.ChecklistJson).Should().ContainSingle().Subject;
         row.IsDone.Should().BeTrue();
         row.DoneOn.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow));
@@ -303,7 +303,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest("Water"), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
 
         using var inc = IncrementRequest(token, created.Id, new string('k', 129));
         var res = await client.SendAsync(inc);
@@ -764,7 +764,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest(title), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        return (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        return (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
     }
 
     private static async Task<BoardItem> CreateTodoAsync(HttpClient client, string token, string title)
@@ -774,7 +774,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         createReq.Content = JsonContent.Create(new ItemTitleRequest(title), options: s_json);
         var createRes = await client.SendAsync(createReq);
         createRes.EnsureSuccessStatusCode();
-        return (await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        return (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
     }
 
     private static async Task<BoardSnapshot> GetSnapshotAsync(HttpClient client, string token)

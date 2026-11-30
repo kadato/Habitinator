@@ -9,13 +9,15 @@ public sealed class UserDataImportValidatorTests
 {
     private static BoardSyncItem Daily(string title, Guid? id = null) => new(
         BoardSection.Daily,
-        new BoardItem(
-            id ?? Guid.NewGuid(),
-            title,
-            DailyStartDate: new DateOnly(2024, 1, 1),
-            DailyRepeat: DailyRepeatType.Weekly,
-            DailyRepeatInterval: 1,
-            DailyWeekdays: DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday)));
+        new DailyItem
+        {
+            Id = id ?? Guid.NewGuid(),
+            Title = title,
+            DailyStartDate = new DateOnly(2024, 1, 1),
+            DailyRepeat = DailyRepeatType.Weekly,
+            DailyRepeatInterval = 1,
+            DailyWeekdays = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday),
+        });
 
     private static UserDataExportDto Valid(params BoardSyncItem[] items) => new(
         DateTimeOffset.UtcNow,
@@ -51,28 +53,56 @@ public sealed class UserDataImportValidatorTests
     [Fact]
     public void UnknownSection_Fails()
     {
-        var entry = new BoardSyncItem((BoardSection)99, new BoardItem(Guid.NewGuid(), "X"));
+        var entry = new BoardSyncItem((BoardSection)99, new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "X",
+        });
         UserDataImportValidator.Validate(Valid(entry)).Should().Contain("section");
+    }
+
+    [Fact]
+    public void SectionMismatch_Fails()
+    {
+        var entry = new BoardSyncItem(BoardSection.Daily, new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "X",
+        });
+        UserDataImportValidator.Validate(Valid(entry)).Should().Contain("holds");
     }
 
     [Fact]
     public void BlankTitle_Fails()
     {
-        var entry = new BoardSyncItem(BoardSection.Habit, new BoardItem(Guid.NewGuid(), "  "));
+        var entry = new BoardSyncItem(BoardSection.Habit, new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "  ",
+        });
         UserDataImportValidator.Validate(Valid(entry)).Should().Contain("title");
     }
 
     [Fact]
     public void OverlongTitle_Fails()
     {
-        var entry = new BoardSyncItem(BoardSection.Habit, new BoardItem(Guid.NewGuid(), new string('x', 201)));
+        var entry = new BoardSyncItem(BoardSection.Habit, new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = new string('x', 201),
+        });
         UserDataImportValidator.Validate(Valid(entry)).Should().Contain("200");
     }
 
     [Fact]
     public void UnknownRepeat_Fails()
     {
-        var item = new BoardItem(Guid.NewGuid(), "X", DailyRepeat: (DailyRepeatType)99);
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "X",
+            DailyRepeat = (DailyRepeatType)99,
+        };
         UserDataImportValidator.Validate(Valid(new BoardSyncItem(BoardSection.Daily, item))).Should().Contain("repeat");
     }
 

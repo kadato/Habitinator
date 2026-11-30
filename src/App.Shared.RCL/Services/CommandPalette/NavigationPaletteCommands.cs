@@ -11,7 +11,7 @@ namespace App.Shared.RCL.Services.CommandPalette;
 /// <summary>Navigation, dialogs, theme, and preference commands.</summary>
 internal sealed class NavigationPaletteCommands(
     NavigationManager nav,
-    IBoardDataService boardData,
+    IBoardReadService boardData,
     IDialogService dialogs,
     IUserPreferencesService preferences,
     IUserNotifier notifier,
@@ -22,7 +22,7 @@ internal sealed class NavigationPaletteCommands(
     IUserDayService? userDay = null)
 {
     private readonly NavigationManager _nav = nav;
-    private readonly IBoardDataService _boardData = boardData;
+    private readonly IBoardReadService _boardData = boardData;
     private readonly IDialogService _dialogs = dialogs;
     private readonly IUserPreferencesService _preferences = preferences;
     private readonly IUserNotifier _notifier = notifier;
@@ -36,9 +36,6 @@ internal sealed class NavigationPaletteCommands(
     private const string AppearanceCategory = "Appearance";
     private const string SettingsPath = "/settings";
     private const string KwTheme = "theme";
-    private const int SettingsNotificationsSection = 1;
-    private const int SettingsAccountSection = 2;
-    private const int SettingsMcpSection = 4;
 
     public void AddNavigationCommands(List<CommandItem> list)
     {
@@ -118,13 +115,22 @@ internal sealed class NavigationPaletteCommands(
             Keywords: ["settings", "preferences", "config", "account", "profile"]));
 
         list.Add(new(
+            Id: "nav-settings-timer",
+            Title: "Timer settings",
+            Subtitle: "Work and break lengths for the focus timer",
+            Category: NavigationCategory,
+            Icon: Icons.Material.Filled.Timer,
+            Action: () => NavigateToSettingsAsync(SettingsSections.Timer),
+            Keywords: ["timer", "pomodoro", "focus", "break", "work"]));
+
+        list.Add(new(
             Id: "nav-settings-account",
             Title: "Account and data settings",
-            Subtitle: "Profile, export, password, and account management",
+            Subtitle: "Session, password, export, import, and account deletion",
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.ManageAccounts,
-            Action: () => NavigateToSettingsAsync(SettingsAccountSection),
-            Keywords: ["account", "password", "profile", "export", "backup"]));
+            Action: () => NavigateToSettingsAsync(SettingsSections.Account),
+            Keywords: ["account", "password", "export", "import", "backup"]));
 
         list.Add(new(
             Id: "nav-settings-notifications",
@@ -132,7 +138,7 @@ internal sealed class NavigationPaletteCommands(
             Subtitle: "Reminders, alerts, and quiet hours",
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Notifications,
-            Action: () => NavigateToSettingsAsync(SettingsNotificationsSection),
+            Action: () => NavigateToSettingsAsync(SettingsSections.Notifications),
             Keywords: ["notifications", "alerts", "reminders", "sound"]));
 
         list.Add(new(
@@ -294,7 +300,7 @@ internal sealed class NavigationPaletteCommands(
         return NavigateAsync(SettingsPath);
     }
 
-    private Task NavigateToMcpSetupAsync() => NavigateToSettingsAsync(SettingsMcpSection);
+    private Task NavigateToMcpSetupAsync() => NavigateToSettingsAsync(SettingsSections.Integrations);
 
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]

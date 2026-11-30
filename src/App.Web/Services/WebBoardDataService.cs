@@ -70,27 +70,27 @@ public sealed class WebBoardDataService(
         MutateAsync((userId, ct) => boardPersistenceService.ToggleItemAsync(userId, section, itemId, null, ct),
             cancellationToken);
 
-    public Task<BoardItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
+    public Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default) =>
-        MutateAsync((userId, ct) => boardPersistenceService.CompleteDailyForDateAsync(userId, itemId, completedOn, null, ct),
+        MutateTypedAsync<DailyItem>((userId, ct) => boardPersistenceService.CompleteDailyForDateAsync(userId, itemId, completedOn, null, ct),
             cancellationToken);
 
-    public Task<BoardItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
+    public Task<DailyItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
         CancellationToken cancellationToken = default) =>
-        MutateAsync((userId, ct) => boardPersistenceService.SkipDailyForDateAsync(userId, itemId, skippedOn, null, ct),
+        MutateTypedAsync<DailyItem>((userId, ct) => boardPersistenceService.SkipDailyForDateAsync(userId, itemId, skippedOn, null, ct),
             cancellationToken);
 
-    public Task<BoardItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
+    public Task<DailyItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
         CancellationToken cancellationToken = default) =>
-        MutateAsync((userId, ct) => boardPersistenceService.PostponeDailyAsync(userId, itemId, until, null, ct),
+        MutateTypedAsync<DailyItem>((userId, ct) => boardPersistenceService.PostponeDailyAsync(userId, itemId, until, null, ct),
             cancellationToken);
 
-    public Task<BoardItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        MutateAsync((userId, ct) => boardPersistenceService.IncrementHabitPlusAsync(userId, itemId, null, ct),
+    public Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        MutateTypedAsync<HabitItem>((userId, ct) => boardPersistenceService.IncrementHabitPlusAsync(userId, itemId, null, ct),
             cancellationToken);
 
-    public Task<BoardItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        MutateAsync((userId, ct) => boardPersistenceService.IncrementHabitMinusAsync(userId, itemId, null, ct),
+    public Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        MutateTypedAsync<HabitItem>((userId, ct) => boardPersistenceService.IncrementHabitMinusAsync(userId, itemId, null, ct),
             cancellationToken);
 
     public Task<BoardItem?> UpdateHabitAsync(
@@ -127,23 +127,24 @@ public sealed class WebBoardDataService(
         return AuthenticatedUserId.TryGet(state.User)
             ?? throw new InvalidOperationException("Sign in required.");
     }
-    private async Task<BoardItem?> MutateAsync(Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
-        CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            var userId = await GetCurrentUserIdAsync(cancellationToken);
-            var r = await op(userId, cancellationToken);
-            return r.Status == BoardMutationStatus.Ok ? r.Item : null;
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
+    private Task<BoardItem?> MutateAsync(Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
+        CancellationToken cancellationToken) =>
+        MutateCoreAsync(op, r => r.Status == BoardMutationStatus.Ok ? r.Item : null, cancellationToken);
 
-    private async Task<bool> MutateStatusAsync(Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
+    /// <summary>Runs a typed mutation and returns the item as its section type, or null when the server refused it.</summary>
+    private Task<TItem?> MutateTypedAsync<TItem>(
+        Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
+        CancellationToken cancellationToken)
+        where TItem : BoardItem =>
+        MutateCoreAsync(op, r => r.Status == BoardMutationStatus.Ok ? r.Item as TItem : null, cancellationToken);
+
+    private Task<bool> MutateStatusAsync(Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
+        CancellationToken cancellationToken) =>
+        MutateCoreAsync(op, r => r.Status == BoardMutationStatus.Ok, cancellationToken);
+
+    private async Task<TResult> MutateCoreAsync<TResult>(
+        Func<Guid, CancellationToken, Task<BoardMutationResult>> op,
+        Func<BoardMutationResult, TResult> map,
         CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -151,7 +152,7 @@ public sealed class WebBoardDataService(
         {
             var userId = await GetCurrentUserIdAsync(cancellationToken);
             var r = await op(userId, cancellationToken);
-            return r.Status == BoardMutationStatus.Ok;
+            return map(r);
         }
         finally
         {

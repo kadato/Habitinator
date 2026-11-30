@@ -34,8 +34,8 @@ public sealed class LocalFirstBoardDataServiceTests
 
         var toggled = await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
 
-        Assert.NotNull(toggled);
-        toggled.IsCompleted.Should().BeTrue();
+        var todo = Assert.IsType<TodoItem>(toggled);
+        todo.IsCompleted.Should().BeTrue();
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
         snapshot.Todos.Should().ContainSingle(x => x.Id == item.Id && x.IsCompleted);
         (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().HaveCount(2);
@@ -88,11 +88,11 @@ public sealed class LocalFirstBoardDataServiceTests
             DateOnly.FromDateTime(DateTime.UtcNow), HabitResetPeriod.Daily).AddDays(-1);
         await harness.Store.UpsertItemAsync(row, ct);
 
-        var updated = await harness.Board.IncrementHabitPlusAsync(item.Id, ct);
+        var habit = await harness.Board.IncrementHabitPlusAsync(item.Id, ct);
 
-        Assert.NotNull(updated);
-        updated.Counter.Should().Be(1);
-        updated.NegativeCounter.Should().Be(0);
+        Assert.NotNull(habit);
+        habit.Counter.Should().Be(1);
+        habit.NegativeCounter.Should().Be(0);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public sealed class LocalFirstBoardDataServiceTests
     {
         var ct = CancellationToken.None;
         var itemId = Guid.NewGuid();
-        var daily = new BoardItem(itemId, "Water", DailyStartDate: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3));
+        var daily = new DailyItem { Id = itemId, Title = "Water", DailyStartDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3) };
         var harness = new Harness(new SnapshotHandler(new BoardSnapshot([], [daily], [])));
 
         var found = await harness.Board.GetItemAsync(itemId, ct);
@@ -142,8 +142,8 @@ public sealed class LocalFirstBoardDataServiceTests
         var item = await harness.Board.GetItemAsync(id, ct);
 
         snapshot.Dailies.Should().ContainSingle(x => x.Id == id && !x.IsCompleted);
-        Assert.NotNull(item);
-        item.IsCompleted.Should().BeFalse();
+        var dailyItem = Assert.IsType<DailyItem>(item);
+        dailyItem.IsCompleted.Should().BeFalse();
     }
 
     [Fact]
@@ -181,12 +181,12 @@ public sealed class LocalFirstBoardDataServiceTests
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
         var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
 
-        var updated = await harness.Board.CompleteDailyForDateAsync(daily.Id, yesterday, ct);
+        var updatedDaily = await harness.Board.CompleteDailyForDateAsync(daily.Id, yesterday, ct);
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
 
-        Assert.NotNull(updated);
-        updated.DailyLastCompletedOn.Should().Be(yesterday);
-        updated.IsCompleted.Should().BeFalse();
+        Assert.NotNull(updatedDaily);
+        updatedDaily.DailyLastCompletedOn.Should().Be(yesterday);
+        updatedDaily.IsCompleted.Should().BeFalse();
         snapshot.Dailies.Should().ContainSingle(x => x.Id == daily.Id
             && x.DailyLastCompletedOn == yesterday
             && !x.IsCompleted);
@@ -200,12 +200,12 @@ public sealed class LocalFirstBoardDataServiceTests
         var ct = CancellationToken.None;
         var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
 
-        var updated = await harness.Board.SkipDailyForDateAsync(daily.Id, userDay.Today, ct);
+        var updatedDaily = await harness.Board.SkipDailyForDateAsync(daily.Id, userDay.Today, ct);
 
-        Assert.NotNull(updated);
-        updated.IsCompleted.Should().BeFalse();
-        updated.DailySkippedOn.Should().Be(userDay.Today);
-        DailySchedule.IsDueOnDate(updated, userDay.Today).Should().BeFalse();
+        Assert.NotNull(updatedDaily);
+        updatedDaily.IsCompleted.Should().BeFalse();
+        updatedDaily.DailySkippedOn.Should().Be(userDay.Today);
+        DailySchedule.IsDueOnDate(updatedDaily, userDay.Today).Should().BeFalse();
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
         snapshot.Dailies.Should().ContainSingle(x => x.Id == daily.Id && !x.IsCompleted);
         (await harness.Store.ListOutboxAsync(Harness.UserKey))
@@ -230,15 +230,16 @@ public sealed class LocalFirstBoardDataServiceTests
     {
         var harness = new Harness();
         var ct = CancellationToken.None;
-        var habit = await harness.Board.CreateItemAsync(BoardSection.Habit, "Water", cancellationToken: ct);
+        var created = await harness.Board.CreateItemAsync(BoardSection.Habit, "Water", cancellationToken: ct);
+        var habit = Assert.IsType<HabitItem>(created);
 
         var updated = await harness.Board.UpdateHabitAsync(
             habit.Id,
             UpdateHabitArgs.From(habit) with { TargetCount = 8 },
             ct);
 
-        Assert.NotNull(updated);
-        updated.TargetCount.Should().Be(8);
+        var updatedHabit = Assert.IsType<HabitItem>(updated);
+        updatedHabit.TargetCount.Should().Be(8);
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
         snapshot.Habits.Should().ContainSingle(x => x.Id == habit.Id && x.TargetCount == 8);
         var outbox = await harness.Store.ListOutboxAsync(Harness.UserKey);
@@ -246,6 +247,31 @@ public sealed class LocalFirstBoardDataServiceTests
             outbox.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.UpdateHabit).Subject.PayloadJson,
             JsonDefaults.Api);
         payload!.TargetCount.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task UpdateHabitAsync_PersistsWeekdaySchedule()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var created = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        var habit = Assert.IsType<HabitItem>(created);
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        var updated = await harness.Board.UpdateHabitAsync(
+            habit.Id,
+            UpdateHabitArgs.From(habit) with { Weekdays = mask },
+            ct);
+
+        var updatedHabit = Assert.IsType<HabitItem>(updated);
+        updatedHabit.HabitWeekdays.Should().Be(mask);
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+        snapshot.Habits.Should().ContainSingle(x => x.Id == habit.Id && x.HabitWeekdays == mask);
+        var outbox = await harness.Store.ListOutboxAsync(Harness.UserKey);
+        var payload = System.Text.Json.JsonSerializer.Deserialize<UpdateHabitOutboxPayload>(
+            outbox.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.UpdateHabit).Subject.PayloadJson,
+            JsonDefaults.Api);
+        payload!.Weekdays.Should().Be(mask);
     }
 
     [Fact]
@@ -257,10 +283,10 @@ public sealed class LocalFirstBoardDataServiceTests
         var tomorrow = userDay.Today.AddDays(1);
         var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
 
-        var updated = await harness.Board.PostponeDailyAsync(daily.Id, tomorrow, ct);
+        var updatedDaily = await harness.Board.PostponeDailyAsync(daily.Id, tomorrow, ct);
 
-        Assert.NotNull(updated);
-        updated.DailyPostponedUntil.Should().Be(tomorrow);
+        Assert.NotNull(updatedDaily);
+        updatedDaily.DailyPostponedUntil.Should().Be(tomorrow);
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
         var item = snapshot.Dailies.Should().ContainSingle(x => x.Id == daily.Id).Subject;
         item.DailyPostponedUntil.Should().Be(tomorrow);
@@ -281,11 +307,11 @@ public sealed class LocalFirstBoardDataServiceTests
         await harness.Board.PostponeDailyAsync(daily.Id, monday.AddDays(1), ct);
 
         userDay.Today = monday.AddDays(1);
-        var updated = await harness.Board.PostponeDailyAsync(daily.Id, monday.AddDays(2), ct);
+        var updatedDaily = await harness.Board.PostponeDailyAsync(daily.Id, monday.AddDays(2), ct);
 
-        Assert.NotNull(updated);
-        updated.DailyPostponedFrom.Should().Be(monday);
-        updated.DailyPostponedUntil.Should().Be(monday.AddDays(2));
+        Assert.NotNull(updatedDaily);
+        updatedDaily.DailyPostponedFrom.Should().Be(monday);
+        updatedDaily.DailyPostponedUntil.Should().Be(monday.AddDays(2));
     }
 
     [Fact]

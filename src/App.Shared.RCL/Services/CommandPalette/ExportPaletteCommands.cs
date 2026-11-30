@@ -10,14 +10,14 @@ namespace App.Shared.RCL.Services.CommandPalette;
 /// <summary>Data export command.</summary>
 internal sealed class ExportPaletteCommands(
     IUserDataExportService? export,
-    IBoardDataService boardData,
+    IBoardReadService boardData,
     IJSRuntime? js,
     IDialogService dialogs,
     IUserNotifier notifier,
     Action close)
 {
     private readonly IUserDataExportService? _export = export;
-    private readonly IBoardDataService _boardData = boardData;
+    private readonly IBoardReadService _boardData = boardData;
     private readonly IJSRuntime? _js = js;
     private readonly IDialogService _dialogs = dialogs;
     private readonly IUserNotifier _notifier = notifier;

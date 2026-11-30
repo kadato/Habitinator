@@ -384,9 +384,13 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task CreateItemAsync_should_register_undo_with_delete()
     {
-        var item = new BoardItem(Guid.NewGuid(), "New Task");
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "New Task",
+        };
         _inner.CreateItemAsync(BoardSection.Todo, "New Task", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(item));
+            .Returns(Task.FromResult<BoardItem>(item));
         _undoService.IsUndoing.Returns(false);
 
         await _undoableService.CreateItemAsync(BoardSection.Todo, "New Task");
@@ -400,11 +404,19 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task RenameItemAsync_should_register_undo_with_old_name()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Old Task");
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Old Task",
+        };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         _inner.RenameItemAsync(BoardSection.Habit, item.Id, "New Task", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(new BoardItem(item.Id, "New Task")));
+            .Returns(Task.FromResult<BoardItem?>(new TodoItem
+            {
+                Id = item.Id,
+                Title = "New Task",
+            }));
         _undoService.IsUndoing.Returns(false);
 
         await _undoableService.RenameItemAsync(BoardSection.Habit, item.Id, "New Task");
@@ -419,9 +431,13 @@ public sealed class UndoableBoardDataServiceTests
     public async Task CreateItemAsync_with_zalgo_title_should_register_undo_with_sanitized_title()
     {
         const string zalgoTitle = "k\u0300\u0301\u0302\u0303\u0304a\u0300\u0301\u0302\u0303\u0304r\u0300\u0301\u0302\u0303\u0304o\u0300\u0301\u0302\u0303\u0304l\u0300\u0301\u0302\u0303\u0304y\u0300\u0301\u0302\u0303\u0304";
-        var item = new BoardItem(Guid.NewGuid(), "karoly");
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "karoly",
+        };
         _inner.CreateItemAsync(BoardSection.Todo, zalgoTitle, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(item));
+            .Returns(Task.FromResult<BoardItem>(item));
         _undoService.IsUndoing.Returns(false);
 
         await _undoableService.CreateItemAsync(BoardSection.Todo, zalgoTitle);
@@ -435,12 +451,20 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task RenameItemAsync_with_zalgo_title_should_register_undo_with_sanitized_title()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Old Task");
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Old Task",
+        };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         const string zalgoTitle = "k\u0300\u0301\u0302\u0303\u0304a\u0300\u0301\u0302\u0303\u0304r\u0300\u0301\u0302\u0303\u0304o\u0300\u0301\u0302\u0303\u0304l\u0300\u0301\u0302\u0303\u0304y\u0300\u0301\u0302\u0303\u0304";
         _inner.RenameItemAsync(BoardSection.Habit, item.Id, zalgoTitle, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(new BoardItem(item.Id, "karoly")));
+            .Returns(Task.FromResult<BoardItem?>(new TodoItem
+            {
+                Id = item.Id,
+                Title = "karoly",
+            }));
         _undoService.IsUndoing.Returns(false);
 
         await _undoableService.RenameItemAsync(BoardSection.Habit, item.Id, zalgoTitle);
@@ -454,7 +478,11 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task DeleteItemAsync_should_register_undo_with_recreate()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Deleted Todo");
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Deleted Todo",
+        };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         _inner.DeleteItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>())
@@ -472,7 +500,12 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task ToggleItemAsync_should_register_undo_with_toggle()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Task", IsCompleted: true);
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Task",
+            IsCompleted = true,
+        };
         _inner.ToggleItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         _undoService.IsUndoing.Returns(false);
@@ -488,7 +521,12 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task UpdateHabitAsync_sort_only_should_not_register_undo()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Habit", SortOrder: 1.0);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Habit",
+            SortOrder = 1.0,
+        };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         _inner.UpdateHabitAsync(
@@ -514,7 +552,12 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task UpdateHabitAsync_with_title_change_should_register_undo()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Habit", SortOrder: 1.0);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Habit",
+            SortOrder = 1.0,
+        };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(item));
         _inner.UpdateHabitAsync(
@@ -538,7 +581,12 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task UpdateHabitAsync_target_change_should_register_undo_and_restore_target()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Habit", TargetCount: 5);
+        var item = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Habit",
+            TargetCount = 5,
+        };
         var edited = item with { TargetCount = 8 };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(
@@ -574,7 +622,12 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task UpdateDailyAsync_weekday_change_should_register_undo_and_restore_weekdays()
     {
-        var item = new BoardItem(Guid.NewGuid(), "Daily", DailyWeekdays: 1);
+        var item = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Daily",
+            DailyWeekdays = 1,
+        };
         var edited = item with { DailyWeekdays = 3 };
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
             .Returns(
@@ -612,8 +665,16 @@ public sealed class UndoableBoardDataServiceTests
     {
         // Arrange
         var itemId = Guid.NewGuid();
-        var originalItem = new BoardItem(itemId, "Original Name");
-        var editedItem = new BoardItem(itemId, "Edited Name");
+        var originalItem = new HabitItem
+        {
+            Id = itemId,
+            Title = "Original Name",
+        };
+        var editedItem = new HabitItem
+        {
+            Id = itemId,
+            Title = "Edited Name",
+        };
 
         // Mock item lookup to return our items when requested
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
@@ -652,7 +713,7 @@ public sealed class UndoableBoardDataServiceTests
         _inner.DeleteItemAsync(BoardSection.Habit, itemId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(true));
         _inner.CreateItemAsync(BoardSection.Habit, "Edited Name", itemId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(editedItem));
+            .Returns(Task.FromResult<BoardItem>(editedItem));
 
         await _undoableService.DeleteItemAsync(BoardSection.Habit, itemId);
 
@@ -686,9 +747,24 @@ public sealed class UndoableBoardDataServiceTests
     {
         // Arrange
         var itemId = Guid.NewGuid();
-        var initialItem = new BoardItem(itemId, "Habit", Counter: 3);
-        var itemAfterFirstIncrement = new BoardItem(itemId, "Habit", Counter: 4);
-        var itemAfterSecondIncrement = new BoardItem(itemId, "Habit", Counter: 5);
+        var initialItem = new HabitItem
+        {
+            Id = itemId,
+            Title = "Habit",
+            Counter = 3,
+        };
+        var itemAfterFirstIncrement = new HabitItem
+        {
+            Id = itemId,
+            Title = "Habit",
+            Counter = 4,
+        };
+        var itemAfterSecondIncrement = new HabitItem
+        {
+            Id = itemId,
+            Title = "Habit",
+            Counter = 5,
+        };
 
         // Item lookup and Increment setup
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
@@ -701,8 +777,8 @@ public sealed class UndoableBoardDataServiceTests
 
         _inner.IncrementHabitPlusAsync(itemId, Arg.Any<CancellationToken>())
             .Returns(
-                Task.FromResult<BoardItem?>(itemAfterFirstIncrement),
-                Task.FromResult<BoardItem?>(itemAfterSecondIncrement)
+                Task.FromResult<HabitItem?>(itemAfterFirstIncrement),
+                Task.FromResult<HabitItem?>(itemAfterSecondIncrement)
             );
 
         Func<Task>? firstUndoCallback = null;
@@ -796,12 +872,22 @@ public sealed class UndoableBoardDataServiceTests
 
         var currentJson = jsonBothUnchecked;
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<BoardItem?>(new BoardItem(itemId, "Task", ChecklistJson: currentJson)));
+            .Returns(_ => Task.FromResult<BoardItem?>(new TodoItem
+            {
+                Id = itemId,
+                Title = "Task",
+                ChecklistJson = currentJson,
+            }));
         _inner.UpdateTodoAsync(itemId, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
             .Returns(x =>
             {
                 currentJson = ((UpdateTodoArgs)x[1]!).ChecklistJson;
-                return Task.FromResult<BoardItem?>(new BoardItem(itemId, "Task", ChecklistJson: currentJson));
+                return Task.FromResult<BoardItem?>(new TodoItem
+                {
+                    Id = itemId,
+                    Title = "Task",
+                    ChecklistJson = currentJson,
+                });
             });
         _undoService.IsUndoing.Returns(false);
 
@@ -854,12 +940,22 @@ public sealed class UndoableBoardDataServiceTests
 
         var currentJson = jsonBothUnchecked;
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<BoardItem?>(new BoardItem(itemId, "Task", ChecklistJson: currentJson)));
+            .Returns(_ => Task.FromResult<BoardItem?>(new TodoItem
+            {
+                Id = itemId,
+                Title = "Task",
+                ChecklistJson = currentJson,
+            }));
         _inner.UpdateTodoAsync(itemId, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
             .Returns(x =>
             {
                 currentJson = ((UpdateTodoArgs)x[1]!).ChecklistJson;
-                return Task.FromResult<BoardItem?>(new BoardItem(itemId, "Task", ChecklistJson: currentJson));
+                return Task.FromResult<BoardItem?>(new TodoItem
+                {
+                    Id = itemId,
+                    Title = "Task",
+                    ChecklistJson = currentJson,
+                });
             });
 
         var snackbar = Substitute.For<ISnackbar>();
@@ -902,12 +998,22 @@ public sealed class UndoableBoardDataServiceTests
 
         var currentJson = checkedJson;
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<BoardItem?>(new BoardItem(itemId, "Daily", ChecklistJson: currentJson)));
+            .Returns(_ => Task.FromResult<BoardItem?>(new DailyItem
+            {
+                Id = itemId,
+                Title = "Daily",
+                ChecklistJson = currentJson,
+            }));
         _inner.UpdateDailyAsync(itemId, Arg.Any<UpdateDailyArgs>(), Arg.Any<CancellationToken>())
             .Returns(x =>
             {
                 currentJson = ((UpdateDailyArgs)x[1]!).ChecklistJson;
-                return Task.FromResult<BoardItem?>(new BoardItem(itemId, "Daily", ChecklistJson: currentJson));
+                return Task.FromResult<BoardItem?>(new DailyItem
+                {
+                    Id = itemId,
+                    Title = "Daily",
+                    ChecklistJson = currentJson,
+                });
             });
 
         Func<Task>? undo = null;
@@ -979,7 +1085,12 @@ public sealed class UndoableBoardDataServiceTests
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
             .Returns(x =>
             {
-                var item = new BoardItem(itemId, title, Counter: counter);
+                var item = new HabitItem
+                {
+                    Id = itemId,
+                    Title = title,
+                    Counter = counter,
+                };
                 return Task.FromResult<BoardItem?>(item);
             });
 
@@ -987,8 +1098,13 @@ public sealed class UndoableBoardDataServiceTests
             .Returns(x =>
             {
                 counter++;
-                var item = new BoardItem(itemId, title, Counter: counter);
-                return Task.FromResult<BoardItem?>(item);
+                var item = new HabitItem
+                {
+                    Id = itemId,
+                    Title = title,
+                    Counter = counter,
+                };
+                return Task.FromResult<HabitItem?>(item);
             });
 
         _inner.UpdateHabitAsync(
@@ -997,7 +1113,12 @@ public sealed class UndoableBoardDataServiceTests
             {
                 var args = (UpdateHabitArgs)x[1]!;
                 counter = args.Counter;
-                var item = new BoardItem(itemId, title, Counter: counter);
+                var item = new HabitItem
+                {
+                    Id = itemId,
+                    Title = title,
+                    Counter = counter,
+                };
                 return Task.FromResult<BoardItem?>(item);
             });
 

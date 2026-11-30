@@ -38,7 +38,7 @@ public interface IBoardLocalStore
     /// </summary>
     async Task ApplyDeltaAsync(
         string userKey,
-        IReadOnlyList<(BoardSection Section, BoardItem Item)> upserts,
+        IReadOnlyList<BoardItem> upserts,
         IReadOnlyList<Guid> deletedIds,
         CancellationToken cancellationToken = default)
     {
@@ -47,11 +47,11 @@ public interface IBoardLocalStore
             await DeleteItemAsync(userKey, id, cancellationToken);
         }
 
-        foreach (var (section, item) in upserts)
+        foreach (var item in upserts)
         {
             var existing = await FindItemAsync(userKey, item.Id, cancellationToken);
             var awaiting = existing?.AwaitingServerCreate ?? false;
-            await UpsertItemAsync(BoardLocalRow.FromModel(section, userKey, item, awaiting), cancellationToken);
+            await UpsertItemAsync(BoardLocalRow.FromModel(userKey, item, awaiting), cancellationToken);
         }
     }
 

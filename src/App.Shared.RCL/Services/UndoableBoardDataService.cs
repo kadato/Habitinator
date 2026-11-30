@@ -110,40 +110,40 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         {
             _undoService.RegisterUndo($"Delete \"{item.Title}\"", async () =>
             {
-                await RestoreDeletedItemAsync(section, item).ConfigureAwait(false);
+                await RestoreDeletedItemAsync(item).ConfigureAwait(false);
             }, [ItemKey(item.Id)]);
         }
         return success;
     }
 
-    private async Task RestoreDeletedItemAsync(BoardSection section, BoardItem item)
+    private async Task RestoreDeletedItemAsync(BoardItem item)
     {
-        var recreated = await _inner.CreateItemAsync(section, item.Title, item.Id, CancellationToken.None).ConfigureAwait(false);
-        if (section == BoardSection.Habit)
+        var recreated = await _inner.CreateItemAsync(item.Section, item.Title, item.Id, CancellationToken.None).ConfigureAwait(false);
+        if (item is HabitItem habit)
         {
             await _inner.UpdateHabitAsync(
                 recreated.Id,
-                UpdateHabitArgs.From(item),
+                UpdateHabitArgs.From(habit),
                 CancellationToken.None).ConfigureAwait(false);
         }
-        else if (section == BoardSection.Daily)
+        else if (item is DailyItem daily)
         {
             await _inner.UpdateDailyAsync(
                 recreated.Id,
-                UpdateDailyArgs.From(item),
+                UpdateDailyArgs.From(daily),
                 CancellationToken.None).ConfigureAwait(false);
-            if (item.IsCompleted)
+            if (item is DailyItem { IsCompleted: true })
             {
                 await _inner.ToggleItemAsync(BoardSection.Daily, recreated.Id, CancellationToken.None).ConfigureAwait(false);
             }
         }
-        else if (section == BoardSection.Todo)
+        else if (item is TodoItem todo)
         {
             await _inner.UpdateTodoAsync(
                 recreated.Id,
-                UpdateTodoArgs.From(item),
+                UpdateTodoArgs.From(todo),
                 CancellationToken.None).ConfigureAwait(false);
-            if (item.IsCompleted)
+            if (item is TodoItem { IsCompleted: true })
             {
                 await _inner.ToggleItemAsync(BoardSection.Todo, recreated.Id, CancellationToken.None).ConfigureAwait(false);
             }
@@ -155,7 +155,13 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.ToggleItemAsync(section, itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            var actionVerb = result.IsCompleted ? "Complete" : "Uncomplete";
+            var completed = result switch
+            {
+                DailyItem daily => daily.IsCompleted,
+                TodoItem todo => todo.IsCompleted,
+                _ => false
+            };
+            var actionVerb = completed ? "Complete" : "Uncomplete";
             _undoService.RegisterUndo($"{actionVerb} \"{result.Title}\"", async () =>
             {
                 await _inner.ToggleItemAsync(section, itemId, CancellationToken.None);
@@ -164,22 +170,22 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         return result;
     }
 
-    public Task<BoardItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn, CancellationToken cancellationToken = default)
+    public Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn, CancellationToken cancellationToken = default)
     {
         return _inner.CompleteDailyForDateAsync(itemId, completedOn, cancellationToken);
     }
 
-    public Task<BoardItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn, CancellationToken cancellationToken = default)
+    public Task<DailyItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn, CancellationToken cancellationToken = default)
     {
         return _inner.SkipDailyForDateAsync(itemId, skippedOn, cancellationToken);
     }
 
-    public Task<BoardItem?> PostponeDailyAsync(Guid itemId, DateOnly until, CancellationToken cancellationToken = default)
+    public Task<DailyItem?> PostponeDailyAsync(Guid itemId, DateOnly until, CancellationToken cancellationToken = default)
     {
         return _inner.PostponeDailyAsync(itemId, until, cancellationToken);
     }
 
-    public async Task<BoardItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default)
+    public async Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
         var item = await FindItemAsync(itemId, cancellationToken);
         if (item is null)
@@ -193,11 +199,11 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
             _undoService.RegisterUndo($"Incremented \"{item.Title}\"", async () =>
             {
                 var current = await FindItemAsync(itemId, CancellationToken.None);
-                if (current is not null)
+                if (current is HabitItem habit)
                 {
                     await _inner.UpdateHabitAsync(
                         itemId,
-                        UpdateHabitArgs.From(current) with { Counter = Math.Max(0, current.Counter - 1) },
+                        UpdateHabitArgs.From(habit) with { Counter = Math.Max(0, habit.Counter - 1) },
                         CancellationToken.None);
                 }
             }, [$"item:{itemId:N}:counter"]);
@@ -205,7 +211,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         return result;
     }
 
-    public async Task<BoardItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default)
+    public async Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
         var item = await FindItemAsync(itemId, cancellationToken);
         if (item is null)
@@ -219,11 +225,11 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
             _undoService.RegisterUndo($"Decremented \"{item.Title}\"", async () =>
             {
                 var current = await FindItemAsync(itemId, CancellationToken.None);
-                if (current is not null)
+                if (current is HabitItem habit)
                 {
                     await _inner.UpdateHabitAsync(
                         itemId,
-                        UpdateHabitArgs.From(current) with { NegativeCounter = Math.Max(0, current.NegativeCounter - 1) },
+                        UpdateHabitArgs.From(habit) with { NegativeCounter = Math.Max(0, habit.NegativeCounter - 1) },
                         CancellationToken.None);
                 }
             }, [$"item:{itemId:N}:counter"]);
@@ -244,7 +250,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
 
         var result = await _inner.UpdateHabitAsync(itemId, args, cancellationToken);
 
-        var diff = DiffHabit(item, args);
+        var diff = item is HabitItem habit ? DiffHabit(habit, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
             _undoService.RegisterUndo(
@@ -268,7 +274,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
 
         var result = await _inner.UpdateTodoAsync(itemId, args, cancellationToken);
 
-        var diff = DiffTodo(item, args);
+        var diff = item is TodoItem todo ? DiffTodo(todo, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
             _undoService.RegisterUndo(
@@ -292,7 +298,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
 
         var result = await _inner.UpdateDailyAsync(itemId, args, cancellationToken);
 
-        var diff = DiffDaily(item, args);
+        var diff = item is DailyItem daily ? DiffDaily(daily, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
             _undoService.RegisterUndo(
@@ -324,7 +330,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         return keys;
     }
 
-    private static Dictionary<string, object?> DiffHabit(BoardItem item, UpdateHabitArgs args)
+    private static Dictionary<string, object?> DiffHabit(HabitItem item, UpdateHabitArgs args)
     {
         var diff = new Dictionary<string, object?>();
         if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
@@ -363,11 +369,15 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         {
             diff["targetcount"] = item.TargetCount;
         }
+        if (HabitSchedule.Normalize(item.HabitWeekdays) != HabitSchedule.Normalize(args.Weekdays))
+        {
+            diff["weekdays"] = item.HabitWeekdays;
+        }
         DiffChecklist(diff, item.ChecklistJson, args.ChecklistJson);
         return diff;
     }
 
-    private static Dictionary<string, object?> DiffTodo(BoardItem item, UpdateTodoArgs args)
+    private static Dictionary<string, object?> DiffTodo(TodoItem item, UpdateTodoArgs args)
     {
         var diff = new Dictionary<string, object?>();
         if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
@@ -390,7 +400,7 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         return diff;
     }
 
-    private static Dictionary<string, object?> DiffDaily(BoardItem item, UpdateDailyArgs args)
+    private static Dictionary<string, object?> DiffDaily(DailyItem item, UpdateDailyArgs args)
     {
         var diff = new Dictionary<string, object?>();
         if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
@@ -499,63 +509,64 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
     private async Task UndoHabitEditAsync(Guid itemId, Dictionary<string, object?> diff)
     {
         var current = await FindItemAsync(itemId, CancellationToken.None);
-        if (current is null)
+        if (current is not HabitItem habit)
         {
             return;
         }
 
-        await _inner.UpdateHabitAsync(itemId, UpdateHabitArgs.From(current) with
+        await _inner.UpdateHabitAsync(itemId, UpdateHabitArgs.From(habit) with
         {
-            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, current.Title) : current.Title,
-            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : current.Notes,
-            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : current.Tags,
-            TrackPlus = diff.TryGetValue("trackplus", out var trackPlus) ? DiffCast(trackPlus, current.TrackPlus) : current.TrackPlus,
-            TrackMinus = diff.TryGetValue("trackminus", out var trackMinus) ? DiffCast(trackMinus, current.TrackMinus) : current.TrackMinus,
-            ResetPeriod = diff.TryGetValue("resetperiod", out var resetPeriod) ? DiffCast(resetPeriod, current.ResetPeriod) : current.ResetPeriod,
-            Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, current.Counter) : current.Counter,
-            NegativeCounter = diff.TryGetValue(FieldNegativeCounter, out var negativeCounter) ? DiffCast(negativeCounter, current.NegativeCounter) : current.NegativeCounter,
-            TargetCount = diff.TryGetValue("targetcount", out var targetCount) ? (int?)targetCount : current.TargetCount,
-            ChecklistJson = ApplyChecklistDiff(current.ChecklistJson, diff)
+            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, habit.Title) : habit.Title,
+            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : habit.Notes,
+            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : habit.Tags,
+            TrackPlus = diff.TryGetValue("trackplus", out var trackPlus) ? DiffCast(trackPlus, habit.TrackPlus) : habit.TrackPlus,
+            TrackMinus = diff.TryGetValue("trackminus", out var trackMinus) ? DiffCast(trackMinus, habit.TrackMinus) : habit.TrackMinus,
+            ResetPeriod = diff.TryGetValue("resetperiod", out var resetPeriod) ? DiffCast(resetPeriod, habit.ResetPeriod) : habit.ResetPeriod,
+            Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, habit.Counter) : habit.Counter,
+            NegativeCounter = diff.TryGetValue(FieldNegativeCounter, out var negativeCounter) ? DiffCast(negativeCounter, habit.NegativeCounter) : habit.NegativeCounter,
+            TargetCount = diff.TryGetValue("targetcount", out var targetCount) ? (int?)targetCount : habit.TargetCount,
+            Weekdays = diff.TryGetValue("weekdays", out var weekdays) ? DiffCast(weekdays, habit.HabitWeekdays) : habit.HabitWeekdays,
+            ChecklistJson = ApplyChecklistDiff(habit.ChecklistJson, diff)
         }, CancellationToken.None);
     }
 
     private async Task UndoTodoEditAsync(Guid itemId, Dictionary<string, object?> diff)
     {
         var current = await FindItemAsync(itemId, CancellationToken.None);
-        if (current is null)
+        if (current is not TodoItem todo)
         {
             return;
         }
 
-        await _inner.UpdateTodoAsync(itemId, UpdateTodoArgs.From(current) with
+        await _inner.UpdateTodoAsync(itemId, UpdateTodoArgs.From(todo) with
         {
-            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, current.Title) : current.Title,
-            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : current.Notes,
-            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : current.Tags,
-            ChecklistJson = ApplyChecklistDiff(current.ChecklistJson, diff),
-            DueDate = diff.TryGetValue("duedate", out var dueDate) ? (DateOnly?)dueDate : current.TodoDueDate
+            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, todo.Title) : todo.Title,
+            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : todo.Notes,
+            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : todo.Tags,
+            ChecklistJson = ApplyChecklistDiff(todo.ChecklistJson, diff),
+            DueDate = diff.TryGetValue("duedate", out var dueDate) ? (DateOnly?)dueDate : todo.TodoDueDate
         }, CancellationToken.None);
     }
 
     private async Task UndoDailyEditAsync(Guid itemId, Dictionary<string, object?> diff)
     {
         var current = await FindItemAsync(itemId, CancellationToken.None);
-        if (current is null)
+        if (current is not DailyItem daily)
         {
             return;
         }
 
-        await _inner.UpdateDailyAsync(itemId, UpdateDailyArgs.From(current) with
+        await _inner.UpdateDailyAsync(itemId, UpdateDailyArgs.From(daily) with
         {
-            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, current.Title) : current.Title,
-            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : current.Notes,
-            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : current.Tags,
-            StartDate = diff.TryGetValue("startdate", out var startDate) ? (DateOnly?)startDate : current.DailyStartDate,
-            Repeat = diff.TryGetValue("repeat", out var repeat) ? DiffCast(repeat, current.DailyRepeat) : current.DailyRepeat,
-            RepeatInterval = diff.TryGetValue("interval", out var interval) ? DiffCast(interval, current.DailyRepeatInterval) : current.DailyRepeatInterval,
-            Weekdays = diff.TryGetValue("weekdays", out var weekdays) ? DiffCast(weekdays, current.DailyWeekdays) : current.DailyWeekdays,
-            ChecklistJson = ApplyChecklistDiff(current.ChecklistJson, diff),
-            Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, current.Counter) : current.Counter
+            Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, daily.Title) : daily.Title,
+            Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : daily.Notes,
+            Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : daily.Tags,
+            StartDate = diff.TryGetValue("startdate", out var startDate) ? (DateOnly?)startDate : daily.DailyStartDate,
+            Repeat = diff.TryGetValue("repeat", out var repeat) ? DiffCast(repeat, daily.DailyRepeat) : daily.DailyRepeat,
+            RepeatInterval = diff.TryGetValue("interval", out var interval) ? DiffCast(interval, daily.DailyRepeatInterval) : daily.DailyRepeatInterval,
+            Weekdays = diff.TryGetValue("weekdays", out var weekdays) ? DiffCast(weekdays, daily.DailyWeekdays) : daily.DailyWeekdays,
+            ChecklistJson = ApplyChecklistDiff(daily.ChecklistJson, diff),
+            Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, daily.Counter) : daily.Counter
         }, CancellationToken.None);
     }
 

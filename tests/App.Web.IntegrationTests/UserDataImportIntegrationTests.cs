@@ -29,7 +29,7 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
 
         export.Items.Should().ContainSingle(e => e.Item.Id == dailyId)
             .Which.Section.Should().Be(BoardSection.Daily);
-        export.Items.Single(e => e.Item.Id == dailyId).Item.DailyWeekdays
+        ((DailyItem)export.Items.Single(e => e.Item.Id == dailyId).Item).DailyWeekdays
             .Should().Be(DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday));
         export.Preferences.Should().NotBeNull();
         export.NotificationSettings.Should().NotBeNull();
@@ -42,8 +42,11 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
         var habitId = await CreateItemAsync(client, token, BoardSection.Habit, "Read");
+        var habitMask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+        await UpdateHabitAsync(client, token, habitId, habitMask);
         await IncrementHabitAsync(client, token, habitId);
         var export = await ExportAsync(client, token);
+        ((HabitItem)export.Items.Single(e => e.Item.Id == habitId).Item).HabitWeekdays.Should().Be(habitMask);
         export.Events.Should().NotBeEmpty();
 
         var extraId = await CreateItemAsync(client, token, BoardSection.Todo, "Extra");
@@ -69,6 +72,7 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
         var reexport = await ExportAsync(client, token);
         reexport.Events.Should().HaveCount(export.Events.Count);
         reexport.Preferences!.DisplayName.Should().Be("Importer");
+        ((HabitItem)reexport.Items.Single(e => e.Item.Id == habitId).Item).HabitWeekdays.Should().Be(habitMask);
     }
 
     [Fact]
@@ -111,7 +115,7 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
         var items = Enumerable.Range(0, 2001).Select(i =>
-            new BoardSyncItem(BoardSection.Habit, new BoardItem(Guid.NewGuid(), $"Item {i}")));
+            new BoardSyncItem(BoardSection.Habit, new HabitItem { Id = Guid.NewGuid(), Title = $"Item {i}" }));
         var payload = new UserDataExportDto(DateTimeOffset.UtcNow, [.. items], []);
 
         var res = await ImportRawAsync(client, token, JsonSerializer.Serialize(payload, s_json));
@@ -132,7 +136,7 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
         // The poisoned row holds a NUL character that PostgreSQL rejects when the
         // batch is saved. Validation does not catch it, so the failure lands after
         // the import has tombstoned the old item and deleted the activity log.
-        var poisoned = new BoardItem(Guid.NewGuid(), "Broken row") { Notes = "bad\u0000value" };
+        var poisoned = new TodoItem { Id = Guid.NewGuid(), Title = "Broken row", Notes = "bad\u0000value" };
         var payload = new UserDataExportDto(
             DateTimeOffset.UtcNow,
             [new BoardSyncItem(BoardSection.Todo, poisoned)],
@@ -178,6 +182,17 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
                 "Gym", null, null, new DateOnly(2024, 1, 1),
                 DailyRepeatType.Weekly, 1, null, 0, null,
                 DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday)),
+            options: s_json);
+        var res = await client.SendAsync(req);
+        res.EnsureSuccessStatusCode();
+    }
+
+    private static async Task UpdateHabitAsync(HttpClient client, string token, Guid itemId, int weekdays)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Put, $"/api/board/habits/{itemId}");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        req.Content = JsonContent.Create(
+            new HabitUpdateRequest("Read", null, null, true, true, HabitResetPeriod.Daily, 0, 0, Weekdays: weekdays),
             options: s_json);
         var res = await client.SendAsync(req);
         res.EnsureSuccessStatusCode();

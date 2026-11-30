@@ -83,6 +83,7 @@ public static class ClientServiceRegistration
         Add(lifetime, typeof(IAccountActionsService), typeof(RemoteAccountActionsService));
         Add(lifetime, typeof(IUserDataExportService), typeof(RemoteUserDataExportService));
         Add(lifetime, typeof(IUserDataImportService), typeof(RemoteUserDataImportService));
+        Add(lifetime, typeof(ICalendarFeedClientService), typeof(RemoteCalendarFeedService));
         Add(lifetime, typeof(IAiAssistantService), typeof(RemoteAiAssistantService));
         Add(lifetime, typeof(MobileBackHandler), typeof(MobileBackHandler));
 
@@ -137,5 +138,7 @@ public static class ClientServiceRegistration
             var undoService = sp.GetRequiredService<IUndoService>();
             return new UndoableBoardDataService(inner, undoService);
         });
+        services.AddScoped<IBoardReadService>(sp => sp.GetRequiredService<IBoardDataService>());
+        services.AddScoped<IBoardMutationService>(sp => sp.GetRequiredService<IBoardDataService>());
     }
 }

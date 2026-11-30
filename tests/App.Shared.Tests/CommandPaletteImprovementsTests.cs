@@ -114,7 +114,7 @@ public sealed class CommandPaletteQuickAddTests
         var boardData = NSubstitute.Substitute.For<IBoardDataService>();
         var nav = NSubstitute.Substitute.For<Microsoft.AspNetCore.Components.NavigationManager>();
         var habitId = Guid.NewGuid();
-        var habit = new App.Shared.RCL.Models.BoardItem(habitId, "Morning Run", Counter: 3);
+        var habit = new App.Shared.RCL.Models.HabitItem { Id = habitId, Title = "Morning Run", Counter = 3 };
         boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new App.Shared.RCL.Models.BoardSnapshot([habit], [], [])));
 

@@ -24,8 +24,8 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             if (item is not null)
             {
-                await ShowCreateDialogAsync(section, item);
-                await PruneUnchangedItemAsync(section, item);
+                await ShowCreateDialogAsync(item);
+                await PruneUnchangedItemAsync(item);
                 await _notifyRefresh();
             }
         }
@@ -87,24 +87,30 @@ internal sealed partial class BoardPaletteCommands
             _ => "New Item"
         };
 
-    private async Task ShowCreateDialogAsync(BoardSection section, BoardItem item)
+    private async Task ShowCreateDialogAsync(BoardItem item)
     {
         var options = DialogDefaults.SmallEditor;
-        var dialog = section switch
+        var dialog = item switch
         {
-            BoardSection.Habit => await _dialogs.ShowAsync<EditHabitDialog>(
-                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, item } }, options),
-            BoardSection.Daily => await _dialogs.ShowAsync<EditDailyDialog>(
-                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, item } }, options),
-            _ => await _dialogs.ShowAsync<EditTodoDialog>(
-                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, item } }, options)
+            HabitItem habit => await _dialogs.ShowAsync<EditHabitDialog>(
+                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, habit } }, options),
+            DailyItem daily => await _dialogs.ShowAsync<EditDailyDialog>(
+                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, daily } }, options),
+            TodoItem todo => await _dialogs.ShowAsync<EditTodoDialog>(
+                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, todo } }, options),
+            _ => null
         };
 
+        if (dialog is null)
+        {
+            return;
+        }
+
         var result = await dialog.Result;
-        await HandleCreateDialogResultAsync(section, item, result);
+        await HandleCreateDialogResultAsync(item, result);
     }
 
-    private async Task HandleCreateDialogResultAsync(BoardSection section, BoardItem item, DialogResult? result)
+    private async Task HandleCreateDialogResultAsync(BoardItem item, DialogResult? result)
     {
         if (result is not { Canceled: false, Data: not null })
         {
@@ -121,20 +127,20 @@ internal sealed partial class BoardPaletteCommands
 
         if (action == EditDialogAction.Archive)
         {
-            await _boardData.ArchiveItemAsync(section, item.Id);
+            await _boardData.ArchiveItemAsync(item.Section, item.Id);
         }
         else if (action == EditDialogAction.Delete)
         {
-            await _boardData.DeleteItemAsync(section, item.Id);
+            await _boardData.DeleteItemAsync(item.Section, item.Id);
         }
     }
 
-    private async Task PruneUnchangedItemAsync(BoardSection section, BoardItem item)
+    private async Task PruneUnchangedItemAsync(BoardItem item)
     {
         var current = await _boardData.GetItemAsync(item.Id);
         if (current is not null && current == item)
         {
-            await _boardData.DeleteItemAsync(section, item.Id);
+            await _boardData.DeleteItemAsync(item.Section, item.Id);
         }
     }
 }

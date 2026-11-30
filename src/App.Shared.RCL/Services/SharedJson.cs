@@ -74,6 +74,11 @@ public static class SharedExportJson
 
 [System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = true)]
 [System.Text.Json.Serialization.JsonSerializable(typeof(UserDataExportDto))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(BoardItem))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(HabitItem))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(DailyItem))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(TodoItem))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(BoardSyncItem))]
 internal partial class ExportJsonSerializerContext : System.Text.Json.Serialization.JsonSerializerContext
 {
 }

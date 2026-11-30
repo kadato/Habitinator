@@ -183,9 +183,9 @@ public sealed partial class LocalFirstBoardDataService
     private async Task ReplaceMirrorAsync(string userKey, BoardSnapshot snap, CancellationToken cancellationToken)
     {
         List<BoardLocalRow> rows = [
-            .. snap.Habits.Select(h => BoardLocalRow.FromModel(BoardSection.Habit, userKey, h, false)),
-            .. snap.Dailies.Select(d => BoardLocalRow.FromModel(BoardSection.Daily, userKey, d, false)),
-            .. snap.Todos.Select(t => BoardLocalRow.FromModel(BoardSection.Todo, userKey, t, false))];
+            .. snap.Habits.Select(h => BoardLocalRow.FromModel(userKey, h, false)),
+            .. snap.Dailies.Select(d => BoardLocalRow.FromModel(userKey, d, false)),
+            .. snap.Todos.Select(t => BoardLocalRow.FromModel(userKey, t, false))];
         await store.ReplaceAllItemsAsync(userKey, rows, ComputeMirrorCursor(snap), cancellationToken);
         var meta = await store.GetMetaAsync(cancellationToken);
         meta.LastFullMirrorUtc = DateTimeOffset.UtcNow;
@@ -196,7 +196,7 @@ public sealed partial class LocalFirstBoardDataService
     private static string ComputeMirrorCursor(BoardSnapshot snap)
     {
         DateTimeOffset? m = null;
-        foreach (var x in snap.Habits.Concat(snap.Dailies).Concat(snap.Todos))
+        foreach (var x in snap.Habits.Cast<BoardItem>().Concat(snap.Dailies).Concat(snap.Todos))
         {
             if (x.ServerUpdatedAtUtc is { } u)
             {
@@ -221,7 +221,7 @@ public sealed partial class LocalFirstBoardDataService
             .ToList();
         var upserts = delta.Items
             .Where(entry => !skipIds.Contains(entry.Item.Id))
-            .Select(entry => (entry.Section, entry.Item))
+            .Select(entry => entry.Item)
             .ToList();
 
         await store.ApplyDeltaAsync(userKey, upserts, deletedIds, cancellationToken);

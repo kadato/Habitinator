@@ -418,35 +418,38 @@ public sealed partial class LocalFirstBoardDataService(
         return new(habits, dailies, todos);
     }
 
-    private static (List<BoardItem> Habits, List<BoardItem> Dailies, List<BoardItem> Todos) OrderRows(
+    private static (List<HabitItem> Habits, List<DailyItem> Dailies, List<TodoItem> Todos) OrderRows(
         IReadOnlyList<BoardLocalRow> items, DateOnly today)
     {
-        List<BoardItem> habits = [.. BoardOrdering.SortHabits(
+        List<HabitItem> habits = [.. BoardOrdering.SortHabits(
             items.Where(x => x.Section == BoardSection.Habit),
             x => x.SortOrder ?? double.MaxValue,
             x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue,
             x => x.Id)
-            .Select(x => ToEffectiveModel(x, today))];
-        List<BoardItem> dailies = [.. BoardOrdering.SortDailies(
+            .Select(x => ToEffectiveModel(x, today))
+            .OfType<HabitItem>()];
+        List<DailyItem> dailies = [.. BoardOrdering.SortDailies(
             items.Where(x => x.Section == BoardSection.Daily),
             x => IsDailyRowCompleteForToday(x, today),
             x => x.SortOrder ?? double.MaxValue,
             x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue,
             x => x.Id)
-            .Select(x => ToEffectiveModel(x, today))];
-        List<BoardItem> todos = [.. BoardOrdering.SortTodos(
+            .Select(x => ToEffectiveModel(x, today))
+            .OfType<DailyItem>()];
+        List<TodoItem> todos = [.. BoardOrdering.SortTodos(
             items.Where(x => x.Section == BoardSection.Todo),
             x => x.IsCompleted,
             x => x.TodoDueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             x => x.SortOrder ?? double.MaxValue,
             x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue,
             x => x.Id)
-            .Select(x => x.ToModel())];
+            .Select(x => x.ToModel())
+            .OfType<TodoItem>()];
         return (habits, dailies, todos);
     }
 
     internal static BoardItem ToEffectiveModel(BoardLocalRow row, DateOnly today) =>
-        BoardItemMapper.WithLocalDay(row.ToModel(), row.Section, today);
+        BoardItemMapper.WithLocalDay(row.ToModel(), today);
 
     internal static void EnsureLocalHabitPeriodCurrent(BoardLocalRow row, DateOnly today)
     {

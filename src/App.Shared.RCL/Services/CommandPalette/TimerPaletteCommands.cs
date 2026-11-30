@@ -16,7 +16,7 @@ namespace App.Shared.RCL.Services.CommandPalette;
 #pragma warning disable S107 // Palette fragment needs timer, board, dialogs, notifier, log, and navigation callbacks together.
 internal sealed partial class TimerPaletteCommands(
     GlobalTimerService timer,
-    IBoardDataService boardData,
+    IBoardReadService boardData,
     IDialogService dialogs,
     IUserNotifier notifier,
     ITimerSessionLogService? timerSessionLog,
@@ -25,7 +25,7 @@ internal sealed partial class TimerPaletteCommands(
     Func<Task> notifyRefresh)
 {
     private readonly GlobalTimerService _timer = timer;
-    private readonly IBoardDataService _boardData = boardData;
+    private readonly IBoardReadService _boardData = boardData;
     private readonly IDialogService _dialogs = dialogs;
     private readonly IUserNotifier _notifier = notifier;
     private readonly ITimerSessionLogService? _timerSessionLog = timerSessionLog;

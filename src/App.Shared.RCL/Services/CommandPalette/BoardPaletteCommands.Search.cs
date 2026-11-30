@@ -37,7 +37,7 @@ internal sealed partial class BoardPaletteCommands
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
-                    Action: () => DeleteItemAsync(BoardSection.Habit, h.Id)));
+                    Action: () => DeleteItemAsync(h)));
             }
 
             foreach (var d in snapshot.Dailies.Where(d => Matches(d.Title, d.Notes, d.Tags, searchTarget)).Take(6))
@@ -49,7 +49,7 @@ internal sealed partial class BoardPaletteCommands
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
-                    Action: () => DeleteItemAsync(BoardSection.Daily, d.Id)));
+                    Action: () => DeleteItemAsync(d)));
             }
 
             foreach (var t in snapshot.Todos.Where(t => Matches(t.Title, t.Notes, t.Tags, searchTarget)).Take(6))
@@ -61,7 +61,7 @@ internal sealed partial class BoardPaletteCommands
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
-                    Action: () => DeleteItemAsync(BoardSection.Todo, t.Id)));
+                    Action: () => DeleteItemAsync(t)));
             }
 
             return results;

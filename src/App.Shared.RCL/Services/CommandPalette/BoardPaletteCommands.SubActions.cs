@@ -9,7 +9,7 @@ namespace App.Shared.RCL.Services.CommandPalette;
 /// <summary>Per-item sub-actions for habits, dailies, and to-dos, plus the Ask AI shortcut.</summary>
 internal sealed partial class BoardPaletteCommands
 {
-    private List<CommandItem> GetHabitSubActions(BoardItem h)
+    private List<CommandItem> GetHabitSubActions(HabitItem h)
     {
         var actions = new List<CommandItem>
         {
@@ -101,7 +101,7 @@ internal sealed partial class BoardPaletteCommands
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Delete,
                 IsDanger: true,
-                Action: () => DeleteItemAsync(BoardSection.Habit, h.Id),
+                Action: () => DeleteItemAsync(h),
                 Keywords: [KwDelete, KwRemove, KwTrash, KwDestroy])
         };
         if (BuildAskAiForItem(BoardSection.Habit, h.Id, h.Title) is { } askAi)
@@ -112,7 +112,7 @@ internal sealed partial class BoardPaletteCommands
         return actions;
     }
 
-    private List<CommandItem> GetDailySubActions(BoardItem d, bool isDone)
+    private List<CommandItem> GetDailySubActions(DailyItem d, bool isDone)
     {
         var actions = new List<CommandItem>
         {
@@ -209,7 +209,7 @@ internal sealed partial class BoardPaletteCommands
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Delete,
                 IsDanger: true,
-                Action: () => DeleteItemAsync(BoardSection.Daily, d.Id),
+                Action: () => DeleteItemAsync(d),
                 Keywords: [KwDelete, KwRemove, KwTrash, KwDestroy])
         };
 
@@ -240,7 +240,7 @@ internal sealed partial class BoardPaletteCommands
         return actions;
     }
 
-    private List<CommandItem> GetTodoSubActions(BoardItem t)
+    private List<CommandItem> GetTodoSubActions(TodoItem t)
     {
         var actions = new List<CommandItem>
         {
@@ -358,7 +358,7 @@ internal sealed partial class BoardPaletteCommands
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Delete,
             IsDanger: true,
-            Action: () => DeleteItemAsync(BoardSection.Todo, t.Id),
+            Action: () => DeleteItemAsync(t),
             Keywords: [KwDelete, KwRemove, KwTrash, KwDestroy]));
 
         if (BuildAskAiForItem(BoardSection.Todo, t.Id, t.Title) is { } askTodo)

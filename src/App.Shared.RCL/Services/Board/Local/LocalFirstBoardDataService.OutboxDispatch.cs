@@ -81,7 +81,7 @@ public sealed partial class LocalFirstBoardDataService
                 {
                     var p = DeserializePayload<CreateOutboxPayload>(head, "Invalid create payload.");
                     var serverItem = await api.CreateItemAsync(p.Section, p.Title, p.ClientItemId, head.OperationId, cancellationToken);
-                    await CommitCreateSuccessAsync(head.OperationId, p.ClientItemId, p.Section, serverItem, head.UserKey, cancellationToken);
+                    await CommitCreateSuccessAsync(head.OperationId, p.ClientItemId, serverItem, head.UserKey, cancellationToken);
                     return;
                 }
             case BoardOutboxOperationKind.Rename:
@@ -198,7 +198,8 @@ public sealed partial class LocalFirstBoardDataService
                             p.NegativeCounter,
                             p.ChecklistJson,
                             p.SortOrder,
-                            TargetCount: p.TargetCount),
+                            TargetCount: p.TargetCount,
+                            Weekdays: p.Weekdays),
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,
                         cancellationToken);

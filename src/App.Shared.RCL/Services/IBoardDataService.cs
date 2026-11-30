@@ -14,9 +14,10 @@ public sealed record UpdateHabitArgs(
     string? ChecklistJson = null,
     double? SortOrder = null,
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
-    int? TargetCount = null)
+    int? TargetCount = null,
+    int Weekdays = 0)
 {
-    public static UpdateHabitArgs From(BoardItem item) => new(
+    public static UpdateHabitArgs From(HabitItem item) => new(
         item.Title,
         item.Notes,
         item.Tags,
@@ -27,7 +28,8 @@ public sealed record UpdateHabitArgs(
         item.NegativeCounter,
         item.ChecklistJson,
         item.SortOrder,
-        TargetCount: item.TargetCount);
+        TargetCount: item.TargetCount,
+        Weekdays: item.HabitWeekdays);
 }
 
 public sealed record UpdateTodoArgs(
@@ -39,7 +41,7 @@ public sealed record UpdateTodoArgs(
     double? SortOrder = null,
     DateTimeOffset? ExpectedUpdatedAtUtc = null)
 {
-    public static UpdateTodoArgs From(BoardItem item) => new(
+    public static UpdateTodoArgs From(TodoItem item) => new(
         item.Title,
         item.Notes,
         item.Tags,
@@ -61,7 +63,7 @@ public sealed record UpdateDailyArgs(
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
     int Weekdays = 0)
 {
-    public static UpdateDailyArgs From(BoardItem item) => new(
+    public static UpdateDailyArgs From(DailyItem item) => new(
         item.Title,
         item.Notes,
         item.Tags,
@@ -75,7 +77,11 @@ public sealed record UpdateDailyArgs(
         item.DailyWeekdays);
 }
 
-public interface IBoardDataService
+/// <summary>
+///     The read side of the board. Components that only render data take this
+///     interface, so they cannot accidentally gain a write dependency.
+/// </summary>
+public interface IBoardReadService
 {
     Task<BoardSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default);
 
@@ -88,6 +94,14 @@ public interface IBoardDataService
     /// <summary>Fetches a single active board item by id, or null when not found.</summary>
     Task<BoardItem?> GetItemAsync(Guid itemId, CancellationToken cancellationToken = default);
 
+    Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default);
+
+    Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>The write side of the board.</summary>
+public interface IBoardMutationService
+{
     Task<BoardItem> CreateItemAsync(BoardSection section, string title, Guid? itemId = null, CancellationToken cancellationToken = default);
 
     Task<BoardItem?> RenameItemAsync(BoardSection section, Guid itemId, string title,
@@ -99,25 +113,23 @@ public interface IBoardDataService
 
     Task<BoardItem?> UnarchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
 
-    Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default);
-
     Task<BoardItem?> ToggleItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
 
     /// <summary>Sets the daily's last completion to a specific past calendar day in UTC, for backdating completion.</summary>
-    Task<BoardItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
+    Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default);
 
     /// <summary>Marks a past scheduled day as skipped. The skipped day bridges the streak and does not count as completed.</summary>
-    Task<BoardItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
+    Task<DailyItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
         CancellationToken cancellationToken = default);
 
     /// <summary>Moves today's daily occurrence to <paramref name="until" />. The repeat schedule is unchanged.</summary>
-    Task<BoardItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
+    Task<DailyItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
         CancellationToken cancellationToken = default);
 
-    Task<BoardItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default);
+    Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default);
 
-    Task<BoardItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default);
+    Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default);
 
     Task<BoardItem?> UpdateHabitAsync(
         Guid itemId,
@@ -133,6 +145,12 @@ public interface IBoardDataService
         Guid itemId,
         UpdateDailyArgs args,
         CancellationToken cancellationToken = default);
+}
 
-    Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default);
+/// <summary>
+///     The full board contract. Most code should take <see cref="IBoardReadService"/>
+///     or <see cref="IBoardMutationService"/> instead.
+/// </summary>
+public interface IBoardDataService : IBoardReadService, IBoardMutationService
+{
 }

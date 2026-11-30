@@ -96,7 +96,12 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     public async Task SearchBoardItemsAsync_Returns_MatchingItems_With_SubActions()
     {
         var habitId = Guid.NewGuid();
-        var habit = new BoardItem(habitId, "Morning Meditation", Counter: 5);
+        var habit = new HabitItem
+        {
+            Id = habitId,
+            Title = "Morning Meditation",
+            Counter = 5,
+        };
         var snapshot = new BoardSnapshot([habit], [], []);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -205,6 +210,7 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         rootCommands.Should().Contain(c => c.Id == "action-export-data");
         rootCommands.Should().Contain(c => c.Id == "action-yesterday-retro");
         rootCommands.Should().Contain(c => c.Id == "timer-toggle-pomodoro");
+        rootCommands.Should().Contain(c => c.Id == "nav-settings-timer");
         rootCommands.Should().Contain(c => c.Id == "nav-settings-account");
         rootCommands.Should().Contain(c => c.Id == "nav-settings-notifications");
         rootCommands.Should().Contain(c => c.Id == "pref-toggle-shortcuts");
@@ -224,7 +230,18 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         }
 
         await accountAction();
-        _uiSession.SettingsSectionIndex.Should().Be(2);
+        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Account);
+
+        var timer = root.Single(c => c.Id == "nav-settings-timer");
+        var timerAction = timer.Action;
+        timerAction.Should().NotBeNull();
+        if (timerAction is null)
+        {
+            throw new InvalidOperationException("Timer settings command has no action.");
+        }
+
+        await timerAction();
+        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Timer);
 
         var notifications = root.Single(c => c.Id == "nav-settings-notifications");
         var notificationsAction = notifications.Action;
@@ -235,7 +252,7 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         }
 
         await notificationsAction();
-        _uiSession.SettingsSectionIndex.Should().Be(1);
+        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Notifications);
 
         var mcp = root.Single(c => c.Id == "nav-mcp-setup");
         var mcpAction = mcp.Action;
@@ -246,15 +263,30 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         }
 
         await mcpAction();
-        _uiSession.SettingsSectionIndex.Should().Be(4);
+        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Integrations);
     }
 
     [Fact]
     public async Task SearchBoardItemsAsync_SubActions_Include_Delete_And_ExtendedActions()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Morning Run", Counter: 3);
-        var daily = new BoardItem(Guid.NewGuid(), "Brush Teeth", Counter: 10);
-        var todo = new BoardItem(Guid.NewGuid(), "Pay Taxes", TodoDueDate: new DateOnly(2026, 10, 1));
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Morning Run",
+            Counter = 3,
+        };
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Brush Teeth",
+            Counter = 10
+        };
+        var todo = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay Taxes",
+            TodoDueDate = new DateOnly(2026, 10, 1),
+        };
         var snapshot = new BoardSnapshot([habit], [daily], [todo]);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -288,7 +320,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task SearchBoardItemsAsync_DirectDeleteIntent_Returns_DirectDeleteItems()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Evening Walk");
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Evening Walk"
+        };
         var snapshot = new BoardSnapshot([habit], [], []);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -306,12 +342,12 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task DeleteItemAsync_CallsBoardData_And_ClosesPalette()
     {
-        var habitId = Guid.NewGuid();
+        var habit = new HabitItem { Id = Guid.NewGuid(), Title = "Evening Walk" };
         _paletteService.Open();
 
-        await _paletteService.DeleteItemAsync(BoardSection.Habit, habitId);
+        await _paletteService.DeleteItemAsync(habit);
 
-        await _boardData.Received(1).DeleteItemAsync(BoardSection.Habit, habitId);
+        await _boardData.Received(1).DeleteItemAsync(BoardSection.Habit, habit.Id);
         _paletteService.IsOpen.Should().BeFalse();
     }
 
@@ -320,8 +356,18 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     {
         var doneId = Guid.NewGuid();
         var pendingId = Guid.NewGuid();
-        var doneTodo = new BoardItem(doneId, "Finished Task", IsCompleted: true);
-        var openTodo = new BoardItem(pendingId, "Open Task", IsCompleted: false);
+        var doneTodo = new TodoItem
+        {
+            Id = doneId,
+            Title = "Finished Task",
+            IsCompleted = true,
+        };
+        var openTodo = new TodoItem
+        {
+            Id = pendingId,
+            Title = "Open Task",
+            IsCompleted = false,
+        };
         var snapshot = new BoardSnapshot([], [], [doneTodo, openTodo]);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -341,8 +387,18 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     {
         var doneId = Guid.NewGuid();
         var pendingId = Guid.NewGuid();
-        var doneTodo = new BoardItem(doneId, "Finished Task", IsCompleted: true);
-        var openTodo = new BoardItem(pendingId, "Open Task", IsCompleted: false);
+        var doneTodo = new TodoItem
+        {
+            Id = doneId,
+            Title = "Finished Task",
+            IsCompleted = true,
+        };
+        var openTodo = new TodoItem
+        {
+            Id = pendingId,
+            Title = "Open Task",
+            IsCompleted = false,
+        };
         var snapshot = new BoardSnapshot([], [], [doneTodo, openTodo]);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -360,9 +416,21 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task ManageItems_ChildrenProvider_Returns_AllItemsWithSubactions()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Habit 1");
-        var daily = new BoardItem(Guid.NewGuid(), "Daily 1");
-        var todo = new BoardItem(Guid.NewGuid(), "Todo 1");
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Habit 1",
+        };
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Daily 1",
+        };
+        var todo = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Todo 1",
+        };
         var snapshot = new BoardSnapshot([habit], [daily], [todo]);
 
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
@@ -434,7 +502,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task TimerSetupAndStart_InStopwatchMode_SelectsModeTargetAndDuration_AndStartsImmediately()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Drink Water");
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Drink Water"
+        };
         var snapshot = new BoardSnapshot([habit], [], []);
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(snapshot));
@@ -484,7 +556,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task TimerSetupAndStart_InPomodoroMode_SelectsModeTargetAndInterval_AndStartsImmediately()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Reading");
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Reading"
+        };
         var snapshot = new BoardSnapshot([habit], [], []);
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(snapshot));
@@ -575,7 +651,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task TimerSetTarget_SetsActiveTargetInBothModes()
     {
-        var habit = new BoardItem(Guid.NewGuid(), "Code Review");
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Code Review"
+        };
         var snapshot = new BoardSnapshot([habit], [], []);
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(snapshot));

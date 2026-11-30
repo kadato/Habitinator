@@ -58,7 +58,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Secret todo A"));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         created.Should().NotBeNull();
 
         using var requestBList = new HttpRequestMessage(HttpMethod.Get, "/api/board/");
@@ -100,7 +100,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest(zalgoTitle));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
 
         created.Should().NotBeNull();
         created.Title.Should().Be("karoly");
@@ -192,7 +192,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Daily Test"));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         created.Should().NotBeNull();
 
         using var requestComplete = new HttpRequestMessage(HttpMethod.Post, $"/api/board/dailies/{created.Id}/complete-for-date");
@@ -225,7 +225,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Daily Retro Test"));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         created.Should().NotBeNull();
 
         using var requestToggle = new HttpRequestMessage(HttpMethod.Post, $"/api/board/Daily/{created.Id}/toggle");
@@ -241,7 +241,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var completeRes = await client.SendAsync(requestComplete);
         var body = await completeRes.Content.ReadAsStringAsync();
         completeRes.StatusCode.Should().Be(HttpStatusCode.OK, $"response body was: {body}");
-        var completed = await completeRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var completed = await completeRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         completed.Should().NotBeNull();
         completed.DailyLastCompletedOn.Should().Be(today);
         completed.IsCompleted.Should().BeTrue();
@@ -269,7 +269,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Skip Test"));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         created.Should().NotBeNull();
 
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
@@ -311,7 +311,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Postpone Test"));
         var createRes = await client.SendAsync(requestCreate);
         createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         created.Should().NotBeNull();
 
         var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
@@ -322,7 +322,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var body = await postponeRes.Content.ReadAsStringAsync();
         postponeRes.StatusCode.Should().Be(HttpStatusCode.OK, $"response body was: {body}");
 
-        var postponed = await postponeRes.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var postponed = await postponeRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
         postponed.Should().NotBeNull();
         postponed.DailyPostponedUntil.Should().Be(tomorrow);
 

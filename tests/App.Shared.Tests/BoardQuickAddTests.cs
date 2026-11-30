@@ -14,7 +14,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Habit_tags_are_applied_after_create()
     {
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Read"));
+        var created = SetupCreate(new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Read",
+        });
 
         var result = await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -37,7 +41,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Habit_due_dates_are_ignored_when_no_tags_are_present()
     {
-        SetupCreate(new BoardItem(Guid.NewGuid(), "Read"));
+        SetupCreate(new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Read",
+        });
 
         await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -55,7 +63,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Daily_tags_are_applied_after_create()
     {
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Stretch"));
+        var created = SetupCreate(new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Stretch",
+        });
 
         await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -73,7 +85,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Todo_applies_tags_and_the_parsed_due_date()
     {
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills"));
+        var created = SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+        });
         var due = new DateOnly(2026, 2, 3);
 
         await BoardQuickAdd.CreateWithDetailsAsync(
@@ -92,7 +108,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Todo_uses_the_default_due_date_when_the_input_has_none()
     {
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills"));
+        var created = SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+        });
         var selected = new DateOnly(2026, 2, 10);
 
         await BoardQuickAdd.CreateWithDetailsAsync(
@@ -113,7 +133,12 @@ public sealed class BoardQuickAddTests
     public async Task Todo_keeps_the_created_due_date_when_only_tags_are_added()
     {
         var existingDue = new DateOnly(2026, 2, 20);
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills", TodoDueDate: existingDue));
+        var created = SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+            TodoDueDate = existingDue,
+        });
 
         await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -131,7 +156,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Todo_without_tags_or_due_dates_skips_the_update()
     {
-        SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills"));
+        SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+        });
 
         await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -149,7 +178,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Empty_tags_are_treated_as_no_tags()
     {
-        SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills"));
+        SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+        });
 
         await BoardQuickAdd.CreateWithDetailsAsync(
             _board,
@@ -168,7 +201,11 @@ public sealed class BoardQuickAddTests
     public async Task The_client_item_id_is_forwarded_to_create()
     {
         var itemId = Guid.NewGuid();
-        var created = new BoardItem(itemId, "Pay bills");
+        var created = new TodoItem
+        {
+            Id = itemId,
+            Title = "Pay bills",
+        };
         _board.CreateItemAsync(BoardSection.Todo, "Pay bills", Arg.Is<Guid?>(id => id == itemId), Arg.Any<CancellationToken>())
             .Returns(created);
 
@@ -191,7 +228,11 @@ public sealed class BoardQuickAddTests
     [Fact]
     public async Task Enrichment_failure_does_not_lose_the_created_item()
     {
-        var created = SetupCreate(new BoardItem(Guid.NewGuid(), "Pay bills"));
+        var created = SetupCreate(new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay bills",
+        });
         _board.UpdateTodoAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<UpdateTodoArgs>(),

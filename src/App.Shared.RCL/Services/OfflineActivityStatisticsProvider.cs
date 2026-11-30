@@ -143,7 +143,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             .Where(e => DailySchedule.LocalDay(e.OccurredAtUtc, timeZone, dayStart) == day)
             .ToList();
 
-        var titles = snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos)
+        var titles = AllItems(snapshot)
             .ToDictionary(b => b.Id, b => b.Title);
 
         return ActivityStatisticsCalculator.BuildDayDetail(day, filtered, titles, timeZone, dayStart);
@@ -154,7 +154,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var boardData = scope.ServiceProvider.GetRequiredService<IBoardDataService>();
+            var boardData = scope.ServiceProvider.GetRequiredService<IBoardReadService>();
             if (boardData.TryGetCachedSnapshot(out var cached) && cached != null)
             {
                 return cached;
@@ -169,7 +169,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var boardData = scope.ServiceProvider.GetRequiredService<IBoardDataService>();
+            var boardData = scope.ServiceProvider.GetRequiredService<IBoardReadService>();
             return await boardData.GetSnapshotAsync(cancellationToken);
         }
         catch (Exception ex)
@@ -235,7 +235,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         }
 
         HashSet<string> wantedSet = new(wanted, StringComparer.OrdinalIgnoreCase);
-        var matched = snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos)
+        var matched = AllItems(snapshot)
             .Where(b => BoardTagUtil.ParseTags(b.Tags).Any(t => wantedSet.Contains(t)))
             .Select(b => b.Id)
             .ToHashSet();
@@ -245,9 +245,12 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
 
     private static IReadOnlyList<string> GetDistinctTags(BoardSnapshot snapshot)
     {
-        HashSet<string> set = new(snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos).SelectMany(b => BoardTagUtil.ParseTags(b.Tags)), StringComparer.OrdinalIgnoreCase);
+        HashSet<string> set = new(AllItems(snapshot).SelectMany(b => BoardTagUtil.ParseTags(b.Tags)), StringComparer.OrdinalIgnoreCase);
         return [.. set.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)];
     }
+
+    private static IEnumerable<BoardItem> AllItems(BoardSnapshot snapshot) =>
+        snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos);
 
     private static IReadOnlyList<DailyItemStatsDto> GetDailyItems(
         BoardSnapshot snapshot,
@@ -275,7 +278,8 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             b.Title,
             b.CreatedAtUtc is { } c ? DateOnly.FromDateTime(ToLocal(timeZone, c).DateTime) : today,
             b.TargetCount,
-            b.ResetPeriod))];
+            b.ResetPeriod,
+            HabitSchedule.Normalize(b.HabitWeekdays)))];
     }
 
     private static DateTimeOffset ToLocal(IUserTimeZoneService? timeZone, DateTimeOffset instant) =>
@@ -289,7 +293,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             hash = hash * 31 + snapshot.Habits.Count;
             hash = hash * 31 + snapshot.Dailies.Count;
             hash = hash * 31 + snapshot.Todos.Count;
-            foreach (var b in snapshot.Habits.Concat(snapshot.Dailies).Concat(snapshot.Todos))
+            foreach (var b in AllItems(snapshot))
             {
                 hash = hash * 31 + b.Id.GetHashCode();
                 if (b.Tags != null)
@@ -298,10 +302,20 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
                 }
 
                 hash = hash * 31 + b.Title.GetHashCode(StringComparison.Ordinal);
-                hash = hash * 31 + b.IsCompleted.GetHashCode();
-                hash = hash * 31 + b.Counter;
-                hash = hash * 31 + b.NegativeCounter;
-                hash = hash * 31 + (b.DailyLastCompletedOn?.DayNumber ?? 0);
+                hash = hash * 31 + (b switch
+                {
+                    DailyItem daily => daily.IsCompleted.GetHashCode(),
+                    TodoItem todo => todo.IsCompleted.GetHashCode(),
+                    _ => 0
+                });
+                hash = hash * 31 + (b switch
+                {
+                    HabitItem habit => habit.Counter,
+                    DailyItem daily => daily.Counter,
+                    _ => 0
+                });
+                hash = hash * 31 + (b is HabitItem { } habitItem ? habitItem.NegativeCounter : 0);
+                hash = hash * 31 + (b is DailyItem { } dailyItem ? dailyItem.DailyLastCompletedOn?.DayNumber ?? 0 : 0);
             }
 
             return hash;

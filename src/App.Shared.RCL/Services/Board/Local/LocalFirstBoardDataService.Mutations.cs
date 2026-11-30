@@ -16,13 +16,35 @@ public sealed partial class LocalFirstBoardDataService
                 var now = DateTimeOffset.UtcNow;
                 var sortOrder = await GetInitialLocalSortOrderAsync(local, userKey, section, cancellationToken);
                 var today = await TodayAsync(cancellationToken);
-                BoardItem item = section == BoardSection.Habit
-                    ? new(id, ZalgoSanitizer.SanitizeAndTrim(title), CreatedAtUtc: now, SortOrder: sortOrder,
-                        HabitPeriodStart: HabitResetSchedule.PeriodStartFor(today, HabitResetPeriod.Daily))
-                    : new(id, ZalgoSanitizer.SanitizeAndTrim(title), CreatedAtUtc: now, SortOrder: sortOrder);
+                var cleanTitle = ZalgoSanitizer.SanitizeAndTrim(title);
+                BoardItem item = section switch
+                {
+                    BoardSection.Habit => new HabitItem
+                    {
+                        Id = id,
+                        Title = cleanTitle,
+                        CreatedAtUtc = now,
+                        SortOrder = sortOrder,
+                        HabitPeriodStart = HabitResetSchedule.PeriodStartFor(today, HabitResetPeriod.Daily)
+                    },
+                    BoardSection.Daily => new DailyItem
+                    {
+                        Id = id,
+                        Title = cleanTitle,
+                        CreatedAtUtc = now,
+                        SortOrder = sortOrder
+                    },
+                    _ => new TodoItem
+                    {
+                        Id = id,
+                        Title = cleanTitle,
+                        CreatedAtUtc = now,
+                        SortOrder = sortOrder
+                    }
+                };
                 CreateOutboxPayload payload = new(section, item.Title, id);
                 await local.ApplyItemMutationAsync(
-                    BoardLocalRow.FromModel(section, userKey, item, true),
+                    BoardLocalRow.FromModel(userKey, item, true),
                     deleteItem: false,
                     BuildOutboxEntry(userKey, BoardOutboxOperationKind.Create, payload),
                     cancellationToken);
@@ -152,12 +174,12 @@ public sealed partial class LocalFirstBoardDataService
                     new RowUpdateOp(itemId, null, BoardOutboxOperationKind.Toggle, (row, expected) => new SectionItemOutboxPayload(section, itemId, expected)),
                     row =>
                     {
-                        ApplyLocalToggle(section, row, today);
+                        ApplyLocalToggle(row, today);
                         return Task.CompletedTask;
                     },
                     cancellationToken);
 
-                if (result != null && ResolveToggleActivityEvent(section, result, today) is { } evt)
+                if (result != null && ResolveToggleActivityEvent(result, today) is { } evt)
                 {
                     await AppendLocalActivityAsync(evt, itemId, result.Title, cancellationToken);
                 }
@@ -166,19 +188,19 @@ public sealed partial class LocalFirstBoardDataService
             },
             cancellationToken);
 
-    private static ActivityEventType? ResolveToggleActivityEvent(BoardSection section, BoardItem result, DateOnly today) =>
-        section switch
+    private static ActivityEventType? ResolveToggleActivityEvent(BoardItem result, DateOnly today) =>
+        result switch
         {
-            BoardSection.Daily => result.DailyLastCompletedOn == today ? ActivityEventType.DailyComplete : ActivityEventType.DailyUncomplete,
-            BoardSection.Todo => result.IsCompleted ? ActivityEventType.TodoComplete : ActivityEventType.TodoUncomplete,
+            DailyItem daily => daily.DailyLastCompletedOn == today ? ActivityEventType.DailyComplete : ActivityEventType.DailyUncomplete,
+            TodoItem todo => todo.IsCompleted ? ActivityEventType.TodoComplete : ActivityEventType.TodoUncomplete,
             _ => null
         };
 
-    public async Task<BoardItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
+    public async Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default)
     {
         var today = await TodayAsync(cancellationToken);
-        return await MutateWithSyncAsync(
+        return await MutateWithSyncAsync<DailyItem?>(
             async (local, userKey) =>
             {
                 var result = await UpdateRowAsync(
@@ -205,16 +227,16 @@ public sealed partial class LocalFirstBoardDataService
                         DailyStreakCalculator.BackdatedDailyEventOccurredAt(completedOn));
                 }
 
-                return result;
+                return result as DailyItem;
             },
             cancellationToken);
     }
 
-    public async Task<BoardItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
+    public async Task<DailyItem?> SkipDailyForDateAsync(Guid itemId, DateOnly skippedOn,
         CancellationToken cancellationToken = default)
     {
         var today = await TodayAsync(cancellationToken);
-        return await MutateWithSyncAsync(
+        return await MutateWithSyncAsync<DailyItem?>(
             async (local, userKey) =>
             {
                 var result = await UpdateRowAsync(
@@ -240,7 +262,7 @@ public sealed partial class LocalFirstBoardDataService
                         skippedOn == today ? null : DailyStreakCalculator.BackdatedDailyEventOccurredAt(skippedOn));
                 }
 
-                return result;
+                return result as DailyItem;
             },
             cancellationToken);
     }
@@ -252,11 +274,11 @@ public sealed partial class LocalFirstBoardDataService
         skippedOn <= today
         && !DailySchedule.IsCompletedForToday(row.DailyLastCompletedOn, row.IsCompleted, today);
 
-    public async Task<BoardItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
+    public async Task<DailyItem?> PostponeDailyAsync(Guid itemId, DateOnly until,
         CancellationToken cancellationToken = default)
     {
         var today = await TodayAsync(cancellationToken);
-        return await MutateWithSyncAsync(
+        return await MutateWithSyncAsync<DailyItem?>(
             async (local, userKey) =>
             {
                 var result = await UpdateRowAsync(
@@ -281,7 +303,7 @@ public sealed partial class LocalFirstBoardDataService
                     await AppendLocalActivityAsync(ActivityEventType.DailySkip, itemId, result.Title, cancellationToken);
                 }
 
-                return result;
+                return result as DailyItem;
             },
             cancellationToken);
     }
@@ -289,10 +311,11 @@ public sealed partial class LocalFirstBoardDataService
     private static bool CanPostponeDaily(BoardLocalRow row, DateOnly today, DateOnly until) =>
         until == today.AddDays(1)
         && !DailySchedule.IsCompletedForToday(row.DailyLastCompletedOn, row.IsCompleted, today)
-        && DailySchedule.IsDueOnDate(row.ToModel(), today);
+        && row.ToModel() is DailyItem daily
+        && DailySchedule.IsDueOnDate(daily, today);
 
-    public Task<BoardItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        MutateWithSyncAsync(
+    public Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        MutateWithSyncAsync<HabitItem?>(
             async (local, userKey) =>
             {
                 var today = await TodayAsync(cancellationToken);
@@ -312,17 +335,17 @@ public sealed partial class LocalFirstBoardDataService
                     },
                     cancellationToken);
 
-                if (result != null && result.TrackPlus)
+                if (result is HabitItem { TrackPlus: true })
                 {
                     await AppendLocalActivityAsync(ActivityEventType.HabitPlus, itemId, result.Title, cancellationToken);
                 }
 
-                return result;
+                return result as HabitItem;
             },
             cancellationToken);
 
-    public Task<BoardItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
-        MutateWithSyncAsync(
+    public Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        MutateWithSyncAsync<HabitItem?>(
             async (local, userKey) =>
             {
                 var today = await TodayAsync(cancellationToken);
@@ -342,12 +365,12 @@ public sealed partial class LocalFirstBoardDataService
                     },
                     cancellationToken);
 
-                if (result != null && result.TrackMinus)
+                if (result is HabitItem { TrackMinus: true })
                 {
                     await AppendLocalActivityAsync(ActivityEventType.HabitMinus, itemId, result.Title, cancellationToken);
                 }
 
-                return result;
+                return result as HabitItem;
             },
             cancellationToken);
 
@@ -437,7 +460,8 @@ public sealed partial class LocalFirstBoardDataService
                         row.ChecklistJson,
                         expected,
                         row.SortOrder,
-                        row.TargetCount)),
+                        row.TargetCount,
+                        HabitSchedule.Normalize(args.Weekdays))),
                     async row =>
                     {
                         row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
@@ -449,6 +473,7 @@ public sealed partial class LocalFirstBoardDataService
                         row.Counter = args.Counter;
                         row.NegativeCounter = args.NegativeCounter;
                         row.TargetCount = HabitGoal.Normalize(args.TargetCount);
+                        row.HabitWeekdays = HabitSchedule.Normalize(args.Weekdays);
                         row.HabitPeriodStart = HabitResetSchedule.PeriodStartFor(today, args.ResetPeriod);
                         row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                         await HandleSortOrderUpdateAsync(local, userKey, BoardSection.Habit, itemId, args.SortOrder, row, cancellationToken);

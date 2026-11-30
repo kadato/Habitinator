@@ -29,19 +29,19 @@ public static class BoardQuickAdd
 
         try
         {
-            switch (section)
+            switch (created)
             {
-                case BoardSection.Habit when hasTags:
-                    await board.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(created) with { Tags = tags });
+                case HabitItem habit when section == BoardSection.Habit && hasTags:
+                    await board.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(habit) with { Tags = tags });
                     break;
-                case BoardSection.Daily when hasTags:
-                    await board.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(created) with { Tags = tags });
+                case DailyItem daily when section == BoardSection.Daily && hasTags:
+                    await board.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(daily) with { Tags = tags });
                     break;
-                case BoardSection.Todo:
-                    await board.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(created) with
+                case TodoItem todo when section == BoardSection.Todo:
+                    await board.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(todo) with
                     {
                         Tags = hasTags ? tags : created.Tags,
-                        DueDate = due ?? created.TodoDueDate
+                        DueDate = due ?? todo.TodoDueDate
                     });
                     break;
             }

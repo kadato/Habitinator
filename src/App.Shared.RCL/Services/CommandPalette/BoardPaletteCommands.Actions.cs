@@ -21,12 +21,12 @@ internal sealed partial class BoardPaletteCommands
         }
     }
 
-    public async Task DeleteItemAsync(BoardSection section, Guid itemId)
+    public async Task DeleteItemAsync(BoardItem item)
     {
         _close();
         await TryNotifyAsync(async () =>
         {
-            await _boardData.DeleteItemAsync(section, itemId);
+            await _boardData.DeleteItemAsync(item.Section, item.Id);
             await _notifyRefresh();
         }, "Couldn't delete item.");
     }

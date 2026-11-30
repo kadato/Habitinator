@@ -20,16 +20,24 @@
             <SettingsSectionSwitcher ActiveIndex="_settingsIndex" ActiveIndexChanged="OnSettingsIndexChanged"/>
 
             <div class="settings-section-content">
-                @if (_settingsIndex == 0)
+                @if (_settingsIndex == SettingsSections.General)
                 {
                     <UserPreferencesSection ShowTitle="false"/>
                 }
-                else if (_settingsIndex == 1)
+                else if (_settingsIndex == SettingsSections.Timer)
+                {
+                    <TimerSettingsSection ShowTitle="false"/>
+                }
+                else if (_settingsIndex == SettingsSections.Notifications)
                 {
                     <NotificationSettingsSection ShowTitle="false" DeviceRemindersSupported="false"/>
                 }
-                else if (_settingsIndex == 2)
+                else if (_settingsIndex == SettingsSections.Account)
                 {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                        Sign-in, security, and your data. Profile and appearance live in General.
+                    </MudText>
+
                     <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
                         <MudStack Spacing="2">
                             <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Session</MudText>
@@ -45,14 +53,15 @@
 
                     <AccountActionsSection ShowTitle="false" OnAccountDeleted="HandleAccountDeleted"/>
                 }
-                else if (_settingsIndex == 3)
+                else if (_settingsIndex == SettingsSections.AiAssistant)
                 {
                     <AiAssistantSettingsSection ShowTitle="false" PrivacyUrl="/privacy#ai"
-                                                OnOpenIntegrations="() => OnSettingsIndexChanged(4)"/>
+                                                OnOpenIntegrations="() => OnSettingsIndexChanged(SettingsSections.Integrations)"/>
                 }
                 else
                 {
                     <McpSettingsSection ShowTitle="false"/>
+                    <CalendarFeedSection/>
                 }
             </div>
         </div>

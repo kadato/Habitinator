@@ -1,0 +1,196 @@
+@using System.Globalization
+@using App.Shared.RCL.Services.Remote
+@inject ICalendarFeedClientService Feed
+@inject IUserNotifier Notifier
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject IDialogService DialogService
+
+<MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+    <MudStack Spacing="2">
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Calendar feed</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
+            Add your dailies and dated to-dos to a calendar app. The URL is read-only.
+        </MudText>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" aria-label="Loading calendar feed" />
+        }
+        else
+        {
+            @if (_status is { HasActiveToken: true })
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                    Active since @FormatDate(_status.CreatedAtUtc). @LastUsedLabel()
+                </MudText>
+            }
+
+            @if (_newUrl is not null)
+            {
+                <MudTextField T="string"
+                              Value="_newUrl"
+                              ReadOnly="true"
+                              Variant="Variant.Outlined"
+                              dense="true"
+                              aria-label="Calendar feed URL" />
+                <div class="d-flex align-center justify-end gap-2">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.ContentCopy"
+                               OnClick="CopyAsync">
+                        Copy URL
+                    </MudButton>
+                </div>
+                <MudText Typo="Typo.caption" Color="Color.Warning">
+                    Copy it now. The URL is not shown again.
+                </MudText>
+            }
+
+            <div class="d-flex align-center justify-end gap-2">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Disabled="_busy"
+                           OnClick="CreateAsync">
+                    @(_status is { HasActiveToken: true } ? "Rotate URL" : "Create feed URL")
+                </MudButton>
+                @if (_status is { HasActiveToken: true })
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Error"
+                               Disabled="_busy"
+                               OnClick="RevokeAsync">
+                        Revoke
+                    </MudButton>
+                }
+            </div>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                The URL grants read-only access to your calendar. Revoke it to disable the feed.
+            </MudText>
+        }
+
+        @if (_error is not null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_error</MudText>
+            <div class="d-flex align-center justify-end">
+                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+            </div>
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private CalendarFeedStatusDto? _status;
+    private string? _newUrl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _status = await Feed.GetStatusAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_busy) return;
+
+        if (_status is { HasActiveToken: true })
+        {
+            var confirmed = await DialogService.ShowMessageBoxAsync(
+                "Rotate the calendar feed URL?",
+                "The current URL stops working. Calendar apps that use it need the new URL.",
+                "Rotate",
+                null,
+                "Cancel");
+            if (confirmed != true)
+            {
+                return;
+            }
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var created = await Feed.CreateAsync();
+            _status = new CalendarFeedStatusDto(true, created.CreatedAtUtc, null);
+            _newUrl = created.Url;
+            await Notifier.NotifyAsync("Calendar feed ready. Copy the URL now.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            await Notifier.NotifyAsync("Couldn't update the calendar feed. Try again.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (_busy) return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Revoke the calendar feed?",
+            "The current URL stops working. You can create a new one.",
+            "Revoke",
+            null,
+            "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Feed.RevokeAsync();
+            _status = new CalendarFeedStatusDto(false, null, null);
+            _newUrl = null;
+            await Notifier.NotifyAsync("Calendar feed revoked.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            await Notifier.NotifyAsync("Couldn't revoke the calendar feed. Try again.", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task CopyAsync() =>
+        ClipboardCopy.CopyAsync(JS, Snackbar, _newUrl, "Calendar feed URL copied.");
+
+    private static string FormatDate(DateTimeOffset? value) =>
+        value?.ToLocalTime().ToString("d", CultureInfo.InvariantCulture) ?? "an unknown date";
+
+    private string LastUsedLabel() =>
+        _status?.LastUsedAtUtc is { } lastUsed
+            ? $"Last used {lastUsed.ToLocalTime().ToString("g", CultureInfo.InvariantCulture)}."
+            : "Never used.";
+}

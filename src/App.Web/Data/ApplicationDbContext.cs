@@ -20,6 +20,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<McpTokenEntity> McpTokens => Set<McpTokenEntity>();
 
+    public DbSet<CalendarFeedTokenEntity> CalendarFeedTokens => Set<CalendarFeedTokenEntity>();
+
     public DbSet<AiUsageDailyEntity> AiUsageDaily => Set<AiUsageDailyEntity>();
 
     public DbSet<DemoGuestCloneEntity> DemoGuestClones => Set<DemoGuestCloneEntity>();

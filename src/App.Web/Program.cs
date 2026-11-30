@@ -6,6 +6,7 @@ using App.Web.Auth;
 using App.Web.DependencyInjection;
 using App.Web.Mcp;
 using App.Web.Services;
+using App.Web.Tooling;
 
 using Azure.Monitor.OpenTelemetry.AspNetCore;
 
@@ -103,6 +104,7 @@ if (app.Environment.IsEnvironment(AppEnvironment.Testing))
 app.ConfigurePipeline();
 
 app.MapBoardApi();
+app.MapCalendarFeedApi();
 app.MapAuthApi();
 app.MapOAuthRoutes();
 app.MapActivityApi();
@@ -184,6 +186,7 @@ public partial class Program
             options.AddPolicy("api", context => CreateApiPolicy(context, environment));
             options.AddPolicy("ai", context => CreateAiPolicy(context, environment));
             options.AddPolicy("mcp", context => CreateMcpPolicy(context, environment));
+            options.AddPolicy("calendar-feed", context => CreateCalendarFeedPolicy(context, environment));
         });
     }
 
@@ -260,12 +263,10 @@ public partial class Program
                    ?? "unknown";
 
         // Routable headers (2026-07-28): Mcp-Name carries the tool name for named
-        // invocations. Discovery and list requests omit it. Destructive tools get
-        // a stricter window.
+        // invocations. Discovery and list requests omit it. The tool catalog decides
+        // which tools are destructive, so a new tool gets the right window.
         var tool = context.Request.Headers["Mcp-Name"].ToString();
-        var isDestructive = string.Equals(tool, "delete_item", StringComparison.Ordinal)
-            || string.Equals(tool, "import_data", StringComparison.Ordinal)
-            || string.Equals(tool, "delete_tag", StringComparison.Ordinal);
+        var isDestructive = BoardToolCatalog.FindMcp(tool)?.Destructive == true;
         var key = isDestructive ? $"{user}:write" : $"{user}:read";
 
         // MCP polling must not starve REST, so the read window is wider than api (300).
@@ -288,6 +289,21 @@ public partial class Program
             Window = TimeSpan.FromMinutes(1),
             SegmentsPerWindow = 6,
             QueueLimit = queueLimit
+        });
+    }
+
+    private static RateLimitPartition<string> CreateCalendarFeedPolicy(HttpContext context, IWebHostEnvironment environment)
+    {
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown-ip";
+
+        // Calendar apps poll on their own schedule. This is anonymous and token-scoped,
+        // so the IP window is generous but still bounded.
+        var limit = IsDevOrTest(environment) ? 1_000 : 120;
+        return RateLimitPartition.GetFixedWindowLimiter($"feed:{ip}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(5),
+            QueueLimit = 0
         });
     }
 

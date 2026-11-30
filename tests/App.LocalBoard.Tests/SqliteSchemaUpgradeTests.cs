@@ -34,8 +34,8 @@ public sealed class SqliteSchemaUpgradeTests : IDisposable
 
             var columns = await ReadColumnNamesAsync(connection, "BoardItems");
             columns.Should().Contain(["ServerUpdatedAtUtc", "CreatedAtUtc", "IsArchived", "HabitPeriodStart",
-                "DailyWeekdays", "DailyPostponedUntil", "DailyPostponedFrom", "TargetCount", "DailySkippedOn",
-                "SortOrder"]);
+                "HabitWeekdays", "DailyWeekdays", "DailyPostponedUntil", "DailyPostponedFrom", "TargetCount",
+                "DailySkippedOn", "SortOrder"]);
 
             var metaColumns = await ReadColumnNamesAsync(connection, "Meta");
             metaColumns.Should().Contain(["LastSyncCursorUtc", "LastFullMirrorUtc"]);

@@ -23,11 +23,13 @@ public static class HabitStreakCalculator
         int? targetCount,
         HabitResetPeriod period,
         DateOnly today,
-        IReadOnlyDictionary<DateOnly, int> plusCountsByDay)
+        IReadOnlyDictionary<DateOnly, int> plusCountsByDay,
+        int weekdays = 0)
     {
         ArgumentNullException.ThrowIfNull(plusCountsByDay);
 
         var target = HabitGoal.Normalize(targetCount) ?? 1;
+        var mask = HabitSchedule.Normalize(weekdays);
         var currentPeriod = HabitResetSchedule.PeriodStartFor(today, period);
         var startPeriod = HabitResetSchedule.PeriodStartFor(createdOn, period);
 
@@ -69,10 +71,18 @@ public static class HabitStreakCalculator
         var periodsElapsed = 0;
         var run = 0;
         var currentPeriodMet = false;
+        var lastScheduledPeriodMet = false;
+        var todayIsScheduled = IsScheduledPeriod(currentPeriod, period, mask);
         for (var p = startPeriod; p <= currentPeriod; p = Next(p, period))
         {
+            if (!IsScheduledPeriod(p, period, mask))
+            {
+                continue;
+            }
+
             periodsElapsed++;
             currentPeriodMet = totals.GetValueOrDefault(p) >= target;
+            lastScheduledPeriodMet = currentPeriodMet;
             if (currentPeriodMet)
             {
                 periodsMet++;
@@ -91,13 +101,30 @@ public static class HabitStreakCalculator
         }
 
         // The open period may still be completed, so it does not break the streak yet.
-        // Only the immediately previous period gets that grace: a gap of two periods ended the streak.
-        var previousPeriodMet = currentPeriod > startPeriod &&
-            totals.GetValueOrDefault(Previous(currentPeriod, period)) >= target;
-        var current = 0;
-        if (runs.Count > 0 && (currentPeriodMet || previousPeriodMet))
+        // Only the immediately previous scheduled period gets that grace: a gap of two
+        // periods ended the streak. When today is not scheduled, the last scheduled
+        // period is already closed, so a miss there ends the run immediately.
+        var previousPeriodMet = false;
+        if (todayIsScheduled && currentPeriod > startPeriod)
         {
-            current = runs[^1];
+            var previousScheduled = PreviousScheduledPeriod(currentPeriod, startPeriod, period, mask);
+            previousPeriodMet = previousScheduled is { } p && totals.GetValueOrDefault(p) >= target;
+        }
+
+        var current = 0;
+        if (runs.Count > 0)
+        {
+            if (todayIsScheduled)
+            {
+                if (currentPeriodMet || previousPeriodMet)
+                {
+                    current = runs[^1];
+                }
+            }
+            else if (lastScheduledPeriodMet)
+            {
+                current = runs[^1];
+            }
         }
 
         var previous = 0;
@@ -134,4 +161,22 @@ public static class HabitStreakCalculator
         HabitResetPeriod.Monthly => periodStart.AddMonths(-1),
         _ => periodStart.AddDays(-1)
     };
+
+    private static bool IsScheduledPeriod(DateOnly periodStart, HabitResetPeriod period, int weekdays) =>
+        period != HabitResetPeriod.Daily || HabitSchedule.IsScheduledOn(weekdays, periodStart);
+
+    private static DateOnly? PreviousScheduledPeriod(
+        DateOnly currentPeriod,
+        DateOnly startPeriod,
+        HabitResetPeriod period,
+        int weekdays)
+    {
+        var p = Previous(currentPeriod, period);
+        while (p >= startPeriod && !IsScheduledPeriod(p, period, weekdays))
+        {
+            p = Previous(p, period);
+        }
+
+        return p >= startPeriod ? p : null;
+    }
 }

@@ -657,7 +657,8 @@ public static class ActivityStatisticsCalculator
                 hi.TargetCount,
                 hi.ResetPeriod,
                 range.TodayCutoff,
-                countByDay);
+                countByDay,
+                hi.Weekdays);
 
             var dataStart = hi.CreatedAt;
             if (countByDay.Count > 0)
@@ -685,7 +686,8 @@ public static class ActivityStatisticsCalculator
                 streak.Longest,
                 streak.PeriodsMet,
                 streak.PeriodsElapsed,
-                AvailablePeriodKeys(dataStart, range.Options, range.TodayCutoff)));
+                AvailablePeriodKeys(dataStart, range.Options, range.TodayCutoff),
+                HabitSchedule.Normalize(hi.Weekdays)));
         }
 
         return graphs;

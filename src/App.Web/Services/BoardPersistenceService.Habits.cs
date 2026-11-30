@@ -98,6 +98,7 @@ public sealed partial class BoardPersistenceService
                     entity.Counter = newCounter;
                     entity.NegativeCounter = newNegativeCounter;
                     entity.TargetCount = HabitGoal.Normalize(args.TargetCount);
+                    entity.HabitWeekdays = HabitSchedule.Normalize(args.Weekdays);
                     entity.HabitPeriodStart = ToUtcDate(HabitResetSchedule.PeriodStartFor(today, args.ResetPeriod));
                     return true;
                 },

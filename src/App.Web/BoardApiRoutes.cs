@@ -280,7 +280,8 @@ internal static class BoardApiRoutes
                 DailyChecklistJson.Normalize(request.ChecklistJson),
                 request.SortOrder,
                 expected,
-                request.TargetCount), ct));
+                request.TargetCount,
+                HabitSchedule.Normalize(request.Weekdays)), ct));
 
     private static void MapTodoRoutes(RouteGroupBuilder boardApi)
     {

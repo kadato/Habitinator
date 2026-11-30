@@ -12,7 +12,7 @@ namespace App.Web.Data.CompiledModels;
 public partial class ApplicationDbContextModel
 {
     private ApplicationDbContextModel()
-        : base(skipDetectChanges: false, modelId: new Guid("77f13328-c675-424d-aecc-0538c722d54b"), entityTypeCount: 13)
+        : base(skipDetectChanges: false, modelId: new Guid("dd6abd13-2957-4b9d-b8c7-a6067c686202"), entityTypeCount: 14)
     {
     }
 
@@ -22,6 +22,7 @@ public partial class ApplicationDbContextModel
         var applicationUser = ApplicationUserEntityType.Create(this);
         var boardItemEntity = BoardItemEntityEntityType.Create(this);
         var boardRequestIdempotencyEntity = BoardRequestIdempotencyEntityEntityType.Create(this);
+        var calendarFeedTokenEntity = CalendarFeedTokenEntityEntityType.Create(this);
         var demoGuestCloneEntity = DemoGuestCloneEntityEntityType.Create(this);
         var mcpTokenEntity = McpTokenEntityEntityType.Create(this);
         var userActivityEventEntity = UserActivityEventEntityEntityType.Create(this);
@@ -35,6 +36,7 @@ public partial class ApplicationDbContextModel
         AiUsageDailyEntityEntityType.CreateForeignKey1(aiUsageDailyEntity, applicationUser);
         BoardItemEntityEntityType.CreateForeignKey1(boardItemEntity, applicationUser);
         BoardRequestIdempotencyEntityEntityType.CreateForeignKey1(boardRequestIdempotencyEntity, applicationUser);
+        CalendarFeedTokenEntityEntityType.CreateForeignKey1(calendarFeedTokenEntity, applicationUser);
         DemoGuestCloneEntityEntityType.CreateForeignKey1(demoGuestCloneEntity, applicationUser);
         McpTokenEntityEntityType.CreateForeignKey1(mcpTokenEntity, applicationUser);
         UserActivityEventEntityEntityType.CreateForeignKey1(userActivityEventEntity, applicationUser);
@@ -49,6 +51,7 @@ public partial class ApplicationDbContextModel
         ApplicationUserEntityType.CreateAnnotations(applicationUser);
         BoardItemEntityEntityType.CreateAnnotations(boardItemEntity);
         BoardRequestIdempotencyEntityEntityType.CreateAnnotations(boardRequestIdempotencyEntity);
+        CalendarFeedTokenEntityEntityType.CreateAnnotations(calendarFeedTokenEntity);
         DemoGuestCloneEntityEntityType.CreateAnnotations(demoGuestCloneEntity);
         McpTokenEntityEntityType.CreateAnnotations(mcpTokenEntity);
         UserActivityEventEntityEntityType.CreateAnnotations(userActivityEventEntity);

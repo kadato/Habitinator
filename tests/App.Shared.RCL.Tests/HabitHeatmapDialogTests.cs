@@ -77,6 +77,20 @@ public sealed class HabitHeatmapDialogTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Shows_the_habit_weekday_schedule()
+    {
+        var itemId = Guid.NewGuid();
+        var today = new DateOnly(2026, 11, 29);
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+        SetGraph(BuildDto(itemId, today, "r370", weekdays: mask));
+
+        var provider = await OpenAsync(itemId, "Meditate");
+
+        provider.Find(".habit-detail-schedule").TextContent.Trim().Should().Be("Mon, Wed, Fri");
+        provider.Markup.Should().Contain("Only scheduled days (Mon, Wed, Fri) count.");
+    }
+
+    [Fact]
     public async Task Hides_periods_without_habit_history()
     {
         var itemId = Guid.NewGuid();
@@ -173,7 +187,8 @@ public sealed class HabitHeatmapDialogTests : IAsyncDisposable
         string periodKey,
         int? targetCount = null,
         HabitResetPeriod resetPeriod = HabitResetPeriod.Daily,
-        IReadOnlyList<string>? availablePeriodKeys = null)
+        IReadOnlyList<string>? availablePeriodKeys = null,
+        int weekdays = 0)
     {
         var cells = new List<ActivityHeatmapCellDto>
         {
@@ -194,7 +209,8 @@ public sealed class HabitHeatmapDialogTests : IAsyncDisposable
             LongestStreak: 9,
             PeriodsMet: 7,
             PeriodsElapsed: 9,
-            AvailablePeriodKeys: availablePeriodKeys ?? ["r370", "y2026"]);
+            AvailablePeriodKeys: availablePeriodKeys ?? ["r370", "y2026"],
+            Weekdays: weekdays);
         return new HabitContributionsViewDto(
             periodKey,
             [new("r370", "Last 370 days"), new("y2026", "2026"), new("y2025", "2025")],

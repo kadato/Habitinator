@@ -37,11 +37,41 @@ public sealed class HabitTargetIntegrationTests(PostgresWebAppFactory factory)
             var body = await update.Content.ReadAsStringAsync();
             throw new InvalidOperationException($"Habit update failed with {(int)update.StatusCode}: {body}");
         }
-        var updated = await update.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var updated = await update.Content.ReadFromJsonAsync<HabitItem>(s_json);
         updated!.TargetCount.Should().Be(8);
 
         var snapshot = await client.GetFromJsonAsync<BoardSnapshot>("/api/board", s_json);
         snapshot!.Habits.Single(h => h.Id == habit.Id).TargetCount.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task UpdateHabit_PersistsWeekdays_InSnapshot()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = await RegisterAndLoginAsync(client);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var create = await client.PostAsJsonAsync("/api/board/Habit", new ItemTitleRequest("Read"), s_json);
+        create.EnsureSuccessStatusCode();
+        var habit = await create.Content.ReadFromJsonAsync<BoardItem>(s_json)
+            ?? throw new InvalidOperationException("Empty habit response.");
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/board/habits/{habit.Id}");
+        put.Content = JsonContent.Create(new HabitUpdateRequest(
+            "Read", null, null, true, true, HabitResetPeriod.Daily, 2, 0, Weekdays: mask), options: s_json);
+        var update = await client.SendAsync(put);
+        if (!update.IsSuccessStatusCode)
+        {
+            var body = await update.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"Habit update failed with {(int)update.StatusCode}: {body}");
+        }
+
+        var updated = await update.Content.ReadFromJsonAsync<HabitItem>(s_json);
+        updated!.HabitWeekdays.Should().Be(mask);
+
+        var snapshot = await client.GetFromJsonAsync<BoardSnapshot>("/api/board", s_json);
+        snapshot!.Habits.Single(h => h.Id == habit.Id).HabitWeekdays.Should().Be(mask);
     }
 
     [Fact]
@@ -53,7 +83,7 @@ public sealed class HabitTargetIntegrationTests(PostgresWebAppFactory factory)
 
         var create = await client.PostAsJsonAsync("/api/board/Daily", new ItemTitleRequest("Water"), s_json);
         create.EnsureSuccessStatusCode();
-        var daily = await create.Content.ReadFromJsonAsync<BoardItem>(s_json)
+        var daily = await create.Content.ReadFromJsonAsync<DailyItem>(s_json)
             ?? throw new InvalidOperationException("Empty daily response.");
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -62,7 +92,7 @@ public sealed class HabitTargetIntegrationTests(PostgresWebAppFactory factory)
         var response = await client.SendAsync(skip);
 
         response.EnsureSuccessStatusCode();
-        var skipped = await response.Content.ReadFromJsonAsync<BoardItem>(s_json);
+        var skipped = await response.Content.ReadFromJsonAsync<DailyItem>(s_json);
         skipped!.IsCompleted.Should().BeFalse();
         skipped.DailySkippedOn.Should().Be(today);
         DailySchedule.IsDueOnDate(skipped, today).Should().BeFalse();

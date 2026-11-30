@@ -10,6 +10,18 @@
     padding: 0.1rem 0.35rem;
 }
 
+.habit-detail-schedule {
+    align-self: flex-start;
+    font-family: var(--hab-font-mono);
+    font-size: 0.64rem;
+    font-weight: 650;
+    color: var(--mud-palette-text-secondary);
+    background: color-mix(in srgb, var(--mud-palette-secondary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mud-palette-secondary) 22%, transparent);
+    border-radius: var(--radius-sm);
+    padding: 0.1rem 0.35rem;
+}
+
 .habit-detail-streaks {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128071349_AddDemoGuestClones";
+    public override string LastMigrationId => "20261129183833_AddHabitWeekdays";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -170,6 +170,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("HabitPeriodStart")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<int>("HabitWeekdays")
+                    .HasColumnType("integer");
+
                 b.Property<bool>("IsArchived")
                     .HasColumnType("boolean");
 
@@ -274,6 +277,40 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("BoardRequestIdempotencies");
+            });
+
+        modelBuilder.Entity("App.Web.Data.CalendarFeedTokenEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("LastUsedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("RevokedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId")
+                    .IsUnique();
+
+                b.ToTable("CalendarFeedTokens");
             });
 
         modelBuilder.Entity("App.Web.Data.DemoGuestCloneEntity", b =>
@@ -523,6 +560,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("App.Web.Data.BoardRequestIdempotencyEntity", b =>
+            {
+                b.HasOne("App.Web.Data.ApplicationUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("App.Web.Data.CalendarFeedTokenEntity", b =>
             {
                 b.HasOne("App.Web.Data.ApplicationUser", "User")
                     .WithMany()

@@ -21,7 +21,7 @@ public partial class BoardItemEntityEntityType
             "App.Web.Data.BoardItemEntity",
             typeof(BoardItemEntity),
             baseEntityType,
-            propertyCount: 28,
+            propertyCount: 29,
             navigationCount: 1,
             foreignKeyCount: 1,
             unnamedIndexCount: 5,
@@ -141,6 +141,14 @@ public partial class BoardItemEntityEntityType
             fieldInfo: typeof(BoardItemEntity).GetField("<HabitPeriodStart>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             nullable: true);
         habitPeriodStart.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var habitWeekdays = runtimeEntityType.AddProperty(
+            "HabitWeekdays",
+            typeof(int),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("HabitWeekdays", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<HabitWeekdays>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: 0);
+        habitWeekdays.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
         var isArchived = runtimeEntityType.AddProperty(
             "IsArchived",

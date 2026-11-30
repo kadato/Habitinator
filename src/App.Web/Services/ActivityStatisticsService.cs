@@ -132,7 +132,7 @@ public sealed class ActivityStatisticsService(
 
         var allItems = await itemQ
             .OrderBy(b => b.Title)
-            .Select(b => new { b.Id, b.Title, b.Section, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.ResetPeriod })
+            .Select(b => new { b.Id, b.Title, b.Section, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod })
             .ToListAsync(cancellationToken);
 
         var builtDashboard = ActivityStatisticsCalculator.BuildDashboard(
@@ -170,7 +170,8 @@ public sealed class ActivityStatisticsService(
                 b.Title,
                 DateOnly.FromDateTime(timeZone.ConvertToLocal(b.CreatedAtUtc).DateTime),
                 b.TargetCount,
-                Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily))];
+                Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily,
+                HabitSchedule.Normalize(b.HabitWeekdays)))];
 
         var habitResult = ActivityStatisticsCalculator.BuildHabitContributions(
             eventRows,
@@ -331,7 +332,8 @@ public sealed class ActivityStatisticsService(
                 b.Title,
                 DateOnly.FromDateTime(timeZone.ConvertToLocal(b.CreatedAtUtc).DateTime),
                 b.TargetCount,
-                Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily))],
+                Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily,
+                HabitSchedule.Normalize(b.HabitWeekdays)))],
             new ContributionsRangeContext(
                 ctx.Key,
                 ctx.Options,
@@ -387,7 +389,7 @@ public sealed class ActivityStatisticsService(
 
         var itemRows = await itemQ
             .OrderBy(b => b.Title)
-            .Select(b => new BoardItemRef(b.Id, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.ResetPeriod))
+            .Select(b => new BoardItemRef(b.Id, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
             .ToListAsync(cancellationToken);
 
         var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
@@ -407,6 +409,7 @@ public sealed class ActivityStatisticsService(
         int DailyWeekdays,
         DateTime? DailyLastCompletedOn,
         int? TargetCount,
+        int HabitWeekdays,
         int ResetPeriod);
 
     private sealed record ContributionsQueryOptions(

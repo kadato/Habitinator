@@ -260,6 +260,34 @@ public sealed class ActivityStatisticsCalculatorTests
     }
 
     [Fact]
+    public void BuildHabitContributions_carries_the_weekday_schedule()
+    {
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+        var habit = new HabitItemStatsDto(HabitId, "Gym", new DateOnly(2026, 5, 18), null, HabitResetPeriod.Daily, mask);
+        var rows = new[]
+        {
+            Row(new DateOnly(2026, 5, 18), 9, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 20), 9, ActivityEventType.HabitPlus, HabitId),
+            Row(new DateOnly(2026, 5, 22), 9, ActivityEventType.HabitPlus, HabitId)
+        };
+
+        var view = ActivityStatisticsCalculator.BuildHabitContributions(
+            rows,
+            [habit],
+            new ContributionsRangeContext(
+                DailyGraphPeriods.Rolling370Days,
+                [],
+                new DateOnly(2026, 5, 18),
+                new DateOnly(2026, 5, 24),
+                new DateOnly(2026, 5, 24)));
+
+        var graph = view.Graphs.Should().ContainSingle().Subject;
+        graph.Weekdays.Should().Be(mask);
+        graph.CurrentStreak.Should().Be(3);
+        graph.PeriodsElapsed.Should().Be(3);
+    }
+
+    [Fact]
     public void BuildHabitContributions_starts_the_grid_at_the_first_log()
     {
         var habit = new HabitItemStatsDto(HabitId, "Meditate", new DateOnly(2026, 5, 20));

@@ -54,7 +54,8 @@ public sealed record HabitItemStatsDto(
     string Title,
     DateOnly CreatedAt,
     int? TargetCount = null,
-    HabitResetPeriod ResetPeriod = HabitResetPeriod.Daily);
+    HabitResetPeriod ResetPeriod = HabitResetPeriod.Daily,
+    int Weekdays = 0);
 
 public sealed record DailyContributionsViewDto(
     string PeriodKey,
@@ -80,7 +81,8 @@ public sealed record HabitContributionGraphDto(
     int LongestStreak = 0,
     int PeriodsMet = 0,
     int PeriodsElapsed = 0,
-    IReadOnlyList<string>? AvailablePeriodKeys = null);
+    IReadOnlyList<string>? AvailablePeriodKeys = null,
+    int Weekdays = 0);
 
 public sealed record HabitContributionsViewDto(
     string PeriodKey,

@@ -83,6 +83,24 @@
             <p class="habit-metric-hint">@GoalHint</p>
         </div>
 
+        <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+            <span class="hab-modal__section-label" id="edit-habit-weekdays-label">Due days</span>
+            <div class="edit-daily-weekdays" role="group" aria-labelledby="edit-habit-weekdays-label" title="@WeekdayHint">
+                @foreach (var day in HabitSchedule.AllDays)
+                {
+                    var selected = HabitSchedule.IsScheduledOn(_weekdays, day);
+                    <MudButton Variant="@(selected ? Variant.Filled : Variant.Outlined)"
+                               Color="@(selected ? Color.Primary : Color.Default)"
+                               Size="Size.Medium"
+                               Class="edit-daily-weekdays__chip"
+                               aria-pressed="@(selected ? "true" : "false")"
+                               aria-label="@day.ToString()"
+                               OnClick="@(() => ToggleWeekday(day))">@HabitSchedule.ShortName(day)</MudButton>
+                }
+            </div>
+            <p class="habit-metric-hint">@WeekdayHint</p>
+        </div>
+
         <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
             <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")" aria-label="@($"Checklist, {_checklistRows.Count(x => x.IsDone)} of {_checklistRows.Count} done")">
                 <span>Checklist@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
@@ -172,7 +190,7 @@
 </MudDialog>
 
 @code {
-    [Parameter] [EditorRequired] public required BoardItem Item { get; set; }
+    [Parameter] [EditorRequired] public required HabitItem Item { get; set; }
 
     private string _title = string.Empty;
     private string? _notes;
@@ -184,6 +202,7 @@
     private int _counter;
     private int _negativeCounter;
     private int _targetCount;
+    private int _weekdays;
 
     private List<ChecklistRow> _checklistRows = [];
     private bool _checklistOpen;
@@ -204,6 +223,7 @@
         _counter = Item.Counter;
         _negativeCounter = Item.NegativeCounter;
         _targetCount = Item.TargetCount ?? 0;
+        _weekdays = HabitSchedule.Normalize(Item.HabitWeekdays);
         _checklistRows = EditDialogHelpers.ParseChecklistRows(Item.ChecklistJson);
         _checklistOpen = true;
         _tagsOpen = !string.IsNullOrWhiteSpace(_tags);
@@ -230,17 +250,29 @@
         ? $"The card shows progress toward {_targetCount} logs {HabitGoal.PeriodWord(_resetPeriod)}."
         : "Set 0 for no goal.";
 
+    private string WeekdayHint => _weekdays == HabitSchedule.EveryDay
+        ? "Every day. Clear a day to make the habit due only on the selected days."
+        : $"Due {HabitSchedule.Label(_weekdays)}. A goal that is already met hides the habit from Due now.";
+
+    private Task ToggleWeekday(DayOfWeek day)
+    {
+        var mask = _weekdays == HabitSchedule.EveryDay ? DailyWeekdays.All : _weekdays;
+        mask ^= 1 << (int)day;
+        _weekdays = HabitSchedule.Normalize(mask);
+        return SaveNowAsync();
+    }
+
     protected override async Task SaveValuesAsync(CancellationToken cancellationToken = default)
     {
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
-        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: HabitGoal.Normalize(_targetCount)), cancellationToken);
+        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: HabitGoal.Normalize(_targetCount), Weekdays: _weekdays), cancellationToken);
     }
 
     protected override EditHabitDialogResult BuildResult(EditDialogAction action)
     {
-        return new EditHabitDialogResult(action, _title.Trim(), EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, EditDialogHelpers.SerializeChecklistRows(_checklistRows), HabitGoal.Normalize(_targetCount));
+        return new EditHabitDialogResult(action, _title.Trim(), EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, EditDialogHelpers.SerializeChecklistRows(_checklistRows), HabitGoal.Normalize(_targetCount), _weekdays);
     }
 
     private void IncrementPlusLocal()

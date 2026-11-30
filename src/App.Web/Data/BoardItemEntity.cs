@@ -36,6 +36,9 @@ public sealed class BoardItemEntity
     /// <summary>Optional habit goal for the current reset period. Null or zero means no goal.</summary>
     public int? TargetCount { get; set; }
 
+    /// <summary>Weekday mask for habit due days, see <c>HabitSchedule</c>. Zero means every day.</summary>
+    public int HabitWeekdays { get; set; }
+
     /// <summary>UTC date, the time is ignored, for daily scheduling.</summary>
     public DateTime? DailyStartDate { get; set; }
 

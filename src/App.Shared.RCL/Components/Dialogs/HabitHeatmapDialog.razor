@@ -29,6 +29,10 @@
                     {
                         <span class="habit-detail-goal" title="@GoalTitle(_graph)">@goal</span>
                     }
+                    @if (_graph is not null && ScheduleLabel(_graph) is { } schedule)
+                    {
+                        <span class="habit-detail-schedule" title="Due days: @schedule">@schedule</span>
+                    }
                 </div>
                 @if (_periodOptions.Count > 1)
                 {
@@ -157,7 +161,11 @@
             var goal = target == 1
                 ? "at least one log"
                 : $"at least {target} logs";
-            return $"A {unit} counts toward the streak when it has {goal}. The current {unit} stays open until it ends.";
+            var schedule = _graph is { ResetPeriod: HabitResetPeriod.Daily } graph
+                           && HabitSchedule.HasSchedule(graph.Weekdays)
+                ? $" Only scheduled days ({HabitSchedule.Label(graph.Weekdays)}) count."
+                : string.Empty;
+            return $"A {unit} counts toward the streak when it has {goal}.{schedule} The current {unit} stays open until it ends.";
         }
     }
 
@@ -350,6 +358,9 @@
 
     private static string GoalTitle(HabitContributionGraphDto graph) =>
         HabitGoal.Description(graph.TargetCount, graph.ResetPeriod);
+
+    private static string? ScheduleLabel(HabitContributionGraphDto graph) =>
+        HabitSchedule.HasSchedule(graph.Weekdays) ? HabitSchedule.Label(graph.Weekdays) : null;
 
     private async Task NotifySafeAsync(string message, Severity severity)
     {

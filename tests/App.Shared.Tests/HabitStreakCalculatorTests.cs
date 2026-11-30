@@ -160,14 +160,99 @@ public class HabitStreakCalculatorTests
         details.Longest.Should().Be(0);
     }
 
+    [Fact]
+    public void Weekday_schedule_skips_unscheduled_days()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        var details = ComputeOn(
+            new DateOnly(2026, 11, 29),
+            monday,
+            null,
+            HabitResetPeriod.Daily,
+            mask,
+            Day(2026, 11, 23),
+            Day(2026, 11, 25),
+            Day(2026, 11, 27));
+
+        // Sunday is not scheduled, so the last scheduled day, Friday, is closed and met.
+        details.Should().Be(new HabitStreakDetails(3, 0, 3, 3, 3));
+    }
+
+    [Fact]
+    public void A_missed_scheduled_day_breaks_a_weekday_schedule()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        var details = ComputeOn(
+            new DateOnly(2026, 11, 29),
+            monday,
+            null,
+            HabitResetPeriod.Daily,
+            mask,
+            Day(2026, 11, 23),
+            Day(2026, 11, 25));
+
+        details.Should().Be(new HabitStreakDetails(0, 2, 2, 2, 3));
+    }
+
+    [Fact]
+    public void A_scheduled_today_stays_open_until_it_is_logged()
+    {
+        var monday = new DateOnly(2026, 11, 23);
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        var details = ComputeOn(
+            new DateOnly(2026, 11, 27),
+            monday,
+            null,
+            HabitResetPeriod.Daily,
+            mask,
+            Day(2026, 11, 23),
+            Day(2026, 11, 25));
+
+        details.Should().Be(new HabitStreakDetails(2, 0, 2, 2, 3));
+    }
+
+    [Fact]
+    public void Weekly_resets_ignore_the_daily_weekday_mask()
+    {
+        var mask = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday);
+
+        var details = ComputeOn(
+            new DateOnly(2026, 11, 29),
+            new DateOnly(2026, 11, 2),
+            2,
+            HabitResetPeriod.Weekly,
+            mask,
+            Day(2026, 11, 3, 2),
+            Day(2026, 11, 10, 2),
+            Day(2026, 11, 16, 2));
+
+        details.Should().Be(new HabitStreakDetails(3, 0, 3, 3, 4));
+    }
+
     private static HabitStreakDetails Compute(
         DateOnly createdOn,
         int? targetCount,
         HabitResetPeriod period,
         params (DateOnly Day, int Count)[] logs)
     {
+        return ComputeOn(Today, createdOn, targetCount, period, 0, logs);
+    }
+
+    private static HabitStreakDetails ComputeOn(
+        DateOnly today,
+        DateOnly createdOn,
+        int? targetCount,
+        HabitResetPeriod period,
+        int weekdays,
+        params (DateOnly Day, int Count)[] logs)
+    {
         var byDay = logs.ToDictionary(x => x.Day, x => x.Count);
-        return HabitStreakCalculator.Compute(createdOn, targetCount, period, Today, byDay);
+        return HabitStreakCalculator.Compute(createdOn, targetCount, period, today, byDay, weekdays);
     }
 
     private static (DateOnly Day, int Count) Day(int year, int month, int day, int count = 1) =>

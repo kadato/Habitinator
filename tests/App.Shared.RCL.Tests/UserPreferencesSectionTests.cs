@@ -224,13 +224,16 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
 
         // Theme is dark, so "Sync with system" is OFF, and button shows "Light mode"
         var themeSwitch = cut.FindComponents<MudSwitch<bool>>()[0];
-        themeSwitch.Instance.Value.Should().BeFalse();
+        await cut.WaitForAssertionAsync(() => themeSwitch.Instance.Value.Should().BeFalse());
 
-        // Find the theme toggle button, the MudButton next to the switch
-        var themeBtn = cut.FindAll(".text-transform-none").First(b => b.TextContent.Contains("mode"));
-
-        // Act - click the toggle button to switch from Dark to Light
-        await cut.InvokeAsync(() => themeBtn.Click());
+        // Act - click the toggle button to switch from Dark to Light. Find it inside the
+        // dispatcher so a render that finishes with the loaded preferences cannot replace
+        // the button's event handler between the lookup and the click.
+        await cut.InvokeAsync(() =>
+        {
+            var themeBtn = cut.FindAll(".text-transform-none").First(b => b.TextContent.Contains("mode"));
+            themeBtn.Click();
+        });
 
         // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.Theme == AppTheme.Light));

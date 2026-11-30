@@ -3,6 +3,7 @@
     <Project Path="src/App.LocalBoard.Sqlite/App.LocalBoard.Sqlite.csproj" />
     <Project Path="src/App.MAUI/App.MAUI.csproj" />
     <Project Path="src/App.Shared.RCL/App.Shared.RCL.csproj" />
+    <Project Path="src/App.Shared.RCL.Features/App.Shared.RCL.Features.csproj" />
     <Project Path="src/App.Web/App.Web.csproj" />
     <Project Path="src/App.Web.Client/App.Web.Client.csproj" />
     <Project Path="src/AppHost/AppHost.csproj" />

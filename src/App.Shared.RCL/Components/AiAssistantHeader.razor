@@ -16,14 +16,13 @@
                      PopoverFixed="true"
                      PopoverClass="ai-model-dropdown-popover">
                 <ActivatorContent Context="modelMenu">
-                    <button type="button"
-                            class="ai-model-pill"
-                            title="Switch AI model: @GetModelFullName(ActiveModel)"
-                            aria-label="Select AI model: @ActiveModel"
-                            @onclick="@(e => modelMenu.ToggleAsync(e))">
+                    <span class="ai-model-pill"
+                          title="Switch AI model: @GetModelFullName(ActiveModel)"
+                          @onclick="@(e => modelMenu.ToggleAsync(e))">
+                        <span class="hab-visually-hidden">Select AI model: </span>
                         <span class="ai-model-pill__name">@GetActiveModelShortName()</span>
-                        <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" />
-                    </button>
+                        <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" aria-hidden="true" />
+                    </span>
                 </ActivatorContent>
                 <ChildContent>
                     <div class="px-3 py-1-5 border-bottom ai-dropdown-header">

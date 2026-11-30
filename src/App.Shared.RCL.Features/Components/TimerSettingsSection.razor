@@ -1,78 +1,42 @@
-@using System.Globalization
-@using App.Shared.RCL
-@using App.Shared.RCL.Components.Dialogs
-@inject IUserPreferencesService PreferencesService
-@inject IUserNotifier Notifier
-@inject IUserTimeZoneService TimeZoneService
-@inject IDialogService DialogService
+@inherits PreferencesSectionBase
 
 <MudStack Spacing="3">
     @if (ShowTitle)
     {
-        <MudText Typo="Typo.h5" HtmlTag="h2">Profile and preferences</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">Timer</MudText>
     }
 
-    @if (_loadError is not null)
+    @if (LoadError is not null)
     {
         <div class="settings-load-fallback" role="alert">
-            <MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Large" Class="settings-load-fallback__icon"  aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">Preferences unavailable</MudText>
+            <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Large" Class="settings-load-fallback__icon" aria-hidden="true" />
+            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">Timer settings unavailable</MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary">Couldn't load preferences. Try again.</MudText>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="RetryLoadAsync">Retry</MudButton>
         </div>
     }
-    else if (_loading)
+    else if (Loading)
     {
-        <span class="hab-visually-hidden" role="status">Loading preferences…</span>
+        <span class="hab-visually-hidden" role="status">Loading timer settings…</span>
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true" aria-hidden="true">
             <MudStack Spacing="2">
-                <MudSkeleton Width="120px" Height="24px" Class="mb-1" />
-                <MudSkeleton Width="250px" Height="16px" Class="mb-3" />
-                <MudSkeleton Width="100%" Height="40px" />
-                <MudSkeleton Width="100%" Height="40px" Class="mt-2" />
-                <MudSkeleton Width="150px" Height="16px" />
-            </MudStack>
-        </MudPaper>
-
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
                 <MudSkeleton Width="160px" Height="24px" Class="mb-1" />
-                <MudSkeleton Width="350px" Height="16px" Class="mb-3" />
-                <MudSkeleton Width="100%" Height="40px" />
-                <MudSkeleton Width="100%" Height="40px" Class="mt-2" />
+                <MudSkeleton Width="320px" Height="16px" Class="mb-3" />
+                <MudSkeleton Width="100%" Height="56px" />
+                <MudSkeleton Width="100%" Height="56px" Class="mt-2" />
                 <MudSkeleton Width="180px" Height="16px" />
             </MudStack>
         </MudPaper>
-
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudSkeleton Width="80px" Height="24px" Class="mb-1" />
-                <MudSkeleton Width="280px" Height="16px" Class="mb-3" />
-                <MudSkeleton Width="100%" Height="40px" />
-            </MudStack>
-        </MudPaper>
     }
-    else if (_model is not null)
+    else if (Model is not null)
     {
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Your profile</MudText>
-                <MudTextField T="string" Label="Display name"
-                              Variant="Variant.Outlined"
-                              dense="true"
-                              MaxLength="40"
-                              Immediate="true"
-                              Error="@(_displayNameError is not null)"
-                              ErrorText="@_displayNameError"
-                              Value="_displayName"
-                              ValueChanged="OnDisplayNameChanged"
-                              OnBlur="AutoSaveAsync"/>
-            </MudStack>
-        </MudPaper>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Work and break lengths for the focus timer. Changes save as you edit.
+        </MudText>
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Pomodoro Timer</MudText>
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Pomodoro timer</MudText>
                 <div class="settings-stepper-grid">
                     <div class="settings-stepper">
                         <span class="settings-stepper__label">Work duration <span class="settings-stepper__unit">minutes</span></span>
@@ -83,7 +47,7 @@
                                              HideSpinButtons="true"
                                              Min="1" Max="180"
                                              Class="settings-stepper__field"
-                                             Value="_model.PomodoroWorkDurationMinutes"
+                                             Value="Model.PomodoroWorkDurationMinutes"
                                              ValueChanged="OnWorkDurationChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
@@ -99,7 +63,7 @@
                                              HideSpinButtons="true"
                                              Min="1" Max="60"
                                              Class="settings-stepper__field"
-                                             Value="_model.PomodoroShortBreakMinutes"
+                                             Value="Model.PomodoroShortBreakMinutes"
                                              ValueChanged="OnShortBreakChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
@@ -115,7 +79,7 @@
                                              HideSpinButtons="true"
                                              Min="1" Max="120"
                                              Class="settings-stepper__field"
-                                             Value="_model.PomodoroLongBreakMinutes"
+                                             Value="Model.PomodoroLongBreakMinutes"
                                              ValueChanged="OnLongBreakChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
@@ -131,7 +95,7 @@
                                              HideSpinButtons="true"
                                              Min="1" Max="12"
                                              Class="settings-stepper__field"
-                                             Value="_model.PomodoroCyclesBeforeLongBreak"
+                                             Value="Model.PomodoroCyclesBeforeLongBreak"
                                              ValueChanged="OnCyclesChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
@@ -141,91 +105,5 @@
                 </div>
             </MudStack>
         </MudPaper>
-
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Date and time</MudText>
-                <MudTextField T="string"
-                              Label="Date format"
-                              Variant="Variant.Outlined"
-                              dense="true"
-                              Value="_model.DateFormat"
-                              ValueChanged="OnDateFormatChanged"
-                              Immediate="true"
-                              Error="@(_dateFormatError is not null)"
-                              ErrorText="@_dateFormatError"
-                              OnBlur="AutoSaveAsync"/>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Preview: @_datePreview
-                </MudText>
-                <MudSelect T="DayOfWeek" Label="Week starts on" Variant="Variant.Outlined" dense="true"
-                           Value="_model.WeekStartDay" ValueChanged="OnWeekStartChanged">
-                    <MudSelectItem Value="@DayOfWeek.Monday">Monday</MudSelectItem>
-                    <MudSelectItem Value="@DayOfWeek.Sunday">Sunday</MudSelectItem>
-                    <MudSelectItem Value="@DayOfWeek.Saturday">Saturday</MudSelectItem>
-                </MudSelect>
-                <MudTimePicker Label="Day starts at"
-                               Time="_dayStart"
-                               TimeChanged="OnDayStartChanged"
-                               TimeEditMode="TimeEditMode.Normal"/>
-                @if (_dayStartError is not null)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Error">@_dayStartError</MudText>
-                }
-                <MudSelect T="string" Label="Timezone" Variant="Variant.Outlined" dense="true"
-                           Value="_timeZoneSelection" ValueChanged="OnTimeZoneChanged">
-                    <MudSelectItem Value="@AutoTimeZoneValue">Auto (@_detectedTimeZoneLabel)</MudSelectItem>
-                    @foreach (var tz in _timeZones)
-                    {
-                        <MudSelectItem Value="@tz.Id">@tz.Label</MudSelectItem>
-                    }
-                </MudSelect>
-                @if (_timeZonesLoading)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">Loading...</MudText>
-                }
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Current: @_resolvedTimeZoneLabel
-                </MudText>
-            </MudStack>
-        </MudPaper>
-
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Theme</MudText>
-                <div class="d-flex flex-row align-center flex-wrap gap-2">
-                    <MudSwitch T="bool"
-                               Value="_useSystemTheme"
-                               ValueChanged="OnUseSystemThemeChanged"
-                               Color="Color.Primary"
-                               Label="Sync with system" />
-                    <MudButton Variant="@(_pinnedThemeBtnVariant)"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Class="text-transform-none"
-                               Disabled="@_useSystemTheme"
-                               OnClick="TogglePinnedTheme">
-                        @_pinnedThemeBtnLabel
-                    </MudButton>
-                </div>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    @_themeStatusText
-                </MudText>
-            </MudStack>
-        </MudPaper>
-
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Keyboard Shortcuts</MudText>
-                <MudSwitch T="bool" Label="Enable keyboard shortcuts" Color="Color.Primary"
-                           Value="_model.EnableKeyboardShortcuts" ValueChanged="OnEnableKeyboardShortcutsChanged" />
-                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Medium"
-                           StartIcon="@Icons.Material.Filled.Keyboard" OnClick="ShowHelpAsync">
-                    View all shortcuts and quick-add syntax
-                </MudButton>
-            </MudStack>
-        </MudPaper>
-
-        @* Settings are saved automatically on change or blur *@
     }
 </MudStack>

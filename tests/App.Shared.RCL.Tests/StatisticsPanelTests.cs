@@ -27,7 +27,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
 
     private readonly BunitContext _ctx = new();
     private readonly IActivityStatisticsReader _stats = Substitute.For<IActivityStatisticsReader>();
-    private readonly IBoardDataService _boardData = Substitute.For<IBoardDataService>();
+    private readonly IBoardReadService _boardData = Substitute.For<IBoardReadService>();
     private readonly IUserDateFormatService _dateFormat = Substitute.For<IUserDateFormatService>();
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();

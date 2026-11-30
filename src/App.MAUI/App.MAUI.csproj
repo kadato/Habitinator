@@ -103,6 +103,7 @@
     <ItemGroup>
       <ProjectReference Include="..\App.LocalBoard.Sqlite\App.LocalBoard.Sqlite.csproj" />
       <ProjectReference Include="..\App.Shared.RCL\App.Shared.RCL.csproj" />
+      <ProjectReference Include="..\App.Shared.RCL.Features\App.Shared.RCL.Features.csproj" />
     </ItemGroup>
 
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">

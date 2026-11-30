@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\App.Shared.RCL\App.Shared.RCL.csproj" />
+    <ProjectReference Include="..\..\src\App.Shared.RCL.Features\App.Shared.RCL.Features.csproj" />
   </ItemGroup>
 
 </Project>

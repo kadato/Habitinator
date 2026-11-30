@@ -242,6 +242,16 @@
     cursor: default;
 }
 
+.stats-filter-trigger--disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.stats-filter-trigger--disabled:hover {
+    border-color: var(--mud-palette-lines-inputs, var(--mud-palette-divider));
+    background: transparent;
+}
+
 .stats-filter-trigger:disabled:hover {
     border-color: var(--mud-palette-lines-inputs, var(--mud-palette-divider));
     background: transparent;
@@ -652,6 +662,18 @@
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
     border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
+    border-radius: var(--radius-sm);
+    padding: 0.1rem 0.35rem;
+}
+
+.stats-habit-schedule {
+    align-self: flex-start;
+    font-family: var(--hab-font-mono);
+    font-size: 0.64rem;
+    font-weight: 650;
+    color: var(--mud-palette-text-secondary);
+    background: color-mix(in srgb, var(--mud-palette-secondary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mud-palette-secondary) 22%, transparent);
     border-radius: var(--radius-sm);
     padding: 0.1rem 0.35rem;
 }

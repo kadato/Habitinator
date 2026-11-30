@@ -45,18 +45,7 @@ public sealed class ServiceWorkerOfflineE2ETests
             "localStorage.getItem('habitinator.auth.user_v1')");
         cachedIdentity.Should().NotBeNullOrWhiteSpace("a signed-in boot stores the local identity");
 
-        var controlled = await WaitForServiceWorkerAsync(page);
-        if (Environment.GetEnvironmentVariable("E2E_REQUIRE_SERVICE_WORKER") == "1")
-        {
-            controlled.Should().BeTrue(
-                "E2E_REQUIRE_SERVICE_WORKER=1 requires the published worker on '{0}'",
-                WebE2E.BaseUrl);
-        }
-        else
-        {
-            Skip.If(!controlled, "The host does not register the published service worker. Start it with Pwa:RegisterServiceWorker=true.");
-        }
-
+        await RequireServiceWorkerAsync(page);
         await WaitForShellCacheAsync(page);
 
         // The first visit installs the worker. The next controlled load fills
@@ -131,6 +120,57 @@ public sealed class ServiceWorkerOfflineE2ETests
         reloaded.Should().Be(before + 1, "the synced counter must survive an online reload");
     }
 
+    [SkippableFact]
+    public async Task Offline_reload_opens_a_feature_route_without_a_prior_visit()
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        var context = await browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await WebE2E.SignInAsGuestAsync(page);
+
+        await RequireServiceWorkerAsync(page);
+        await WaitForShellCacheAsync(page);
+
+        await page.ReloadAsync(new PageReloadOptions
+        {
+            WaitUntil = WaitUntilState.NetworkIdle,
+            Timeout = 60_000
+        });
+        await Assertions.Expect(page.Locator(".board-shell")).ToBeVisibleAsync(
+            new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+        await WaitForFrameworkCacheAsync(page);
+        await WaitForFeatureCacheAsync(page);
+
+        await context.SetOfflineAsync(true);
+        await page.GotoAsync($"{WebE2E.BaseUrl}/stats", new PageGotoOptions
+        {
+            WaitUntil = WaitUntilState.Commit,
+            Timeout = 60_000
+        });
+
+        await Assertions.Expect(page.Locator(".stats-panel")).ToBeVisibleAsync(
+            new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+    }
+
+    private static async Task RequireServiceWorkerAsync(IPage page)
+    {
+        var controlled = await WaitForServiceWorkerAsync(page);
+        if (Environment.GetEnvironmentVariable("E2E_REQUIRE_SERVICE_WORKER") == "1")
+        {
+            controlled.Should().BeTrue(
+                "E2E_REQUIRE_SERVICE_WORKER=1 requires the published worker on '{0}'",
+                WebE2E.BaseUrl);
+        }
+        else
+        {
+            Skip.If(!controlled, "The host does not register the published service worker. Start it with Pwa:RegisterServiceWorker=true.");
+        }
+    }
+
     private static async Task<bool> WaitForServiceWorkerAsync(IPage page)
     {
         try
@@ -173,6 +213,28 @@ public sealed class ServiceWorkerOfflineE2ETests
                 const hasBoot = urls.some(url => /^\/_framework\/blazor\.web\..*\.js$/.test(url));
                 const hasApp = urls.some(url => /^\/_framework\/App\.Web\.Client\..*\.wasm$/.test(url));
                 if (hasRuntime && hasBoot && hasApp) return true;
+              }
+              return false;
+            }
+            """,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
+    }
+
+    private static async Task WaitForFeatureCacheAsync(IPage page)
+    {
+        await page.WaitForFunctionAsync(
+            """
+            async () => {
+              if (!('caches' in globalThis)) return true;
+              const meta = document.querySelector('meta[name="habitinator-lazy-assets"]');
+              const urls = (meta ? meta.content : '/_framework/App.Shared.RCL.Features.wasm')
+                .split(/\s+/)
+                .filter(Boolean)
+                .map(url => new URL(url, location.origin).pathname);
+              for (const name of await caches.keys()) {
+                const cache = await caches.open(name);
+                const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
+                if (urls.every(url => keys.has(url))) return true;
               }
               return false;
             }

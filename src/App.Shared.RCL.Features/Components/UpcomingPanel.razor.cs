@@ -25,7 +25,7 @@ public partial class UpcomingPanel : IDisposable
     private string? _error;
     private DateOnly _today;
     private BoardSnapshot? _snapshot;
-    private IReadOnlyList<BoardItem> _overdue = [];
+    private IReadOnlyList<TodoItem> _overdue = [];
     private UpcomingFilter _filter = UpcomingFilter.All;
     private CalView _view = CalView.Day;
     private bool _bulkMoving;
@@ -38,9 +38,9 @@ public partial class UpcomingPanel : IDisposable
     private int _selectedAllDailies;
     private int _selectedAllTodos;
     private DayOfWeek _weekStartDay = DayOfWeek.Monday;
-    private IReadOnlyList<BoardItem> _selectedDailiesCache = [];
-    private IReadOnlyList<BoardItem> _selectedTodosCache = [];
-    private Dictionary<DateOnly, (IReadOnlyList<BoardItem> Dailies, IReadOnlyList<BoardItem> Todos)> _cellCache = new();
+    private IReadOnlyList<DailyItem> _selectedDailiesCache = [];
+    private IReadOnlyList<TodoItem> _selectedTodosCache = [];
+    private Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)> _cellCache = new();
     private int _visibleYear;
     private int _visibleMonth;
     private DateOnly _selected;
@@ -67,7 +67,7 @@ public partial class UpcomingPanel : IDisposable
 
     private const int OverduePageSize = 4;
     private bool _showAllOverdue;
-    private IReadOnlyList<BoardItem> GetVisibleOverdue() => _showAllOverdue ? _overdue : _overdue.Take(OverduePageSize).ToList();
+    private IReadOnlyList<TodoItem> GetVisibleOverdue() => _showAllOverdue ? _overdue : _overdue.Take(OverduePageSize).ToList();
 
     private void ToggleOverdueExpanded() => _showAllOverdue = !_showAllOverdue;
 
@@ -146,9 +146,9 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private IReadOnlyList<BoardItem> SelectedDailies => _selectedDailiesCache;
+    private IReadOnlyList<DailyItem> SelectedDailies => _selectedDailiesCache;
 
-    private IReadOnlyList<BoardItem> SelectedTodos => _selectedTodosCache;
+    private IReadOnlyList<TodoItem> SelectedTodos => _selectedTodosCache;
 
     private int SelectedVisibleCount => SelectedDailies.Count + SelectedTodos.Count;
 
@@ -340,10 +340,10 @@ public partial class UpcomingPanel : IDisposable
             allDates.UnionWith(DayStripCells());
         }
 
-        var byDate = new Dictionary<DateOnly, (List<BoardItem> Dailies, List<BoardItem> Todos)>(allDates.Count);
+        var byDate = new Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)>(allDates.Count);
         foreach (var date in allDates)
         {
-            byDate[date] = (new List<BoardItem>(), new List<BoardItem>());
+            byDate[date] = ([], []);
         }
         if (showDailies)
         {
@@ -355,12 +355,15 @@ public partial class UpcomingPanel : IDisposable
                 }
             }
         }
-        var openTodos = showTodos ? _snapshot.Todos.Where(t => !t.IsCompleted).ToList() : new List<BoardItem>();
+        List<TodoItem> openTodos = showTodos ? [.. _snapshot.Todos.Where(t => !t.IsCompleted)] : [];
         if (showTodos)
         {
-            foreach (var t in openTodos.Where(t => t.TodoDueDate is { } due && byDate.ContainsKey(due)))
+            foreach (var todo in openTodos)
             {
-                byDate[t.TodoDueDate!.Value].Todos.Add(t);
+                if (todo.TodoDueDate is { } due && byDate.TryGetValue(due, out var bucket))
+                {
+                    bucket.Todos.Add(todo);
+                }
             }
         }
         foreach (var k in byDate.Keys.ToList())
@@ -369,18 +372,19 @@ public partial class UpcomingPanel : IDisposable
             b.Dailies.Sort((a, b2) => string.Compare(a.Title, b2.Title, StringComparison.Ordinal));
             b.Todos.Sort((a, b2) => string.Compare(a.Title, b2.Title, StringComparison.Ordinal));
         }
-        var next = new Dictionary<DateOnly, (IReadOnlyList<BoardItem> Dailies, IReadOnlyList<BoardItem> Todos)>(byDate.Count);
+        var next = new Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)>(byDate.Count);
         foreach (var kv in byDate)
         {
             next[kv.Key] = (kv.Value.Dailies, kv.Value.Todos);
         }
         _cellCache = next;
-        var allDailiesForSelected = _snapshot.Dailies
+        List<DailyItem> allDailiesForSelected = [.. _snapshot.Dailies
             .Where(d => DailySchedule.IsScheduledOrPostponedOn(d, _selected)
                         && (_selected != _today || !DailySchedule.IsSkippedOn(d, _today)))
-            .OrderBy(d => d.Title, StringComparer.Ordinal)
-            .ToList();
-        var allTodosForSelected = _snapshot.Todos.Where(t => !t.IsCompleted && t.TodoDueDate == _selected).OrderBy(t => t.Title, StringComparer.Ordinal).ToList();
+            .OrderBy(d => d.Title, StringComparer.Ordinal)];
+        List<TodoItem> allTodosForSelected = [.. _snapshot.Todos
+            .Where(t => !t.IsCompleted && t.TodoDueDate == _selected)
+            .OrderBy(t => t.Title, StringComparer.Ordinal)];
         _selectedAllDailies = allDailiesForSelected.Count;
         _selectedAllTodos = allTodosForSelected.Count;
         _selectedDailiesCache = showDailies ? allDailiesForSelected : [];
@@ -573,7 +577,7 @@ public partial class UpcomingPanel : IDisposable
         RebuildCaches();
     }
 
-    private static string TodoCompleteLabel(BoardItem todo) => $"Mark {todo.Title} complete";
+    private static string TodoCompleteLabel(TodoItem todo) => $"Mark {todo.Title} complete";
 
     private bool IsBusy(Guid id) => _busy.Contains(id);
 
@@ -628,7 +632,7 @@ public partial class UpcomingPanel : IDisposable
         return labels;
     }
 
-    private IReadOnlyList<BoardItem> CellDailies(DateOnly date)
+    private IReadOnlyList<DailyItem> CellDailies(DateOnly date)
     {
         if (!ShowDailies || _snapshot is null)
         {
@@ -644,7 +648,7 @@ public partial class UpcomingPanel : IDisposable
             .OrderBy(d => d.Title, StringComparer.Ordinal)];
     }
 
-    private IReadOnlyList<BoardItem> CellTodos(DateOnly date)
+    private IReadOnlyList<TodoItem> CellTodos(DateOnly date)
     {
         if (!ShowTodos || _snapshot is null)
         {
@@ -659,9 +663,9 @@ public partial class UpcomingPanel : IDisposable
             .OrderBy(t => t.Title, StringComparer.Ordinal)];
     }
 
-    private static string DailyHint(BoardItem d) => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})";
+    private static string DailyHint(DailyItem d) => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})";
 
-    private List<CalChip> CellChips(IReadOnlyList<BoardItem> dailies, IReadOnlyList<BoardItem> todos)
+    private List<CalChip> CellChips(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
     {
         List<CalChip> chips = [];
         chips.AddRange(dailies.Select(d => new CalChip(d.Title, DailyHint(d), false, IsCheckedToday(d), false)));
@@ -673,7 +677,7 @@ public partial class UpcomingPanel : IDisposable
     /// Month cells collapse repeating dailies into one routine chip. Month cells show at most
     /// two to-dos. Week cells keep every item.
     /// </summary>
-    private List<CalChip> MonthChips(IReadOnlyList<BoardItem> dailies, IReadOnlyList<BoardItem> todos)
+    private List<CalChip> MonthChips(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
     {
         if (_filter == UpcomingFilter.Dailies)
         {
@@ -703,7 +707,7 @@ public partial class UpcomingPanel : IDisposable
     /// <see cref="MonthChips"/>. Routine collapse compresses dailies to one.
     /// The Dailies filter keeps every daily.
     /// </summary>
-    private int MonthOverflowCount(IReadOnlyList<BoardItem> dailies, IReadOnlyList<BoardItem> todos, int shown)
+    private int MonthOverflowCount(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos, int shown)
     {
         int total;
         if (_filter == UpcomingFilter.Dailies)
@@ -776,7 +780,7 @@ public partial class UpcomingPanel : IDisposable
         };
     }
 
-    private string CellAria(DateOnly date, IReadOnlyList<BoardItem> dailies, IReadOnlyList<BoardItem> todos)
+    private string CellAria(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
     {
         var total = dailies.Count + todos.Count;
         if (total == 0)
@@ -788,7 +792,7 @@ public partial class UpcomingPanel : IDisposable
         return $"{DayLabel(date)}, {FormatDate(date)}, {total} items: {string.Join(", ", names)}{suffix}";
     }
 
-    private bool IsCheckedToday(BoardItem daily) =>
+    private bool IsCheckedToday(DailyItem daily) =>
         DailySchedule.IsCompletedForToday(daily.DailyLastCompletedOn, daily.IsCompleted, _today);
 
     private string MoveOverdueLabel()
@@ -803,7 +807,7 @@ public partial class UpcomingPanel : IDisposable
             : $"Move all {_overdue.Count} to today";
     }
 
-    private async Task ToggleTodayAsync(BoardItem daily)
+    private async Task ToggleTodayAsync(DailyItem daily)
     {
         if (!_busy.Add(daily.Id))
         {
@@ -825,7 +829,7 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private async Task ToggleTodoAsync(BoardItem todo)
+    private async Task ToggleTodoAsync(TodoItem todo)
     {
         if (!_busy.Add(todo.Id))
         {
@@ -846,7 +850,7 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private async Task ShiftTodoAsync(BoardItem todo, int days)
+    private async Task ShiftTodoAsync(TodoItem todo, int days)
     {
         if (todo.TodoDueDate is null || !_busy.Add(todo.Id))
         {
@@ -869,9 +873,9 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private async Task MoveTodoToTodayAsync(BoardItem todo) => await MoveTodoToDateAsync(todo, _today);
+    private async Task MoveTodoToTodayAsync(TodoItem todo) => await MoveTodoToDateAsync(todo, _today);
 
-    private async Task MoveTodoToDateAsync(BoardItem todo, DateOnly date)
+    private async Task MoveTodoToDateAsync(TodoItem todo, DateOnly date)
     {
         if (!_busy.Add(todo.Id))
         {
@@ -939,7 +943,7 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private async Task OpenTodoEditorAsync(BoardItem todo)
+    private async Task OpenTodoEditorAsync(TodoItem todo)
     {
         try
         {
@@ -954,7 +958,7 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private async Task OpenDailyEditorAsync(BoardItem daily)
+    private async Task OpenDailyEditorAsync(DailyItem daily)
     {
         try
         {

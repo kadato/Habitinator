@@ -11,6 +11,7 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
     <meta name="color-scheme" content="light dark"/>
+    <meta name="habitinator-lazy-assets" content="@LazyAssetUrls"/>
     <base href="/"/>
     <ResourcePreloader />
     <SiteHead/>
@@ -179,6 +180,7 @@
     <noscript><link rel="stylesheet" href=@Assets["App.Web.styles.css"]/></noscript>
     <link rel="stylesheet" href=@Assets["App.Web.Client.bundle.scp.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/App.Shared.RCL.bundle.scp.css"]/>
+    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/>
     <ImportMap/>
     <link rel="icon" href="/favicon.ico" sizes="any"/>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
@@ -436,6 +438,23 @@
           "description": "Track habits, dailies, and to-dos with a focus timer and activity statistics."
         }
         """;
+
+    /// <summary>
+    ///     The route-only assembly, its debug symbols, and its scoped CSS. The router
+    ///     fetches the assembly on the first settings, statistics, or upcoming visit.
+    ///     The service worker reads this list to cache the same files for offline use,
+    ///     including the fingerprinted names that the browser and WebAssembly runtime ask for.
+    /// </summary>
+    private string LazyAssetUrls => string.Join(
+        ' ',
+        new[]
+            {
+                "_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css",
+                "_framework/App.Shared.RCL.Features.wasm",
+                "_framework/App.Shared.RCL.Features.pdb"
+            }
+            .Select(path => Assets[path])
+            .Where(Assets.IsContentSpecificUrl));
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }

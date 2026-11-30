@@ -60,13 +60,21 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
     public void Renders_Overdue_Today_And_Future_With_Schedule_Reasons()
     {
         var today = new DateOnly(2024, 1, 8); // Monday
-        var overdue = new BoardItem(Guid.NewGuid(), "Late todo", TodoDueDate: today.AddDays(-2));
-        var daily = new BoardItem(
-            Guid.NewGuid(), "Gym",
-            DailyStartDate: new DateOnly(2024, 1, 1),
-            DailyRepeat: DailyRepeatType.Weekly,
-            DailyRepeatInterval: 1,
-            DailyWeekdays: DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday));
+        var overdue = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Late todo",
+            TodoDueDate = today.AddDays(-2),
+        };
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Gym",
+            DailyStartDate = new DateOnly(2024, 1, 1),
+            DailyRepeat = DailyRepeatType.Weekly,
+            DailyRepeatInterval = 1,
+            DailyWeekdays = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday),
+        };
         var snapshot = new BoardSnapshot([], [daily], [overdue]);
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
         // Month grid shows neighbouring days (Tomorrow) and chip hints (Mon, Wed).
@@ -99,11 +107,14 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
     [Fact]
     public void Today_Toggle_Calls_BoardData()
     {
-        var daily = new BoardItem(
-            Guid.NewGuid(), "Read",
-            DailyStartDate: new DateOnly(2024, 1, 1),
-            DailyRepeat: DailyRepeatType.Daily,
-            DailyRepeatInterval: 1);
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Read",
+            DailyStartDate = new DateOnly(2024, 1, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
         var snapshot = new BoardSnapshot([], [daily], []);
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
         _boardData.ToggleItemAsync(BoardSection.Daily, daily.Id, Arg.Any<CancellationToken>())
@@ -170,13 +181,13 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         var cut = _ctx.Render<UpcomingPanel>();
         cut.WaitForState(() => cut.FindAll(".cal-week-grid button").Count == 7, TimeSpan.FromSeconds(5));
         var before = cut.FindAll(".cal-week-grid button")
-            .Select(b => b.GetAttribute("aria-label")).ToList();
+            .Select(b => b.TextContent).ToList();
 
         // Tap the third visible day. The grid window must not move, only the agenda.
         cut.FindAll(".cal-week-grid button")[2].Click();
 
         var afterCells = cut.FindAll(".cal-week-grid button");
-        afterCells.Select(b => b.GetAttribute("aria-label")).Should().BeEquivalentTo(before);
+        afterCells.Select(b => b.TextContent).Should().BeEquivalentTo(before);
         afterCells[2].GetAttribute("aria-current").Should().Be("date");
     }
 
@@ -222,13 +233,13 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
 
         var cut = _ctx.Render<UpcomingPanel>();
         cut.WaitForState(() => cut.FindAll(".cal-week-grid button").Count == 7, TimeSpan.FromSeconds(5));
-        var firstBefore = ExtractDate(cut.FindAll(".cal-week-grid button")[0].GetAttribute("aria-label"));
+        var firstBefore = ExtractDate(cut.FindAll(".cal-week-grid button")[0].TextContent);
 
         cut.Find("button[aria-label='Next week']").Click();
 
         cut.WaitForAssertion(() =>
         {
-            var firstAfter = ExtractDate(cut.FindAll(".cal-week-grid button")[0].GetAttribute("aria-label"));
+            var firstAfter = ExtractDate(cut.FindAll(".cal-week-grid button")[0].TextContent);
             firstAfter.Should().Be(firstBefore.AddDays(7));
         }, TimeSpan.FromSeconds(5));
     }
@@ -248,10 +259,10 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         weekBtn.ClassList.Should().Contain("cal-seg__btn--active");
     }
 
-    private static DateOnly ExtractDate(string? ariaLabel)
+    private static DateOnly ExtractDate(string? text)
     {
-        var match = DatePattern().Match(ariaLabel ?? string.Empty);
-        match.Success.Should().BeTrue("cell aria-label should contain the formatted date");
+        var match = DatePattern().Match(text ?? string.Empty);
+        match.Success.Should().BeTrue("cell text should contain the formatted date");
         return DateOnly.Parse(match.Value, System.Globalization.CultureInfo.InvariantCulture);
     }
 

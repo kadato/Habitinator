@@ -31,6 +31,9 @@ public partial class StatisticsPanel
     private static string HabitGoalTitle(HabitContributionGraphDto habit) =>
         HabitGoal.Description(habit.TargetCount, habit.ResetPeriod);
 
+    private static string? HabitScheduleLabel(HabitContributionGraphDto habit) =>
+        HabitSchedule.HasSchedule(habit.Weekdays) ? HabitSchedule.Label(habit.Weekdays) : null;
+
     private (string Label, string Tooltip) GetDailyRatio(DailyContributionGraphDto daily)
     {
         if (_dailyRatioCache.TryGetValue(daily.BoardItemId, out var cached))
@@ -164,7 +167,10 @@ public partial class StatisticsPanel
         var goal = habit.TargetCount is > 0
             ? $"at least {habit.TargetCount} positive logs per {HabitGoal.PeriodUnit(habit.ResetPeriod)}"
             : "at least one positive log";
-        return $"Streaks count consecutive {HabitGoal.PeriodUnitPlural(habit.ResetPeriod)} with {goal}. " +
+        var schedule = HabitSchedule.HasSchedule(habit.Weekdays) && habit.ResetPeriod == HabitResetPeriod.Daily
+            ? $" Only scheduled days ({HabitSchedule.Label(habit.Weekdays)}) count."
+            : string.Empty;
+        return $"Streaks count consecutive {HabitGoal.PeriodUnitPlural(habit.ResetPeriod)} with {goal}.{schedule} " +
                $"Current {habit.CurrentStreak}, previous {habit.PreviousStreak}, longest {habit.LongestStreak}. " +
                $"Goals met {habit.PeriodsMet} of {habit.PeriodsElapsed}.";
     }

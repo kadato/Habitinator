@@ -33,11 +33,31 @@ public sealed class StatsCacheInvalidationTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(_response);
     }
 
-    private static BoardItem SampleItem(BoardSection section, Guid id, string title = "Test")
-    {
-        _ = section;
-        return new(id, title, IsCompleted: false, Counter: 0, Tags: null, TrackPlus: true, TrackMinus: true, ServerUpdatedAtUtc: DateTimeOffset.UtcNow, CreatedAtUtc: DateTimeOffset.UtcNow);
-    }
+    private static BoardItem SampleItem(BoardSection section, Guid id, string title = "Test") =>
+        section switch
+        {
+            BoardSection.Habit => new HabitItem
+            {
+                Id = id,
+                Title = title,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                ServerUpdatedAtUtc = DateTimeOffset.UtcNow
+            },
+            BoardSection.Daily => new DailyItem
+            {
+                Id = id,
+                Title = title,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                ServerUpdatedAtUtc = DateTimeOffset.UtcNow
+            },
+            _ => new TodoItem
+            {
+                Id = id,
+                Title = title,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+                ServerUpdatedAtUtc = DateTimeOffset.UtcNow
+            }
+        };
 
     [Fact]
     public async Task CreateItem_InvalidatesStatsCache()
@@ -51,6 +71,20 @@ public sealed class StatsCacheInvalidationTests
         await service.CreateItemAsync(BoardSection.Habit, "Test", item.Id, Guid.NewGuid());
 
         stats.Received(1).InvalidateCache();
+    }
+
+    [Fact]
+    public async Task GetItem_Does_Not_InvalidateStatsCache()
+    {
+        var stats = Substitute.For<IActivityStatisticsReader>();
+        var item = SampleItem(BoardSection.Habit, Guid.NewGuid());
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(item, options: JsonDefaults.Api) };
+        var factory = CreateFactory(response);
+        var service = new RemoteBoardDataService(factory, stats);
+
+        await service.GetItemAsync(item.Id);
+
+        stats.DidNotReceive().InvalidateCache();
     }
 
     [Fact]

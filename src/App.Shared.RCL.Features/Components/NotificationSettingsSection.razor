@@ -87,6 +87,10 @@
     }
     else if (_model is not null)
     {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Reminders, sounds, and quiet hours for this account.
+        </MudText>
+
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">In-app messages</MudText>
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
@@ -155,6 +159,9 @@
                                    Disabled="!_model.DailyReminderEnabled"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="mb-1"/>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                        If one daily is due, the notification includes Done and Skip buttons.
+                    </MudText>
                 }
                 else
                 {

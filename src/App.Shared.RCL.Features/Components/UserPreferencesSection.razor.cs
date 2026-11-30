@@ -16,9 +16,6 @@ public partial class UserPreferencesSection
     [Parameter]
     public bool ShowTitle { get; set; } = true;
 
-    private UserPreferences? _model;
-    private bool _loading = true;
-    private string? _loadError;
     private TimeSpan? _dayStart;
     private string _displayName = string.Empty;
     private string _datePreview = string.Empty;
@@ -39,63 +36,27 @@ public partial class UserPreferencesSection
     private static List<(string Id, string Label)>? _cachedTimeZones;
     private static readonly Lock _timeZoneCacheLock = new();
 
-    protected override async Task OnInitializedAsync()
+    protected override void ApplyModel(UserPreferences preferences)
     {
-        try
-        {
-            var loaded = await PreferencesService.GetAsync();
-            ApplyModel(loaded);
-            ApplyTimeZoneOverride();
-            EnsureTimeZonesAsync();
-        }
-        catch (Exception ex)
-        {
-            _loadError = ex.Message;
-            try { await Notifier.NotifyAsync("Couldn't load preferences. Try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private async Task RetryLoadAsync()
-    {
-        _loading = true;
-        _loadError = null;
-        StateHasChanged();
-        try
-        {
-            var loaded = await PreferencesService.GetAsync();
-            ApplyModel(loaded);
-            ApplyTimeZoneOverride();
-            EnsureTimeZonesAsync();
-        }
-        catch (Exception ex)
-        {
-            _loadError = ex.Message;
-            try { await Notifier.NotifyAsync("Couldn't load preferences. Try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private void ApplyModel(UserPreferences preferences)
-    {
-        _model = Clone(preferences);
-        _dayStart = _model.DayStartLocalTime;
-        _displayName = _model.DisplayName ?? string.Empty;
-        _timeZoneSelection = string.IsNullOrWhiteSpace(_model.TimeZoneOverrideId)
+        Model = Clone(preferences);
+        _dayStart = Model.DayStartLocalTime;
+        _displayName = Model.DisplayName ?? string.Empty;
+        _timeZoneSelection = string.IsNullOrWhiteSpace(Model.TimeZoneOverrideId)
             ? AutoTimeZoneValue
-            : _model.TimeZoneOverrideId;
-        _useSystemTheme = _model.Theme == AppTheme.System;
+            : Model.TimeZoneOverrideId;
+        _useSystemTheme = Model.Theme == AppTheme.System;
         UpdatePinnedThemeState();
         _detectedTimeZoneLabel = TimeZoneService.TimeZoneId ?? "Unknown";
         UpdateTimeZoneList();
         UpdateDatePreview();
         UpdateResolvedTimeZoneLabel();
+        ApplyTimeZoneOverride();
+        EnsureTimeZonesAsync();
+    }
+
+    protected override void OnPreferencesSaved()
+    {
+        ApplyTimeZoneOverride();
     }
 
     private void UpdateTimeZoneList()
@@ -179,14 +140,14 @@ public partial class UserPreferencesSection
 
     private void UpdateDatePreview()
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
         _dateFormatError = null;
         try
         {
-            _datePreview = DateTime.Now.ToString(_model.DateFormat, CultureInfo.InvariantCulture);
+            _datePreview = DateTime.Now.ToString(Model.DateFormat, CultureInfo.InvariantCulture);
         }
         catch (FormatException)
         {
@@ -204,38 +165,12 @@ public partial class UserPreferencesSection
 
     private void ApplyTimeZoneOverride()
     {
-        TimeZoneService.SetOverride(_model?.TimeZoneOverrideId);
-    }
-
-    private static UserPreferences Clone(UserPreferences s)
-    {
-        return UserPreferencesJson.DeserializeOrDefault(UserPreferencesJson.Serialize(s));
-    }
-
-    private async Task AutoSaveAsync()
-    {
-        if (_model is null)
-        {
-            return;
-        }
-        if (!ValidateInputs())
-        {
-            return;
-        }
-        try
-        {
-            await PreferencesService.SaveAsync(_model);
-            ApplyTimeZoneOverride();
-        }
-        catch (Exception ex)
-        {
-            await Notifier.NotifyAsync($"Couldn't save: {ex.Message}", Severity.Error);
-        }
+        TimeZoneService.SetOverride(Model?.TimeZoneOverrideId);
     }
 
     private void OnDisplayNameChanged(string value)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
@@ -243,69 +178,69 @@ public partial class UserPreferencesSection
         // what the user will see after blur, which makes the effect self-evident.
         var sanitized = ZalgoSanitizer.Sanitize(value);
         _displayName = sanitized ?? string.Empty;
-        _model.DisplayName = string.IsNullOrWhiteSpace(sanitized) ? null : sanitized.Trim();
+        Model.DisplayName = string.IsNullOrWhiteSpace(sanitized) ? null : sanitized.Trim();
         _displayNameError = null;
     }
 
     private void OnDateFormatChanged(string value)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
-        _model.DateFormat = value;
+        Model.DateFormat = value;
         UpdateDatePreview();
     }
 
 
     private async Task OnDayStartChanged(TimeSpan? value)
     {
-        if (_model is null || value is null)
+        if (Model is null || value is null)
         {
             return;
         }
         _dayStart = value;
-        _model.DayStartLocalTime = value.Value;
+        Model.DayStartLocalTime = value.Value;
         await AutoSaveAsync();
     }
 
     private async Task OnWeekStartChanged(DayOfWeek value)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
-        _model.WeekStartDay = value;
+        Model.WeekStartDay = value;
         await AutoSaveAsync();
     }
 
     private async Task OnTimeZoneChanged(string value)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
         _timeZoneSelection = value;
-        _model.TimeZoneOverrideId = value == AutoTimeZoneValue ? null : value;
+        Model.TimeZoneOverrideId = value == AutoTimeZoneValue ? null : value;
         UpdateResolvedTimeZoneLabel();
         await AutoSaveAsync();
     }
 
     private async Task OnUseSystemThemeChanged(bool useSystem)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
         _useSystemTheme = useSystem;
         if (useSystem)
         {
-            _model.Theme = AppTheme.System;
+            Model.Theme = AppTheme.System;
         }
         else
         {
             // Pin to dark mode, the app default, when unpinning from system. User can toggle with button
-            _model.Theme = AppTheme.Dark;
+            Model.Theme = AppTheme.Dark;
         }
         UpdatePinnedThemeState();
         await AutoSaveAsync();
@@ -313,23 +248,23 @@ public partial class UserPreferencesSection
 
     private async Task TogglePinnedTheme()
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
         // Flip pinned theme: light to dark, dark to light
-        _model.Theme = _model.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
+        Model.Theme = Model.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
         UpdatePinnedThemeState();
         await AutoSaveAsync();
     }
 
     private void UpdatePinnedThemeState()
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
-        if (_model.Theme == AppTheme.System)
+        if (Model.Theme == AppTheme.System)
         {
             _useSystemTheme = true;
             _pinnedThemeBtnLabel = "Switch theme";
@@ -339,8 +274,8 @@ public partial class UserPreferencesSection
         else
         {
             _useSystemTheme = false;
-            var pinned = _model.Theme == AppTheme.Dark ? "dark" : "light";
-            var opposite = _model.Theme == AppTheme.Dark ? "light" : "dark";
+            var pinned = Model.Theme == AppTheme.Dark ? "dark" : "light";
+            var opposite = Model.Theme == AppTheme.Dark ? "light" : "dark";
             _pinnedThemeBtnLabel = $"{char.ToUpper(opposite[0], CultureInfo.InvariantCulture) + opposite[1..]} mode";
             _pinnedThemeBtnVariant = Variant.Filled;
             _themeStatusText = $"{char.ToUpper(pinned[0], CultureInfo.InvariantCulture) + pinned[1..]} theme, pinned";
@@ -349,11 +284,11 @@ public partial class UserPreferencesSection
 
     private async Task OnEnableKeyboardShortcutsChanged(bool value)
     {
-        if (_model is null)
+        if (Model is null)
         {
             return;
         }
-        _model.EnableKeyboardShortcuts = value;
+        Model.EnableKeyboardShortcuts = value;
         await AutoSaveAsync();
     }
 
@@ -362,96 +297,27 @@ public partial class UserPreferencesSection
         await DialogService.ShowAsync<HelpDialog>(string.Empty, DialogDefaults.Wide);
     }
 
-    private void OnWorkDurationChanged(int value)
-    {
-        var model = _model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroWorkDurationMinutes = v, 1, 180, value);
-    }
-
-    private void OnShortBreakChanged(int value)
-    {
-        var model = _model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroShortBreakMinutes = v, 1, 60, value);
-    }
-
-    private void OnLongBreakChanged(int value)
-    {
-        var model = _model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroLongBreakMinutes = v, 1, 120, value);
-    }
-
-    private void OnCyclesChanged(int value)
-    {
-        var model = _model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroCyclesBeforeLongBreak = v, 1, 12, value);
-    }
-
-    private void ClampPomodoroValue(Action<int> set, int min, int max, int value)
-    {
-        if (_model is null)
-        {
-            return;
-        }
-        set(Math.Clamp(value, min, max));
-    }
-
-    private Task StepPomodoroAsync(Func<UserPreferences, int> get, Action<UserPreferences, int> set, int min, int max, int delta)
-    {
-        var model = _model;
-        if (model is null)
-        {
-            return Task.CompletedTask;
-        }
-        set(model, Math.Clamp(get(model) + delta, min, max));
-        return AutoSaveAsync();
-    }
-
-    private Task IncrementWorkDurationAsync() => StepPomodoroAsync(m => m.PomodoroWorkDurationMinutes, (m, v) => m.PomodoroWorkDurationMinutes = v, 1, 180, 1);
-    private Task DecrementWorkDurationAsync() => StepPomodoroAsync(m => m.PomodoroWorkDurationMinutes, (m, v) => m.PomodoroWorkDurationMinutes = v, 1, 180, -1);
-    private Task IncrementShortBreakAsync() => StepPomodoroAsync(m => m.PomodoroShortBreakMinutes, (m, v) => m.PomodoroShortBreakMinutes = v, 1, 60, 1);
-    private Task DecrementShortBreakAsync() => StepPomodoroAsync(m => m.PomodoroShortBreakMinutes, (m, v) => m.PomodoroShortBreakMinutes = v, 1, 60, -1);
-    private Task IncrementLongBreakAsync() => StepPomodoroAsync(m => m.PomodoroLongBreakMinutes, (m, v) => m.PomodoroLongBreakMinutes = v, 1, 120, 1);
-    private Task DecrementLongBreakAsync() => StepPomodoroAsync(m => m.PomodoroLongBreakMinutes, (m, v) => m.PomodoroLongBreakMinutes = v, 1, 120, -1);
-    private Task IncrementCyclesAsync() => StepPomodoroAsync(m => m.PomodoroCyclesBeforeLongBreak, (m, v) => m.PomodoroCyclesBeforeLongBreak = v, 1, 12, 1);
-    private Task DecrementCyclesAsync() => StepPomodoroAsync(m => m.PomodoroCyclesBeforeLongBreak, (m, v) => m.PomodoroCyclesBeforeLongBreak = v, 1, 12, -1);
-
-    private bool ValidateInputs()
+    protected override bool ValidateInputs()
     {
         _displayNameError = null;
         _dateFormatError = null;
         _dayStartError = null;
 
-        if (_model is null)
+        if (Model is null)
         {
             return false;
         }
 
-        _model.Normalize();
+        Model.Normalize();
 
-        if (!string.IsNullOrWhiteSpace(_model.DisplayName) && _model.DisplayName.Length > 40)
+        if (!string.IsNullOrWhiteSpace(Model.DisplayName) && Model.DisplayName.Length > 40)
         {
             _displayNameError = "Display name must be 40 characters or fewer.";
         }
 
         try
         {
-            _ = DateTime.Now.ToString(_model.DateFormat, CultureInfo.InvariantCulture);
+            _ = DateTime.Now.ToString(Model.DateFormat, CultureInfo.InvariantCulture);
         }
         catch (FormatException)
         {

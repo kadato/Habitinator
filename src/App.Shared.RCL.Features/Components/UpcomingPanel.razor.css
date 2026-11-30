@@ -1091,6 +1091,15 @@
     background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
 }
 
+/* The menu activator is a span inside MudMenu's role="button" wrapper, not a second button. */
+::deep .cal-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
 .cal-streak {
     display: inline-flex;
     align-items: center;

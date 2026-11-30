@@ -4,6 +4,7 @@ using App.Web.Client.Services;
 
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.AspNetCore.Components.WebAssembly.Services;
 using Microsoft.JSInterop;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
@@ -14,6 +15,9 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Authorization", LogLevel.Warning
 
 // Register MudBlazor services
 builder.Services.AddHabitinatorMudServices();
+
+// Loads the settings, statistics, and upcoming assembly on first navigation.
+builder.Services.AddScoped<LazyAssemblyLoader>();
 
 // Configure Named HttpClient "api" referencing the host's base URL
 Uri baseUri = new(builder.HostEnvironment.BaseAddress);

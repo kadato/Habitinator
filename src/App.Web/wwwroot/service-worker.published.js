@@ -1,5 +1,5 @@
-const CACHE_NAME = 'habitinator-v8';
-const FRAMEWORK_CACHE = 'habitinator-framework-v8';
+const CACHE_NAME = 'habitinator-v9';
+const FRAMEWORK_CACHE = 'habitinator-framework-v9';
 // API responses are authenticated and are not safe to share between accounts in
 // one cache. The app's local mirror already covers offline reads.
 
@@ -34,16 +34,26 @@ const SHELL_ASSETS = [
     '/_content/App.Shared.RCL/fonts/karla-800.woff2'
 ];
 
-// Match all wasm and js files under the framework directory.
-const FRAMEWORK_ASSET_PATTERN = /^\/_framework\/(.+\.(wasm|js))$/i;
+// The router fetches this assembly on the first Settings, Statistics, or
+// Upcoming visit. Precache it with the shell so those routes also open offline
+// before the user has visited one of them. The file name comes from the
+// BlazorWebAssemblyLazyLoad item in App.Web.Client.csproj.
+const LAZY_ASSETS = [
+    '/_framework/App.Shared.RCL.Features.wasm'
+];
+
+// Match all wasm, js, and pdb files under the framework directory.
+const FRAMEWORK_ASSET_PATTERN = /^\/_framework\/(.+\.(wasm|js|pdb))$/i;
 const CONTENT_ASSET_PATTERN = /^\/_content\/(.+\.(wasm|js|css|woff2?))$/i;
 
 globalThis.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
+        let discoveredLazyAssets = [];
         try {
             const shell = await fetch(OFFLINE_SHELL_URL, { cache: 'reload' });
             if (shell.ok) {
+                discoveredLazyAssets = readLazyAssets(await shell.clone().text());
                 await cache.put('/', shell);
             } else {
                 console.warn(`Habitinator SW: Failed to precache the offline shell (status: ${shell.status})`);
@@ -52,22 +62,40 @@ globalThis.addEventListener('install', event => {
             console.warn('Habitinator SW: Network error precaching the offline shell:', err);
         }
 
-        await Promise.allSettled(
-            SHELL_ASSETS.map(async url => {
-                try {
-                    const response = await fetch(url, { cache: 'reload' });
-                    if (response.ok) {
-                        await cache.put(url, response);
-                    } else {
-                        console.warn(`Habitinator SW: Failed to precache ${url} (status: ${response.status})`);
-                    }
-                } catch (err) {
-                    console.warn(`Habitinator SW: Network error precaching ${url}:`, err);
-                }
-            })
-        );
+        await precacheAssets(CACHE_NAME, SHELL_ASSETS);
+        const lazyAssets = discoveredLazyAssets.length > 0 ? discoveredLazyAssets : LAZY_ASSETS;
+        await precacheAssets(FRAMEWORK_CACHE, lazyAssets);
     })().then(() => globalThis.skipWaiting()));
 });
+
+// The shell names the lazy assembly, its debug symbols, and its scoped CSS
+// through a meta tag. The server fills in the fingerprinted URLs so the offline
+// router asks the cache for the exact files the browser and WebAssembly runtime load.
+function readLazyAssets(html) {
+    const meta = html.match(/<meta\b[^>]*\bname="habitinator-lazy-assets"[^>]*>/i);
+    const content = meta && meta[0].match(/\bcontent="([^"]*)"/i);
+    return content
+        ? content[1].replace(/&amp;/g, '&').split(/\s+/).filter(Boolean)
+        : [];
+}
+
+async function precacheAssets(cacheName, urls) {
+    const cache = await caches.open(cacheName);
+    await Promise.allSettled(
+        urls.map(async url => {
+            try {
+                const response = await fetch(url, { cache: 'reload' });
+                if (response.ok) {
+                    await cache.put(url, response);
+                } else {
+                    console.warn(`Habitinator SW: Failed to precache ${url} (status: ${response.status})`);
+                }
+            } catch (err) {
+                console.warn(`Habitinator SW: Network error precaching ${url}:`, err);
+            }
+        })
+    );
+}
 
 globalThis.addEventListener('activate', event => {
     event.waitUntil(

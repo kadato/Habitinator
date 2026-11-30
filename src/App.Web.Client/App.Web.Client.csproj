@@ -57,6 +57,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\App.Shared.RCL\App.Shared.RCL.csproj" />
+    <ProjectReference Include="..\App.Shared.RCL.Features\App.Shared.RCL.Features.csproj" />
+  </ItemGroup>
+
+  <!-- The settings, statistics, and upcoming pages are the only consumers of
+       this assembly. The router loads it on the first navigation to one of
+       those pages, so the board boot does not parse it. -->
+  <ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="App.Shared.RCL.Features.wasm" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,10 @@
+@using Microsoft.AspNetCore.Components.WebAssembly.Services
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+@inject ILogger<Routes> Logger
 @using global::App.Web.Client.Pages
 @using global::App.Web.Client.Layout
-<Router AppAssembly="typeof(Program).Assembly">
+<Router AppAssembly="typeof(Program).Assembly" OnNavigateAsync="OnNavigateAsync">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)"/>
         <FocusOnNavigate RouteData="routeData" Selector="h1"/>
@@ -11,3 +15,44 @@
         </LayoutView>
     </NotFound>
 </Router>
+
+@code {
+    private bool _featuresLoaded;
+
+    /// <summary>
+    ///     Loads the settings, statistics, and upcoming components only when a
+    ///     route needs them. The server prerender runs this method too, so the
+    ///     browser check keeps the WebAssembly loader out of the server path.
+    /// </summary>
+    private async Task OnNavigateAsync(Microsoft.AspNetCore.Components.Routing.NavigationContext context)
+    {
+        if (_featuresLoaded || !OperatingSystem.IsBrowser())
+        {
+            return;
+        }
+
+        var path = context.Path.Trim('/');
+        if (!path.StartsWith("settings", StringComparison.OrdinalIgnoreCase)
+            && !path.StartsWith("stats", StringComparison.OrdinalIgnoreCase)
+            && !path.StartsWith("upcoming", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            var loader = Services.GetService<LazyAssemblyLoader>();
+            if (loader is null)
+            {
+                return;
+            }
+
+            await loader.LoadAssembliesAsync(["App.Shared.RCL.Features.wasm"]);
+            _featuresLoaded = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not load the route-only feature assembly.");
+        }
+    }
+}

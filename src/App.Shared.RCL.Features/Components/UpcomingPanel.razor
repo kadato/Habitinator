@@ -50,9 +50,9 @@
                     <button type="button" class="@ViewBtnClass(CalView.Month)" aria-pressed="@(_view == CalView.Month)" @onclick="() => SetView(CalView.Month)">Month</button>
                 </div>
                 <div class="cal-seg cal-seg--filter" role="group" aria-label="Filter calendar">
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.All)" aria-pressed="@(_filter == UpcomingFilter.All)" aria-label="Show everything for the selected day" @onclick="() => SetFilter(UpcomingFilter.All)">All (@FilterAllCount)</button>
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Dailies)" aria-pressed="@(_filter == UpcomingFilter.Dailies)" aria-label="Show only dailies for the selected day" @onclick="() => SetFilter(UpcomingFilter.Dailies)">Dailies (@FilterDailiesCount)</button>
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Todos)" aria-pressed="@(_filter == UpcomingFilter.Todos)" aria-label="Show only to-dos for the selected day" @onclick="() => SetFilter(UpcomingFilter.Todos)">To-dos (@FilterTodosCount)</button>
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.All)" aria-pressed="@(_filter == UpcomingFilter.All)" aria-label="All (@FilterAllCount): show everything for the selected day" @onclick="() => SetFilter(UpcomingFilter.All)">All (@FilterAllCount)</button>
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Dailies)" aria-pressed="@(_filter == UpcomingFilter.Dailies)" aria-label="Dailies (@FilterDailiesCount): show only dailies for the selected day" @onclick="() => SetFilter(UpcomingFilter.Dailies)">Dailies (@FilterDailiesCount)</button>
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Todos)" aria-pressed="@(_filter == UpcomingFilter.Todos)" aria-label="To-dos (@FilterTodosCount): show only to-dos for the selected day" @onclick="() => SetFilter(UpcomingFilter.Todos)">To-dos (@FilterTodosCount)</button>
                 </div>
             </div>
             <div class="cal-progress-row">
@@ -105,9 +105,16 @@
                                     <div class="cal-row__actions">
                                         <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Defer {todo.Title} by one day")" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                         <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                        <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" PopoverClass="cal-menu-popover">
+                                        <MudMenu Dense="true"
+                                                 AnchorOrigin="Origin.BottomRight"
+                                                 TransformOrigin="Origin.TopRight"
+                                                 PopoverClass="cal-menu-popover"
+                                                 Disabled="@(IsBusy(todo.Id) || _bulkMoving)">
                                             <ActivatorContent Context="overdueMenu">
-                                                <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"More actions for {todo.Title}")" OnClick="@(e => overdueMenu.ToggleAsync(e))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+                                                <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => overdueMenu.ToggleAsync(e))">
+                                                    <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
+                                                    <span class="hab-visually-hidden">More actions for @todo.Title</span>
+                                                </span>
                                             </ActivatorContent>
                                             <ChildContent>
                                                 <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">Move to today</MudMenuItem>
@@ -242,9 +249,16 @@
                                         <div class="cal-row__actions">
                                             <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Defer {todo.Title} by one day")" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                             <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                            <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" PopoverClass="cal-menu-popover">
+                                            <MudMenu Dense="true"
+                                                     AnchorOrigin="Origin.BottomRight"
+                                                     TransformOrigin="Origin.TopRight"
+                                                     PopoverClass="cal-menu-popover"
+                                                     Disabled="@(IsBusy(todo.Id) || _bulkMoving)">
                                                 <ActivatorContent Context="todoMenu">
-                                                    <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"More actions for {todo.Title}")" OnClick="@(e => todoMenu.ToggleAsync(e))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+                                                    <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => todoMenu.ToggleAsync(e))">
+                                                        <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
+                                                        <span class="hab-visually-hidden">More actions for @todo.Title</span>
+                                                    </span>
                                                 </ActivatorContent>
                                                 <ChildContent>
                                                     <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">Move to today</MudMenuItem>
@@ -293,7 +307,6 @@
                                     <button type="button"
                                             role="gridcell"
                                             class="@CellClass(date)"
-                                            aria-label="@CellAria(date, dailies, todos)"
                                             aria-current="@(date == _selected ? "date" : null)"
                                             tabindex="@(date == focusDate ? "0" : "-1")"
                                             data-cal-date="@CalDateKey(date)"
@@ -303,6 +316,7 @@
                                         <span class="cal-cell__top">
                                             <span class="cal-cell__num">@date.Day</span>
                                         </span>
+                                        <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
                                         <span class="cal-cell__chips">
                                             @foreach (var chip in shown)
                                             {
@@ -343,7 +357,6 @@
                             var extra = chips.Count - shown.Count;
                             <button type="button"
                                     class="@(CellClass(date) + " cal-cell--week")"
-                                    aria-label="@CellAria(date, dailies, todos)"
                                     aria-current="@(date == _selected ? "date" : null)"
                                     @onclick="() => SelectDay(date)"
                                     @key="date">
@@ -351,6 +364,7 @@
                                     <span class="cal-cell__dow">@date.ToString("ddd")</span>
                                     <span class="cal-cell__num">@date.Day</span>
                                 </span>
+                                <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
                                 <span class="cal-cell__chips">
                                     @foreach (var chip in shown)
                                     {
@@ -387,12 +401,12 @@
                             var total = dailies.Count + todos.Count;
                             <button type="button"
                                     class="@(CellClass(date) + " cal-cell--strip")"
-                                    aria-label="@CellAria(date, dailies, todos)"
                                     aria-current="@(date == _selected ? "date" : null)"
                                     @onclick="() => SelectDay(date)"
                                     @key="date">
                                 <span class="cal-cell__dow">@date.ToString("ddd")</span>
                                 <span class="cal-cell__num">@date.Day</span>
+                                <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
                                 <span class="cal-cell__dots" aria-hidden="true">
                                     @if (ShowDailies && dailies.Count > 0)
                                     {

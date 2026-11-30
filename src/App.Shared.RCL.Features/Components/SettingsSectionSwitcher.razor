@@ -1,0 +1,42 @@
+<div class="settings-section-switcher" role="group" aria-label="Settings sections">
+    @foreach (var tab in Tabs)
+    {
+        <button type="button"
+                @attributes="GetTabAria(tab.Index)"
+                class="@GetSwitcherClass(tab.Index)"
+                @onclick="() => OnTabSelected(tab.Index)">
+            <MudIcon Icon="@tab.Icon" Size="Size.Small" aria-hidden="true" />
+            <span class="settings-section-switcher__label settings-section-switcher__label--full">@tab.Label</span><span class="settings-section-switcher__label settings-section-switcher__label--short">@tab.ShortLabel</span>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public int ActiveIndex { get; set; }
+    [Parameter] public EventCallback<int> ActiveIndexChanged { get; set; }
+
+    private static readonly (int Index, string Icon, string Label, string ShortLabel)[] Tabs =
+    [
+        (SettingsSections.General, Icons.Material.Filled.Person, "General", "General"),
+        (SettingsSections.Timer, Icons.Material.Filled.Timer, "Timer", "Timer"),
+        (SettingsSections.Notifications, Icons.Material.Filled.Notifications, "Notifications", "Alerts"),
+        (SettingsSections.Account, Icons.Material.Filled.Security, "Account", "Account"),
+        (SettingsSections.AiAssistant, Icons.Material.Filled.SmartToy, "AI assistant", "AI"),
+        (SettingsSections.Integrations, Icons.Material.Filled.Hub, "Integrations", "Apps")
+    ];
+
+    private static readonly string ButtonBase = "settings-section-switcher__btn";
+    private static readonly string ButtonActive = "settings-section-switcher__btn settings-section-switcher__btn--active";
+
+    private string GetSwitcherClass(int index) => ActiveIndex == index ? ButtonActive : ButtonBase;
+
+    private Dictionary<string, object> GetTabAria(int index) => new()
+    {
+        { "aria-pressed", index == ActiveIndex ? "true" : "false" }
+    };
+
+    private Task OnTabSelected(int index)
+    {
+        return ActiveIndexChanged.InvokeAsync(index);
+    }
+}

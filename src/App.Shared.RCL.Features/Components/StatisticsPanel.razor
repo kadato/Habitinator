@@ -3,7 +3,7 @@
 @using App.Shared.RCL.Components.Dialogs
 @using App.Shared.RCL.Models
 @inject IActivityStatisticsReader Stats
-@inject IBoardDataService BoardData
+@inject IBoardReadService BoardData
 @inject IDialogService DialogService
 @inject IUserDateFormatService DateFormatService
 @inject IUserDayService UserDay
@@ -248,6 +248,10 @@
                                                         {
                                                             <span class="stats-habit-goal" title="@HabitGoalTitle(habit)">@goalLabel</span>
                                                         }
+                                                        @if (HabitScheduleLabel(habit) is { } scheduleLabel)
+                                                        {
+                                                            <span class="stats-habit-schedule" title="Due days: @scheduleLabel">@scheduleLabel</span>
+                                                        }
                                                     </div>
                                                     <div class="stats-block-meta d-flex align-center gap-2">
                                                         @if (ItemFocusLabel(habit.FocusMinutes) is { } habitFocus)
@@ -327,12 +331,9 @@
                                          PopoverClass="stats-filter-menu-popover"
                                          Disabled="@(!HasAvailableTags)">
                                     <ActivatorContent Context="tagsMenu">
-                                        <button type="button"
-                                                class="stats-filter-trigger"
-                                                aria-haspopup="menu"
-                                                title="Filter by tags"
-                                                disabled="@(!HasAvailableTags)"
-                                                @onclick="@(e => tagsMenu.ToggleAsync(e))">
+                                        <span class="@(HasAvailableTags ? "stats-filter-trigger" : "stats-filter-trigger stats-filter-trigger--disabled")"
+                                              title="Filter by tags"
+                                              @onclick="@(e => tagsMenu.ToggleAsync(e))">
                                             <span class="stats-filter-trigger__iconbox" aria-hidden="true">
                                                 <MudIcon Icon="@Icons.Material.Outlined.LocalOffer" Size="Size.Small" />
                                             </span>
@@ -341,7 +342,7 @@
                                                 <span class="stats-filter-trigger__value">@(HasAvailableTags ? GetMultiSelectionText(_selectedTags.ToList()) : "No tags yet")</span>
                                             </span>
                                             <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="stats-filter-trigger__chevron" aria-hidden="true" />
-                                        </button>
+                                        </span>
                                     </ActivatorContent>
                                     <ChildContent>
                                         <MudPaper Class="stats-filter-menu-panel pa-2" Elevation="0">
@@ -367,11 +368,9 @@
                                          Dense="true"
                                          PopoverClass="stats-filter-menu-popover">
                                     <ActivatorContent Context="periodMenu">
-                                        <button type="button"
-                                                class="stats-filter-trigger"
-                                                aria-haspopup="menu"
-                                                title="Change period"
-                                                @onclick="@(e => periodMenu.ToggleAsync(e))">
+                                        <span class="stats-filter-trigger"
+                                              title="Change period"
+                                              @onclick="@(e => periodMenu.ToggleAsync(e))">
                                             <span class="stats-filter-trigger__iconbox" aria-hidden="true">
                                                 <MudIcon Icon="@Icons.Material.Outlined.DateRange" Size="Size.Small" />
                                             </span>
@@ -380,7 +379,7 @@
                                                 <span class="stats-filter-trigger__value">@SelectedPeriodLabel</span>
                                             </span>
                                             <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="stats-filter-trigger__chevron" aria-hidden="true" />
-                                        </button>
+                                        </span>
                                     </ActivatorContent>
                                     <ChildContent>
                                         @if (_periodOptions is not null)

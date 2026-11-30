@@ -48,58 +48,11 @@ public sealed class UserDataExportService(
 
         return new UserDataExportDto(
             DateTimeOffset.UtcNow,
-            [.. items.Select(e => new BoardSyncItem(e.Section, Map(e, today)))],
+            [.. items.Select(e => new BoardSyncItem(e.Section, BoardPersistenceService.ToStoredModel(e, today)))],
             events,
             AiPreferencesPrivacy.MaskForClient(settings?.UserPreferences),
             settings?.NotificationSettings ?? NotificationSettings.CreateDefault(),
             today);
-    }
-
-    /// <summary>
-    /// Stored dates are UTC midnights of the local calendar date the client wrote,
-    /// so truncating the UTC day inverts the write convention exactly. Do not convert
-    /// through the timezone here: for users west of UTC that shifts dates back a day.
-    /// </summary>
-    private static BoardItem Map(BoardItemEntity e, DateOnly today)
-    {
-        DateOnly? start = e.DailyStartDate is { } d ? DateOnly.FromDateTime(d) : null;
-        DateOnly? lastCompleted = e.DailyLastCompletedOn is { } lc ? DateOnly.FromDateTime(lc) : null;
-        DateOnly? postponedUntil = e.DailyPostponedUntil is { } pu ? DateOnly.FromDateTime(pu) : null;
-        DateOnly? postponedFrom = e.DailyPostponedFrom is { } pf ? DateOnly.FromDateTime(pf) : null;
-        DateOnly? skippedOn = e.DailySkippedOn is { } sk ? DateOnly.FromDateTime(sk) : null;
-        var resetPeriod = Enum.IsDefined((HabitResetPeriod)e.ResetPeriod)
-            ? (HabitResetPeriod)e.ResetPeriod
-            : HabitResetPeriod.Daily;
-        DateOnly? anchor = e.HabitPeriodStart is { } h ? DateOnly.FromDateTime(h) : null;
-
-        var raw = new BoardItem(
-            e.Id,
-            e.Title,
-            e.IsCompleted,
-            e.Counter,
-            e.Notes,
-            e.Tags,
-            e.TrackPlus,
-            e.TrackMinus,
-            e.NegativeCounter,
-            resetPeriod,
-            start,
-            (DailyRepeatType)e.DailyRepeatType,
-            e.DailyRepeatInterval,
-            e.ChecklistJson,
-            lastCompleted,
-            e.Section == BoardSection.Todo ? start : null,
-            e.UpdatedAtUtc,
-            e.CreatedAtUtc,
-            e.SortOrder,
-            e.IsArchived,
-            anchor,
-            DailyWeekdays.Normalize(e.DailyWeekdays),
-            postponedUntil,
-            postponedFrom,
-            e.TargetCount,
-            skippedOn);
-        return BoardItemMapper.WithLocalDay(raw, e.Section, today);
     }
 }
 

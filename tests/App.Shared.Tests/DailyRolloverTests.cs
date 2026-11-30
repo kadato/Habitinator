@@ -154,13 +154,15 @@ public sealed class DailyRolloverTests
     private static DateTimeOffset Utc(DateOnly day) =>
         new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
-    private static BoardItem NewDaily(string title, DateTimeOffset createdUtc, DateOnly? start = null) => new(
-        Guid.NewGuid(),
-        title,
-        IsCompleted: false,
-        Counter: 0,
-        DailyStartDate: start,
-        DailyRepeat: DailyRepeatType.Daily,
-        DailyRepeatInterval: 1,
-        CreatedAtUtc: createdUtc);
+    private static DailyItem NewDaily(string title, DateTimeOffset createdUtc, DateOnly? start = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        IsCompleted = false,
+        Counter = 0,
+        DailyStartDate = start,
+        DailyRepeat = DailyRepeatType.Daily,
+        DailyRepeatInterval = 1,
+        CreatedAtUtc = createdUtc
+    };
 }

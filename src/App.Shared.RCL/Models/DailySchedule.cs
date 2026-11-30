@@ -244,7 +244,7 @@ public static class DailySchedule
         };
     }
 
-    public static bool IsScheduledOn(BoardItem daily, DateOnly on)
+    public static bool IsScheduledOn(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return IsScheduledOn(daily.DailyStartDate, daily.DailyRepeat, daily.DailyRepeatInterval, on, daily.DailyWeekdays);
@@ -348,7 +348,7 @@ public static class DailySchedule
     }
 
     /// <summary>Whether this daily is checked off for the given calendar day in the local timezone.</summary>
-    public static bool IsCompleteForDate(BoardItem daily, DateOnly on)
+    public static bool IsCompleteForDate(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return daily.DailyLastCompletedOn == on;
@@ -393,7 +393,7 @@ public static class DailySchedule
     ///     day. Consecutive postponements cover every moved day up to the new day, so days
     ///     before the postponement still count as missed.
     /// </summary>
-    public static bool IsPostponedAwayFrom(BoardItem daily, DateOnly on)
+    public static bool IsPostponedAwayFrom(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         if (daily.DailyPostponedUntil is not { } until)
@@ -406,7 +406,7 @@ public static class DailySchedule
     }
 
     /// <summary>True when a postponed occurrence now falls on <paramref name="on" />.</summary>
-    public static bool IsPostponedTo(BoardItem daily, DateOnly on)
+    public static bool IsPostponedTo(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return daily.DailyPostponedUntil == on;
@@ -416,7 +416,7 @@ public static class DailySchedule
     ///     True when the daily is scheduled on <paramref name="on" />, or a postponed occurrence
     ///     now falls on it. Days the occurrence was moved from return false.
     /// </summary>
-    public static bool IsScheduledOrPostponedOn(BoardItem daily, DateOnly on)
+    public static bool IsScheduledOrPostponedOn(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return IsPostponedTo(daily, on)
@@ -427,7 +427,7 @@ public static class DailySchedule
     ///     Due means scheduled for <paramref name="on" /> or postponed to it, and not yet
     ///     completed for that day. A postponed occurrence is not due on the days it was moved from.
     /// </summary>
-    public static bool IsDueOnDate(BoardItem daily, DateOnly on)
+    public static bool IsDueOnDate(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return !IsCompleteForDate(daily, on)
@@ -437,7 +437,7 @@ public static class DailySchedule
     }
 
     /// <summary>True when the daily occurrence for <paramref name="on" /> was explicitly skipped.</summary>
-    public static bool IsSkippedOn(BoardItem daily, DateOnly on)
+    public static bool IsSkippedOn(DailyItem daily, DateOnly on)
     {
         ArgumentNullException.ThrowIfNull(daily);
         return daily.DailySkippedOn == on;
@@ -449,7 +449,7 @@ public static class DailySchedule
     ///     between them stay current. A postponed occurrence keeps the first day it was moved
     ///     from as the cycle start. Returns null when the daily has not started yet.
     /// </summary>
-    public static DateOnly? CurrentCycleStart(BoardItem daily, DateOnly today)
+    public static DateOnly? CurrentCycleStart(DailyItem daily, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(daily);
         if (daily.DailyStartDate is { } start && start > today)
@@ -503,8 +503,8 @@ public static class DailySchedule
     ///     Null-start dailies are "due from today" on the board, so a daily created on the local
     ///     <paramref name="today" /> did not exist yesterday and is not offered in the catch-up dialog.
     /// </summary>
-    public static IReadOnlyList<BoardItem> GetYesterdayUncompletedDailies(
-        IReadOnlyList<BoardItem> dailies,
+    public static IReadOnlyList<DailyItem> GetYesterdayUncompletedDailies(
+        IReadOnlyList<DailyItem> dailies,
         DateOnly today,
         IUserTimeZoneService? tz = null)
     {
@@ -515,7 +515,7 @@ public static class DailySchedule
                         && IsDueOnDate(d, yesterday))];
     }
 
-    private static bool IsNewNullStartDaily(BoardItem item, DateOnly today, IUserTimeZoneService? tz)
+    private static bool IsNewNullStartDaily(DailyItem item, DateOnly today, IUserTimeZoneService? tz)
     {
         if (item.DailyStartDate is not null || item.CreatedAtUtc is not { } createdUtc)
         {

@@ -13,10 +13,10 @@ public sealed class SqliteBoardLocalStore(
     ILogger<SqliteBoardLocalStore> logger) : IBoardLocalStore, IDisposable
 {
     /// <summary>Bump when <see cref="EnsureSqliteBoardColumnsAsync" /> gains a migration step.</summary>
-    internal const int CurrentSchemaVersion = 1;
+    internal const int CurrentSchemaVersion = 2;
 
     // PRAGMA does not accept parameters. Keep this in sync with CurrentSchemaVersion.
-    private const string SetSchemaVersionSql = "PRAGMA user_version = 1;";
+    private const string SetSchemaVersionSql = "PRAGMA user_version = 2;";
 
     private readonly SemaphoreSlim _schemaLock = new(1, 1);
     private volatile bool _schemaReady;
@@ -114,7 +114,7 @@ public sealed class SqliteBoardLocalStore(
         var rows = await db.BoardItems.AsNoTracking()
             .Where(x => x.UserKey == userKey && (includeArchived || !x.IsArchived))
             .ToListAsync(cancellationToken);
-        return rows.Select(ToLocal).ToList();
+        return rows.Select(row => row.Clone()).ToList();
     }
 
     public async Task<BoardLocalRow?> FindItemAsync(string userKey, Guid id, CancellationToken cancellationToken = default)
@@ -122,7 +122,7 @@ public sealed class SqliteBoardLocalStore(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.BoardItems.AsNoTracking()
             .FirstOrDefaultAsync(x => x.UserKey == userKey && x.Id == id, cancellationToken);
-        return row is null ? null : ToLocal(row);
+        return row?.Clone();
     }
 
     public async Task UpsertItemAsync(BoardLocalRow row, CancellationToken cancellationToken = default)
@@ -181,12 +181,11 @@ public sealed class SqliteBoardLocalStore(
                 db.BoardItems.Remove(foreign);
             }
 
-            db.BoardItems.Add(ToRow(row));
+            db.BoardItems.Add(LocalBoardItemRow.From(row));
         }
         else
         {
-            existing.Section = row.Section;
-            existing.CopyFrom(ToRow(row));
+            existing.CopyFrom(row);
             existing.AwaitingServerCreate = row.AwaitingServerCreate;
         }
     }
@@ -213,7 +212,7 @@ public sealed class SqliteBoardLocalStore(
             const int chunkSize = 500;
             for (var i = 0; i < rows.Count; i += chunkSize)
             {
-                var chunk = rows.Skip(i).Take(chunkSize).Select(ToRow).ToList();
+                var chunk = rows.Skip(i).Take(chunkSize).Select(LocalBoardItemRow.From).ToList();
                 db.BoardItems.AddRange(chunk);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -240,7 +239,7 @@ public sealed class SqliteBoardLocalStore(
 
     public async Task ApplyDeltaAsync(
         string userKey,
-        IReadOnlyList<(BoardSection Section, BoardItem Item)> upserts,
+        IReadOnlyList<BoardItem> upserts,
         IReadOnlyList<Guid> deletedIds,
         CancellationToken cancellationToken = default)
     {
@@ -257,7 +256,7 @@ public sealed class SqliteBoardLocalStore(
 
             if (upserts.Count > 0)
             {
-                var ids = upserts.Select(u => u.Item.Id).Distinct().ToList();
+                var ids = upserts.Select(item => item.Id).Distinct().ToList();
                 var existingById = new Dictionary<Guid, LocalBoardItemRow>();
                 foreach (var idChunk in Chunk(ids, 500))
                 {
@@ -270,18 +269,17 @@ public sealed class SqliteBoardLocalStore(
                     }
                 }
 
-                foreach (var (section, item) in upserts)
+                foreach (var item in upserts)
                 {
-                    var local = BoardLocalRow.FromModel(section, userKey, item, awaitingCreate: false);
+                    var local = BoardLocalRow.FromModel(userKey, item, awaitingCreate: false);
                     if (existingById.TryGetValue(item.Id, out var existing))
                     {
                         existing.UserKey = userKey;
-                        existing.Section = section;
-                        existing.CopyFrom(ToRow(local));
+                        existing.CopyFrom(local);
                     }
                     else
                     {
-                        db.BoardItems.Add(ToRow(local));
+                        db.BoardItems.Add(LocalBoardItemRow.From(local));
                     }
                 }
             }
@@ -467,39 +465,6 @@ public sealed class SqliteBoardLocalStore(
 
     public Task FlushAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    private static BoardLocalRow ToLocal(LocalBoardItemRow row) => new()
-    {
-        Id = row.Id,
-        UserKey = row.UserKey,
-        Section = row.Section,
-        Title = row.Title,
-        IsCompleted = row.IsCompleted,
-        Counter = row.Counter,
-        Notes = row.Notes,
-        Tags = row.Tags,
-        TrackPlus = row.TrackPlus,
-        TrackMinus = row.TrackMinus,
-        NegativeCounter = row.NegativeCounter,
-        TargetCount = row.TargetCount,
-        ResetPeriod = row.ResetPeriod,
-        HabitPeriodStart = row.HabitPeriodStart,
-        DailyStartDate = row.DailyStartDate,
-        DailyRepeat = row.DailyRepeat,
-        DailyRepeatInterval = row.DailyRepeatInterval,
-        DailyWeekdays = row.DailyWeekdays,
-        ChecklistJson = row.ChecklistJson,
-        DailyLastCompletedOn = row.DailyLastCompletedOn,
-        DailyPostponedUntil = row.DailyPostponedUntil,
-        DailyPostponedFrom = row.DailyPostponedFrom,
-        DailySkippedOn = row.DailySkippedOn,
-        TodoDueDate = row.TodoDueDate,
-        IsArchived = row.IsArchived,
-        AwaitingServerCreate = row.AwaitingServerCreate,
-        ServerUpdatedAtUtc = row.ServerUpdatedAtUtc,
-        CreatedAtUtc = row.CreatedAtUtc,
-        SortOrder = row.SortOrder
-    };
-
     private static BoardOutboxEntry ToLocal(BoardOutboxRow row) => new()
     {
         OperationId = row.OperationId,
@@ -510,39 +475,6 @@ public sealed class SqliteBoardLocalStore(
         AttemptCount = row.AttemptCount,
         LastAttemptUtc = row.LastAttemptUtc,
         LastError = row.LastError
-    };
-
-    private static LocalBoardItemRow ToRow(BoardLocalRow item) => new()
-    {
-        Id = item.Id,
-        UserKey = item.UserKey,
-        Section = item.Section,
-        Title = item.Title,
-        IsCompleted = item.IsCompleted,
-        Counter = item.Counter,
-        Notes = item.Notes,
-        Tags = item.Tags,
-        TrackPlus = item.TrackPlus,
-        TrackMinus = item.TrackMinus,
-        NegativeCounter = item.NegativeCounter,
-        TargetCount = item.TargetCount,
-        ResetPeriod = item.ResetPeriod,
-        HabitPeriodStart = item.HabitPeriodStart,
-        DailyStartDate = item.DailyStartDate,
-        DailyRepeat = item.DailyRepeat,
-        DailyRepeatInterval = item.DailyRepeatInterval,
-        DailyWeekdays = item.DailyWeekdays,
-        ChecklistJson = item.ChecklistJson,
-        DailyLastCompletedOn = item.DailyLastCompletedOn,
-        DailyPostponedUntil = item.DailyPostponedUntil,
-        DailyPostponedFrom = item.DailyPostponedFrom,
-        DailySkippedOn = item.DailySkippedOn,
-        TodoDueDate = item.TodoDueDate,
-        IsArchived = item.IsArchived,
-        AwaitingServerCreate = item.AwaitingServerCreate,
-        ServerUpdatedAtUtc = item.ServerUpdatedAtUtc,
-        CreatedAtUtc = item.CreatedAtUtc,
-        SortOrder = item.SortOrder
     };
 
     private static BoardOutboxRow ToRow(BoardOutboxEntry entry) => new()
@@ -571,6 +503,7 @@ public sealed class SqliteBoardLocalStore(
                 ("CreatedAtUtc", "ALTER TABLE BoardItems ADD COLUMN CreatedAtUtc TEXT NULL;"),
                 ("IsArchived", "ALTER TABLE BoardItems ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;"),
                 ("HabitPeriodStart", "ALTER TABLE BoardItems ADD COLUMN HabitPeriodStart TEXT NULL;"),
+                ("HabitWeekdays", "ALTER TABLE BoardItems ADD COLUMN HabitWeekdays INTEGER NOT NULL DEFAULT 0;"),
                 ("DailyWeekdays", "ALTER TABLE BoardItems ADD COLUMN DailyWeekdays INTEGER NOT NULL DEFAULT 0;"),
                 ("DailyPostponedUntil", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedUntil TEXT NULL;"),
                 ("DailyPostponedFrom", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedFrom TEXT NULL;"),

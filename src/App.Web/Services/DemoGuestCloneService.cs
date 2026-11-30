@@ -286,6 +286,7 @@ public sealed class DemoGuestCloneService(
             Counter = item.Counter,
             NegativeCounter = item.NegativeCounter,
             TargetCount = item.TargetCount,
+            HabitWeekdays = item.HabitWeekdays,
             DailyStartDate = item.DailyStartDate,
             DailyRepeatType = item.DailyRepeatType,
             DailyRepeatInterval = item.DailyRepeatInterval,

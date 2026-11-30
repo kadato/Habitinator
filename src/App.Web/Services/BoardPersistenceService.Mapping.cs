@@ -16,7 +16,7 @@ public sealed partial class BoardPersistenceService
 
     /// <summary>
     ///     Maps the entity to its API model and queries the database for daily streaks. The streak
-    ///     queries use <see cref="IDbContextFactory{ApplicationDbContext}"/> so they do not overlap
+    ///     queries use <see cref="IDbContextFactory{ApplicationDbContext}" /> so they do not overlap
     ///     the scoped context. Await this before <see cref="IBoardChangeNotifier.NotifyBoardChangedAsync" />
     ///     to keep the notification after the streak read.
     /// </summary>
@@ -37,6 +37,12 @@ public sealed partial class BoardPersistenceService
         return ToModelWithToday(entity, today, streaks);
     }
 
+    private static DailyItem ToModelForDailyCheck(BoardItemEntity entity, DateOnly today)
+    {
+        return ToModelWithToday(entity, today, EmptyDailyStreaks) as DailyItem
+               ?? throw new InvalidOperationException($"Board entity {entity.Id} is not a daily.");
+    }
+
     private static BoardItem ToModelWithDailyStreaksAsync(
         BoardItemEntity entity,
         IReadOnlyDictionary<Guid, int> streaks,
@@ -45,20 +51,61 @@ public sealed partial class BoardPersistenceService
         return ToModelWithToday(entity, today, streaks);
     }
 
-    private static BoardItem ToModelForDailyCheck(BoardItemEntity entity, DateOnly today)
+    /// <summary>Projects a stored entity for the personal data export, without a streak lookup.</summary>
+    internal static BoardItem ToStoredModel(BoardItemEntity entity, DateOnly today) =>
+        ToModelWithToday(entity, today, EmptyDailyStreaks);
+
+    /// <summary>
+    ///     Reads the flat stored fields from the entity. Stored dates are UTC midnights of the local
+    ///     calendar date the client wrote, so truncating the UTC day inverts the write convention.
+    ///     Do not convert through the timezone here: for users west of UTC that shifts dates back a day.
+    /// </summary>
+    private static BoardItemFields ToFields(BoardItemEntity entity, int counter)
     {
-        return ToModelWithToday(entity, today, EmptyDailyStreaks);
+        var (start, todoDue) = ResolveDates(entity);
+        var (repeat, interval, weekdays) = ResolveSchedule(entity);
+        return new BoardItemFields
+        {
+            Id = entity.Id,
+            Section = entity.Section,
+            Title = entity.Title,
+            Notes = entity.Notes,
+            Tags = entity.Tags,
+            ChecklistJson = entity.ChecklistJson,
+            IsArchived = entity.IsArchived,
+            SortOrder = entity.SortOrder,
+            ServerUpdatedAtUtc = entity.UpdatedAtUtc,
+            CreatedAtUtc = entity.CreatedAtUtc,
+            IsCompleted = entity.IsCompleted,
+            Counter = counter,
+            NegativeCounter = entity.NegativeCounter,
+            TrackPlus = entity.TrackPlus,
+            TrackMinus = entity.TrackMinus,
+            ResetPeriod = ResolveResetPeriod(entity),
+            HabitPeriodStart = HabitAnchor(entity),
+            TargetCount = entity.TargetCount,
+            HabitWeekdays = entity.HabitWeekdays,
+            DailyStartDate = start,
+            DailyRepeat = repeat,
+            DailyRepeatInterval = interval,
+            DailyWeekdays = weekdays,
+            DailyLastCompletedOn = ToDateOnly(entity.DailyLastCompletedOn),
+            DailyPostponedUntil = ToDateOnly(entity.DailyPostponedUntil),
+            DailyPostponedFrom = ToDateOnly(entity.DailyPostponedFrom),
+            DailySkippedOn = ToDateOnly(entity.DailySkippedOn),
+            TodoDueDate = todoDue
+        };
     }
 
     private static (DateOnly? start, DateOnly? todoDue) ResolveDates(BoardItemEntity entity)
     {
         if (entity.Section == BoardSection.Daily)
         {
-            return (entity.DailyStartDate is { } d0 ? DateOnly.FromDateTime(d0) : null, null);
+            return (ToDateOnly(entity.DailyStartDate), null);
         }
         if (entity.Section == BoardSection.Todo)
         {
-            return (null, entity.DailyStartDate is { } d1 ? DateOnly.FromDateTime(d1) : null);
+            return (null, ToDateOnly(entity.DailyStartDate));
         }
         return (null, null);
     }
@@ -84,8 +131,10 @@ public sealed partial class BoardPersistenceService
             : HabitResetPeriod.Daily;
     }
 
-    private static DateOnly? HabitAnchor(BoardItemEntity entity) =>
-        entity.HabitPeriodStart is { } d ? DateOnly.FromDateTime(d) : null;
+    private static DateOnly? HabitAnchor(BoardItemEntity entity) => ToDateOnly(entity.HabitPeriodStart);
+
+    private static DateOnly? ToDateOnly(DateTime? value) =>
+        value is { } date ? DateOnly.FromDateTime(date) : null;
 
     private static DateTime ToUtcDate(DateOnly day) =>
         day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -95,60 +144,10 @@ public sealed partial class BoardPersistenceService
         DateOnly today,
         IReadOnlyDictionary<Guid, int> dailyStreakById)
     {
-        var (start, todoDue) = ResolveDates(entity);
-        var (repeat, interval, weekdays) = ResolveSchedule(entity);
-        DateOnly? lastCompleted = entity.DailyLastCompletedOn is { } lc
-            ? DateOnly.FromDateTime(lc)
-            : null;
-        DateOnly? postponedUntil = entity.DailyPostponedUntil is { } pu
-            ? DateOnly.FromDateTime(pu)
-            : null;
-        DateOnly? postponedFrom = entity.DailyPostponedFrom is { } pf
-            ? DateOnly.FromDateTime(pf)
-            : null;
-        DateOnly? skippedOn = entity.DailySkippedOn is { } sk
-            ? DateOnly.FromDateTime(sk)
-            : null;
-
-        int displayCounter;
-        if (entity.Section == BoardSection.Daily)
-        {
-            displayCounter = dailyStreakById.TryGetValue(entity.Id, out var computedStreak)
+        var displayCounter = entity.Section == BoardSection.Daily
+            && dailyStreakById.TryGetValue(entity.Id, out var computedStreak)
                 ? computedStreak
                 : entity.Counter;
-        }
-        else
-        {
-            displayCounter = entity.Counter;
-        }
-
-        var raw = new BoardItem(
-            entity.Id,
-            entity.Title,
-            entity.IsCompleted,
-            displayCounter,
-            entity.Notes,
-            entity.Tags,
-            entity.TrackPlus,
-            entity.TrackMinus,
-            entity.NegativeCounter,
-            ResolveResetPeriod(entity),
-            start,
-            repeat,
-            interval,
-            entity.ChecklistJson,
-            lastCompleted,
-            todoDue,
-            entity.UpdatedAtUtc,
-            entity.CreatedAtUtc,
-            entity.SortOrder,
-            entity.IsArchived,
-            HabitAnchor(entity),
-            weekdays,
-            postponedUntil,
-            postponedFrom,
-            entity.TargetCount,
-            skippedOn);
-        return BoardItemMapper.WithLocalDay(raw, entity.Section, today);
+        return BoardItemMapper.WithLocalDay(ToFields(entity, displayCounter).ToModel(), today);
     }
 }

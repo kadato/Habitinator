@@ -42,9 +42,11 @@
     <Features>runtime-async=on</Features>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>c0c26a95-11d1-492c-ab6e-559ddb4124cc</UserSecretsId>
-    <!-- JSON source generation is used as preference, with AppJsonSerializerContext inserted at position 0,
-         but reflection fallback is allowed for types not yet annotated with [JsonSerializable].
-         The WASM client project uses JsonSerializerIsReflectionEnabledByDefault=false for trim safety. -->
+    <!-- JSON source generation is preferred, with AppJsonSerializerContext inserted at position 0.
+         Reflection fallback stays on for types not yet annotated with [JsonSerializable]. The WASM
+         client leaves JsonSerializerIsReflectionEnabledByDefault unset because Blazor JS interop
+         serializes object[] arguments through the reflection resolver. The trim-safe client JSON
+         setup lives in src/App.Shared.RCL/Services/SharedJson.cs. -->
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(PUBLISH_SELF_CONTAINED)' == 'true'">

@@ -141,14 +141,16 @@ public sealed partial class BoardPersistenceService
                 x => x.SortOrder,
                 x => x.CreatedAtUtc,
                 x => x.Id)
-                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))
+                .OfType<HabitItem>()],
             [.. BoardOrdering.SortDailies(
                 dailies,
                 x => IsDailyEntityCompleteForToday(x, today),
                 x => x.SortOrder,
                 x => x.CreatedAtUtc,
                 x => x.Id)
-                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))
+                .OfType<DailyItem>()],
             [.. BoardOrdering.SortTodos(
                 items.Where(x => x.Section == BoardSection.Todo),
                 x => x.IsCompleted,
@@ -156,7 +158,8 @@ public sealed partial class BoardPersistenceService
                 x => x.SortOrder,
                 x => x.CreatedAtUtc,
                 x => x.Id)
-                .Select(x => ToModelWithToday(x, today, dailyStreaks))],
+                .Select(x => ToModelWithToday(x, today, dailyStreaks))
+                .OfType<TodoItem>()],
             Truncated: truncated);
     }
 

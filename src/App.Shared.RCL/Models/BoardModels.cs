@@ -39,78 +39,14 @@ public sealed record DailyChecklistItem(
     bool IsDone = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? DoneOn = null);
 
-/// <param name="Counter">
-///     For habits: + counter when <see cref="TrackPlus" /> is enabled. For dailies: the larger of the
-///     event-derived streak and the <c>Counter</c> column, representing the last value from the daily edit dialog and
-///     backfill, so a manual change is visible in the API/UI even when the computed streak lags.
-/// </param>
-/// <param name="NegativeCounter">Tally for the − button when <see cref="TrackMinus" /> is enabled.</param>
-public sealed record BoardItem(
-    Guid Id,
-    string Title,
-    bool IsCompleted = false,
-    int Counter = 0,
-    string? Notes = null,
-    string? Tags = null,
-    bool TrackPlus = true,
-    bool TrackMinus = true,
-    int NegativeCounter = 0,
-    HabitResetPeriod ResetPeriod = HabitResetPeriod.Daily,
-    /// <summary>Start date for scheduling. Dailies only, null means unset.</summary>
-    DateOnly? DailyStartDate = null,
-    DailyRepeatType DailyRepeat = DailyRepeatType.Daily,
-    int DailyRepeatInterval = 1,
-    string? ChecklistJson = null,
-    /// <summary>UTC calendar day the daily was last checked off. Used for dailies. Null = not completed for this cycle.</summary>
-    DateOnly? DailyLastCompletedOn = null,
-    /// <summary>Due date for to-dos. Stored in the same DB column as daily start when section is to-do.</summary>
-    DateOnly? TodoDueDate = null,
-    /// <summary>Server row version for optimistic concurrency and incremental sync. Maps to <c>UpdatedAtUtc</c> on the server.</summary>
-    DateTimeOffset? ServerUpdatedAtUtc = null,
-    /// <summary>Server creation time for display and audit only. Do not use for ordering.</summary>
-    DateTimeOffset? CreatedAtUtc = null,
-    /// <summary>Explicit user-defined sort position. New items get max+1. Reorder sets midpoint between neighbours.</summary>
-    double? SortOrder = null,
-    /// <summary>True if the item is archived and hidden from the active board.</summary>
-    bool IsArchived = false,
-    /// <summary>Local-day start of the period the habit counters belong to. Null for rows written before resets existed.</summary>
-    DateOnly? HabitPeriodStart = null,
-    /// <summary>
-    /// Weekly weekday mask, see <see cref="DailyWeekdays" />. Zero means no mask, the legacy
-    /// behavior of repeating on the start date's weekday. Only honored when
-    /// <see cref="DailyRepeat" /> is <see cref="DailyRepeatType.Weekly" />.
-    /// </summary>
-    int DailyWeekdays = 0,
-    /// <summary>
-    /// The day a postponed daily occurrence now falls on. The occurrence is not due on the
-    /// days it was moved from, and it is due on this day even when the repeat schedule would
-    /// not place it here. The repeat schedule is unchanged.
-    /// </summary>
-    DateOnly? DailyPostponedUntil = null,
-    /// <summary>
-    /// The first day the postponed occurrence was moved from. Null means the only moved day
-    /// is the day before <see cref="DailyPostponedUntil" />.
-    /// </summary>
-    DateOnly? DailyPostponedFrom = null,
-    /// <summary>
-    /// Optional habit goal for the current reset period. Null or zero means the habit has no goal.
-    /// The plus counter is measured against this target.
-    /// </summary>
-    int? TargetCount = null,
-    /// <summary>
-    /// The local day this daily occurrence was skipped. A matching day is not due, but the
-    /// day still bridges the streak without adding to it.
-    /// </summary>
-    DateOnly? DailySkippedOn = null);
-
 /// <param name="Truncated">
 ///     True when the server capped the snapshot at its maximum row count. Clients must keep
 ///     their existing mirror and pull the rest through the sync delta instead of replacing it.
 /// </param>
 public sealed record BoardSnapshot(
-    IReadOnlyList<BoardItem> Habits,
-    IReadOnlyList<BoardItem> Dailies,
-    IReadOnlyList<BoardItem> Todos,
+    IReadOnlyList<HabitItem> Habits,
+    IReadOnlyList<DailyItem> Dailies,
+    IReadOnlyList<TodoItem> Todos,
     int ProtocolVersion = BoardProtocolVersion.Current,
     bool Truncated = false);
 
@@ -150,6 +86,44 @@ public static class BoardTagUtil
         {
             throw new ArgumentException($"{field}: expected at most {MaxTagsLength} chars, got {canonicalTags.Length} chars.", field);
         }
+    }
+
+    /// <summary>
+    ///     Adds tags in order. Comparison is case-insensitive, so "Work" does not add a second
+    ///     "work", and the first spelling already on the item stays. Blank tags and tags with a
+    ///     comma are skipped because the column stores one comma-separated list.
+    /// </summary>
+    public static string? Add(string? raw, IEnumerable<string> additions)
+    {
+        ArgumentNullException.ThrowIfNull(additions);
+        var tags = ParseTags(raw).ToList();
+        foreach (var addition in additions)
+        {
+            var tag = addition.Trim();
+            if (tag.Length == 0 || tag.Contains(',', StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!tags.Any(existing => string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase)))
+            {
+                tags.Add(tag);
+            }
+        }
+
+        return tags.Count == 0 ? null : string.Join(",", tags);
+    }
+
+    /// <summary>Removes whole tags, case-insensitively. A partial name never removes a tag.</summary>
+    public static string? Remove(string? raw, IEnumerable<string> removals)
+    {
+        ArgumentNullException.ThrowIfNull(removals);
+        var drop = removals
+            .Select(x => x.Trim())
+            .Where(x => x.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tags = ParseTags(raw).Where(tag => !drop.Contains(tag)).ToList();
+        return tags.Count == 0 ? null : string.Join(",", tags);
     }
 }
 
@@ -199,7 +173,7 @@ public static class DailyChecklistJson
     ///     Unchecked rows and checks made in the current cycle stay as they are. Returns the
     ///     input unchanged when nothing is stale.
     /// </summary>
-    public static string? ResetDoneForCycle(string? json, BoardItem daily, DateOnly today)
+    public static string? ResetDoneForCycle(string? json, DailyItem daily, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(daily);
         var rows = Parse(json);

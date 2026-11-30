@@ -140,6 +140,65 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpsertItems_RoundTripEveryStoredField()
+    {
+        var habit = new BoardLocalRow
+        {
+            Id = Guid.NewGuid(),
+            UserKey = "alice",
+            Section = BoardSection.Habit,
+            Title = "Practice guitar",
+            Notes = "twenty minutes",
+            Tags = "music",
+            ChecklistJson = """[{"text":"tune","done":false}]""",
+            IsArchived = true,
+            SortOrder = 3.25,
+            ServerUpdatedAtUtc = new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero),
+            CreatedAtUtc = new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero),
+            Counter = 7,
+            NegativeCounter = 2,
+            TrackPlus = false,
+            TrackMinus = false,
+            ResetPeriod = HabitResetPeriod.Monthly,
+            HabitPeriodStart = new DateOnly(2026, 5, 1),
+            TargetCount = 12,
+            HabitWeekdays = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Thursday),
+            AwaitingServerCreate = true
+        };
+        var daily = new BoardLocalRow
+        {
+            Id = Guid.NewGuid(),
+            UserKey = "alice",
+            Section = BoardSection.Daily,
+            Title = "Water the plants",
+            Notes = "the fern too",
+            Tags = "home",
+            ChecklistJson = """[{"text":"fern","done":true,"doneOn":"2026-05-06"}]""",
+            IsArchived = false,
+            SortOrder = 1.75,
+            ServerUpdatedAtUtc = new DateTimeOffset(2026, 5, 7, 8, 9, 10, TimeSpan.Zero),
+            CreatedAtUtc = new DateTimeOffset(2026, 4, 1, 6, 7, 8, TimeSpan.Zero),
+            IsCompleted = true,
+            Counter = 6,
+            DailyStartDate = new DateOnly(2026, 4, 1),
+            DailyRepeat = DailyRepeatType.Weekly,
+            DailyRepeatInterval = 2,
+            DailyWeekdays = DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Friday),
+            DailyLastCompletedOn = new DateOnly(2026, 5, 6),
+            DailyPostponedUntil = new DateOnly(2026, 5, 9),
+            DailyPostponedFrom = new DateOnly(2026, 5, 7),
+            DailySkippedOn = new DateOnly(2026, 5, 8),
+            TodoDueDate = new DateOnly(2026, 6, 1),
+            AwaitingServerCreate = false
+        };
+
+        await Store.UpsertItemsAsync([habit, daily]);
+
+        (await Store.FindItemAsync("alice", habit.Id)).Should().BeEquivalentTo(habit);
+        (await Store.FindItemAsync("alice", daily.Id)).Should().BeEquivalentTo(daily);
+    }
+
+    [Fact]
     public async Task UpsertItem_MovesRowToTheNewUser()
     {
         var id = Guid.NewGuid();
@@ -219,11 +278,23 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
         });
         await Store.UpsertItemAsync(Row("alice", deletedId));
 
-        var updated = new BoardItem(existingId, "new", Counter: 7, SortOrder: 3, TargetCount: 8);
-        var created = new BoardItem(createdId, "created", SortOrder: 4);
+        var updated = new HabitItem
+        {
+            Id = existingId,
+            Title = "new",
+            Counter = 7,
+            SortOrder = 3,
+            TargetCount = 8,
+        };
+        var created = new DailyItem
+        {
+            Id = createdId,
+            Title = "created",
+            SortOrder = 4,
+        };
         await Store.ApplyDeltaAsync(
             "alice",
-            [(BoardSection.Habit, updated), (BoardSection.Daily, created)],
+            [updated, created],
             [deletedId]);
 
         var rows = await Store.ListItemsAsync("alice", includeArchived: true);

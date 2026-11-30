@@ -22,7 +22,7 @@ public static class DailyRollover
     /// oldest such date. Items checked off today are never overdue.
     /// </summary>
     public static IReadOnlyDictionary<Guid, DateOnly> GetOverdueSince(
-        IReadOnlyList<BoardItem> dailies,
+        IReadOnlyList<DailyItem> dailies,
         DateOnly today,
         IUserTimeZoneService? tz = null,
         int maxDaysBack = MaxCatchUpDays)
@@ -42,7 +42,7 @@ public static class DailyRollover
 
     /// <summary>Oldest overdue scheduled day for one daily inside the window, or null when clean.</summary>
     public static DateOnly? GetOldestMiss(
-        BoardItem daily,
+        DailyItem daily,
         DateOnly today,
         IUserTimeZoneService? tz = null,
         int maxDaysBack = MaxCatchUpDays)
@@ -90,7 +90,7 @@ public static class DailyRollover
         return oldest;
     }
 
-    private static bool DidNotExistOnDay(BoardItem item, DateOnly day, IUserTimeZoneService? tz)
+    private static bool DidNotExistOnDay(DailyItem item, DateOnly day, IUserTimeZoneService? tz)
     {
         if (item.DailyStartDate is not null || item.CreatedAtUtc is not { } createdUtc)
         {

@@ -102,13 +102,15 @@ public sealed class DailyChecklistJsonTests
         DailyChecklistJson.Parse(reset).Should().ContainSingle().Which.IsDone.Should().BeFalse();
     }
 
-    private static BoardItem Daily(DateOnly start, DailyRepeatType repeat = DailyRepeatType.Daily) =>
-        new(
-            Guid.NewGuid(),
-            "Daily",
-            DailyStartDate: start,
-            DailyRepeat: repeat,
-            DailyRepeatInterval: 1);
+    private static DailyItem Daily(DateOnly start, DailyRepeatType repeat = DailyRepeatType.Daily) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Title = "Daily",
+            DailyStartDate = start,
+            DailyRepeat = repeat,
+            DailyRepeatInterval = 1
+        };
 
     [Fact]
     public void StampUndatedDone_UsesTheCurrentDay()

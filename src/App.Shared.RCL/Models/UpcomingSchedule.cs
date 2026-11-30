@@ -4,8 +4,8 @@ namespace App.Shared.RCL.Models;
 public sealed record UpcomingDay(
     DateOnly Date,
     bool IsToday,
-    IReadOnlyList<BoardItem> Dailies,
-    IReadOnlyList<BoardItem> TodosDue);
+    IReadOnlyList<DailyItem> Dailies,
+    IReadOnlyList<TodoItem> TodosDue);
 
 /// <summary>
 /// Projects dailies and to-dos into calendar days using <see cref="DailySchedule" />.
@@ -31,10 +31,10 @@ public static class UpcomingSchedule
         {
             var date = today.AddDays(offset);
             var isToday = offset == 0;
-            List<BoardItem> dailies = [.. snapshot.Dailies
+            List<DailyItem> dailies = [.. snapshot.Dailies
                 .Where(d => isToday ? DailySchedule.IsDueOnDate(d, date) : DailySchedule.IsScheduledOrPostponedOn(d, date))
                 .OrderBy(d => d.Title, StringComparer.Ordinal)];
-            List<BoardItem> todos = [.. snapshot.Todos
+            List<TodoItem> todos = [.. snapshot.Todos
                 .Where(t => !t.IsCompleted && t.TodoDueDate == date)
                 .OrderBy(t => t.Title, StringComparer.Ordinal)];
             days.Add(new UpcomingDay(date, isToday, dailies, todos));
@@ -44,7 +44,7 @@ public static class UpcomingSchedule
     }
 
     /// <summary>To-dos past their due date, oldest first.</summary>
-    public static IReadOnlyList<BoardItem> GetOverdueTodos(BoardSnapshot snapshot, DateOnly today)
+    public static IReadOnlyList<TodoItem> GetOverdueTodos(BoardSnapshot snapshot, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         return [.. snapshot.Todos
@@ -54,7 +54,7 @@ public static class UpcomingSchedule
     }
 
     /// <summary>Short schedule reason shown under an upcoming daily, e.g. "Mon, Wed, Fri" or "Every 2 weeks".</summary>
-    public static string DescribeDaily(BoardItem daily)
+    public static string DescribeDaily(DailyItem daily)
     {
         ArgumentNullException.ThrowIfNull(daily);
         var interval = Math.Max(1, Math.Min(999, daily.DailyRepeatInterval));

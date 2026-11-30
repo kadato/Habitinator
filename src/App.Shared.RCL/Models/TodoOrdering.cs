@@ -11,9 +11,9 @@ public static class TodoOrdering
     public const double DatedSortOrderOffset = 1_000_000_000.0;
 
     /// <summary>Active tab: undated first, then manual order. Uses a unified display order for drag midpoints.</summary>
-    public static IReadOnlyList<BoardItem> OrderForActiveTab(
-        IEnumerable<BoardItem> items,
-        Func<BoardItem, double?>? getSortOrder = null)
+    public static IReadOnlyList<TodoItem> OrderForActiveTab(
+        IEnumerable<TodoItem> items,
+        Func<TodoItem, double?>? getSortOrder = null)
     {
         getSortOrder ??= static x => x.SortOrder;
         return [.. items
@@ -22,7 +22,7 @@ public static class TodoOrdering
     }
 
     /// <summary>Scheduled tab: due date ascending. The caller filters to dated items only.</summary>
-    public static IReadOnlyList<BoardItem> OrderForScheduledTab(IEnumerable<BoardItem> items)
+    public static IReadOnlyList<TodoItem> OrderForScheduledTab(IEnumerable<TodoItem> items)
     {
         return [.. items
             .OrderBy(x => x.TodoDueDate ?? DateOnly.MaxValue)
@@ -30,8 +30,8 @@ public static class TodoOrdering
             .ThenBy(x => x.Id)];
     }
 
-    /// <summary>Maps stored <see cref="BoardItem.SortOrder"/> to the value used for Active-tab ordering and drag midpoints.</summary>
-    public static double GetActiveDisplayOrder(BoardItem item, Func<BoardItem, double?> getSortOrder)
+    /// <summary>Maps stored <see cref="TodoItem.SortOrder"/> to the value used for Active-tab ordering and drag midpoints.</summary>
+    public static double GetActiveDisplayOrder(TodoItem item, Func<TodoItem, double?> getSortOrder)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(getSortOrder);
@@ -39,8 +39,8 @@ public static class TodoOrdering
         return item.TodoDueDate.HasValue ? DatedSortOrderOffset + order : order;
     }
 
-    /// <summary>Converts a display-order midpoint back to persisted <see cref="BoardItem.SortOrder"/>.</summary>
-    public static double ToStoredSortOrder(BoardItem item, double displayOrder)
+    /// <summary>Converts a display-order midpoint back to persisted <see cref="TodoItem.SortOrder"/>.</summary>
+    public static double ToStoredSortOrder(TodoItem item, double displayOrder)
     {
         ArgumentNullException.ThrowIfNull(item);
         return item.TodoDueDate.HasValue ? displayOrder - DatedSortOrderOffset : displayOrder;
@@ -50,9 +50,9 @@ public static class TodoOrdering
     /// Midpoint sort order after a drop on the Active tab. Neighbours use the same ordering as <see cref="OrderForActiveTab"/>.
     /// </summary>
     public static double? ComputeMidpointSortOrderForActiveTab(
-        IReadOnlyList<BoardItem> reordered,
+        IReadOnlyList<TodoItem> reordered,
         int insertAt,
-        Func<BoardItem, double?> getSortOrder)
+        Func<TodoItem, double?> getSortOrder)
     {
         ArgumentNullException.ThrowIfNull(reordered);
         ArgumentNullException.ThrowIfNull(getSortOrder);
@@ -99,7 +99,7 @@ public static class TodoOrdering
         var displayMid = BoardItemReorder.ComputeMidpointSortOrder(
             reordered,
             insertAt,
-            i => GetActiveDisplayOrder(i, getSortOrder));
+            i => i is TodoItem todo ? GetActiveDisplayOrder(todo, getSortOrder) : null);
         return displayMid is null ? null : ToStoredSortOrder(item, displayMid.Value);
     }
 

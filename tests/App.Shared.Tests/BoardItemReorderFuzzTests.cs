@@ -36,11 +36,25 @@ public sealed class BoardItemReorderFuzzTests
         }
 
         // We'll construct a mock list of 3 items to evaluate insert at index 1
-        var itemLeft = new BoardItem(Guid.NewGuid(), "Left", SortOrder: prevSortVal);
-        var itemRight = new BoardItem(Guid.NewGuid(), "Right", SortOrder: nextSortVal);
+        var itemLeft = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Left",
+            SortOrder = prevSortVal,
+        };
+        var itemRight = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Right",
+            SortOrder = nextSortVal,
+        };
 
         // This is the list after insert but we evaluate neighbours at insertAt - 1 and insertAt + 1
-        List<BoardItem> visibleList = [itemLeft, new BoardItem(Guid.NewGuid(), "Inserted"), itemRight];
+        List<BoardItem> visibleList = [itemLeft, new TodoItem
+{
+    Id = Guid.NewGuid(),
+    Title = "Inserted",
+}, itemRight];
 
         var mid = BoardItemReorder.ComputeMidpointSortOrder(visibleList, 1, x => x.SortOrder);
 

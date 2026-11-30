@@ -5,34 +5,41 @@ namespace App.Shared.RCL.Models;
 /// Every host maps stored rows to models through this method, so daily completion,
 /// checklist resets, and habit counter resets agree across server snapshots, sync
 /// deltas, data export, and the offline mirror. Callers copy stored fields first,
-/// including any computed daily streak as <see cref="BoardItem.Counter" />, then pass
+/// including any computed daily streak as <see cref="DailyItem.Counter" />, then pass
 /// the result to <see cref="WithLocalDay" />.
 /// </summary>
 public static class BoardItemMapper
 {
-    public static BoardItem WithLocalDay(BoardItem item, BoardSection section, DateOnly today)
+    public static BoardItem WithLocalDay(BoardItem item, DateOnly today)
     {
-        if (section == BoardSection.Daily)
+        return item switch
         {
-            return item with
-            {
-                IsCompleted = DailySchedule.IsCompletedForToday(item.DailyLastCompletedOn, item.IsCompleted, today),
-                ChecklistJson = DailyChecklistJson.ResetDoneForCycle(item.ChecklistJson, item, today),
-            };
-        }
+            DailyItem daily => WithLocalDay(daily, today),
+            HabitItem habit => WithLocalDay(habit, today),
+            _ => item
+        };
+    }
 
-        if (section == BoardSection.Habit)
+    public static DailyItem WithLocalDay(DailyItem daily, DateOnly today) => daily with
+    {
+        IsCompleted = DailySchedule.IsCompletedForToday(daily.DailyLastCompletedOn, daily.IsCompleted, today),
+        ChecklistJson = DailyChecklistJson.ResetDoneForCycle(daily.ChecklistJson, daily, today),
+    };
+
+    public static HabitItem WithLocalDay(HabitItem habit, DateOnly today) => ApplyHabitDay(habit, today);
+
+    /// <summary>To-dos do not change at the day boundary. Kept for symmetric call sites.</summary>
+    public static TodoItem WithLocalDay(TodoItem todo, DateOnly today) => todo;
+
+    private static HabitItem ApplyHabitDay(HabitItem habit, DateOnly today)
+    {
+        var (counter, negative) = HabitResetSchedule.EffectiveCounters(
+            habit.Counter, habit.NegativeCounter, habit.HabitPeriodStart, today, habit.ResetPeriod);
+        return habit with
         {
-            var (counter, negative) = HabitResetSchedule.EffectiveCounters(
-                item.Counter, item.NegativeCounter, item.HabitPeriodStart, today, item.ResetPeriod);
-            return item with
-            {
-                Counter = counter,
-                NegativeCounter = negative,
-                HabitPeriodStart = HabitResetSchedule.EffectiveAnchor(item.HabitPeriodStart, today, item.ResetPeriod),
-            };
-        }
-
-        return item;
+            Counter = counter,
+            NegativeCounter = negative,
+            HabitPeriodStart = HabitResetSchedule.EffectiveAnchor(habit.HabitPeriodStart, today, habit.ResetPeriod),
+        };
     }
 }

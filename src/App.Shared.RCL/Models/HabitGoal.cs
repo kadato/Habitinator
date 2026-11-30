@@ -9,12 +9,12 @@ public static class HabitGoal
     public static int? Normalize(int? targetCount) =>
         targetCount is > 0 ? Math.Min(targetCount.Value, MaxTargetCount) : null;
 
-    public static bool HasGoal(BoardItem item) => item.TargetCount is > 0;
+    public static bool HasGoal(HabitItem item) => item.TargetCount is > 0;
 
-    public static bool IsMet(BoardItem item) =>
+    public static bool IsMet(HabitItem item) =>
         item.TargetCount is > 0 && item.Counter >= item.TargetCount.Value;
 
-    public static int ProgressPercent(BoardItem item)
+    public static int ProgressPercent(HabitItem item)
     {
         if (item.TargetCount is not > 0)
         {

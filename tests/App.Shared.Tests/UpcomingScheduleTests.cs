@@ -6,28 +6,32 @@ namespace App.Shared.Tests;
 
 public sealed class UpcomingScheduleTests
 {
-    private static BoardItem NewDaily(
+    private static DailyItem NewDaily(
         string title,
         DateOnly? start,
         DailyRepeatType repeat,
         int interval,
         int weekdays = 0,
         DateOnly? lastCompleted = null,
-        bool isCompleted = false) => new(
-        Guid.NewGuid(),
-        title,
-        IsCompleted: isCompleted,
-        DailyStartDate: start,
-        DailyRepeat: repeat,
-        DailyRepeatInterval: interval,
-        DailyLastCompletedOn: lastCompleted,
-        DailyWeekdays: weekdays);
+        bool isCompleted = false) => new()
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            IsCompleted = isCompleted,
+            DailyStartDate = start,
+            DailyRepeat = repeat,
+            DailyRepeatInterval = interval,
+            DailyLastCompletedOn = lastCompleted,
+            DailyWeekdays = weekdays
+        };
 
-    private static BoardItem NewTodo(string title, DateOnly? due, bool done = false) => new(
-        Guid.NewGuid(),
-        title,
-        IsCompleted: done,
-        TodoDueDate: due);
+    private static TodoItem NewTodo(string title, DateOnly? due, bool done = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        IsCompleted = done,
+        TodoDueDate = due
+    };
 
     [Fact]
     public void WalkForward_DailyInterval1_YieldsConsecutiveDays()

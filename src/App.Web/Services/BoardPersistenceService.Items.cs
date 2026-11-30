@@ -370,7 +370,14 @@ public sealed partial class BoardPersistenceService
 
                 if (dailyWeekdays.HasValue)
                 {
-                    existing.DailyWeekdays = dailyWeekdays.Value;
+                    if (section == BoardSection.Habit)
+                    {
+                        existing.HabitWeekdays = HabitSchedule.Normalize(dailyWeekdays.Value);
+                    }
+                    else
+                    {
+                        existing.DailyWeekdays = dailyWeekdays.Value;
+                    }
                 }
 
                 if (habitResetPeriod.HasValue)
@@ -431,6 +438,7 @@ public sealed partial class BoardPersistenceService
             Counter = counter ?? 0,
             NegativeCounter = negativeCounter ?? 0,
             TargetCount = section == BoardSection.Habit ? HabitGoal.Normalize(habitTargetCount) : null,
+            HabitWeekdays = section == BoardSection.Habit ? HabitSchedule.Normalize(dailyWeekdays) : 0,
             DailyStartDate = section == BoardSection.Habit ? null : dateUtc,
             DailyRepeatType = (int)(dailyRepeat ?? DailyRepeatType.Daily),
             DailyRepeatInterval = dailyRepeatInterval ?? 1,

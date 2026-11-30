@@ -27,15 +27,24 @@ public static class BoardQuickFilterRules
 
         return section switch
         {
-            BoardSection.Habit => filter != BoardQuickFilter.Overdue,
-            BoardSection.Daily => MatchesDaily(item, filter, today, timeZone),
-            BoardSection.Todo => MatchesTodo(item, filter, today),
+            BoardSection.Habit => item is HabitItem habit && MatchesHabit(habit, filter, today),
+            BoardSection.Daily => item is DailyItem daily && MatchesDaily(daily, filter, today, timeZone),
+            BoardSection.Todo => item is TodoItem todo && MatchesTodo(todo, filter, today),
             _ => true
         };
     }
 
+    private static bool MatchesHabit(HabitItem item, BoardQuickFilter filter, DateOnly today) =>
+        filter switch
+        {
+            BoardQuickFilter.DueNow => HabitSchedule.IsDueOnDate(item, today),
+            BoardQuickFilter.Overdue => false,
+            BoardQuickFilter.ThisWeek => HabitSchedule.IsScheduledWithinWeek(item.HabitWeekdays, today),
+            _ => true
+        };
+
     private static bool MatchesDaily(
-        BoardItem item,
+        DailyItem item,
         BoardQuickFilter filter,
         DateOnly today,
         IUserTimeZoneService? timeZone)
@@ -50,7 +59,7 @@ public static class BoardQuickFilterRules
         };
     }
 
-    private static bool MatchesTodo(BoardItem item, BoardQuickFilter filter, DateOnly today) =>
+    private static bool MatchesTodo(TodoItem item, BoardQuickFilter filter, DateOnly today) =>
         filter switch
         {
             BoardQuickFilter.DueNow => !item.IsCompleted && item.TodoDueDate is { } due && due <= today,
@@ -61,7 +70,7 @@ public static class BoardQuickFilterRules
             _ => true
         };
 
-    private static bool IsScheduledWithinWeek(BoardItem item, DateOnly today)
+    private static bool IsScheduledWithinWeek(DailyItem item, DateOnly today)
     {
         for (var offset = 0; offset < 7; offset++)
         {

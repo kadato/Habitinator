@@ -14,9 +14,24 @@ public sealed class BoardItemReorderTests
     [Fact]
     public void ComputeMidpointSortOrder_between_neighbours()
     {
-        var a = new BoardItem(Guid.NewGuid(), "A", SortOrder: 1.0);
-        var b = new BoardItem(Guid.NewGuid(), "B", SortOrder: 3.0);
-        var c = new BoardItem(Guid.NewGuid(), "C", SortOrder: 5.0);
+        var a = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "A",
+            SortOrder = 1.0,
+        };
+        var b = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "B",
+            SortOrder = 3.0,
+        };
+        var c = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "C",
+            SortOrder = 5.0,
+        };
         var list = new List<BoardItem> { a, b, c };
 
         var mid = BoardItemReorder.ComputeMidpointSortOrder(list, 1, x => x.SortOrder);
@@ -26,8 +41,16 @@ public sealed class BoardItemReorderTests
     [Fact]
     public void ComputeMidpointSortOrder_with_null_neighbour_orders_uses_list_index()
     {
-        var a = new BoardItem(Guid.NewGuid(), "A");
-        var b = new BoardItem(Guid.NewGuid(), "B");
+        var a = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "A",
+        };
+        var b = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "B",
+        };
         var list = new List<BoardItem> { b, a };
 
         var mid = BoardItemReorder.ComputeMidpointSortOrder(list, 0, _ => null);
@@ -38,8 +61,18 @@ public sealed class BoardItemReorderTests
     [Fact]
     public void ComputeMidpointSortOrder_at_start_uses_next_minus_one()
     {
-        var a = new BoardItem(Guid.NewGuid(), "A", SortOrder: 10.0);
-        var b = new BoardItem(Guid.NewGuid(), "B", SortOrder: 20.0);
+        var a = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "A",
+            SortOrder = 10.0,
+        };
+        var b = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "B",
+            SortOrder = 20.0,
+        };
         var list = new List<BoardItem> { a, b };
 
         var mid = BoardItemReorder.ComputeMidpointSortOrder(list, 0, x => x.SortOrder);

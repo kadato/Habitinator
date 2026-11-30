@@ -26,7 +26,12 @@ public sealed class UserDataExportDtoTests
     {
         var dto = new UserDataExportDto(
             DateTimeOffset.UtcNow,
-            [new BoardSyncItem(BoardSection.Todo, new BoardItem(Guid.NewGuid(), "Milk", TodoDueDate: new DateOnly(2024, 1, 9)))],
+            [new BoardSyncItem(BoardSection.Todo, new TodoItem
+{
+    Id = Guid.NewGuid(),
+    Title = "Milk",
+    TodoDueDate = new DateOnly(2024, 1, 9),
+})],
             [new UserActivityEventRecord(DateTimeOffset.UtcNow, ActivityEventType.TodoComplete, null, null)],
             new UserPreferences { DisplayName = "Ada" },
             new NotificationSettings { DailyReminderEnabled = false },

@@ -31,7 +31,8 @@ public record EditHabitDialogResult(
     int Counter,
     int NegativeCounter,
     string? ChecklistJson,
-    int? TargetCount = null
+    int? TargetCount = null,
+    int Weekdays = 0
 );
 
 public record EditTodoDialogResult(

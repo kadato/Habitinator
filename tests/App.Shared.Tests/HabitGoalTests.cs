@@ -20,7 +20,13 @@ public sealed class HabitGoalTests
     [Fact]
     public void Progress_is_clamped_and_met_at_the_target()
     {
-        var partial = new BoardItem(Guid.NewGuid(), "Water", Counter: 4, TargetCount: 8);
+        var partial = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water",
+            Counter = 4,
+            TargetCount = 8,
+        };
         var met = partial with { Counter = 8 };
         var over = partial with { Counter = 12 };
         var noGoal = partial with { TargetCount = null };

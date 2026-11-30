@@ -37,7 +37,9 @@ public sealed class AiConversationE2ETests
 
         await ConfigureAiAsync(page, provider.BaseUrl);
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WebE2E.WaitForBoardReadyAsync(page);
+        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
+        await Assertions.Expect(page.Locator(".sync-state--ok"))
+            .ToBeAttachedAsync(new LocatorAssertionsToBeAttachedOptions { Timeout = 60_000 });
 
         await page.Locator(".app-top-bar__right")
             .GetByRole(AriaRole.Button, new() { Name = "AI assistant" })

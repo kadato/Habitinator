@@ -58,22 +58,6 @@ internal static class WebE2E
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 
-    /// <summary>
-    ///     Waits for the board shell and the interactive runtime. The top bar switches from its
-    ///     first-paint layout to the hydrated layout, so a click can keep chasing a moving button
-    ///     when the runner is slow.
-    /// </summary>
-    public static async Task WaitForBoardReadyAsync(IPage page)
-    {
-        await page.WaitForSelectorAsync(
-            ".board-shell",
-            new PageWaitForSelectorOptions { Timeout = 60_000 });
-        await page.WaitForFunctionAsync(
-            "() => !!window.HabitinatorKeyboardShortcuts",
-            null,
-            new PageWaitForFunctionOptions { Timeout = 60_000 });
-    }
-
     /// <summary>Opens the landing page, starts a private demo clone, and waits for the board shell and scripts.</summary>
     public static async Task SignInAsGuestAsync(IPage page)
     {
@@ -106,7 +90,7 @@ internal static class WebE2E
             .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
         // A guest sign-in clones the demo board before it redirects. Many classes
         // boot at once, so the clone can take longer than a bare page load.
-        await WaitForBoardReadyAsync(page);
+        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
 
         // The demo template has uncompleted dailies from yesterday, so the board
         // offers the retro dialog on the first load. Resolve it before the prompt
@@ -121,14 +105,6 @@ internal static class WebE2E
               localStorage.setItem('habitinator.dailyRetro.ymd_' + email, ymd);
             }
             """);
-
-        // Other collections run in parallel and each guest sign-in clones the demo
-        // board, so the runtime can boot slowly on a loaded CI runner. Use the same
-        // 60s budget as the board data wait below.
-        await page.WaitForFunctionAsync(
-            "() => !!window.HabitinatorKeyboardShortcuts",
-            null,
-            new PageWaitForFunctionOptions { Timeout = 60_000 });
 
         // The demo clone pulls a large board after the runtime boots, and the first run on
         // an empty database also seeds the template. Wait for the sync to settle before a

@@ -106,7 +106,7 @@ public sealed class SignedInAccessibilityE2ETests
 
         await page.Locator(".app-top-bar__right")
             .GetByRole(AriaRole.Button, new() { Name = "AI assistant" })
-            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+            .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
 
         var drawer = page.Locator(".ai-drawer-container");
         await Assertions.Expect(drawer).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });

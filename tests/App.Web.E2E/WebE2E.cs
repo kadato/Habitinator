@@ -57,6 +57,21 @@ internal static class WebE2E
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 
+    /// <summary>
+    ///     Waits for the board shell and the interactive runtime. The top bar switches from its
+    ///     first-paint layout to the hydrated layout, so a click can keep chasing a moving button
+    ///     when the runner is slow.
+    /// </summary>
+    public static async Task WaitForBoardReadyAsync(IPage page)
+    {
+        await page.WaitForSelectorAsync(
+            ".board-shell",
+            new PageWaitForSelectorOptions { Timeout = 60_000 });
+        await page.WaitForFunctionAsync(
+            "() => window.habitinatorWasmLoaded === true",
+            new PageWaitForFunctionOptions { Timeout = 60_000 });
+    }
+
     /// <summary>Opens the landing page, starts a private demo clone, and waits for the board shell and scripts.</summary>
     public static async Task SignInAsGuestAsync(IPage page)
     {
@@ -89,7 +104,7 @@ internal static class WebE2E
             .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
         // A guest sign-in clones the demo board before it redirects. Many classes
         // boot at once, so the clone can take longer than a bare page load.
-        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
+        await WaitForBoardReadyAsync(page);
 
         // The demo template has uncompleted dailies from yesterday, so the board
         // offers the retro dialog on the first load. Resolve it before the prompt

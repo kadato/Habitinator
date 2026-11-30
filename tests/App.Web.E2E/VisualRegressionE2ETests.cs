@@ -35,25 +35,19 @@ public sealed class VisualRegressionE2ETests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = true });
-        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
-        {
-            ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
-            DeviceScaleFactor = 1,
-            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
-            TimezoneId = "UTC"
-        });
+        await using var context = await NewContextAsync(browser, theme);
         var page = await context.NewPageAsync();
 
         await page.GotoAsync(
             WebE2E.BaseUrl,
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.ComparePageAsync(page, "landing", theme, VisualCapture.ChromeMasks(page));
 
         await page.GotoAsync(
             $"{WebE2E.BaseUrl}/auth/login",
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.ComparePageAsync(page, "login", theme, VisualCapture.ChromeMasks(page));
 
         // The demo clone is seeded relative to the real clock, so its due dailies change
@@ -72,7 +66,7 @@ public sealed class VisualRegressionE2ETests
         // The today strip grows a row when the fixture has overdue items, and that
         // height change moves the board. Hide it for the layout baseline.
         await VisualCapture.HideAsync(page, "hab-visual-hide-today-strip", ".board-today-strip");
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.ComparePageAsync(
             page,
             "board",
@@ -91,7 +85,7 @@ public sealed class VisualRegressionE2ETests
         var dialog = page.Locator(".mud-dialog-container .mud-dialog").First;
         await Assertions.Expect(dialog)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.CompareElementAsync(dialog, "help-dialog", theme);
     }
 
@@ -105,13 +99,7 @@ public sealed class VisualRegressionE2ETests
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = true });
-        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
-        {
-            ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
-            DeviceScaleFactor = 1,
-            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
-            TimezoneId = "UTC"
-        });
+        await using var context = await NewContextAsync(browser, theme);
         var page = await context.NewPageAsync();
         await page.Clock.SetFixedTimeAsync(VisualFixture.AnchorInstant);
 
@@ -132,7 +120,7 @@ public sealed class VisualRegressionE2ETests
         await page.GetByRole(AriaRole.Link, new() { Name = "Statistics" }).ClickAsync();
         await Assertions.Expect(page.Locator(".stats-hero-title"))
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
 
         // The rolling window ends today, so its range and heatmap move daily. The 2025
         // year is complete, so every cell, bar, and KPI in it stays fixed.
@@ -142,7 +130,7 @@ public sealed class VisualRegressionE2ETests
             .ToContainTextAsync(
                 "2025/01/01 - 2025/12/31",
                 new LocatorAssertionsToContainTextOptions { Timeout = 30_000 });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.ComparePageAsync(page, "stats", theme, VisualCapture.ChromeMasks(page));
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Upcoming" }).ClickAsync();
@@ -152,8 +140,34 @@ public sealed class VisualRegressionE2ETests
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
         await Assertions.Expect(page.GetByText("Return library books").First)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
-        await VisualCapture.SettleAsync(page);
+        await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.ComparePageAsync(page, "upcoming", theme, VisualCapture.ChromeMasks(page));
+    }
+
+    private static async Task<IBrowserContext> NewContextAsync(IBrowser browser, string theme)
+    {
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
+            DeviceScaleFactor = 1,
+            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
+            TimezoneId = "UTC"
+        });
+
+        // Render the requested theme from the first response. Without the cookie the server
+        // paints dark and the client has to resolve the system theme and reload.
+        await context.AddCookiesAsync(
+        [
+            new Cookie
+            {
+                Name = "habitinator_theme",
+                Value = theme,
+                Url = WebE2E.BaseUrl,
+                SameSite = SameSiteAttribute.Lax,
+            }
+        ]);
+
+        return context;
     }
 
     private static IReadOnlyList<ILocator> BoardMasks(IPage page) =>

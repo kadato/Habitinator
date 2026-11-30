@@ -26,7 +26,7 @@
     <None Include="VisualBaselines/**/*.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Each test class opens a browser and boots the WebAssembly client. Fourteen
          classes at once saturates a small developer machine and times out the
-         guest sign-in, so the suite runs six collections at a time. -->
+         guest sign-in, so the suite runs four collections at a time. -->
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

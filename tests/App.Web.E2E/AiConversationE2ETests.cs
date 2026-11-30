@@ -37,11 +37,11 @@ public sealed class AiConversationE2ETests
 
         await ConfigureAiAsync(page, provider.BaseUrl);
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 30_000 });
+        await WebE2E.WaitForBoardReadyAsync(page);
 
         await page.Locator(".app-top-bar__right")
             .GetByRole(AriaRole.Button, new() { Name = "AI assistant" })
-            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+            .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
 
         var drawer = page.Locator(".ai-drawer-container");
         await Assertions.Expect(drawer).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });

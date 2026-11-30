@@ -63,8 +63,16 @@ internal static class VisualCapture
         VisualRegressionComparer.AssertMatches(name, theme, bytes);
     }
 
-    public static async Task SettleAsync(IPage page)
+    public static async Task SettleAsync(IPage page, string theme)
     {
+        // The server renders dark when it has no theme cookie, then the client resolves the
+        // system theme and may reload once. Wait for the requested theme before capturing so a
+        // slow runner cannot screenshot the pre-resolution page.
+        await page.WaitForFunctionAsync(
+            "theme => document.documentElement.classList.contains(theme + '-theme')",
+            theme,
+            new PageWaitForFunctionOptions { Timeout = 30_000 });
+
         await page.EvaluateAsync(
             """
             async () => {

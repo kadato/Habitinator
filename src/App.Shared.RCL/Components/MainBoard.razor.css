@@ -943,3 +943,171 @@
         display: none !important;
     }
 }
+/* Bulk selection bar. It replaces the search and filter row while a selection
+   is active, so the actions sit where the filters were and, on web phones, in
+   the fixed thumb bar. */
+.board-selection-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 36px;
+}
+
+.board-selection-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    padding: 0;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: var(--radius-md);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.board-selection-close:hover {
+    color: var(--mud-palette-text-primary);
+    border-color: var(--mud-palette-text-secondary);
+}
+
+.board-selection-count {
+    font-size: 0.9rem;
+    font-weight: 650;
+    color: var(--mud-palette-text-primary);
+    white-space: nowrap;
+}
+
+.board-selection-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+.board-selection-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 36px;
+    padding: 0 0.6rem;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: var(--radius-md);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.board-selection-action:hover:not(:disabled) {
+    color: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
+}
+
+.board-selection-action:focus-visible,
+.board-selection-close:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.board-selection-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.board-selection-action--danger {
+    color: light-dark(#b91c1c, #ffb4ab);
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.board-selection-action--danger:hover:not(:disabled) {
+    color: light-dark(#b91c1c, #ffb4ab);
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.board-selection-action__label {
+    white-space: nowrap;
+}
+
+/* Tablets and desktops get one tinted surface so the count and the actions
+   read as one toolbar instead of two islands at opposite ends of the row. */
+@media (min-width: 768px) {
+    .board-selection-bar {
+        min-height: 36px;
+        padding: 0 var(--space-3);
+        background: color-mix(in srgb, var(--mud-palette-primary) 5%, transparent);
+        border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
+        border-radius: var(--radius-lg);
+    }
+}
+
+@media (max-width: 959.98px) {
+    .board-selection-close,
+    .board-selection-action {
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .board-selection-action__label {
+        display: none !important;
+    }
+
+    .board-selection-count {
+        font-size: 0.85rem;
+    }
+}
+
+/* Phones keep the bar on one row. The fixed sheet is already the surface, so
+   the row only needs the count, the exit, and five 40px actions. */
+@media (max-width: 767.98px) {
+    .board-selection-bar {
+        flex-wrap: nowrap !important;
+        gap: var(--space-1);
+    }
+
+    .board-selection-close,
+    .board-selection-action {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .board-selection-actions {
+        gap: 2px;
+        flex-wrap: nowrap;
+    }
+
+    .board-selection-count {
+        font-size: 0.8rem;
+    }
+}
+
+/* 320px cannot hold Select all next to the five actions. The cards are still
+   selectable; the bulk actions keep their full set. */
+@media (max-width: 359.98px) {
+    .board-selection-action--select-all {
+        display: none !important;
+    }
+}
+
+@media (forced-colors: active) {
+    .board-selection-action,
+    .board-selection-close {
+        border-color: ButtonBorder;
+    }
+}

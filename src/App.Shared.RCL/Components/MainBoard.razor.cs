@@ -14,9 +14,9 @@ namespace App.Shared.RCL.Components;
 public partial class MainBoard : IAsyncDisposable
 {
     private const string HabitinatorLoadScriptFunction = "habitinatorLoadScript";
-    private List<BoardItem> Habits { get; set; } = [];
-    private List<BoardItem> Dailies { get; set; } = [];
-    private List<BoardItem> Todos { get; set; } = [];
+    private List<HabitItem> Habits { get; set; } = [];
+    private List<DailyItem> Dailies { get; set; } = [];
+    private List<TodoItem> Todos { get; set; } = [];
     private bool _isLoading;
     private bool _initialLoadComplete;
     private string? _loadError;
@@ -141,8 +141,8 @@ public partial class MainBoard : IAsyncDisposable
     private void ApplyLocalDayToBoardLists()
     {
         var today = UserDay.Today;
-        Habits = [.. Habits.Select(h => BoardItemMapper.WithLocalDay(h, BoardSection.Habit, today))];
-        Dailies = [.. Dailies.Select(d => BoardItemMapper.WithLocalDay(d, BoardSection.Daily, today))];
+        Habits = [.. Habits.Select(h => BoardItemMapper.WithLocalDay(h, today))];
+        Dailies = [.. Dailies.Select(d => BoardItemMapper.WithLocalDay(d, today))];
         RecomputeFilters();
         ApplyDefaultMobileSection();
     }
@@ -373,6 +373,7 @@ public partial class MainBoard : IAsyncDisposable
         }
         PruneStaleFilterTags();
         RecomputeFilters();
+        PruneSelection();
         ApplyDefaultMobileSection();
     }
 }

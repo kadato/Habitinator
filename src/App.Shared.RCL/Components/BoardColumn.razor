@@ -29,6 +29,8 @@
     </MudCardHeader>
 
     <MudCardContent Class="pt-0">
+        @if (!SelectionMode)
+        {
         <div class="board-filter-toolbar mb-2 app-show-desktop-only" role="toolbar" aria-label="@($"{GetTitle()} filters")">
             <div class="board-filter-segments">
                 @if (Section == BoardSection.Habit)
@@ -115,10 +117,12 @@
             </div>
         </div>
         <div class="board-filter-hint" role="status">@GetFilterHint()</div>
+        }
 
         @if (Section == BoardSection.Todo
              && _todoFilter == TodoListFilter.Done
-             && VisibleItems().Count > 0)
+             && VisibleItems().Count > 0
+             && !SelectionMode)
         {
             <MudButton Size="Size.Medium"
                        Variant="Variant.Text"
@@ -129,6 +133,8 @@
                 Delete all done
             </MudButton>
         }
+        @if (!SelectionMode)
+        {
         <div class="board-add-row">
             <div @onkeydown="OnDraftKeyAsync" class="board-add-wrap">
                 <MudTextField @bind-Value="_draft"
@@ -177,14 +183,12 @@
                          TransformOrigin="Origin.TopRight"
                          PopoverFixed="true">
                     <ActivatorContent Context="filterMenu">
-                        <button type="button"
-                                class="@GetMobileColumnFilterButtonClass()"
-                                aria-label="@($"Filter {GetTitle()}: {GetColumnFilterName()}")"
-                                aria-haspopup="menu"
-                                title="@($"Filter: {GetColumnFilterName()}")"
-                                @onclick="@(e => filterMenu.ToggleAsync(e))">
+                        <span class="@GetMobileColumnFilterButtonClass()"
+                              title="@($"Filter: {GetColumnFilterName()}")"
+                              @onclick="@(e => filterMenu.ToggleAsync(e))">
                             <MudIcon Icon="@Icons.Material.Filled.FilterList" Class="board-mobile-filter-icon" aria-hidden="true" />
-                        </button>
+                            <span class="hab-visually-hidden">Filter @GetTitle(): @GetColumnFilterName()</span>
+                        </span>
                     </ActivatorContent>
                     <ChildContent>
                         @foreach (var choice in GetColumnFilterChoices())
@@ -201,11 +205,12 @@
                 </MudMenu>
             </div>
         </div>
+        }
 
         <div class="board-list mt-2">
             @{
                 var visibleItems = VisibleItems();
-                var canReorder = IsItemDraggable();
+                var canReorder = IsItemDraggable() && !SelectionMode;
             }
             @if (visibleItems.Count == 0)
             {
@@ -293,6 +298,9 @@
                        Today="@BoardToday()"
                        OverdueSince="@GetDailyOverdueSince(item)"
                        IsBusy="@IsItemBusy(item.Id)"
+                       SelectionMode="SelectionMode"
+                       IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"
+                       OnToggleSelection="@(() => OnToggleSelection.InvokeAsync(item))"
                        OnHabitUp="@(() => HabitUpAsync(item))"
                        OnHabitDown="@(() => HabitDownAsync(item))"
                        OnToggle="@(() => ToggleAsync(item))"

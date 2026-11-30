@@ -160,6 +160,70 @@
         </MudPaper>
 
         <MudPaper Class="px-3 py-2 board-stat-strip" Outlined="false" Elevation="0">
+            @if (_selectionMode)
+            {
+                <div class="board-selection-bar" role="toolbar" aria-label="Selected items">
+                    <button type="button"
+                            class="board-selection-close"
+                            aria-label="Stop selecting"
+                            title="Stop selecting"
+                            @onclick="EndSelection">
+                        <MudIcon Icon="@Icons.Material.Filled.Close" aria-hidden="true" />
+                    </button>
+                    <span class="board-selection-count" role="status">@SelectionLabel</span>
+                    <div class="board-selection-actions">
+                        <button type="button"
+                                class="board-selection-action board-selection-action--select-all"
+                                aria-label="Select all visible items"
+                                title="Select all visible items"
+                                disabled="@SelectAllDisabled"
+                                @onclick="SelectAllVisible">
+                            <MudIcon Icon="@Icons.Material.Filled.DoneAll" aria-hidden="true" />
+                            <span class="board-selection-action__label app-show-desktop-only">Select all</span>
+                        </button>
+                        <button type="button"
+                                class="board-selection-action"
+                                aria-label="Archive selected items"
+                                title="Archive selected items. Restore them from the archive."
+                                disabled="@(SelectedCount == 0)"
+                                @onclick="ArchiveSelectedAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.Archive" aria-hidden="true" />
+                            <span class="board-selection-action__label app-show-desktop-only">Archive</span>
+                        </button>
+                        <button type="button"
+                                class="board-selection-action"
+                                aria-label="Tag selected items"
+                                title="Add or remove tags"
+                                disabled="@(SelectedCount == 0)"
+                                @onclick="OpenBulkTagDialogAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.Label" aria-hidden="true" />
+                            <span class="board-selection-action__label app-show-desktop-only">Tag</span>
+                        </button>
+                        @if (CanBulkReschedule)
+                        {
+                            <button type="button"
+                                    class="board-selection-action"
+                                    aria-label="Set the due date for the selected to-dos"
+                                    title="Set or clear the due date"
+                                    @onclick="OpenBulkDueDateDialogAsync">
+                                <MudIcon Icon="@Icons.Material.Filled.CalendarToday" aria-hidden="true" />
+                                <span class="board-selection-action__label app-show-desktop-only">Due date</span>
+                            </button>
+                        }
+                        <button type="button"
+                                class="board-selection-action board-selection-action--danger"
+                                aria-label="Delete selected items"
+                                title="Delete selected items. You can undo this."
+                                disabled="@(SelectedCount == 0)"
+                                @onclick="DeleteSelectedAsync">
+                            <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" aria-hidden="true" />
+                            <span class="board-selection-action__label app-show-desktop-only">Delete</span>
+                        </button>
+                    </div>
+                </div>
+            }
+            else
+            {
             <div class="board-stat-strip-row">
 
                 <div class="board-stat-filters">
@@ -191,15 +255,13 @@
                                  RelativeWidth="DropdownWidth.Ignore"
                                  PopoverClass="board-tags-menu-popover">
                             <ActivatorContent Context="tagMenu">
-                                <button type="button"
-                                        class="@GetTagsTriggerClass()"
-                                        aria-haspopup="menu"
-                                        title="@GetTagsTriggerTitle()"
-                                        @onclick="@(e => tagMenu.ToggleAsync(e))">
+                                <span class="@GetTagsTriggerClass()"
+                                      title="@GetTagsTriggerTitle()"
+                                      @onclick="@(e => tagMenu.ToggleAsync(e))">
                                     <MudIcon Icon="@Icons.Material.Filled.Tune" Class="board-trigger-icon" aria-hidden="true" />
                                     <span class="board-trigger-label">@(SelectedFilterTagCount > 0 ? $"Tags ({SelectedFilterTagCount})" : "Tags")</span>
                                     <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="board-trigger-chevron" aria-hidden="true" />
-                                </button>
+                                </span>
                             </ActivatorContent>
                             <ChildContent>
                                 <MudPaper Class="board-tags-menu-panel pa-3" Elevation="0">
@@ -244,6 +306,7 @@
                                     </MudStack>
                                 </MudPaper>
                                 <MudMenuItem OnClick="OpenArchivedItemsDialogAsync" Icon="@Icons.Material.Filled.Archive">Open archive</MudMenuItem>
+                                <MudMenuItem OnClick="StartSelection" Icon="@Icons.Material.Filled.Checklist">Select items</MudMenuItem>
                             </ChildContent>
                         </MudMenu>
                     </div>
@@ -254,6 +317,14 @@
                             @onclick="OpenArchivedItemsDialogAsync">
                         <MudIcon Icon="@Icons.Material.Filled.Archive" Class="board-trigger-icon" aria-hidden="true" />
                         <span class="board-trigger-label app-show-desktop-only">Archive</span>
+                    </button>
+                    <button type="button"
+                            class="board-trigger-btn board-select-trigger"
+                            aria-label="Select items"
+                            title="Select items to archive, tag, reschedule, or delete"
+                            @onclick="StartSelection">
+                        <MudIcon Icon="@Icons.Material.Filled.Checklist" Class="board-trigger-icon" aria-hidden="true" />
+                        <span class="board-trigger-label">Select</span>
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-bar-extra board-bar-extra--command"
@@ -281,6 +352,7 @@
                     }
                 </div>
             </div>
+            }
         </MudPaper>
     }
     else if (_isLoading && !_initialLoadComplete)
@@ -367,6 +439,9 @@
                                          SearchQuery="@_searchText"
                                          IsBoardFilterExcludingAll="col.IsExcluded"
                                          OnClearBoardFilter="ClearBoardFilters"
+                                         SelectionMode="_selectionMode"
+                                         SelectedIds="_selectedIds"
+                                         OnToggleSelection="ToggleSelection"
                                          OnChanged="OnBoardChanged"/>
                         }
                     }
@@ -385,6 +460,9 @@
                                              SearchQuery="@_searchText"
                                              IsBoardFilterExcludingAll="col.IsExcluded"
                                          OnClearBoardFilter="ClearBoardFilters"
+                                             SelectionMode="_selectionMode"
+                                             SelectedIds="_selectedIds"
+                                             OnToggleSelection="ToggleSelection"
                                              OnChanged="OnBoardChanged"/>
                             </MudItem>
                         }

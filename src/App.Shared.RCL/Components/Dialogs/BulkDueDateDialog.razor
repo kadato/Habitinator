@@ -1,0 +1,116 @@
+@using App.Shared.RCL.Services
+@inject IUserDateFormatService DateFormatService
+
+<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
+    <DialogContent>
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Set due date" aria-label="Set due date" role="group">
+            <div class="hab-modal__header">
+                <div class="hab-modal__topbar hab-modal__topbar--minimal">
+                    <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
+                </div>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Set due date</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    @ItemLabel Use a shortcut or pick a date. Choose no due date to clear it.
+                </MudText>
+            </div>
+            <div class="hab-modal__body">
+                <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Due date shortcuts">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => Choose(Today)">
+                        Today
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => Choose(Today.AddDays(1))">
+                        Tomorrow
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => Choose(Today.AddDays(7))">
+                        In a week
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ChooseNothing">
+                        No due date
+                    </MudButton>
+                </div>
+                <MudDatePicker @bind-Date="_selectedDate"
+                               @bind-Date:after="OnDateChanged"
+                               DateFormat="@DateFormatService.DateFormat"
+                               Placeholder="No due date"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Editable="true"
+                               Clearable="true"
+                               aria-label="Due date" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+                    @ChoiceSummary
+                </MudText>
+            </div>
+            <div class="hab-modal__footer d-flex justify-space-between align-center">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="() => MudDialog.Cancel()">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Check"
+                           Disabled="@(!HasChoice)"
+                           OnClick="Submit">
+                    Apply
+                </MudButton>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter] public int ItemCount { get; set; }
+
+    [Parameter] public DateOnly Today { get; set; }
+
+    private DateTime? _selectedDate;
+    private bool _hasChoice;
+
+    private bool HasChoice => _hasChoice;
+
+    private string ChoiceSummary
+    {
+        get
+        {
+            if (!_hasChoice)
+            {
+                return "Pick a date or use a shortcut.";
+            }
+
+            if (_selectedDate is { } chosen)
+            {
+                return $"The selected to-dos become due on {DateFormatService.Format(DateOnly.FromDateTime(chosen))}.";
+            }
+
+            return "The selected to-dos will have no due date.";
+        }
+    }
+
+    private string ItemLabel => ItemCount == 1 ? "One to-do is selected." : $"{ItemCount} to-dos are selected.";
+
+    private void Choose(DateOnly date)
+    {
+        _selectedDate = date.ToDateTime(TimeOnly.MinValue);
+        _hasChoice = true;
+    }
+
+    private void ChooseNothing()
+    {
+        _selectedDate = null;
+        _hasChoice = true;
+    }
+
+    private void OnDateChanged() => _hasChoice = true;
+
+    private void Submit()
+    {
+        if (!_hasChoice)
+        {
+            return;
+        }
+
+        var due = _selectedDate is { } chosen ? DateOnly.FromDateTime(chosen) : (DateOnly?)null;
+        MudDialog.Close(DialogResult.Ok(new BulkDueDateChoice(due)));
+    }
+}

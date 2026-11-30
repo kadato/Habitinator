@@ -1,8 +1,38 @@
 <div class="@CardClass">
-    @if (Section == BoardSection.Habit)
+    @if (SelectionMode)
+    {
+        <div class="board-card__select">
+            <button type="button"
+                    class="@SelectBoxClass"
+                    role="checkbox"
+                    aria-checked="@AriaBool(IsSelected)"
+                    aria-label="@($"{(IsSelected ? "Deselect" : "Select")} {Item.Title}")"
+                    draggable="false"
+                    @onclick="OnToggleSelection"
+                    @onclick:stopPropagation="true">
+                @if (IsSelected)
+                {
+                    <svg class="board-check-glyph"
+                         viewBox="0 0 24 24"
+                         width="14"
+                         height="14"
+                         fill="none"
+                         xmlns="http://www.w3.org/2000/svg"
+                         aria-hidden="true">
+                        <path d="M5 12l5 5L19 5"
+                              stroke="currentColor"
+                              stroke-width="2.6"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"/>
+                    </svg>
+                }
+            </button>
+        </div>
+    }
+    else if (Section == BoardSection.Habit)
     {
         <div class="board-card__habit-btns board-card__left">
-            @if (Item.TrackPlus)
+            @if (TrackPlus)
             {
                 <button type="button" class="@($"board-sq board-sq--good{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@($"Log positive for {Item.Title}{(IsBusy ? ", saving" : string.Empty)}")" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="OnHabitUp" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -12,7 +42,7 @@
                     <span class="hab-visually-hidden">Log positive</span>
                 </button>
             }
-            @if (Item.TrackMinus)
+            @if (TrackMinus)
             {
                 <button type="button" class="@($"board-sq board-sq--bad{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@($"Log negative for {Item.Title}{(IsBusy ? ", saving" : string.Empty)}")" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="OnHabitDown" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -32,8 +62,8 @@
                     draggable="false"
                     @onclick="OnToggle"
                     @onclick:stopPropagation="true"
-                    aria-pressed="@AriaBool(Item.IsCompleted)">
-                @if (Item.IsCompleted)
+                    aria-pressed="@AriaBool(IsCompleted)">
+                @if (IsCompleted)
                 {
                     <svg class="board-check-glyph"
                          viewBox="0 0 24 24"
@@ -53,16 +83,19 @@
         </div>
     }
     <div class="board-card__head">
-        <button type="button" class="board-card__title" @onclick="OnOpenEditor" @onkeydown="OnTitleKeyDown" aria-label="@GetTitleAriaLabel()" aria-keyshortcuts="@GetTitleKeyShortcuts()">
+        <button type="button" class="board-card__title" @onclick="OnTitleActivate" @onkeydown="OnTitleKeyDown" aria-label="@GetTitleAriaLabel()" aria-keyshortcuts="@GetTitleKeyShortcuts()">
             <span class="board-card__title-text">@Highlight(Item.Title)</span>
-            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="board-card__title-chevron" aria-hidden="true" />
+            @if (!SelectionMode)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="board-card__title-chevron" aria-hidden="true" />
+            }
         </button>
         <div class="board-card__head-actions">
-            @if (Section == BoardSection.Daily && Item.Counter > 0)
+            @if (Section == BoardSection.Daily && DailyStreak > 0)
             {
                 <div class="board-streak board-streak--active">
                     <MudIcon Icon="@Icons.Material.Filled.Whatshot" Size="Size.Small" Class="streak-flame-icon" aria-hidden="true" />
-                    <span class="hab-visually-hidden">Daily streak @Item.Counter days: </span><span class="board-streak__text" aria-hidden="true">@Item.Counter</span>
+                    <span class="hab-visually-hidden">Daily streak @DailyStreak days: </span><span class="board-streak__text" aria-hidden="true">@DailyStreak</span>
                 </div>
             }
             @if (IsFocusTarget)
@@ -72,17 +105,18 @@
                     <span>Focus</span>
                 </span>
             }
+            @if (!SelectionMode)
+            {
             <MudMenu AnchorOrigin="Origin.BottomRight"
                      TransformOrigin="Origin.TopRight"
                      Dense="true">
                 <ActivatorContent Context="itemMenu">
-                    <span @onclick:stopPropagation="true">
-                        <MudIconButton Icon="@Icons.Material.Filled.MoreVert"
-                                       Size="Size.Small"
-                                       Class="ma-0 board-card__delete"
-                                       title="@($"Options for {Item.Title}")"
-                                       aria-label="@($"Options for {Item.Title}")"
-                                       OnClick="@(e => itemMenu.ToggleAsync(e))"/>
+                    <span class="board-card__delete board-card__menu-trigger"
+                          title="@($"Options for {Item.Title}")"
+                          @onclick="@(e => itemMenu.ToggleAsync(e))"
+                          @onclick:stopPropagation="true">
+                        <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
+                        <span class="hab-visually-hidden">Options for @Item.Title</span>
                     </span>
                 </ActivatorContent>
                 <ChildContent>
@@ -163,6 +197,7 @@
                     </MudMenuItem>
                 </ChildContent>
             </MudMenu>
+            }
         </div>
     </div>
     @if (HasBodyExtra)
@@ -235,6 +270,7 @@
                                          Label="@line.Text"
                                          Class="ma-0 board-subtask-cb"
                                          Color="Color.Secondary"
+                                         Disabled="SelectionMode"
                                          Dense="true"/>
                         </li>
                     }
@@ -242,26 +278,46 @@
             }
         </div>
     }
-    @if (ShouldShowItemFooter(Section, Item))
+    @if (ShouldShowItemFooter(Item))
     {
         <div class="board-card__foot">
             <div class="board-card__foot-left">
-                @if (Section == BoardSection.Todo && Item.TodoDueDate is { } due)
+                @if (Section == BoardSection.Habit && HabitHasSchedule)
                 {
-                    <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="Open this date in Upcoming. The Back button returns here." aria-label="@($"Open {DateFormatService.Format(due)}, {TodoDueRelativeLabel(due)}, in Upcoming. The Back button returns here.")">
-                        <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
-                        <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
-                        <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
-                    </a>
+                    <span class="board-habit-schedule @(HabitIsDueToday ? "board-habit-schedule--due" : "board-habit-schedule--off")"
+                          title="@HabitScheduleTitle"
+                          aria-label="@HabitScheduleTitle">
+                        <MudIcon Icon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" aria-hidden="true" />
+                        <span>@HabitScheduleLabel</span>
+                    </span>
                 }
-                @if (Section == BoardSection.Daily && Item.DailyPostponedUntil is { } postponedUntil && postponedUntil > BoardToday())
+                @if (Section == BoardSection.Todo && TodoDueDate is { } due)
+                {
+                    @if (SelectionMode)
+                    {
+                        <span class="@TodoDueCssClass(due)" title="Due date">
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
+                            <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
+                            <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="Open this date in Upcoming. The Back button returns here." aria-label="@($"Open {DateFormatService.Format(due)}, {TodoDueRelativeLabel(due)}, in Upcoming. The Back button returns here.")">
+                            <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
+                            <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
+                            <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
+                        </a>
+                    }
+                }
+                @if (Section == BoardSection.Daily && DailyPostponedUntil is { } postponedUntil && postponedUntil > BoardToday())
                 {
                     <div class="board-daily-delayed">
                         <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" aria-hidden="true" />
                         <span>Delayed to @DelayedDateLabel(postponedUntil)</span>
                     </div>
                 }
-                @if (Section == BoardSection.Daily && Item.DailySkippedOn == BoardToday())
+                @if (Section == BoardSection.Daily && DailySkippedOn == BoardToday())
                 {
                     <div class="board-daily-skipped">
                         <MudIcon Icon="@Icons.Material.Filled.SkipNext" Size="Size.Small" aria-hidden="true" />
@@ -281,32 +337,32 @@
                         <span class="hab-visually-hidden" role="status">@HabitCounterTitle()</span>
                         @if (HasHabitGoal)
                         {
-                            <span class="board-habit-goal @(HabitGoal.IsMet(Item) ? "board-habit-goal--met" : string.Empty)" title="@HabitGoalTitle" aria-label="@HabitGoalTitle">
-                                <span class="board-habit-goal__value">@Item.Counter / @Item.TargetCount</span>
+                            <span class="board-habit-goal @(HabitGoalMet ? "board-habit-goal--met" : string.Empty)" title="@HabitGoalTitle" aria-label="@HabitGoalTitle">
+                                <span class="board-habit-goal__value">@HabitCounter / @HabitTargetCount</span>
                                 <span class="board-habit-goal__track" aria-hidden="true">
-                                    <span class="board-habit-goal__fill" style="width: @(HabitGoal.ProgressPercent(Item))%"></span>
+                                    <span class="board-habit-goal__fill" style="width: @(HabitGoalPercent)%"></span>
                                 </span>
-                                @if (HabitGoal.IsMet(Item))
+                                @if (HabitGoalMet)
                                 {
                                     <span class="board-habit-goal__check" aria-hidden="true">✓</span>
                                 }
                             </span>
                         }
-                        else if (Item.TrackPlus)
+                        else if (TrackPlus)
                         {
                             <span class="board-habit-badge board-habit-badge--plus">
                                 <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                @Item.Counter
+                                @HabitCounter
                             </span>
                         }
-                        @if (Item.TrackMinus)
+                        @if (TrackMinus)
                         {
                             <span class="board-habit-badge board-habit-badge--minus">
                                 <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                @Item.NegativeCounter
+                                @HabitNegativeCounter
                             </span>
                         }
-                        @if (Item.ResetPeriod != HabitResetPeriod.Daily)
+                        @if (HabitResetPeriodValue != HabitResetPeriod.Daily)
                         {
                             <span class="board-habit-badge board-habit-badge--period">@ResetPeriodLabel</span>
                         }

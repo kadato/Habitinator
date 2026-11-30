@@ -34,6 +34,13 @@ public partial class BoardColumn : IAsyncDisposable
 
     [Parameter] public EventCallback OnClearBoardFilter { get; set; }
 
+    /// <summary>Bulk selection replaces the add field and item actions with checkboxes.</summary>
+    [Parameter] public bool SelectionMode { get; set; }
+
+    [Parameter] public IReadOnlySet<Guid>? SelectedIds { get; set; }
+
+    [Parameter] public EventCallback<BoardItem> OnToggleSelection { get; set; }
+
     private HabitListFilter _habitFilter;
     private DailyListFilter _dailyFilter = DailyListFilter.Due;
     private TodoListFilter _todoFilter = TodoListFilter.Active;

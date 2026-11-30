@@ -33,6 +33,14 @@ public partial class BoardItemCard
     [Parameter] public EventCallback OnStartFocus { get; set; }
     [Parameter] public EventCallback<(Guid ChecklistItemId, bool IsDone)> OnSetChecklistItemDone { get; set; }
 
+    /// <summary>Selection mode replaces the card actions with a checkbox and a tap toggles the row.</summary>
+    [Parameter] public bool SelectionMode { get; set; }
+
+    /// <summary>True while this row is part of the current bulk selection.</summary>
+    [Parameter] public bool IsSelected { get; set; }
+
+    [Parameter] public EventCallback OnToggleSelection { get; set; }
+
     /// <summary>True when the focus timer is running on this item.</summary>
     [Parameter] public bool IsFocusTarget { get; set; }
 
@@ -69,9 +77,10 @@ public partial class BoardItemCard
     private List<string> TagsList => _tagsList;
     private bool HasBodyExtra => !string.IsNullOrWhiteSpace(Item.Notes) || SubTotal > 0 || TagsList.Count > 0;
 
-    private string CardClass => $"board-card {RowClass}{(IsFocusTarget ? " board-card--focus-target" : string.Empty)}";
-    private string RowClass => GetRowClass(Section, Item);
-    private string CheckClass => GetCheckClass(Section, Item);
+    private string CardClass => $"board-card {RowClass}{(IsFocusTarget ? " board-card--focus-target" : string.Empty)}{(SelectionMode ? " board-card--selection" : string.Empty)}{(IsSelected ? " board-card--selected" : string.Empty)}";
+    private string SelectBoxClass => $"board-check board-check--select{(IsSelected ? " board-check--selected" : string.Empty)}";
+    private string RowClass => GetRowClass(Item);
+    private string CheckClass => GetCheckClass(Item);
     private static string AriaBool(bool condition) => condition ? "true" : "false";
     private BoardItem? _lastRenderedItem;
     private BoardSection? _lastRenderedSection;
@@ -94,10 +103,14 @@ public partial class BoardItemCard
                || _lastRenderedToday != Today
                || !string.Equals(_lastRenderedSearchQuery, SearchQuery, StringComparison.Ordinal)
                || _lastRenderedIsFocusTarget != IsFocusTarget
+               || _lastRenderedSelectionMode != SelectionMode
+               || _lastRenderedIsSelected != IsSelected
                || _lastRenderedIsBusy != IsBusy;
     }
 
     private bool? _lastRenderedIsBusy;
+    private bool? _lastRenderedSelectionMode;
+    private bool? _lastRenderedIsSelected;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -110,6 +123,8 @@ public partial class BoardItemCard
         _lastRenderedToday = Today;
         _lastRenderedSearchQuery = SearchQuery;
         _lastRenderedIsFocusTarget = IsFocusTarget;
+        _lastRenderedSelectionMode = SelectionMode;
+        _lastRenderedIsSelected = IsSelected;
         _lastRenderedIsBusy = IsBusy;
     }
 
@@ -125,13 +140,13 @@ public partial class BoardItemCard
         _tagsExpanded = !_tagsExpanded;
     }
 
-    private static string GetRowClass(BoardSection section, BoardItem item)
+    private static string GetRowClass(BoardItem item)
     {
-        return section switch
+        return item.Section switch
         {
             BoardSection.Habit => "board-row--habit",
-            BoardSection.Daily => item.IsCompleted ? "board-row--done" : "board-row--daily-open",
-            BoardSection.Todo => item.IsCompleted ? "board-row--done" : "board-row--todo-open",
+            BoardSection.Daily => item is DailyItem { IsCompleted: true } ? "board-row--done" : "board-row--daily-open",
+            BoardSection.Todo => item is TodoItem { IsCompleted: true } ? "board-row--done" : "board-row--todo-open",
             _ => string.Empty
         };
     }
@@ -160,14 +175,14 @@ public partial class BoardItemCard
         }
     }
 
-    private static string GetCheckClass(BoardSection section, BoardItem item)
+    private static string GetCheckClass(BoardItem item)
     {
-        if (item.IsCompleted)
+        if (item is DailyItem { IsCompleted: true } or TodoItem { IsCompleted: true })
         {
             return "board-check--ok";
         }
 
-        return section == BoardSection.Daily ? "board-check--daily" : "board-check--todo";
+        return item.Section == BoardSection.Daily ? "board-check--daily" : "board-check--todo";
     }
 
     private string TodoDueCssClass(DateOnly due)
@@ -186,7 +201,35 @@ public partial class BoardItemCard
 
     private DateOnly BoardToday() => Today ?? UserDay.Today;
 
-    private string ResetPeriodLabel => Item.ResetPeriod switch
+    private HabitItem? Habit => Item as HabitItem;
+
+    private DailyItem? Daily => Item as DailyItem;
+
+    private TodoItem? Todo => Item as TodoItem;
+
+    private bool IsCompleted => Item is DailyItem { IsCompleted: true } or TodoItem { IsCompleted: true };
+
+    private int DailyStreak => Daily?.Counter ?? 0;
+
+    private DateOnly? TodoDueDate => Todo?.TodoDueDate;
+
+    private DateOnly? DailyPostponedUntil => Daily?.DailyPostponedUntil;
+
+    private DateOnly? DailySkippedOn => Daily?.DailySkippedOn;
+
+    private bool TrackPlus => Habit?.TrackPlus == true;
+
+    private bool TrackMinus => Habit?.TrackMinus == true;
+
+    private int HabitCounter => Habit?.Counter ?? 0;
+
+    private int HabitNegativeCounter => Habit?.NegativeCounter ?? 0;
+
+    private int? HabitTargetCount => Habit?.TargetCount;
+
+    private HabitResetPeriod HabitResetPeriodValue => Habit?.ResetPeriod ?? HabitResetPeriod.Daily;
+
+    private string ResetPeriodLabel => HabitResetPeriodValue switch
     {
         HabitResetPeriod.Weekly => "Weekly",
         HabitResetPeriod.Monthly => "Monthly",
@@ -195,89 +238,117 @@ public partial class BoardItemCard
 
     private string HabitCounterTitle()
     {
-        return (Item.TrackPlus, Item.TrackMinus) switch
+        return (TrackPlus, TrackMinus) switch
         {
-            (true, true) => $"Positive logs {Item.Counter} and negative logs {Item.NegativeCounter}",
-            (true, false) => $"Positive logs {Item.Counter}",
-            (false, true) => $"Negative logs {Item.NegativeCounter}",
+            (true, true) => $"Positive logs {HabitCounter} and negative logs {HabitNegativeCounter}",
+            (true, false) => $"Positive logs {HabitCounter}",
+            (false, true) => $"Negative logs {HabitNegativeCounter}",
             _ => "Counters"
         };
     }
 
-    private bool ShouldShowItemFooter(BoardSection section, BoardItem item)
+    private bool ShouldShowItemFooter(BoardItem item)
     {
-        return section switch
+        return item.Section switch
         {
-            BoardSection.Todo => item.TodoDueDate is not null,
-            BoardSection.Habit => item.TrackPlus || item.TrackMinus || item.ResetPeriod != HabitResetPeriod.Daily || HabitGoal.HasGoal(item),
+            BoardSection.Todo => item is TodoItem { TodoDueDate: not null },
+            BoardSection.Habit => item is HabitItem habit
+                && (habit.TrackPlus || habit.TrackMinus || habit.ResetPeriod != HabitResetPeriod.Daily
+                    || HabitGoal.HasGoal(habit) || HabitSchedule.HasSchedule(habit.HabitWeekdays)),
             BoardSection.Daily => OverdueSince is not null
-                || item.DailySkippedOn == BoardToday()
-                || (item.DailyPostponedUntil is { } until && until > BoardToday()),
+                || Daily?.DailySkippedOn == BoardToday()
+                || (Daily?.DailyPostponedUntil is { } until && until > BoardToday()),
             _ => false
         };
     }
 
     private bool CanPostponeDaily()
     {
-        if (Section != BoardSection.Daily || Item.IsCompleted)
+        if (Daily is not { IsCompleted: false } daily)
         {
             return false;
         }
 
         var today = BoardToday();
-        if (Item.DailyPostponedUntil is { } until && until > today)
+        if (daily.DailyPostponedUntil is { } until && until > today)
         {
             return false;
         }
 
-        return DailySchedule.IsDueOnDate(Item, today);
+        return DailySchedule.IsDueOnDate(daily, today);
     }
 
     private bool CanSkipToday()
     {
         var today = BoardToday();
-        return Section == BoardSection.Daily
-               && !Item.IsCompleted
-               && !DailySchedule.IsSkippedOn(Item, today)
-               && DailySchedule.IsDueOnDate(Item, today);
+        return Daily is { IsCompleted: false } daily
+               && !DailySchedule.IsSkippedOn(daily, today)
+               && DailySchedule.IsDueOnDate(daily, today);
     }
 
-    private bool HasHabitGoal => Section == BoardSection.Habit && HabitGoal.HasGoal(Item);
+    private bool HasHabitGoal => Habit is { } habit && HabitGoal.HasGoal(habit);
+
+    private bool HabitGoalMet => Habit is { } habit && HabitGoal.IsMet(habit);
+
+    private bool HabitHasSchedule => Habit is { } habit && HabitSchedule.HasSchedule(habit.HabitWeekdays);
+
+    private bool HabitIsDueToday => Habit is { } habit && HabitSchedule.IsDueOnDate(habit, BoardToday());
+
+    private string HabitScheduleLabel => Habit is { } habit ? HabitSchedule.Label(habit.HabitWeekdays) : string.Empty;
+
+    private string HabitScheduleTitle
+    {
+        get
+        {
+            if (Habit is not { } habit)
+            {
+                return string.Empty;
+            }
+
+            var due = HabitSchedule.IsDueOnDate(habit, BoardToday()) ? "Due today" : "Not due today";
+            return $"{due}. {HabitSchedule.Label(habit.HabitWeekdays)}";
+        }
+    }
+
+    private int HabitGoalPercent => Habit is { } habit ? HabitGoal.ProgressPercent(habit) : 0;
 
     private string HabitGoalTitle =>
-        Item.TargetCount is { } target
-            ? $"{Item.Counter} of {target} positive logs {HabitGoal.PeriodWord(Item.ResetPeriod)}"
+        Habit is { TargetCount: { } target } habit
+            ? $"{habit.Counter} of {target} positive logs {HabitGoal.PeriodWord(habit.ResetPeriod)}"
             : string.Empty;
 
     private bool CanDelayTodo()
     {
-        if (Section != BoardSection.Todo || Item.IsCompleted)
+        if (Todo is not { IsCompleted: false } todo)
         {
             return false;
         }
 
         var today = BoardToday();
-        return Item.TodoDueDate is null || Item.TodoDueDate <= today;
+        return todo.TodoDueDate is null || todo.TodoDueDate <= today;
     }
 
-    private string TodoDelayLabel => Item.TodoDueDate is null ? "Move to tomorrow" : "Delay to tomorrow";
+    private string TodoDelayLabel => Todo?.TodoDueDate is null ? "Move to tomorrow" : "Delay to tomorrow";
 
     private string DelayedDateLabel(DateOnly until) =>
         until.DayNumber == BoardToday().DayNumber + 1 ? "tomorrow" : DateFormatService.Format(until);
 
+    private Task OnTitleActivate() =>
+        SelectionMode ? OnToggleSelection.InvokeAsync() : OnOpenEditor.InvokeAsync();
+
     private async Task OnTitleKeyDown(KeyboardEventArgs e)
     {
         // Native <button> already activates on Enter or Space. Only handle habit shortcuts here.
-        if (Section != BoardSection.Habit || IsBusy)
+        if (SelectionMode || Section != BoardSection.Habit || IsBusy)
         {
             return;
         }
 
-        if ((e.Key is "+" or "=") && Item.TrackPlus)
+        if ((e.Key is "+" or "=") && TrackPlus)
         {
             await OnHabitUp.InvokeAsync();
         }
-        else if ((e.Key is "-" or "_" or "Subtract") && Item.TrackMinus)
+        else if ((e.Key is "-" or "_" or "Subtract") && TrackMinus)
         {
             await OnHabitDown.InvokeAsync();
         }
@@ -285,17 +356,22 @@ public partial class BoardItemCard
 
     private string GetTitleAriaLabel()
     {
+        if (SelectionMode)
+        {
+            return IsSelected ? $"Deselect {Item.Title}" : $"Select {Item.Title}";
+        }
+
         if (Section == BoardSection.Habit)
         {
-            if (Item.TrackPlus && Item.TrackMinus)
+            if (TrackPlus && TrackMinus)
             {
                 return $"Open details for {Item.Title}. Press plus to log positive. Press minus to log negative.";
             }
-            if (Item.TrackPlus)
+            if (TrackPlus)
             {
                 return $"Open details for {Item.Title}. Press plus to log positive.";
             }
-            if (Item.TrackMinus)
+            if (TrackMinus)
             {
                 return $"Open details for {Item.Title}. Press minus to log negative.";
             }
@@ -306,12 +382,12 @@ public partial class BoardItemCard
 
     private string? GetTitleKeyShortcuts()
     {
-        if (Section != BoardSection.Habit)
+        if (SelectionMode || Section != BoardSection.Habit)
         {
             return null;
         }
 
-        return (Item.TrackPlus, Item.TrackMinus) switch
+        return (TrackPlus, TrackMinus) switch
         {
             (true, true) => "+ -",
             (true, false) => "+",

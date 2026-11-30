@@ -190,6 +190,20 @@ button.board-card__tag-badge--more:focus-visible {
     align-self: center;
 }
 
+/* The menu activator is a plain span inside MudMenu's role="button" wrapper. The wrapper
+   owns the keyboard handling and focus ring, so the content must not be a second button. */
+.board-card__menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
 .board-subtask-pill {
     align-self: flex-start;
     display: inline-flex;
@@ -683,6 +697,37 @@ a.board-todo-due:hover {
     line-height: 1;
 }
 
+.board-habit-schedule {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--hab-type-habit) 10%, transparent);
+    color: color-mix(in srgb, var(--hab-type-habit) 78%, var(--mud-palette-text-primary));
+    font-size: 0.66rem;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.board-habit-schedule > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.board-habit-schedule ::deep .mud-icon-root {
+    font-size: 0.85rem;
+}
+
+.board-habit-schedule--off {
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent);
+    color: var(--mud-palette-text-secondary);
+}
+
 .board-focus-chip {
     display: inline-flex;
     align-items: center;
@@ -890,3 +935,57 @@ a.board-todo-due:hover {
     }
 }
 
+
+/* Bulk selection. The card keeps its layout and swaps the section action for a
+   checkbox, so a tap on the title or the box toggles the row instead of opening
+   the editor. */
+.board-card__select {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.board-card--selection .board-card__left {
+    display: none;
+}
+
+/* Habit cards mirror their action column, so their first track is flexible.
+   Selection keeps the checkbox on a fixed left track for every section. */
+.board-card.board-row--habit.board-card--selection {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Habit cards mirror the action column to the right. Selection always reads
+   left to right, so the selection mode puts the title back in column 2. */
+.board-card--selection .board-card__head,
+.board-card--selection .board-card__extra,
+.board-card--selection .board-card__foot {
+    grid-column: 2;
+}
+
+.board-card--selected {
+    border-color: var(--mud-palette-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-primary) 40%, transparent), var(--hab-shadow-sm);
+}
+
+.board-check--select {
+    color: var(--mud-palette-primary);
+    border-color: color-mix(in srgb, var(--mud-palette-primary) 55%, transparent);
+    background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
+}
+
+.board-check--select.board-check--selected {
+    color: #fff;
+    border-color: var(--mud-palette-primary);
+    background: var(--mud-palette-primary);
+}
+
+@media (forced-colors: active) {
+    .board-card--selected {
+        border: 2px solid Highlight;
+        box-shadow: none;
+    }
+}

@@ -304,10 +304,6 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
     }
 }
 
-.board-row--done .board-card__notes {
-    opacity: 0.7;
-}
-
 .auth-form-hint {
     color: var(--mud-palette-text-secondary);
     font-size: 0.875rem;
@@ -443,10 +439,19 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
         top: calc(var(--app-top-bar-offset, 4.25rem) + var(--space-2) + env(safe-area-inset-top, 0px));
         z-index: 100;
     }
+
+    /* Six tabs need the short labels below the desktop width. The full
+       labels still show on wide screens. */
+    .settings-section-switcher__label--full {
+        display: none;
+    }
+
+    .settings-section-switcher__label--short {
+        display: inline;
+    }
 }
 
-/* Phones: five tabs stay in one row with the icon above the label
-   so all five labels stay in one row without truncation. */
+/* Phones: six tabs stay in one row with the icon above the label. */
 @media (max-width: 599.98px) {
     .settings-section-switcher__btn {
         flex-direction: column;
@@ -460,21 +465,13 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
     .settings-section-switcher__label {
         max-width: 100%;
     }
-
-    .settings-section-switcher__label--full {
-        display: none;
-    }
-
-    .settings-section-switcher__label--short {
-        display: inline;
-    }
 }
 
-/* Very narrow phones: tighten padding so all four columns fit. */
+/* Very narrow phones: drop the horizontal padding so all six columns fit. */
 @media (max-width: 359.98px) {
     .settings-section-switcher__btn {
         font-size: 0.68rem;
-        padding: var(--space-2) 0.15rem;
+        padding: var(--space-2) 0;
     }
 }
 
@@ -1042,6 +1039,14 @@ input[type="number"].mud-input-slot {
 .mud-switch-button .mud-switch-thumb-medium,
 .mud-switch-button .mud-switch-thumb-large {
     border-radius: var(--radius-sm) !important;
+}
+
+/* MudMenu renders a custom activator as a div[role="button"]. That wrapper owns the
+   keyboard handling and the focus ring, so the content inside it must stay
+   non-interactive. Keep the ring visible on the wrapper itself. */
+.mud-menu-activator:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
 }
 
 #blazor-error-ui {
@@ -1922,10 +1927,11 @@ input[type="number"].mud-input-slot {
 }
 
 /* List-item kebab menus need a full 44px hit target on touch and on phones.
-   Global scope is required. The class sits on the MudIconButton tag.
-   The tag renders without the component scope attribute. */
+   Global scope is required: MudMenu renders its activator content without the
+   component scope attribute. The trigger is a span because the MudMenu wrapper
+   is already the role="button" element. */
 @media (max-width: 599.98px), (pointer: coarse) {
-    .board-card__delete.mud-icon-button {
+    .board-card__menu-trigger {
         width: 2.75rem !important;
         height: 2.75rem !important;
         min-width: 2.75rem !important;
@@ -1936,7 +1942,7 @@ input[type="number"].mud-input-slot {
 
 /* Fine pointers get a smaller kebab, so the title row stays compact. */
 @media (pointer: fine) {
-    .board-card__delete.mud-icon-button {
+    .board-card__menu-trigger {
         width: 1.75rem !important;
         height: 1.75rem !important;
         min-width: 1.75rem !important;
@@ -2053,10 +2059,12 @@ input[type="number"].mud-input-slot {
         order: 4 !important;
     }
 
-    /* Phones reach archive from the Tags menu. Tablets and desktops keep the
-       button, and web and MAUI follow the same rule. The layout ancestor keeps
-       this selector above the scoped rule that sets the button's display. */
-    .app-shell-layout .board-stat-strip .board-archive-trigger {
+    /* Phones reach archive and bulk selection from the Tags menu. Tablets and
+       desktops keep the buttons, and web and MAUI follow the same rule. The
+       layout ancestor keeps this selector above the scoped rule that sets the
+       button's display. */
+    .app-shell-layout .board-stat-strip .board-archive-trigger,
+    .app-shell-layout .board-stat-strip .board-select-trigger {
         display: none !important;
     }
 }

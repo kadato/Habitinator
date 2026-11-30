@@ -1,0 +1,123 @@
+@using App.Shared.RCL.Models
+
+<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
+    <DialogContent>
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Tag selected items" aria-label="Tag selected items" role="group">
+            <div class="hab-modal__header">
+                <div class="hab-modal__topbar hab-modal__topbar--minimal">
+                    <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
+                </div>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Tag selected items</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    @ItemLabel. Add or remove whole tags. Parts of a tag name are never changed.
+                </MudText>
+            </div>
+            <div class="hab-modal__body">
+                <div class="d-flex gap-2 mb-3" role="group" aria-label="Tag action">
+                    <MudButton Variant="@(IsAdd ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="() => SetMode(true)"
+                               aria-pressed="@(IsAdd ? "true" : "false")">
+                        Add
+                    </MudButton>
+                    <MudButton Variant="@(!IsAdd ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Remove"
+                               OnClick="() => SetMode(false)"
+                               aria-pressed="@(IsAdd ? "false" : "true")">
+                        Remove
+                    </MudButton>
+                </div>
+                <MudTextField T="string"
+                              @bind-Value="_tagText"
+                              @bind-Value:after="ClearError"
+                              Label="Tags"
+                              Placeholder="work, health"
+                              HelperText="Separate tags with commas."
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Immediate="true"
+                              Error="@(_error is not null)"
+                              ErrorText="@_error" />
+                @if (KnownTags.Count > 0)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1">Existing tags</MudText>
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach (var tag in KnownTags)
+                        {
+                            <MudChip T="string"
+                                     Size="Size.Small"
+                                     Variant="Variant.Outlined"
+                                     OnClick="() => AppendTag(tag)">
+                                @tag
+                            </MudChip>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="hab-modal__footer d-flex justify-space-between align-center">
+                <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="() => MudDialog.Cancel()">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Check"
+                           OnClick="Submit">
+                    @(IsAdd ? "Add tags" : "Remove tags")
+                </MudButton>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter] public IReadOnlyList<string> KnownTags { get; set; } = [];
+
+    [Parameter] public int ItemCount { get; set; }
+
+    private string _tagText = string.Empty;
+    private string? _error;
+    private bool _isAdd = true;
+
+    private bool IsAdd => _isAdd;
+
+    private string ItemLabel => ItemCount == 1 ? "One item is selected." : $"{ItemCount} items are selected.";
+
+    private void SetMode(bool add) => _isAdd = add;
+
+    private void ClearError() => _error = null;
+
+    private void AppendTag(string tag)
+    {
+        var tags = BoardTagUtil.ParseTags(_tagText).ToList();
+        if (tags.Any(existing => string.Equals(existing, tag, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        tags.Add(tag);
+        _tagText = string.Join(", ", tags);
+        _error = null;
+    }
+
+    private void Submit()
+    {
+        var tags = BoardTagUtil.ParseTags(_tagText).ToList();
+        if (tags.Count == 0)
+        {
+            _error = "Enter at least one tag.";
+            return;
+        }
+
+        if (string.Join(",", tags).Length > BoardTagUtil.MaxTagsLength)
+        {
+            _error = $"Tags can be at most {BoardTagUtil.MaxTagsLength} characters in total.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new BulkTagChoice(_isAdd ? BulkTagMode.Add : BulkTagMode.Remove, tags)));
+    }
+}

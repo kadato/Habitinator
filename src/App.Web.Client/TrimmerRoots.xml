@@ -46,6 +46,8 @@
   <assembly fullname="App.Shared.RCL">
     <type fullname="App.Shared.RCL.Components.Dialogs.ActivityDayDetailDialog" preserve="all" />
     <type fullname="App.Shared.RCL.Components.Dialogs.ArchivedItemsDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.BulkDueDateDialog" preserve="all" />
+    <type fullname="App.Shared.RCL.Components.Dialogs.BulkTagDialog" preserve="all" />
     <type fullname="App.Shared.RCL.Components.Dialogs.DailyHeatmapDialog" preserve="all" />
     <type fullname="App.Shared.RCL.Components.Dialogs.DailyYesterdayRetroDialog" preserve="all" />
     <type fullname="App.Shared.RCL.Components.Dialogs.EditDailyDialog" preserve="all" />

@@ -131,6 +131,8 @@ dotnet build -t:Run -f net11.0-android
 
 - **Board planner.** Track habits, dailies, and to-dos. Organize them with tags, notes, checklists, habit goals, archive, and streaks.
 - **Tag management.** Rename a tag to fix a typo or merge it into another. Delete a tag everywhere. Undo restores the whole change.
+- **Bulk actions.** Select cards across the board, then archive, tag, reschedule, or delete them in one step. Undo restores the batch.
+- **Calendar feed.** Add your dailies and dated to-dos to a calendar app with a read-only URL you can rotate or revoke.
 - **Upcoming view.** See overdue, due today, and due tomorrow todos in one digest.
 - **Focus timer.** Run stopwatch or Pomodoro sessions with per-item targets. Log sessions to activity.
 - **Statistics.** Browse the activity heatmap. Open any day for details.

@@ -1,6 +1,7 @@
 #pragma warning disable MUD0012
 
 using App.Shared.RCL.Components;
+using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
 using Bunit;
@@ -25,6 +26,8 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
     private readonly IUserDataExportService _export = Substitute.For<IUserDataExportService>();
     private readonly IUserDataImportService _import = Substitute.For<IUserDataImportService>();
+    private readonly IBoardReadService _boardData = Substitute.For<IBoardReadService>();
+    private readonly IUserDayService _userDay = Substitute.For<IUserDayService>();
 
     public AccountActionsSectionTests()
     {
@@ -35,8 +38,12 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         _ctx.Services.AddSingleton<IUserNotifier>(_notifier);
         _ctx.Services.AddSingleton<IUserDataExportService>(_export);
         _ctx.Services.AddSingleton<IUserDataImportService>(_import);
+        _ctx.Services.AddSingleton<IBoardReadService>(_boardData);
+        _ctx.Services.AddSingleton<IUserDayService>(_userDay);
         _export.ExportAsync(Arg.Any<CancellationToken>())
             .Returns(new UserDataExportDto(DateTimeOffset.UtcNow, [], []));
+        _userDay.InitializeAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _userDay.Today.Returns(new DateOnly(2026, 12, 1));
 
         // Render PopoverProvider and DialogProvider to satisfy MudBlazor components
         _ctx.Render<MudPopoverProvider>();
@@ -62,11 +69,48 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         inputs[2].Instance.Label.Should().Be("Confirm new password");
 
         var buttons = cut.FindComponents<MudButton>();
-        buttons.Should().HaveCount(4);
+        buttons.Should().HaveCount(5);
         cut.FindAll("button")[0].TextContent.Should().Contain("Change password");
         cut.FindAll("button")[1].TextContent.Should().Contain("Export data");
-        cut.FindAll("button")[2].TextContent.Should().Contain("Import data");
-        cut.FindAll("button")[3].TextContent.Should().Contain("Delete account");
+        cut.FindAll("button")[2].TextContent.Should().Contain("Download calendar");
+        cut.FindAll("button")[3].TextContent.Should().Contain("Import data");
+        cut.FindAll("button")[4].TextContent.Should().Contain("Delete account");
+    }
+
+    [Fact]
+    public async Task DownloadCalendar_Writes_An_Ics_File_With_Upcoming_Items()
+    {
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water",
+            DailyStartDate = new DateOnly(2026, 12, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1
+        };
+        var todo = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay rent",
+            TodoDueDate = new DateOnly(2026, 12, 3)
+        };
+        var snapshot = new BoardSnapshot([], [daily], [todo]);
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns(snapshot);
+        _ctx.JSInterop.Setup<bool>(invocation => invocation.Identifier == "habitinatorDownloadText").SetResult(true);
+
+        var cut = _ctx.Render<AccountActionsSection>();
+        var buttons = cut.FindComponents<MudButton>();
+        await cut.InvokeAsync(() => buttons[2].Instance.OnClick.InvokeAsync(null));
+
+        var invocation = _ctx.JSInterop.Invocations.Single(i => i.Identifier == "habitinatorDownloadText");
+        invocation.Arguments[0].Should().Be("habitinator-calendar-20261201.ics");
+        invocation.Arguments[1].Should().Be("text/calendar");
+        var ics = (string)invocation.Arguments[2]!;
+        ics.Should().Contain("BEGIN:VCALENDAR");
+        ics.Should().Contain("SUMMARY:Water");
+        ics.Should().Contain("SUMMARY:Pay rent");
+        ics.Should().Contain("DTSTART;VALUE=DATE:20261203");
+        await _notifier.Received(1).NotifyAsync("Calendar downloaded.", Severity.Success);
     }
 
     [Fact]
@@ -284,10 +328,11 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
     {
         // Arrange
         var cut = _ctx.Render<AccountActionsSection>();
-        var buttons = cut.FindComponents<MudButton>();
 
-        // Act: Click Import Data, buttons[2]
-        await cut.InvokeAsync(() => buttons[2].Instance.OnClick.InvokeAsync(null));
+        // Act: Click Import Data
+        await cut.InvokeAsync(() => cut.FindAll("button")
+            .Single(button => button.TextContent.Trim() == "Import data")
+            .Click());
 
         // Assert
         await _dialogProvider.WaitForStateAsync(() => _dialogProvider.Markup.Contains("Load or paste a backup"), TimeSpan.FromSeconds(5));

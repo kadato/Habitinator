@@ -21,11 +21,11 @@ globalThis.habitinatorSetColumnFilterState = function (key, value) {
     }
 };
 
-// Downloads a JSON payload as a file. Returns false when the environment does not
-// support programmatic downloads, e.g. the MAUI WebView, so callers can fall back.
-globalThis.habitinatorDownloadJson = function (fileName, jsonText) {
+// Downloads a text payload as a file. Returns false when the environment does not
+// support programmatic downloads, such as the MAUI WebView, so callers can fall back.
+globalThis.habitinatorDownloadText = function (fileName, mimeType, text) {
     try {
-        const blob = new Blob([jsonText], { type: 'application/json' });
+        const blob = new Blob([text], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -39,6 +39,10 @@ globalThis.habitinatorDownloadJson = function (fileName, jsonText) {
     } catch {
         return false;
     }
+};
+
+globalThis.habitinatorDownloadJson = function (fileName, jsonText) {
+    return globalThis.habitinatorDownloadText(fileName, 'application/json', jsonText);
 };
 
 // Scrolls a message list to the bottom. CSP-safe replacement for eval-based scrolling.

@@ -50,6 +50,7 @@ internal static class VisualFixture
               }
             }
             """,
+            null,
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 

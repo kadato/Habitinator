@@ -54,6 +54,7 @@ internal static class WebE2E
               }
             }
             """,
+            null,
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 
@@ -68,7 +69,8 @@ internal static class WebE2E
             ".board-shell",
             new PageWaitForSelectorOptions { Timeout = 60_000 });
         await page.WaitForFunctionAsync(
-            "() => window.habitinatorWasmLoaded === true",
+            "() => !!window.HabitinatorKeyboardShortcuts",
+            null,
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 
@@ -125,6 +127,7 @@ internal static class WebE2E
         // 60s budget as the board data wait below.
         await page.WaitForFunctionAsync(
             "() => !!window.HabitinatorKeyboardShortcuts",
+            null,
             new PageWaitForFunctionOptions { Timeout = 60_000 });
 
         // The demo clone pulls a large board after the runtime boots, and the first run on

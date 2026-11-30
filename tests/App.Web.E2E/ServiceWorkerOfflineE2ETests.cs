@@ -177,6 +177,7 @@ public sealed class ServiceWorkerOfflineE2ETests
         {
             await page.WaitForFunctionAsync(
                 "() => 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null",
+                null,
                 new PageWaitForFunctionOptions { Timeout = 30_000 });
             return true;
         }
@@ -197,6 +198,7 @@ public sealed class ServiceWorkerOfflineE2ETests
               return !!shell && !!boot;
             }
             """,
+            null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
     }
 
@@ -217,6 +219,7 @@ public sealed class ServiceWorkerOfflineE2ETests
               return false;
             }
             """,
+            null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
     }
 
@@ -239,6 +242,7 @@ public sealed class ServiceWorkerOfflineE2ETests
               return false;
             }
             """,
+            null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
     }
 

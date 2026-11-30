@@ -78,6 +78,8 @@ internal static class VisualRegressionComparer
 
         var diffDirectory = Path.Combine(Directory.GetCurrentDirectory(), "TestResults", "visual");
         Directory.CreateDirectory(diffDirectory);
+        var actualPath = Path.Combine(diffDirectory, $"{name}-{theme}.actual.png");
+        File.WriteAllBytes(actualPath, actualBytes);
         var diffPath = Path.Combine(diffDirectory, $"{name}-{theme}.diff.png");
         using (var diff = new SKBitmap(expected.Width, expected.Height))
         {

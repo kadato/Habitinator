@@ -10,16 +10,6 @@ namespace App.Web.E2E;
 /// <summary>Guest-board smoke coverage for the help dialog and accessibility.</summary>
 public sealed class HelpE2ETests
 {
-    private static readonly AxeRunOptions BoardRunOptions = new()
-    {
-        Rules = new Dictionary<string, RuleOptions>
-        {
-            // MudMenu wraps its activator in a div[role=button], so every menu
-            // trips this rule even when the inner button is the real target.
-            ["nested-interactive"] = new() { Enabled = false }
-        }
-    };
-
     [SkippableFact]
     public async Task Guest_board_opens_help_and_both_pass_axe()
     {
@@ -32,7 +22,7 @@ public sealed class HelpE2ETests
         await WebE2E.SignInAsGuestAsync(page);
         await page.Locator(".board-today-strip").ClickAsync();
 
-        var boardResults = await page.RunAxe(BoardRunOptions);
+        var boardResults = await page.RunAxe();
         var boardFailures = DescribeFailures(boardResults, includeSerious: true);
         boardFailures.Should().BeEmpty("the guest board must not have serious or critical axe violations");
 

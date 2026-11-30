@@ -64,48 +64,62 @@ internal static class VisualFixture
 
         var items = new List<BoardSyncItem>
         {
-            new(BoardSection.Habit, new BoardItem(
-                habitId,
-                "Practice guitar",
-                Notes: "Fifteen minutes of scales.",
-                Tags: "learning",
-                TargetCount: 3,
-                SortOrder: 1)),
-            new(BoardSection.Daily, new BoardItem(
-                morningPagesId,
-                "Morning pages",
-                Tags: "focus",
-                DailyStartDate: new DateOnly(2025, 1, 6),
-                SortOrder: 2)),
-            new(BoardSection.Daily, new BoardItem(
-                eveningWalkId,
-                "Evening walk",
-                Tags: "health",
-                DailyStartDate: new DateOnly(2025, 1, 6),
-                SortOrder: 3)),
-            new(BoardSection.Todo, new BoardItem(
-                libraryBooksId,
-                "Return library books",
-                Tags: "errands",
-                TodoDueDate: new DateOnly(2026, 11, 9),
-                SortOrder: 4)),
-            new(BoardSection.Todo, new BoardItem(
-                Guid.NewGuid(),
-                "Book the venue",
-                Tags: "work",
-                TodoDueDate: new DateOnly(2026, 11, 12),
-                SortOrder: 5)),
-            new(BoardSection.Todo, new BoardItem(
-                Guid.NewGuid(),
-                "Send the recap",
-                TodoDueDate: new DateOnly(2026, 11, 13),
-                SortOrder: 6)),
-            new(BoardSection.Todo, new BoardItem(
-                Guid.NewGuid(),
-                "Renew the domain",
-                IsCompleted: true,
-                TodoDueDate: new DateOnly(2026, 11, 12),
-                SortOrder: 7))
+            new(BoardSection.Habit, new HabitItem
+            {
+                Id = habitId,
+                Title = "Practice guitar",
+                Notes = "Fifteen minutes of scales.",
+                Tags = "learning",
+                TargetCount = 3,
+                SortOrder = 1
+            }),
+            new(BoardSection.Daily, new DailyItem
+            {
+                Id = morningPagesId,
+                Title = "Morning pages",
+                Tags = "focus",
+                DailyStartDate = new DateOnly(2025, 1, 6),
+                SortOrder = 2
+            }),
+            new(BoardSection.Daily, new DailyItem
+            {
+                Id = eveningWalkId,
+                Title = "Evening walk",
+                Tags = "health",
+                DailyStartDate = new DateOnly(2025, 1, 6),
+                SortOrder = 3
+            }),
+            new(BoardSection.Todo, new TodoItem
+            {
+                Id = libraryBooksId,
+                Title = "Return library books",
+                Tags = "errands",
+                TodoDueDate = new DateOnly(2026, 11, 9),
+                SortOrder = 4
+            }),
+            new(BoardSection.Todo, new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = "Book the venue",
+                Tags = "work",
+                TodoDueDate = new DateOnly(2026, 11, 12),
+                SortOrder = 5
+            }),
+            new(BoardSection.Todo, new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = "Send the recap",
+                TodoDueDate = new DateOnly(2026, 11, 13),
+                SortOrder = 6
+            }),
+            new(BoardSection.Todo, new TodoItem
+            {
+                Id = Guid.NewGuid(),
+                Title = "Renew the domain",
+                IsCompleted = true,
+                TodoDueDate = new DateOnly(2026, 11, 12),
+                SortOrder = 7
+            })
         };
 
         return new UserDataExportDto(

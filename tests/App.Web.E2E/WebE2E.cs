@@ -87,7 +87,9 @@ internal static class WebE2E
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Try the demo board" })
             .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });
-        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 30_000 });
+        // A guest sign-in clones the demo board before it redirects. Many classes
+        // boot at once, so the clone can take longer than a bare page load.
+        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
 
         // The demo template has uncompleted dailies from yesterday, so the board
         // offers the retro dialog on the first load. Resolve it before the prompt

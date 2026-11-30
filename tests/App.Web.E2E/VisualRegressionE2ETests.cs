@@ -39,7 +39,8 @@ public sealed class VisualRegressionE2ETests
         {
             ViewportSize = new ViewportSize { Width = ViewportWidth, Height = ViewportHeight },
             DeviceScaleFactor = 1,
-            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light
+            ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
+            TimezoneId = "UTC"
         });
         var page = await context.NewPageAsync();
 
@@ -55,10 +56,21 @@ public sealed class VisualRegressionE2ETests
         await VisualCapture.SettleAsync(page);
         await VisualCapture.ComparePageAsync(page, "login", theme, VisualCapture.ChromeMasks(page));
 
+        // The demo clone is seeded relative to the real clock, so its due dailies change
+        // with the day. Import the fixed fixture and pin the clock, the same way the
+        // statistics and upcoming baselines stay absolute.
+        await page.Clock.SetFixedTimeAsync(VisualFixture.AnchorInstant);
         await WebE2E.SignInAsGuestAsync(page);
-        // The today strip grows a row when the demo seed has overdue items, and the
-        // seed depends on the day it ran. Masking does not stop the height change
-        // from moving the board, so hide it for the layout baseline.
+        await VisualFixture.ImportAsync(page);
+        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.Locator("#board-tab-1").ClickAsync();
+        await Assertions.Expect(page.Locator(".board-card__title")
+                .Filter(new LocatorFilterOptions { HasText = "Morning pages" }).First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+        await VisualFixture.WaitForMirrorAsync(page);
+
+        // The today strip grows a row when the fixture has overdue items, and that
+        // height change moves the board. Hide it for the layout baseline.
         await VisualCapture.HideAsync(page, "hab-visual-hide-today-strip", ".board-today-strip");
         await VisualCapture.SettleAsync(page);
         await VisualCapture.ComparePageAsync(
@@ -69,7 +81,7 @@ public sealed class VisualRegressionE2ETests
 
         await page.Locator("#board-tab-0").ClickAsync();
         var habitCard = page.Locator(".board-card")
-            .Filter(new LocatorFilterOptions { HasText = "Drink a glass of water" })
+            .Filter(new LocatorFilterOptions { HasText = "Practice guitar" })
             .First;
         await Assertions.Expect(habitCard)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });

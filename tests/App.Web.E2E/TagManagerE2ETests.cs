@@ -20,7 +20,7 @@ public sealed class TagManagerE2ETests
         var page = await browser.NewPageAsync();
         await WebE2E.SignInAsGuestAsync(page);
 
-        await page.Locator("button.board-trigger-btn").Filter(new LocatorFilterOptions { HasText = "Tags" })
+        await page.Locator(".board-trigger-btn").Filter(new LocatorFilterOptions { HasText = "Tags" })
             .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Button, new() { Name = "Manage tags" })
             .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });

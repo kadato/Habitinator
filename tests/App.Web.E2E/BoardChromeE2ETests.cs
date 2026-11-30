@@ -24,10 +24,9 @@ public sealed class BoardChromeE2ETests
         await page.Locator("#board-tab-0").ClickAsync();
 
         var mobileColumn = page.Locator(".board-columns-mobile");
-        var filterButton = mobileColumn.Locator(".board-mobile-filter-btn");
+        var filterButton = mobileColumn.GetByRole(AriaRole.Button, new() { Name = "Filter Habits: All" });
         await Assertions.Expect(filterButton)
-            .ToHaveAttributeAsync("aria-label", "Filter Habits: All",
-                new LocatorAssertionsToHaveAttributeOptions { Timeout = 30_000 });
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
 
         // The segmented row is a desktop control. Phones use the menu so the board
         // keeps one row less above the first card.
@@ -41,9 +40,8 @@ public sealed class BoardChromeE2ETests
         await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "1-2 logs" })
             .ClickAsync();
 
-        await Assertions.Expect(filterButton)
-            .ToHaveAttributeAsync("aria-label", "Filter Habits: 1-2 logs",
-                new LocatorAssertionsToHaveAttributeOptions { Timeout = 10_000 });
+        await Assertions.Expect(mobileColumn.GetByRole(AriaRole.Button, new() { Name = "Filter Habits: 1-2 logs" }))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
         var after = await mobileColumn.Locator(".board-card").CountAsync();
         after.Should().BeLessThan(before, "the 1-2 logs filter must hide strong habits");
     }
@@ -68,7 +66,7 @@ public sealed class BoardChromeE2ETests
         await Assertions.Expect(page.Locator(".board-stat-strip .board-archive-trigger"))
             .ToBeHiddenAsync();
 
-        await page.Locator(".board-tags-menu-activator button").First.ClickAsync();
+        await page.Locator(".board-tags-menu-activator .board-trigger-btn").First.ClickAsync();
         await page.GetByRole(AriaRole.Menuitem, new PageGetByRoleOptions { Name = "Open archive" })
             .ClickAsync();
 

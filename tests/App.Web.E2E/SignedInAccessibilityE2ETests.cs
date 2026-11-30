@@ -10,16 +10,6 @@ namespace App.Web.E2E;
 /// <summary>Accessibility coverage for settings, statistics, and the AI drawer. The target app must be running.</summary>
 public sealed class SignedInAccessibilityE2ETests
 {
-    private static readonly AxeRunOptions RunOptions = new()
-    {
-        Rules = new Dictionary<string, RuleOptions>
-        {
-            // MudMenu wraps its activator in a div[role=button], so every menu
-            // trips this rule even when the inner button is the real target.
-            ["nested-interactive"] = new() { Enabled = false }
-        }
-    };
-
     [SkippableFact]
     public async Task Guest_settings_sections_pass_axe()
     {
@@ -43,6 +33,7 @@ public sealed class SignedInAccessibilityE2ETests
 
         foreach (var (section, heading) in new[]
                  {
+                     ("Timer", "Pomodoro timer"),
                      ("Notifications", "In-app messages"),
                      ("Account", "Session"),
                      ("AI assistant", "Enable AI assistant"),
@@ -81,6 +72,28 @@ public sealed class SignedInAccessibilityE2ETests
     }
 
     [SkippableFact]
+    public async Task Guest_upcoming_page_passes_axe()
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        var page = await browser.NewPageAsync();
+        await WebE2E.SignInAsGuestAsync(page);
+
+        await page.GotoAsync(
+            $"{WebE2E.BaseUrl}/upcoming",
+            new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator(".upcoming-panel"))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Upcoming" }))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
+
+        await AssertPagePassesAxeAsync(page, "upcoming");
+    }
+
+    [SkippableFact]
     public async Task Guest_ai_drawer_passes_axe()
     {
         await WebE2E.EnsureBaseUrlReachableAsync();
@@ -98,13 +111,13 @@ public sealed class SignedInAccessibilityE2ETests
         var drawer = page.Locator(".ai-drawer-container");
         await Assertions.Expect(drawer).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
 
-        var results = await drawer.RunAxe(RunOptions);
+        var results = await drawer.RunAxe();
         DescribeFailures(results).Should().BeEmpty("the AI drawer must not have serious or critical axe violations");
     }
 
     private static async Task AssertPagePassesAxeAsync(IPage page, string label)
     {
-        var results = await page.RunAxe(RunOptions);
+        var results = await page.RunAxe();
         DescribeFailures(results).Should().BeEmpty("{0} must not have serious or critical axe violations", label);
     }
 

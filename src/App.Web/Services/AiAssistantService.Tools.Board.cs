@@ -85,6 +85,28 @@ public sealed partial class AiAssistantService
                     break;
                 }
 
+            case "get_archived":
+                {
+                    var limit = 200;
+                    if (root.TryGetProperty("limit", out var limitProp)
+                        && limitProp.ValueKind == JsonValueKind.Number
+                        && limitProp.TryGetInt32(out var requested))
+                    {
+                        limit = Math.Clamp(requested, 1, BoardPersistenceService.SnapshotMaxLimit);
+                    }
+
+                    var archived = await boards.GetArchivedSnapshotAsync(userId, limit, cancellationToken);
+                    var items = new
+                    {
+                        Habits = archived.Habits.Select(h => new { h.Id, h.Title, h.Counter, h.NegativeCounter, h.Tags, h.Notes }),
+                        Dailies = archived.Dailies.Select(d => new { d.Id, d.Title, d.IsCompleted, d.Counter, d.Tags, d.Notes }),
+                        Todos = archived.Todos.Select(t => new { t.Id, t.Title, t.IsCompleted, DueDate = t.TodoDueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Tags, t.Notes })
+                    };
+                    exec.Result = JsonSerializer.Serialize(items, Json);
+                    exec.IsSuccess = true;
+                    break;
+                }
+
             case "create_item":
                 {
                     var sectionStr = root.TryGetProperty("section", out var s) ? s.GetString() : "Todo";

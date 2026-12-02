@@ -598,10 +598,18 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
             }), json)!;
 
         // Simulate UI saving "work, urgent" (comma+space) through the REST update path.
-        var updateRes = await client.PutAsJsonAsync($"/api/board/todos/{created.Id}",
-            new TodoUpdateRequest(created.Title, null, "work, urgent", null, null, null),
-            TestJson);
-        updateRes.EnsureSuccessStatusCode();
+        using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/board/todos/{created.Id}")
+        {
+            Content = JsonContent.Create(
+                new TodoUpdateRequest(created.Title, null, "work, urgent", null, null, null),
+                SharedJson.Info<TodoUpdateRequest>())
+        };
+        var updateRes = await client.SendAsync(updateRequest);
+        if (!updateRes.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"REST update failed: {(int)updateRes.StatusCode} {await updateRes.Content.ReadAsStringAsync()}");
+        }
 
         var viaMcp = JsonSerializer.Deserialize<BoardItem>(
             await CallTextAsync(mcp2, "get_item", new Dictionary<string, object?> { ["itemId"] = created.Id }), json)!;

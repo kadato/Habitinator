@@ -39,7 +39,7 @@
                     <div>
                         <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1 font-weight-bold">Enable AI assistant</MudText>
                         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                            Turn on AI. Chats go to your provider.
+                            Chats go to your provider.
                         </MudText>
                     </div>
                     <MudSwitch T="bool"
@@ -135,11 +135,8 @@
                 <div>
                     <div class="d-flex align-center justify-space-between">
                         <div>
-                            <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mb-1 font-weight-bold">
+                            <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="mb-2 font-weight-bold">
                                 Model selection (@_model.Ai.Provider)
-                            </MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2 d-block">
-                                Pick a model.
                             </MudText>
                         </div>
                         <MudIconButton Icon="@Icons.Material.Filled.Refresh"
@@ -210,7 +207,7 @@
                         @if (_testing)
                         {
                             <span class="ai-spinner mr-2" aria-hidden="true"></span>
-                            <span>Testing connection...</span>
+                            <span>Testing connection…</span>
                         }
                         else
                         {
@@ -263,6 +260,11 @@
                         <span class="ai-tool-cap-pill__desc">Inspect</span>
                     </span>
                     <span class="ai-tool-cap-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Archive" Size="Size.Small" Color="Color.Primary" />
+                        <code class="ai-tool-cap-pill__code">get_archived</code>
+                        <span class="ai-tool-cap-pill__desc">Archived</span>
+                    </span>
+                    <span class="ai-tool-cap-pill">
                         <MudIcon Icon="@Icons.Material.Filled.AddCircle" Size="Size.Small" Color="Color.Success" />
                         <code class="ai-tool-cap-pill__code">create_item</code>
                         <span class="ai-tool-cap-pill__desc">Habit, Daily, To-do</span>
@@ -310,12 +312,32 @@
                     <span class="ai-tool-cap-pill">
                         <MudIcon Icon="@Icons.Material.Filled.Event" Size="Size.Small" Color="Color.Info" />
                         <code class="ai-tool-cap-pill__code">set_due_date</code>
-                        <span class="ai-tool-cap-pill__desc">Due date</span>
+                        <span class="ai-tool-cap-pill__desc">Due date and repeat</span>
                     </span>
                     <span class="ai-tool-cap-pill">
                         <MudIcon Icon="@Icons.Material.Filled.Archive" Size="Size.Small" Color="Color.Secondary" />
-                        <code class="ai-tool-cap-pill__code">archive_item</code>
+                        <code class="ai-tool-cap-pill__code">archive_item, unarchive_item</code>
                         <span class="ai-tool-cap-pill__desc">Archive</span>
+                    </span>
+                    <span class="ai-tool-cap-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.Archive" Size="Size.Small" Color="Color.Secondary" />
+                        <code class="ai-tool-cap-pill__code">bulk_archive, bulk_unarchive</code>
+                        <span class="ai-tool-cap-pill__desc">Bulk archive</span>
+                    </span>
+                    <span class="ai-tool-cap-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.DoneAll" Size="Size.Small" Color="Color.Info" />
+                        <code class="ai-tool-cap-pill__code">batch_toggle_items</code>
+                        <span class="ai-tool-cap-pill__desc">Batch done</span>
+                    </span>
+                    <span class="ai-tool-cap-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.SwapVert" Size="Size.Small" Color="Color.Primary" />
+                        <code class="ai-tool-cap-pill__code">reorder_item</code>
+                        <span class="ai-tool-cap-pill__desc">Reorder</span>
+                    </span>
+                    <span class="ai-tool-cap-pill">
+                        <MudIcon Icon="@Icons.Material.Filled.DriveFileRenameOutline" Size="Size.Small" Color="Color.Primary" />
+                        <code class="ai-tool-cap-pill__code">rename_tag</code>
+                        <span class="ai-tool-cap-pill__desc">Rename tag</span>
                     </span>
                     <span class="ai-tool-cap-pill">
                         <MudIcon Icon="@Icons.Material.Filled.Sell" Size="Size.Small" Color="Color.Primary" />
@@ -340,7 +362,7 @@
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1 font-weight-bold">External AI access (MCP)</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Tokens, scopes, and client setup for Claude, OpenCode, Hermes, and other MCP clients live in Integrations.
+                    Client setup lives in Integrations.
                 </MudText>
                 @if (OnOpenIntegrations.HasDelegate)
                 {
@@ -642,7 +664,7 @@
     private string GetApiKeyPlaceholder() =>
         _model?.Ai.ApiKeyConfigured == true
             ? "Key saved. Enter a new key to replace it."
-            : "sk-...";
+            : "sk-…";
 
     private void OnApiKeyInputChanged(string value)
     {

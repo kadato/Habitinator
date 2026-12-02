@@ -49,7 +49,7 @@ public sealed class AiAssistantSettingsSectionTests : IAsyncDisposable
             .Add(p => p.OnOpenIntegrations, () => opened = true));
 
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Open Integrations"));
-        cut.Markup.Should().Contain("live in Integrations");
+        cut.Markup.Should().Contain("Client setup lives in Integrations.");
 
         await cut.FindAll("button").First(b => b.TextContent.Contains("Open Integrations")).ClickAsync();
 

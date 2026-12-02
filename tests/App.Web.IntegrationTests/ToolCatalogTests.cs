@@ -75,11 +75,6 @@ public class ToolCatalogTests
             BoardToolCatalog.Names.DeleteItem,
             BoardToolCatalog.Names.DeleteTag,
             BoardToolCatalog.Names.ImportData,
-            BoardToolCatalog.Names.ReorderItem,
-            BoardToolCatalog.Names.BatchToggleItems,
-            BoardToolCatalog.Names.BulkArchive,
-            BoardToolCatalog.Names.BulkUnarchive,
-            BoardToolCatalog.Names.RenameTag,
         ];
         BoardToolCatalog.McpNames.Should().Contain(mcpOnly);
         BoardToolCatalog.AiNames.Should().NotContain(mcpOnly);

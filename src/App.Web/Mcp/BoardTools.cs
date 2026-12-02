@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
 using App.Web.Services;
 using App.Web.Tooling;
 
@@ -95,7 +96,7 @@ public sealed class BoardTools(
             sb.AppendLine("### Overdue Todos");
             foreach (var t in overdueTodos.Take(10))
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd})");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})");
             }
         }
         sb.AppendLine();
@@ -148,7 +149,7 @@ public sealed class BoardTools(
             sb.AppendLine("### Todos");
             foreach (var t in snapshot.Todos)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{t.Id:D}` [{(t.IsCompleted ? "x" : " ")}] **{t.Title}**{(t.TodoDueDate.HasValue ? $" (due: {t.TodoDueDate.Value:yyyy-MM-dd})" : "")}{(string.IsNullOrWhiteSpace(t.Tags) ? "" : $" [Tags: {t.Tags}]")}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{t.Id:D}` [{(t.IsCompleted ? "x" : " ")}] **{t.Title}**{(t.TodoDueDate.HasValue ? $" (due: {t.TodoDueDate.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})" : "")}{(string.IsNullOrWhiteSpace(t.Tags) ? "" : $" [Tags: {t.Tags}]")}");
             }
             return sb.ToString();
         }
@@ -705,6 +706,36 @@ public sealed class BoardTools(
         return item;
     }
 
+    [McpServerTool(Name = BoardToolCatalog.Names.SetPriority, Title = "Set item priority", Idempotent = true, OpenWorld = true, Destructive = false)]
+    [Description("Sets the priority of a habit, daily, or todo. None clears it. Returns the updated item.")]
+    public async Task<BoardItem> SetPriority(
+        McpServer server,
+        [Description("Item id.")] Guid itemId,
+        [Description("Priority: None, Low, Medium, High, or Urgent.")] BoardPriority priority,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = McpUser.RequireId(http);
+        var current = await boards.GetItemAsync(userId, itemId, cancellationToken)
+            ?? throw new McpFieldException("itemId",
+                $"no item found with id {itemId:D}. Check it with get_snapshot or search_items.");
+
+        var normalized = BoardPriorityRules.Normalize(priority);
+        var result = current switch
+        {
+            HabitItem habit => await boards.UpdateHabitAsync(userId, itemId,
+                UpdateHabitArgs.From(habit) with { Priority = normalized }, cancellationToken),
+            DailyItem daily => await boards.UpdateDailyAsync(userId, itemId,
+                UpdateDailyArgs.From(daily) with { Priority = normalized }, cancellationToken),
+            TodoItem todo => await boards.UpdateTodoAsync(userId, itemId,
+                UpdateTodoArgs.From(todo) with { Priority = normalized }, cancellationToken),
+            _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
+        };
+
+        var item = ThrowOnError(result, itemId);
+        await McpNotifications.BoardChangedAsync(server, item.Id, cancellationToken);
+        return item;
+    }
+
     [McpServerTool(Name = BoardToolCatalog.Names.ToggleItem, Title = "Toggle daily or todo", OpenWorld = true, Destructive = false)]
     [Description("Toggles a daily or todo for today. Resolves by itemId or title. You cannot uncomplete a past date. Completion there is append-only. For habits, use habit_plus and habit_minus instead. Returns the updated item.")]
     public async Task<BoardItem> ToggleItem(
@@ -1055,4 +1086,17 @@ public sealed class BoardTools(
                 },
             }),
         }, requestState: JsonSerializer.Serialize(new { tool = "bulk_archive", count }));
+
+    private static string TodoRepeatSuffix(TodoItem todo)
+    {
+        if (todo.TodoRepeat == TodoRepeatType.None || todo.TodoDueDate is null)
+        {
+            return string.Empty;
+        }
+
+        var label = TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
+        return todo.TodoRepeatEndDate is { } end
+            ? $", repeats {label} until {end:yyyy-MM-dd}"
+            : $", repeats {label}";
+    }
 }

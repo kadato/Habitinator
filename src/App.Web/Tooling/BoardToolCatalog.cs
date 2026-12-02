@@ -69,6 +69,7 @@ internal static class BoardToolCatalog
         public const string BulkUnarchive = "bulk_unarchive";
         public const string DeleteItem = "delete_item";
         public const string SetDueDate = "set_due_date";
+        public const string SetPriority = "set_priority";
         public const string UpdateTags = "update_tags";
         public const string AppendNotes = "append_notes";
 
@@ -129,7 +130,7 @@ internal static class BoardToolCatalog
         new("board.summary", "Get board summary", Names.GetBoardSummary, Names.GetBoardSummary, ReadOnly: true),
         new("board.snapshot", "Get board snapshot", Names.GetSnapshot, Names.GetSnapshot, ReadOnly: true),
         new("board.item", "Get board item", McpName: Names.GetItem, ReadOnly: true),
-        new("board.archived", "Get archived items", McpName: Names.GetArchived, ReadOnly: true),
+        new("board.archived", "Get archived items", Names.GetArchived, Names.GetArchived, ReadOnly: true),
         new("board.sync_delta", "Get board sync delta", McpName: Names.GetSyncDelta, ReadOnly: true),
         new("board.streaks", "Get daily streaks", McpName: Names.GetStreaks, ReadOnly: true),
         new("board.search", "Search board items", McpName: Names.SearchItems, ReadOnly: true),
@@ -139,20 +140,21 @@ internal static class BoardToolCatalog
         new("item.create", "Create board item", Names.CreateItem, Names.CreateItem, OpenWorld: true),
         new("item.batch_create", "Batch create board items", Names.CreateItems, Names.BatchCreateItems, OpenWorld: true),
         new("item.toggle", "Toggle daily or todo", Names.ToggleItem, Names.ToggleItem, OpenWorld: true),
-        new("item.batch_toggle", "Batch toggle dailies or todos", McpName: Names.BatchToggleItems, OpenWorld: true),
-        new("item.reorder", "Reorder board item", McpName: Names.ReorderItem, OpenWorld: true, Idempotent: true),
+        new("item.batch_toggle", "Batch toggle dailies or todos", Names.BatchToggleItems, Names.BatchToggleItems, OpenWorld: true),
+        new("item.reorder", "Reorder board item", Names.ReorderItem, Names.ReorderItem, OpenWorld: true, Idempotent: true),
         new("item.rename", "Rename board item", Names.RenameItem, Names.RenameItem, OpenWorld: true, Idempotent: true),
         new("item.archive", "Archive board item", Names.ArchiveItem, Names.ArchiveItem, OpenWorld: true, Idempotent: true),
-        new("item.bulk_archive", "Bulk archive items", McpName: Names.BulkArchive, OpenWorld: true, Idempotent: true),
-        new("item.unarchive", "Unarchive board item", McpName: Names.UnarchiveItem, OpenWorld: true, Idempotent: true),
-        new("item.bulk_unarchive", "Bulk unarchive items", McpName: Names.BulkUnarchive, OpenWorld: true, Idempotent: true),
+        new("item.bulk_archive", "Bulk archive items", Names.BulkArchive, Names.BulkArchive, OpenWorld: true, Idempotent: true),
+        new("item.unarchive", "Unarchive board item", Names.UnarchiveItem, Names.UnarchiveItem, OpenWorld: true, Idempotent: true),
+        new("item.bulk_unarchive", "Bulk unarchive items", Names.BulkUnarchive, Names.BulkUnarchive, OpenWorld: true, Idempotent: true),
         new("item.delete", "Delete board item", McpName: Names.DeleteItem, Destructive: true, OpenWorld: true),
         new("todo.due_date", "Set to-do due date", Names.SetDueDate, OpenWorld: true, Idempotent: true),
+        new("item.priority", "Set item priority", Names.SetPriority, Names.SetPriority, OpenWorld: true, Idempotent: true),
         new("item.tags", "Update item tags", Names.UpdateTags, OpenWorld: true, Idempotent: true),
         new("item.notes", "Append item notes", Names.AppendNotes, OpenWorld: true),
 
         // Tags
-        new("tag.rename", "Rename tag across items", McpName: Names.RenameTag, OpenWorld: true, Idempotent: true),
+        new("tag.rename", "Rename tag across items", Names.RenameTag, Names.RenameTag, OpenWorld: true, Idempotent: true),
         new("tag.delete", "Delete tag across items", McpName: Names.DeleteTag, Destructive: true, OpenWorld: true),
 
         // Habits

@@ -62,6 +62,27 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
+                    ["name"] = BoardToolCatalog.Names.GetArchived,
+                    ["description"] = "Reads archived habits, dailies, and to-dos with their IDs, so they can be restored with unarchive_item or bulk_unarchive.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["limit"] = new JsonObject
+                            {
+                                ["type"] = "integer",
+                                ["description"] = "Maximum rows to return, from 1 to 10000. Default is 200."
+                            }
+                        }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
                     ["name"] = BoardToolCatalog.Names.CreateItem,
                     ["description"] = "Creates a new item on the user's board (Habit, Daily, or Todo).",
                     ["parameters"] = new JsonObject
@@ -328,7 +349,7 @@ public sealed partial class AiAssistantService
                 ["function"] = new JsonObject
                 {
                     ["name"] = BoardToolCatalog.Names.SetDueDate,
-                    ["description"] = "Sets or clears a to-do due date. Use yyyy-MM-dd, or empty to clear.",
+                    ["description"] = "Sets or clears a to-do due date and its repeat rule. Use yyyy-MM-dd, or empty to clear.",
                     ["parameters"] = new JsonObject
                     {
                         ["type"] = "object",
@@ -343,6 +364,22 @@ public sealed partial class AiAssistantService
                             {
                                 ["type"] = "string",
                                 ["description"] = "Due date yyyy-MM-dd, or empty to clear."
+                            },
+                            ["repeat"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["enum"] = new JsonArray { "None", "Daily", "Weekly", "Monthly", "Yearly" },
+                                ["description"] = "Repeat rule. Omit to keep the current one. A repeat needs a due date."
+                            },
+                            ["repeatInterval"] = new JsonObject
+                            {
+                                ["type"] = "integer",
+                                ["description"] = "Repeat every N periods from 1 to 999. Omit to keep the current interval."
+                            },
+                            ["repeatEndDate"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "Last date the repeat may occur as yyyy-MM-dd, or empty for no end. Omit to keep."
                             }
                         },
                         ["required"] = new JsonArray { "itemId" }
@@ -354,9 +391,36 @@ public sealed partial class AiAssistantService
                 ["type"] = "function",
                 ["function"] = new JsonObject
                 {
-                    ["name"] = BoardToolCatalog.Names.ArchiveItem,
-                    ["description"] = "Archives a habit, daily, or to-do by ID.",
+                    ["name"] = BoardToolCatalog.Names.SetPriority,
+                    ["description"] = "Sets or clears the priority of a habit, daily, or to-do. Use it instead of tagging an item urgent.",
                     ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemId"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The GUID of the item."
+                            },
+                            ["priority"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["enum"] = new JsonArray { "None", "Low", "Medium", "High", "Urgent" },
+                                ["description"] = "The new priority. None clears it."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemId", "priority" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.ArchiveItem,
+                    ["description"] = "Archives a habit, daily, or to-do by ID.",                    ["parameters"] = new JsonObject
                     {
                         ["type"] = "object",
                         ["properties"] = new JsonObject
@@ -368,6 +432,163 @@ public sealed partial class AiAssistantService
                             }
                         },
                         ["required"] = new JsonArray { "itemId" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.BulkArchive,
+                    ["description"] = "Archives several habits, dailies, or to-dos in one call. Archiving hides them from the active board and is reversible with bulk_unarchive. More than five items waits for the user to press Confirm archive in the tool card; nothing is archived until then.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemIds"] = new JsonObject
+                            {
+                                ["type"] = "array",
+                                ["items"] = new JsonObject { ["type"] = "string" },
+                                ["description"] = "The GUIDs of the items to archive."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemIds" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.BulkUnarchive,
+                    ["description"] = "Restores several archived habits, dailies, or to-dos to the active board in one call.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemIds"] = new JsonObject
+                            {
+                                ["type"] = "array",
+                                ["items"] = new JsonObject { ["type"] = "string" },
+                                ["description"] = "The GUIDs of the archived items to restore."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemIds" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.UnarchiveItem,
+                    ["description"] = "Restores one archived habit, daily, or to-do to the active board by ID.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemId"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The GUID of the archived item to restore."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemId" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.BatchToggleItems,
+                    ["description"] = "Toggles several dailies or to-dos between done and pending in one call. Habits cannot be toggled; use habit_plus or habit_minus.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemIds"] = new JsonObject
+                            {
+                                ["type"] = "array",
+                                ["items"] = new JsonObject { ["type"] = "string" },
+                                ["description"] = "The GUIDs of the dailies or to-dos to toggle."
+                            },
+                            ["section"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["enum"] = new JsonArray { "Daily", "Todo" },
+                                ["description"] = "Optional section for every item. Omit to detect each item's section."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemIds" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.ReorderItem,
+                    ["description"] = "Moves an item to a zero-based position within its section. Position 0 puts it first, and a value past the end puts it last.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["itemId"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The GUID of the item to move."
+                            },
+                            ["position"] = new JsonObject
+                            {
+                                ["type"] = "integer",
+                                ["description"] = "Zero-based position within the section list."
+                            },
+                            ["section"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["enum"] = new JsonArray { "Habit", "Daily", "Todo" },
+                                ["description"] = "Optional section. Omit to detect the item's section."
+                            }
+                        },
+                        ["required"] = new JsonArray { "itemId", "position" }
+                    }
+                }
+            },
+            new JsonObject
+            {
+                ["type"] = "function",
+                ["function"] = new JsonObject
+                {
+                    ["name"] = BoardToolCatalog.Names.RenameTag,
+                    ["description"] = "Renames a tag on every active item that carries it, including archived items. Renaming a tag into an existing tag merges them.",
+                    ["parameters"] = new JsonObject
+                    {
+                        ["type"] = "object",
+                        ["properties"] = new JsonObject
+                        {
+                            ["oldTag"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The current tag name."
+                            },
+                            ["newTag"] = new JsonObject
+                            {
+                                ["type"] = "string",
+                                ["description"] = "The new tag name."
+                            }
+                        },
+                        ["required"] = new JsonArray { "oldTag", "newTag" }
                     }
                 }
             },

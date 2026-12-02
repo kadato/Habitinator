@@ -6,7 +6,7 @@ using App.Shared.RCL.Services;
 
 namespace App.Web.Services;
 
-/// <summary>Single-item edit tools: rename, due date, archive, tags, notes, and daily schedules.</summary>
+/// <summary>Single-item edit tools: rename, due date, priority, archive, tags, notes, and daily schedules.</summary>
 public sealed partial class AiAssistantService
 {
     private async Task ExecuteItemToolAsync(
@@ -62,7 +62,6 @@ public sealed partial class AiAssistantService
             case "set_due_date":
                 {
                     var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    var dueStr = root.TryGetProperty("dueDate", out var dProp) ? dProp.GetString() : string.Empty;
                     if (!Guid.TryParse(idStr, out var itemId))
                     {
                         exec.Result = "Error: valid itemId GUID is required.";
@@ -71,16 +70,21 @@ public sealed partial class AiAssistantService
                     }
 
                     DateOnly? due = null;
-                    if (!string.IsNullOrWhiteSpace(dueStr))
+                    var dueProvided = root.TryGetProperty("dueDate", out var dProp);
+                    if (dueProvided && dProp.ValueKind != JsonValueKind.Null)
                     {
-                        if (!DateOnly.TryParseExact(dueStr.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue))
+                        var dueStr = dProp.GetString() ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(dueStr))
                         {
-                            exec.Result = "Error: dueDate must be yyyy-MM-dd or empty to clear.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
+                            if (!DateOnly.TryParseExact(dueStr.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue))
+                            {
+                                exec.Result = "Error: dueDate must be yyyy-MM-dd or empty to clear.";
+                                exec.IsSuccess = false;
+                                break;
+                            }
 
-                        due = parsedDue;
+                            due = parsedDue;
+                        }
                     }
 
                     var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
@@ -92,8 +96,148 @@ public sealed partial class AiAssistantService
                         break;
                     }
 
-                    var result = await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { DueDate = due }, cancellationToken);
-                    exec.Result = due.HasValue ? $"Due date set to {due.Value:yyyy-MM-dd}." : "Due date cleared.";
+                    if (!dueProvided)
+                    {
+                        due = todo.TodoDueDate;
+                    }
+
+                    var repeat = todo.TodoRepeat;
+                    var repeatRequested = false;
+                    if (root.TryGetProperty("repeat", out var repeatProp) && repeatProp.ValueKind != JsonValueKind.Null)
+                    {
+                        repeatRequested = true;
+                        if (repeatProp.ValueKind != JsonValueKind.String
+                            || !TryParseTodoRepeat(repeatProp.GetString(), out var parsedRepeat))
+                        {
+                            exec.Result = "Error: repeat must be None, Daily, Weekly, Monthly, or Yearly.";
+                            exec.IsSuccess = false;
+                            break;
+                        }
+
+                        repeat = parsedRepeat;
+                    }
+
+                    var interval = todo.TodoRepeatInterval;
+                    if (root.TryGetProperty("repeatInterval", out var intervalProp) && intervalProp.ValueKind != JsonValueKind.Null)
+                    {
+                        if (intervalProp.ValueKind != JsonValueKind.Number
+                            || !intervalProp.TryGetInt32(out var parsedInterval)
+                            || parsedInterval is < 1 or > TodoRepeatSchedule.MaxInterval)
+                        {
+                            exec.Result = $"Error: repeatInterval must be 1 to {TodoRepeatSchedule.MaxInterval}.";
+                            exec.IsSuccess = false;
+                            break;
+                        }
+
+                        interval = parsedInterval;
+                    }
+
+                    var end = todo.TodoRepeatEndDate;
+                    if (root.TryGetProperty("repeatEndDate", out var endProp) && endProp.ValueKind != JsonValueKind.Null)
+                    {
+                        var endStr = endProp.GetString() ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(endStr))
+                        {
+                            end = null;
+                        }
+                        else if (DateOnly.TryParseExact(endStr.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedEnd))
+                        {
+                            end = parsedEnd;
+                        }
+                        else
+                        {
+                            exec.Result = "Error: repeatEndDate must be yyyy-MM-dd or empty for no end.";
+                            exec.IsSuccess = false;
+                            break;
+                        }
+                    }
+
+                    if (repeatRequested && repeat != TodoRepeatType.None && due is null)
+                    {
+                        exec.Result = "Error: a repeat needs a due date. Set dueDate first.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    if (end is { } lastEnd && due is { } firstDue && lastEnd < firstDue)
+                    {
+                        exec.Result = "Error: repeatEndDate must be on or after dueDate.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    if (due is null)
+                    {
+                        repeat = TodoRepeatType.None;
+                        end = null;
+                    }
+                    else if (repeat == TodoRepeatType.None)
+                    {
+                        end = null;
+                    }
+
+                    var anchorDay = dueProvided || repeatRequested
+                        ? TodoRepeatSchedule.AnchorDayFor(repeat, due)
+                        : todo.TodoRepeatAnchorDay;
+                    var result = await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with
+                    {
+                        DueDate = due,
+                        Repeat = repeat,
+                        RepeatInterval = TodoRepeatSchedule.NormalizeInterval(interval),
+                        RepeatEndDate = end,
+                        RepeatAnchorDay = anchorDay
+                    }, cancellationToken);
+                    exec.Result = DescribeTodoSchedule(due, repeat, interval, end);
+                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+                    break;
+                }
+
+            case "set_priority":
+                {
+                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
+                    if (!Guid.TryParse(idStr, out var itemId))
+                    {
+                        exec.Result = "Error: valid itemId GUID is required.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    if (!root.TryGetProperty("priority", out var priorityProp)
+                        || priorityProp.ValueKind != JsonValueKind.String
+                        || !BoardPriorityRules.TryParse(priorityProp.GetString(), out var priority))
+                    {
+                        exec.Result = "Error: priority must be None, Low, Medium, High, or Urgent.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+                    if (section is null)
+                    {
+                        exec.Result = $"Error: item {itemId} not found.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
+                    if (item is null)
+                    {
+                        exec.Result = $"Error: item {itemId} not found.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    BoardMutationResult result = item switch
+                    {
+                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Priority = priority }, cancellationToken),
+                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Priority = priority }, cancellationToken),
+                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Priority = priority }, cancellationToken),
+                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
+                    };
+                    exec.Result = priority == BoardPriority.None
+                        ? "Priority cleared."
+                        : $"Priority set to {BoardPriorityRules.Label(priority)}.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }
@@ -118,6 +262,32 @@ public sealed partial class AiAssistantService
 
                     var result = await boards.ArchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
                     exec.Result = $"Archived item {itemId}.";
+                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+                    break;
+                }
+
+            case "unarchive_item":
+                {
+                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
+                    if (!Guid.TryParse(idStr, out var itemId))
+                    {
+                        exec.Result = "Error: valid itemId GUID is required.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+                    if (section is null)
+                    {
+                        exec.Result = $"Error: item {itemId} not found.";
+                        exec.IsSuccess = false;
+                        break;
+                    }
+
+                    var result = await boards.UnarchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
+                    exec.Result = result.Status == BoardMutationStatus.Ok
+                        ? $"Restored item {itemId}."
+                        : $"Error: item {itemId} returned {result.Status}.";
                     exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
                     break;
                 }
@@ -318,5 +488,36 @@ public sealed partial class AiAssistantService
             default:
                 return false;
         }
+    }
+
+    private static bool TryParseTodoRepeat(string? value, out TodoRepeatType repeat)
+    {
+        repeat = TodoRepeatType.None;
+        var text = value?.Trim();
+        return !string.IsNullOrEmpty(text)
+               && !char.IsDigit(text[0])
+               && Enum.TryParse(text, ignoreCase: true, out repeat)
+               && Enum.IsDefined(repeat);
+    }
+
+    private static string DescribeTodoSchedule(
+        DateOnly? due,
+        TodoRepeatType repeat,
+        int interval,
+        DateOnly? end)
+    {
+        if (due is null)
+        {
+            return "Due date cleared. The repeat rule was cleared too.";
+        }
+
+        if (repeat == TodoRepeatType.None)
+        {
+            return $"Due date set to {due.Value:yyyy-MM-dd}. No repeat.";
+        }
+
+        var label = TodoRepeatSchedule.Label(repeat, interval).ToLowerInvariant();
+        var ends = end is { } last ? $" until {last:yyyy-MM-dd}" : string.Empty;
+        return $"Due date set to {due.Value:yyyy-MM-dd}. Repeats {label}{ends}.";
     }
 }

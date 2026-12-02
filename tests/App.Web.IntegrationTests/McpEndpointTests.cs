@@ -727,6 +727,42 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
     }
 
     [Fact]
+    public async Task Mcp_SetPriority_UpdatesEverySection()
+    {
+        var mcp = await CreateLoggedInMcpClientAsync();
+        var json = TestJson;
+        var stamp = Guid.NewGuid().ToString("N")[..8];
+
+        var habit = JsonSerializer.Deserialize<BoardItem>(
+            await CallTextAsync(mcp, "create_item", new() { ["section"] = "Habit", ["title"] = $"Priority habit {stamp}" }), json)!;
+        var daily = JsonSerializer.Deserialize<BoardItem>(
+            await CallTextAsync(mcp, "create_item", new() { ["section"] = "Daily", ["title"] = $"Priority daily {stamp}" }), json)!;
+        var todo = JsonSerializer.Deserialize<BoardItem>(
+            await CallTextAsync(mcp, "create_item", new() { ["section"] = "Todo", ["title"] = $"Priority todo {stamp}" }), json)!;
+
+        var urgentHabit = JsonSerializer.Deserialize<HabitItem>(
+            await CallTextAsync(mcp, "set_priority", new() { ["itemId"] = habit.Id, ["priority"] = "Urgent" }), json)!;
+        var highDaily = JsonSerializer.Deserialize<DailyItem>(
+            await CallTextAsync(mcp, "set_priority", new() { ["itemId"] = daily.Id, ["priority"] = "High" }), json)!;
+        var lowTodo = JsonSerializer.Deserialize<TodoItem>(
+            await CallTextAsync(mcp, "set_priority", new() { ["itemId"] = todo.Id, ["priority"] = "Low" }), json)!;
+
+        urgentHabit.Priority.Should().Be(BoardPriority.Urgent);
+        highDaily.Priority.Should().Be(BoardPriority.High);
+        lowTodo.Priority.Should().Be(BoardPriority.Low);
+
+        var cleared = JsonSerializer.Deserialize<TodoItem>(
+            await CallTextAsync(mcp, "set_priority", new() { ["itemId"] = todo.Id, ["priority"] = "None" }), json)!;
+        cleared.Priority.Should().Be(BoardPriority.None);
+
+        var snapshot = JsonSerializer.Deserialize<BoardSnapshot>(
+            await CallTextAsync(mcp, "get_snapshot", []), json)!;
+        snapshot.Habits.Single(h => h.Id == habit.Id).Priority.Should().Be(BoardPriority.Urgent);
+        snapshot.Dailies.Single(d => d.Id == daily.Id).Priority.Should().Be(BoardPriority.High);
+        snapshot.Todos.Single(t => t.Id == todo.Id).Priority.Should().Be(BoardPriority.None);
+    }
+
+    [Fact]
     public async Task Mcp_BoardItemMarkdown_ResourceReturnsMarkdown()
     {
         var mcp = await CreateLoggedInMcpClientAsync();
@@ -1074,6 +1110,46 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var reader = tokens.Single(t => t.Id == readOnlyToken.Id);
         reader.Scope.Should().Be(McpTokenScopes.ReadOnly);
         reader.LastUsedAtUtc.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Mcp_UpdateTodo_SetsAndClearsTheRepeatRule()
+    {
+        var mcp = await CreateLoggedInMcpClientAsync();
+        var json = TestJson;
+        var created = JsonSerializer.Deserialize<BoardItem>(
+            await CallTextAsync(mcp, "create_item", new()
+            {
+                ["section"] = "Todo",
+                ["title"] = "MCP recurring rent",
+                ["date"] = "2027-01-31",
+            }), json)!;
+
+        var updated = JsonSerializer.Deserialize<TodoItem>(
+            await CallTextAsync(mcp, "update_todo", new()
+            {
+                ["itemId"] = created.Id,
+                ["repeat"] = "Monthly",
+                ["repeatInterval"] = 2,
+                ["repeatEndDate"] = "2027-12-31",
+            }), json)!;
+
+        updated.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        updated.TodoRepeatInterval.Should().Be(2);
+        updated.TodoRepeatAnchorDay.Should().Be(31);
+        updated.TodoRepeatEndDate.Should().Be(new DateOnly(2027, 12, 31));
+
+        var cleared = JsonSerializer.Deserialize<TodoItem>(
+            await CallTextAsync(mcp, "update_todo", new()
+            {
+                ["itemId"] = created.Id,
+                ["dueDate"] = "",
+            }), json)!;
+
+        cleared.TodoDueDate.Should().BeNull();
+        cleared.TodoRepeat.Should().Be(TodoRepeatType.None);
+        cleared.TodoRepeatAnchorDay.Should().BeNull();
+        cleared.TodoRepeatEndDate.Should().BeNull();
     }
 
     private async Task<McpClient> CreateLoggedInMcpClientAsync()

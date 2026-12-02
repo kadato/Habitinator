@@ -27,6 +27,7 @@ public sealed partial class AiAssistantService
             {
                 case "get_board_summary":
                 case "get_snapshot":
+                case "get_archived":
                 case "create_item":
                 case "create_items":
                 case "toggle_item":
@@ -37,12 +38,22 @@ public sealed partial class AiAssistantService
 
                 case "rename_item":
                 case "set_due_date":
+                case "set_priority":
                 case "archive_item":
+                case "unarchive_item":
                 case "update_tags":
                 case "append_notes":
                 case "set_daily_weekdays":
                 case "set_habit_weekdays":
                     await ExecuteItemToolAsync(toolName, root, userId, exec, cancellationToken);
+                    break;
+
+                case "batch_toggle_items":
+                case "reorder_item":
+                case "bulk_archive":
+                case "bulk_unarchive":
+                case "rename_tag":
+                    await ExecuteBulkToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 
                 case "get_timer_summary":

@@ -11,9 +11,11 @@ globalThis.HabitinatorModalSwipe = {
 
         var startX = 0;
         var startY = 0;
+        var startTime = 0;
         var tracking = false;
         var ignoreSelector = "input, textarea, select, button, a, [role=\"button\"], " +
             "[contenteditable=\"true\"], .mud-popover, .mud-menu-item, .mud-input, .mud-input-slot";
+        var scrollerSelector = ".hab-modal__body, .edit-daily-body, .ai-drawer-body, .mud-dialog-content";
 
         var onStart = function (e) {
             if (e.changedTouches?.length !== 1) {
@@ -33,9 +35,16 @@ globalThis.HabitinatorModalSwipe = {
                 tracking = false;
                 return;
             }
+            // A swipe inside a scrolled body must scroll it, not dismiss the sheet.
+            var scroller = t?.closest?.(scrollerSelector);
+            if (scroller && scroller.scrollTop > 4) {
+                tracking = false;
+                return;
+            }
             var touch = e.changedTouches[0];
             startX = touch.clientX;
             startY = touch.clientY;
+            startTime = Date.now();
             tracking = true;
         };
 
@@ -46,7 +55,10 @@ globalThis.HabitinatorModalSwipe = {
             var touch = e.changedTouches[0];
             var dx = touch.clientX - startX;
             var dy = touch.clientY - startY;
-            if (allowDismissDown && dy > 90 && dy > Math.abs(dx) * 1.4) {
+            var dt = Date.now() - startTime;
+            var slowDrag = dy > 70 && dy > Math.abs(dx) * 1.2;
+            var fastFlick = dt < 350 && dy > 30 && dy > Math.abs(dx) * 2;
+            if (allowDismissDown && (slowDrag || fastFlick)) {
                 dotNetRef.invokeMethodAsync(downMethod);
                 return;
             }
@@ -63,10 +75,24 @@ globalThis.HabitinatorModalSwipe = {
             delete element.dataset.habitinatorModalSwipe;
         };
     },
+    // Attaches the gesture to the sheet that contains the header, so a swipe on the
+    // header or on the top of the body dismisses it.
+    initSheet: function (childElement, dotNetRef, options) {
+        if (!childElement) return;
+        var sheet = childElement.closest?.(".hab-modal") || childElement.closest?.(".mud-dialog") || childElement;
+        childElement._habitinatorSwipeSheet = sheet;
+        globalThis.HabitinatorModalSwipe.init(sheet, dotNetRef, options);
+    },
     destroy: function (element) {
         if (element?._habitinatorModalSwipeCleanup) {
             element._habitinatorModalSwipeCleanup();
             delete element._habitinatorModalSwipeCleanup;
         }
+    },
+    destroySheet: function (childElement) {
+        if (!childElement) return;
+        var sheet = childElement._habitinatorSwipeSheet || childElement;
+        globalThis.HabitinatorModalSwipe.destroy(sheet);
+        delete childElement._habitinatorSwipeSheet;
     }
 };

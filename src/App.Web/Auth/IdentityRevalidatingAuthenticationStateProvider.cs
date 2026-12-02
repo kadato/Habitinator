@@ -45,27 +45,27 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider : Revalida
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        return await ValidateSecurityStampAsync(userManager, authenticationState.User).ConfigureAwait(false);
+        return await ValidateSecurityStampAsync(userManager, authenticationState.User);
     }
 
     private async Task<bool> ValidateSecurityStampAsync(
         UserManager<ApplicationUser> userManager,
         ClaimsPrincipal principal)
     {
-        var user = await userManager.GetUserAsync(principal).ConfigureAwait(false);
+        var user = await userManager.GetUserAsync(principal);
         if (user is null)
         {
             return false;
         }
 
         var principalStamp = principal.FindFirstValue(_options.Value.ClaimsIdentity.SecurityStampClaimType);
-        var userStamp = await userManager.GetSecurityStampAsync(user).ConfigureAwait(false);
+        var userStamp = await userManager.GetSecurityStampAsync(user);
         return principalStamp == userStamp;
     }
 
     private async Task PersistAuthenticationStateAsync()
     {
-        var authState = await GetAuthenticationStateAsync().ConfigureAwait(false);
+        var authState = await GetAuthenticationStateAsync();
         var user = authState.User;
 
         if (user.Identity?.IsAuthenticated == true)

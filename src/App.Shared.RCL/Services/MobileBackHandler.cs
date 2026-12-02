@@ -32,7 +32,7 @@ public sealed class MobileBackHandler
 
         try
         {
-            return await handler().ConfigureAwait(false);
+            return await handler();
         }
         catch
         {

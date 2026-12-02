@@ -131,7 +131,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
     {
         try
         {
-            await TryFlushPendingAsync(CancellationToken.None).ConfigureAwait(false);
+            await TryFlushPendingAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -160,7 +160,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
-        await _queueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _queueGate.WaitAsync(cancellationToken);
         try
         {
             var raw = _localStore.Read(PendingKey);
@@ -192,7 +192,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return 0;
         }
 
-        await _queueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _queueGate.WaitAsync(cancellationToken);
         try
         {
             try
@@ -219,10 +219,10 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
     public async Task TryFlushPendingAsync(CancellationToken cancellationToken = default)
     {
-        await _flushGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _flushGate.WaitAsync(cancellationToken);
         try
         {
-            await FlushPendingCoreAsync(cancellationToken).ConfigureAwait(false);
+            await FlushPendingCoreAsync(cancellationToken);
         }
         finally
         {
@@ -245,7 +245,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         }
 
         List<ActivityLogRequest> batch;
-        await _queueGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _queueGate.WaitAsync(cancellationToken);
         try
         {
             try
@@ -322,7 +322,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
-        await _queueGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        await _queueGate.WaitAsync(CancellationToken.None);
         try
         {
             var raw = _localStore.Read(PendingKey);

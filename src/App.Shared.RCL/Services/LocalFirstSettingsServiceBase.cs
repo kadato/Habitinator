@@ -104,7 +104,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     public async Task SaveAsync(TSettings settings, CancellationToken cancellationToken = default)
     {
         var key = GetKey();
-        await _store.WriteLocalAsync(key, settings, cancellationToken).ConfigureAwait(false);
+        await _store.WriteLocalAsync(key, settings, cancellationToken);
 
         if (_sessionProvider.IsLoggedIn)
         {
@@ -150,7 +150,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     {
         try
         {
-            await FlushPendingAsync(CancellationToken.None).ConfigureAwait(false);
+            await FlushPendingAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -160,7 +160,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     public async Task FlushPendingAsync(CancellationToken cancellationToken = default)
     {
-        await _flushGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _flushGate.WaitAsync(cancellationToken);
         try
         {
             var version = Volatile.Read(ref _saveVersion);
@@ -196,7 +196,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
                 pending,
                 _jsonTypeInfo,
                 _logger,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             if (ok && version == Volatile.Read(ref _saveVersion))
             {
                 ClearPending();
@@ -234,13 +234,13 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return null;
         }
 
-        using var res = await Client.GetAsync(_apiEndpoint, cancellationToken).ConfigureAwait(false);
+        using var res = await Client.GetAsync(_apiEndpoint, cancellationToken);
         if (!res.IsSuccessStatusCode)
         {
             return null;
         }
 
-        return await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken).ConfigureAwait(false);
+        return await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken);
     }
 
     public void Dispose()

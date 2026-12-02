@@ -18,8 +18,7 @@ public sealed class TimerSessionLogService(
     {
         var targetType = timer.TargetType;
         var targetId = timer.TargetId;
-        var boardId = timer.BoardItemId ?? await ResolveBoardItemIdFromTitleAsync(targetType, targetId, cancellationToken)
-            .ConfigureAwait(false);
+        var boardId = timer.BoardItemId ?? await ResolveBoardItemIdFromTitleAsync(targetType, targetId, cancellationToken);
         var boardError = false;
         var boardProgressed = false;
 
@@ -27,7 +26,7 @@ public sealed class TimerSessionLogService(
         {
             try
             {
-                boardProgressed = await UpdateBoardItemProgressAsync(id, targetType, cancellationToken).ConfigureAwait(false);
+                boardProgressed = await UpdateBoardItemProgressAsync(id, targetType, cancellationToken);
                 if (boardProgressed)
                 {
                     timer.SetManualTarget(null);
@@ -48,8 +47,7 @@ public sealed class TimerSessionLogService(
         {
             var customLabel = boardId is null ? targetId : null;
             await userActivityLog
-                .LogTimerSessionAsync(duration, boardId, customLabel, cancellationToken)
-                .ConfigureAwait(false);
+                .LogTimerSessionAsync(duration, boardId, customLabel, cancellationToken);
             statsReader?.InvalidateCache();
         }
         catch (Exception ex)
@@ -85,7 +83,7 @@ public sealed class TimerSessionLogService(
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await remoteBoardRefresh.NotifyFromRemoteAsync(cts.Token).ConfigureAwait(false);
+            await remoteBoardRefresh.NotifyFromRemoteAsync(cts.Token);
         }
         catch (Exception ex)
         {
@@ -96,11 +94,11 @@ public sealed class TimerSessionLogService(
 
     private async Task<bool> UpdateBoardItemProgressAsync(Guid id, string targetType, CancellationToken cancellationToken)
     {
-        var snapshot = await boardData.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await boardData.GetSnapshotAsync(cancellationToken);
 
         if (targetType == "Habit")
         {
-            var updated = await boardData.IncrementHabitPlusAsync(id, cancellationToken).ConfigureAwait(false);
+            var updated = await boardData.IncrementHabitPlusAsync(id, cancellationToken);
             return updated is not null;
         }
 
@@ -109,8 +107,7 @@ public sealed class TimerSessionLogService(
             var daily = snapshot.Dailies.FirstOrDefault(d => d.Id == id);
             if (daily is { IsCompleted: false })
             {
-                var updated = await boardData.ToggleItemAsync(BoardSection.Daily, id, cancellationToken)
-                    .ConfigureAwait(false);
+                var updated = await boardData.ToggleItemAsync(BoardSection.Daily, id, cancellationToken);
                 return updated is not null;
             }
             return false;
@@ -121,8 +118,7 @@ public sealed class TimerSessionLogService(
             var todo = snapshot.Todos.FirstOrDefault(t => t.Id == id);
             if (todo is { IsCompleted: false })
             {
-                var updated = await boardData.ToggleItemAsync(BoardSection.Todo, id, cancellationToken)
-                    .ConfigureAwait(false);
+                var updated = await boardData.ToggleItemAsync(BoardSection.Todo, id, cancellationToken);
                 return updated is not null;
             }
             return false;
@@ -141,7 +137,7 @@ public sealed class TimerSessionLogService(
             return null;
         }
 
-        var snapshot = await boardData.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await boardData.GetSnapshotAsync(cancellationToken);
 
         return targetType switch
         {

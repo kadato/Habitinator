@@ -15,7 +15,7 @@ public static class LocalFirstSaves
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        _ = await TryPutAsync(client, relativeUrl, payload, serializer, logger, cancellationToken).ConfigureAwait(false);
+        _ = await TryPutAsync(client, relativeUrl, payload, serializer, logger, cancellationToken);
     }
 
     /// <summary>This method sends one PUT and returns true on success. When this method returns false, queue the payload.</summary>
@@ -30,8 +30,7 @@ public static class LocalFirstSaves
         try
         {
             using var res = await client
-                .PutAsJsonAsync(relativeUrl, payload, serializer, cancellationToken)
-                .ConfigureAwait(false);
+                .PutAsJsonAsync(relativeUrl, payload, serializer, cancellationToken);
             res.EnsureSuccessStatusCode();
             return true;
         }

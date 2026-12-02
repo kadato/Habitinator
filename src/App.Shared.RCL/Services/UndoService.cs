@@ -99,7 +99,7 @@ public sealed class UndoService(
             {
                 foreach (var batchAction in batch)
                 {
-                    await batchAction().ConfigureAwait(false);
+                    await batchAction();
                 }
             }, keys is null ? [] : [.. keys]);
         }
@@ -116,7 +116,7 @@ public sealed class UndoService(
             return;
         }
 
-        await _undoLock.WaitAsync().ConfigureAwait(false);
+        await _undoLock.WaitAsync();
         List<UndoAction>? undone = null;
         try
         {
@@ -200,7 +200,7 @@ public sealed class UndoService(
         {
             foreach (var action in toUndo)
             {
-                await action.UndoFunc().ConfigureAwait(false);
+                await action.UndoFunc();
                 executed.Add(action);
             }
 
@@ -234,7 +234,7 @@ public sealed class UndoService(
     {
         try
         {
-            var settings = await _settingsService.GetAsync(CancellationToken.None).ConfigureAwait(false);
+            var settings = await _settingsService.GetAsync(CancellationToken.None);
             var ms = _notificationRules.UndoVisibleStateDurationMs(settings.ToastDuration);
 
             Snackbar? toast = null;
@@ -244,7 +244,7 @@ public sealed class UndoService(
                     [nameof(UndoToastContent.Description)] = action.Description,
                     [nameof(UndoToastContent.OnUndo)] = new Func<Task>(async () =>
                     {
-                        await UndoAsync(action.Id).ConfigureAwait(false);
+                        await UndoAsync(action.Id);
                         toast?.ForceClose();
                     }),
                     [nameof(UndoToastContent.OnDismiss)] = new Func<Task>(() =>

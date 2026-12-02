@@ -75,7 +75,7 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             // prerendered state is missing. The timeout keeps a stalled call
             // from holding the app on the loading screen.
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token).ConfigureAwait(false);
+            status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token);
             if (status is not null)
             {
                 if (status.IsAuthenticated && status.Email is not null)

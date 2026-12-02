@@ -141,13 +141,13 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
 
         try
         {
-            await _jsRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/userTimezone.js").ConfigureAwait(false);
+            await _jsRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/userTimezone.js");
 
             // Get timezone ID from browser
-            var timeZoneId = await _jsRuntime.InvokeAsync<string?>("habitinatorGetUserTimezone").ConfigureAwait(false);
+            var timeZoneId = await _jsRuntime.InvokeAsync<string?>("habitinatorGetUserTimezone");
 
             // Get offset in minutes. Negative for East of UTC, positive for West.
-            var offsetMinutes = await _jsRuntime.InvokeAsync<int>("habitinatorGetTimezoneOffsetMinutes").ConfigureAwait(false);
+            var offsetMinutes = await _jsRuntime.InvokeAsync<int>("habitinatorGetTimezoneOffsetMinutes");
             _utcOffsetMinutes = offsetMinutes;
 
             if (!string.IsNullOrWhiteSpace(timeZoneId))

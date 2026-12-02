@@ -11,7 +11,7 @@ public static class JsInvokeSafe
     {
         try
         {
-            await js.InvokeVoidAsync(identifier, args).ConfigureAwait(false);
+            await js.InvokeVoidAsync(identifier, args);
         }
         catch (JSDisconnectedException)
         {
@@ -35,7 +35,7 @@ public static class JsInvokeSafe
     {
         try
         {
-            return await js.InvokeAsync<T>(identifier, args).ConfigureAwait(false);
+            return await js.InvokeAsync<T>(identifier, args);
         }
         catch (JSDisconnectedException)
         {

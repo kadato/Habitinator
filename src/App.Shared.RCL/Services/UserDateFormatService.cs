@@ -36,7 +36,7 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
             return;
         }
 
-        var prefs = await _preferencesService.GetAsync(cancellationToken).ConfigureAwait(false);
+        var prefs = await _preferencesService.GetAsync(cancellationToken);
         ApplyFromPreferences(prefs);
     }
 
@@ -61,7 +61,7 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
     {
         try
         {
-            var prefs = await _preferencesService.GetAsync().ConfigureAwait(false);
+            var prefs = await _preferencesService.GetAsync();
             _dateFormat = NormalizeFormat(prefs.DateFormat);
         }
         catch (Exception ex)

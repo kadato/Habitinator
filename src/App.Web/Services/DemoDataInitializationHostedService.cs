@@ -34,7 +34,7 @@ public sealed class DemoDataInitializationHostedService : BackgroundService
             var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void OnStarted() => tcs.TrySetResult();
             using var registration = _lifetime.ApplicationStarted.Register(OnStarted);
-            await tcs.Task.WaitAsync(stoppingToken).ConfigureAwait(false);
+            await tcs.Task.WaitAsync(stoppingToken);
 
             var maxAttempts = Math.Max(1, _options.Value.MaxAttempts);
             var delay = TimeSpan.FromSeconds(Math.Max(1, _options.Value.RetryDelaySeconds));
@@ -43,7 +43,7 @@ public sealed class DemoDataInitializationHostedService : BackgroundService
             {
                 try
                 {
-                    await DemoDataSeeder.SeedAsync(_services, stoppingToken).ConfigureAwait(false);
+                    await DemoDataSeeder.SeedAsync(_services, stoppingToken);
                     return;
                 }
                 catch (Exception ex) when (attempt < maxAttempts)
@@ -55,7 +55,7 @@ public sealed class DemoDataInitializationHostedService : BackgroundService
                     _logger.LogWarning(ex,
                         "Database not ready for migration/seeding (attempt {Attempt}/{Max}). Retrying after delay…",
                         attempt, maxAttempts);
-                    await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
+                    await Task.Delay(delay, stoppingToken);
                 }
                 catch (Exception ex)
                 {

@@ -27,7 +27,7 @@ public sealed class FocusTimerClientAlerts(
 
     private async ValueTask NotifyAsync(string jsMethod, string title, string body, CancellationToken cancellationToken)
     {
-        var settings = await _settingsService.GetAsync(cancellationToken).ConfigureAwait(false);
+        var settings = await _settingsService.GetAsync(cancellationToken);
         if (!settings.FocusTimerAlertsEnabled)
         {
             return;

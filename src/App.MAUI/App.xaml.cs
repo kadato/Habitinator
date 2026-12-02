@@ -132,7 +132,7 @@ public partial class App : Application
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger("App");
         try
         {
-            await task(CancellationToken.None).ConfigureAwait(false);
+            await task(CancellationToken.None);
         }
         catch (Exception ex)
         {

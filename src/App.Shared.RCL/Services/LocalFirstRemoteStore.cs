@@ -34,7 +34,7 @@ public sealed class LocalFirstRemoteStore<T>(
     /// <summary>Persists locally, serialized with other local writes.</summary>
     public async Task WriteLocalAsync(string key, T value, CancellationToken cancellationToken)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken);
         try
         {
             _writeLocal(key, value);
@@ -69,7 +69,7 @@ public sealed class LocalFirstRemoteStore<T>(
     {
         try
         {
-            var remote = await fetchRemote(cancellationToken).ConfigureAwait(false);
+            var remote = await fetchRemote(cancellationToken);
             if (remote is null)
             {
                 return;
@@ -81,7 +81,7 @@ public sealed class LocalFirstRemoteStore<T>(
                 return;
             }
 
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _gate.WaitAsync(cancellationToken);
             try
             {
                 if (_serialize(_readLocal(key)) != capturedJson)

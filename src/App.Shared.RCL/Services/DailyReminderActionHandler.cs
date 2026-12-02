@@ -62,8 +62,8 @@ public static class DailyReminderActionHandler
         }
 
         var result = actionId == DailyReminderActionIds.Complete
-            ? await board.CompleteDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken).ConfigureAwait(false)
-            : await board.SkipDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken).ConfigureAwait(false);
+            ? await board.CompleteDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken)
+            : await board.SkipDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken);
 
         return result is null
             ? DailyReminderActionOutcome.NoLongerApplies

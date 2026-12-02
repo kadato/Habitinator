@@ -17,13 +17,13 @@ public sealed class DemoGuestCloneCleanupHostedService(
             void OnStarted() => started.TrySetResult();
 
             using var registration = lifetime.ApplicationStarted.Register(OnStarted);
-            await started.Task.WaitAsync(stoppingToken).ConfigureAwait(false);
+            await started.Task.WaitAsync(stoppingToken);
 
             var interval = TimeSpan.FromMinutes(Math.Max(1, options.Value.CleanupIntervalMinutes));
             using var timer = new PeriodicTimer(interval);
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await CleanupOnceAsync(stoppingToken).ConfigureAwait(false);
+                await CleanupOnceAsync(stoppingToken);
             }
         }
         catch (OperationCanceledException ex) when (stoppingToken.IsCancellationRequested)
@@ -38,7 +38,7 @@ public sealed class DemoGuestCloneCleanupHostedService(
         {
             using var scope = scopes.CreateScope();
             var clones = scope.ServiceProvider.GetRequiredService<DemoGuestCloneService>();
-            await clones.CleanupExpiredAsync(cancellationToken).ConfigureAwait(false);
+            await clones.CleanupExpiredAsync(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -39,7 +39,7 @@ public sealed class UserNotifier : IUserNotifier, IDisposable
 
     public async ValueTask NotifyAsync(string message, Severity severity, CancellationToken cancellationToken = default)
     {
-        var settings = await GetCachedAsync(cancellationToken).ConfigureAwait(false);
+        var settings = await GetCachedAsync(cancellationToken);
         if (!_notificationRules.ShouldShowToast(settings, severity, _clock.UtcNow.UtcDateTime))
         {
             return;
@@ -56,7 +56,7 @@ public sealed class UserNotifier : IUserNotifier, IDisposable
             return _cache;
         }
 
-        _cache = await _settingsService.GetAsync(cancellationToken).ConfigureAwait(false);
+        _cache = await _settingsService.GetAsync(cancellationToken);
         return _cache;
     }
 

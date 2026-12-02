@@ -454,7 +454,7 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             try
             {
-                while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+                while (!token.IsCancellationRequested && await timer.WaitForNextTickAsync(token))
                 {
                     try
                     {

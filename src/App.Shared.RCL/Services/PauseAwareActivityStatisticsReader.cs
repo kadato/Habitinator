@@ -24,16 +24,16 @@ public sealed class PauseAwareActivityStatisticsReader(
     {
         if (ShouldUseOfflineProvider)
         {
-            return await offlineCall().ConfigureAwait(false);
+            return await offlineCall();
         }
 
         try
         {
-            return await remoteCall().ConfigureAwait(false);
+            return await remoteCall();
         }
         catch (Exception)
         {
-            return await offlineCall().ConfigureAwait(false);
+            return await offlineCall();
         }
     }
 

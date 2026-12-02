@@ -38,7 +38,7 @@ public sealed class ClientSessionProvider : IClientSessionProvider, IDisposable
     {
         try
         {
-            _lastState = await _auth.GetAuthenticationStateAsync().ConfigureAwait(false);
+            _lastState = await _auth.GetAuthenticationStateAsync();
             Changed?.Invoke(this, EventArgs.Empty);
         }
         catch
@@ -57,7 +57,7 @@ public sealed class ClientSessionProvider : IClientSessionProvider, IDisposable
     {
         try
         {
-            _lastState = await task.ConfigureAwait(false);
+            _lastState = await task;
         }
         catch
         {

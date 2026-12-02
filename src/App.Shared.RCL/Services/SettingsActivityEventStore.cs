@@ -168,8 +168,8 @@ public sealed class SettingsActivityEventStore : IActivityEventStore, IDisposabl
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
-            await _gate.WaitAsync().ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(250));
+            await _gate.WaitAsync();
             try
             {
                 if (_disposed || version != Volatile.Read(ref _saveVersion) || _memory is null || _store is null)

@@ -204,6 +204,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IUpcomingViewStateStore, UpcomingViewStateStore>();
         services.AddScoped<BoardUiSessionState>();
         services.AddScoped<MobileBackHandler>();
+        services.AddScoped<IQuickAddRequestStore, QuickAddRequestStore>();
         services.AddScoped<ICommandPaletteService, CommandPaletteService>();
         services.AddScoped<AiAssistantService>();
         services.AddScoped<IAiAssistantService, WebAiAssistantService>();

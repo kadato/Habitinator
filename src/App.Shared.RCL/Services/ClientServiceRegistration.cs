@@ -55,6 +55,7 @@ public static class ClientServiceRegistration
         services.AddSingleton<IActivityEventStore, SettingsActivityEventStore>();
         services.AddSingleton<OfflineActivityStatisticsProvider>();
         services.AddSingleton<IOfflineStatisticsProvider>(sp => sp.GetRequiredService<OfflineActivityStatisticsProvider>());
+        services.AddSingleton<IQuickAddRequestStore, QuickAddRequestStore>();
     }
 
     private static void AddStateServices(

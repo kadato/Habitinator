@@ -75,6 +75,7 @@ public partial class MainBoard
 
         if (_initialLoadComplete && _loadError is null)
         {
+            await TryHandleQuickAddAsync();
             await TryHandleComposeQueryAsync();
         }
 
@@ -182,6 +183,31 @@ public partial class MainBoard
         {
             await Notifier.NotifyAsync("Couldn't add the starter board. Try again.", MudBlazor.Severity.Error);
         }
+    }
+
+    /// <summary>
+    ///     Handles a quick-add request from a platform entry point, such as the home-screen
+    ///     widget. The request opens the item straight in the editor, the same way the PWA
+    ///     shortcut does.
+    /// </summary>
+    private async Task TryHandleQuickAddAsync()
+    {
+        if (QuickAddRequests.TryTake(out var section))
+        {
+            await CreateItemPublicAsync(section);
+        }
+    }
+
+    /// <summary>A request can arrive while the board is already open, for example from the widget.</summary>
+    private void OnQuickAddRequested(object? sender, EventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (_initialLoadComplete && _loadError is null)
+            {
+                await TryHandleQuickAddAsync();
+            }
+        });
     }
 
     /// <summary>

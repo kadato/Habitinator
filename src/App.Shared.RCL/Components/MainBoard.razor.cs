@@ -69,6 +69,7 @@ public partial class MainBoard : IAsyncDisposable
 
         BoardSync.Changed += OnBoardSyncStatusChanged;
         UserDay.DayChanged += OnUserDayChanged;
+        QuickAddRequests.Requested += OnQuickAddRequested;
         RemoteBoardRefresh.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
         UndoService.OnStateChanged += HandleUndoStateChanged;
         UndoService.OnUndoPerformed += HandleHistoryPerformed;
@@ -300,6 +301,7 @@ public partial class MainBoard : IAsyncDisposable
         _searchDebounceCts = null;
         BoardSync.Changed -= OnBoardSyncStatusChanged;
         UserDay.DayChanged -= OnUserDayChanged;
+        QuickAddRequests.Requested -= OnQuickAddRequested;
         RemoteBoardRefresh.UnregisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
         UndoService.OnStateChanged -= HandleUndoStateChanged;
         UndoService.OnUndoPerformed -= HandleHistoryPerformed;

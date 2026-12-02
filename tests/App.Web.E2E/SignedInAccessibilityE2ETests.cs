@@ -104,6 +104,12 @@ public sealed class SignedInAccessibilityE2ETests
         var page = await browser.NewPageAsync();
         await WebE2E.SignInAsGuestAsync(page);
 
+        // The top bar is prerendered before the board runtime boots. A click in that
+        // window lands on markup without a handler, so wait for a card to prove the
+        // board is live before opening the drawer from the top bar.
+        await Assertions.Expect(page.Locator(".board-card__title").First)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+
         await page.Locator(".app-top-bar__right")
             .GetByRole(AriaRole.Button, new() { Name = "AI assistant" })
             .ClickAsync(new LocatorClickOptions { Timeout = 30_000 });

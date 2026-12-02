@@ -221,6 +221,36 @@ public sealed partial class LocalFirstBoardDataService
             _ => null
         };
 
+    public async Task<DailyItem?> CompleteDailyAsync(Guid itemId, CancellationToken cancellationToken = default)
+    {
+        var today = await TodayAsync(cancellationToken);
+        return await MutateWithSyncAsync<DailyItem?>(
+            async (local, userKey) =>
+            {
+                // The toggle clears a postponement or skip and writes today's check, which is what
+                // the reminder's Done action does. The guard keeps a second Done from reopening the daily.
+                var result = await UpdateRowAsync(
+                    local,
+                    userKey,
+                    new RowUpdateOp(itemId, BoardSection.Daily, BoardOutboxOperationKind.Toggle, (row, expected) => new SectionItemOutboxPayload(BoardSection.Daily, itemId, expected)),
+                    row =>
+                    {
+                        ApplyLocalToggle(row, today);
+                        return Task.CompletedTask;
+                    },
+                    cancellationToken,
+                    row => !DailySchedule.IsCompletedForToday(row.DailyLastCompletedOn, row.IsCompleted, today));
+
+                if (result != null)
+                {
+                    await AppendLocalActivityAsync(ActivityEventType.DailyComplete, itemId, result.Title, cancellationToken);
+                }
+
+                return result as DailyItem;
+            },
+            cancellationToken);
+    }
+
     public async Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default)
     {

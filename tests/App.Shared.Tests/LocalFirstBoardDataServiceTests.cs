@@ -375,6 +375,58 @@ public sealed class LocalFirstBoardDataServiceTests
     }
 
     [Fact]
+    public async Task CompleteDailyAsync_CompletesTodayAndQueuesOneToggle()
+    {
+        var userDay = new TestUserDayService { Today = new DateOnly(2026, 8, 12) };
+        var harness = new Harness(userDay: userDay);
+        var ct = CancellationToken.None;
+        var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
+
+        var updated = await harness.Board.CompleteDailyAsync(daily.Id, ct);
+
+        Assert.NotNull(updated);
+        updated.DailyLastCompletedOn.Should().Be(userDay.Today);
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+        snapshot.Dailies.Should().ContainSingle(x => x.Id == daily.Id && x.DailyLastCompletedOn == userDay.Today);
+        (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Should().Contain(x => x.Kind == BoardOutboxOperationKind.Toggle);
+    }
+
+    [Fact]
+    public async Task CompleteDailyAsync_ClearsASkipRecordedToday()
+    {
+        var userDay = new TestUserDayService { Today = new DateOnly(2026, 8, 12) };
+        var harness = new Harness(userDay: userDay);
+        var ct = CancellationToken.None;
+        var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
+        await harness.Board.SkipDailyForDateAsync(daily.Id, userDay.Today, ct);
+
+        var updated = await harness.Board.CompleteDailyAsync(daily.Id, ct);
+
+        Assert.NotNull(updated);
+        updated.DailySkippedOn.Should().BeNull();
+        updated.DailyLastCompletedOn.Should().Be(userDay.Today);
+    }
+
+    [Fact]
+    public async Task CompleteDailyAsync_LeavesAnAlreadyDoneDailyAlone()
+    {
+        var userDay = new TestUserDayService { Today = new DateOnly(2026, 8, 12) };
+        var harness = new Harness(userDay: userDay);
+        var ct = CancellationToken.None;
+        var daily = await harness.Board.CreateItemAsync(BoardSection.Daily, "Water", cancellationToken: ct);
+        await harness.Board.CompleteDailyAsync(daily.Id, ct);
+        var outboxAfterFirst = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Count;
+
+        var second = await harness.Board.CompleteDailyAsync(daily.Id, ct);
+
+        second.Should().BeNull();
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().HaveCount(outboxAfterFirst);
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+        snapshot.Dailies.Should().ContainSingle(x => x.Id == daily.Id && x.DailyLastCompletedOn == userDay.Today);
+    }
+
+    [Fact]
     public async Task SkipDailyForDateAsync_RejectsFutureDays()
     {
         var userDay = new TestUserDayService { Today = new DateOnly(2026, 8, 12) };

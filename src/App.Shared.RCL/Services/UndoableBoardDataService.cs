@@ -291,6 +291,11 @@ public sealed class UndoableBoardDataService : IBoardDataService
         return result;
     }
 
+    public Task<DailyItem?> CompleteDailyAsync(Guid itemId, CancellationToken cancellationToken = default)
+    {
+        return _inner.CompleteDailyAsync(itemId, cancellationToken);
+    }
+
     public Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn, CancellationToken cancellationToken = default)
     {
         return _inner.CompleteDailyForDateAsync(itemId, completedOn, cancellationToken);

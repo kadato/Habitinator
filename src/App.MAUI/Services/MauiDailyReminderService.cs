@@ -129,8 +129,9 @@ public sealed partial class MauiDailyReminderService : IDisposable
 
         try
         {
+            var today = await ResolveLocalTodayAsync(CancellationToken.None);
             var outcome = await DailyReminderActionHandler
-                .ApplyAsync(actionId, request.ReturningData, _board);
+                .ApplyAsync(actionId, request.ReturningData, today, _board);
             if (outcome is DailyReminderActionOutcome.Invalid or DailyReminderActionOutcome.NoLongerApplies)
             {
                 _logger.LogInformation(
@@ -262,7 +263,14 @@ public sealed partial class MauiDailyReminderService : IDisposable
             var planned = new List<(int Id, NotificationRequest Request)> { (DigestNotificationId, digest) };
             planned.AddRange(children);
             await CancelStaleAsync(center, planned);
-            await center.Show(digest);
+
+            // Android hands an inexact alarm a delivery window. A reschedule inside that window,
+            // which the minute settings poll can start, used to replace the pending alarm with
+            // tomorrow's and drop today's reminder.
+            if (!await IsDigestDueButNotPostedAsync(center))
+            {
+                await center.Show(digest);
+            }
 
             // A board change or a late app open after the digest fired still gets the children.
             await PostMissingChildrenAsync(center, children);
@@ -282,6 +290,32 @@ public sealed partial class MauiDailyReminderService : IDisposable
         finally
         {
             _syncGate.Release();
+        }
+    }
+
+    /// <summary>
+    ///     True when the digest alarm is already due but the plugin has not posted it yet. Android
+    ///     alarms carry a delivery window, so replacing the request inside that window moves the
+    ///     whole reminder to tomorrow.
+    /// </summary>
+    private async Task<bool> IsDigestDueButNotPostedAsync(INotificationService center)
+    {
+        try
+        {
+            var pending = await center.GetPendingNotificationList();
+            var digest = pending.FirstOrDefault(request => request.NotificationId == DigestNotificationId);
+            if (digest?.Schedule?.NotifyTime is not { } notifyTime)
+            {
+                return false;
+            }
+
+            var now = DateTime.Now;
+            return notifyTime <= now && notifyTime >= now - ReminderAllowedDelay;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Could not read the pending reminders. Rescheduling the digest.");
+            return false;
         }
     }
 
@@ -309,6 +343,19 @@ public sealed partial class MauiDailyReminderService : IDisposable
         var timeOfDay = DailyReminderSchedule.NormalizeTime(settings.DailyReminderTime);
         var next = DailyReminderSchedule.NextLocalTime(timeOfDay, utcNow, _timeZoneService, settings);
 
+        var snapshot = await _board.GetSnapshotAsync(cancellationToken);
+        // Use the same calendar the board uses. The notification then lists what the app shows.
+        var localToday = await ResolveLocalTodayAsync(cancellationToken);
+        var planSet = DailyReminderText.BuildPlanSet(snapshot, localToday, _dateFormatService.DateFormat);
+        return new ReminderPlan(settings, planSet, localToday, next);
+    }
+
+    /// <summary>
+    ///     The board's calendar day, shared by the plan and the action so a Done tap lands on the
+    ///     occurrence the notification named.
+    /// </summary>
+    private async Task<DateOnly> ResolveLocalTodayAsync(CancellationToken cancellationToken)
+    {
         TimeSpan? dayStart = null;
         try
         {
@@ -317,14 +364,10 @@ public sealed partial class MauiDailyReminderService : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Could not load day-start for reminder content; using midnight.");
+            _logger.LogDebug(ex, "Could not load day-start for the reminder. Using midnight.");
         }
 
-        var snapshot = await _board.GetSnapshotAsync(cancellationToken);
-        // Use the same calendar the board uses. The notification then lists what the app shows.
-        var localToday = DailyReminderSchedule.ResolveToday(utcNow, _timeZoneService, dayStart);
-        var planSet = DailyReminderText.BuildPlanSet(snapshot, localToday, _dateFormatService.DateFormat);
-        return new ReminderPlan(settings, planSet, localToday, next);
+        return DailyReminderSchedule.ResolveToday(_clock.UtcNow, _timeZoneService, dayStart);
     }
 
     /// <summary>

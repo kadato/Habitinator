@@ -313,6 +313,9 @@ public sealed class RemoteBoardDataService : IBoardDataService
             expectedServerUpdatedAtUtc,
             cancellationToken);
 
+    public async Task<DailyItem?> CompleteDailyAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        await ToggleItemAsync(BoardSection.Daily, itemId, cancellationToken) as DailyItem;
+
     public async Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default) =>
         await CompleteDailyForDateAsync(itemId, completedOn, Guid.Empty, null, cancellationToken) as DailyItem;

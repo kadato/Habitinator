@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using App.Shared.RCL.Models;
+
 namespace App.Shared.RCL.Services;
 
 /// <summary>What happened when a daily reminder action was applied.</summary>
@@ -27,6 +29,7 @@ public static class DailyReminderActionHandler
     public static async Task<DailyReminderActionOutcome> ApplyAsync(
         int actionId,
         string? returningData,
+        DateOnly today,
         IBoardMutationService board,
         CancellationToken cancellationToken = default)
     {
@@ -62,11 +65,25 @@ public static class DailyReminderActionHandler
         }
 
         var result = actionId == DailyReminderActionIds.Complete
-            ? await board.CompleteDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken)
+            ? await CompleteAsync(board, payload, today, cancellationToken)
             : await board.SkipDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken);
 
         return result is null
             ? DailyReminderActionOutcome.NoLongerApplies
             : DailyReminderActionOutcome.Applied;
     }
+
+    /// <summary>
+    ///     Today's reminder completes through the open-occurrence path, which also clears a
+    ///     postponement or skip. The backdating path only accepts past days, so a notification from a
+    ///     previous day still uses that path.
+    /// </summary>
+    private static Task<DailyItem?> CompleteAsync(
+        IBoardMutationService board,
+        DailyReminderActionPayload payload,
+        DateOnly today,
+        CancellationToken cancellationToken) =>
+        payload.Date == today
+            ? board.CompleteDailyAsync(payload.ItemId, cancellationToken)
+            : board.CompleteDailyForDateAsync(payload.ItemId, payload.Date, cancellationToken);
 }

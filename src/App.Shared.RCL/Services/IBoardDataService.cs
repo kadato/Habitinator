@@ -146,6 +146,13 @@ public interface IBoardMutationService
 
     Task<BoardItem?> ToggleItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    ///     Completes today's daily occurrence. A postponed or skipped occurrence is cleared first,
+    ///     because the check lands on today. Returns null when the daily is already complete for
+    ///     today, so a second Done does nothing.
+    /// </summary>
+    Task<DailyItem?> CompleteDailyAsync(Guid itemId, CancellationToken cancellationToken = default);
+
     /// <summary>Sets the daily's last completion to a specific past calendar day in UTC, for backdating completion.</summary>
     Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default);

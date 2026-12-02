@@ -75,6 +75,11 @@ public sealed class WebBoardDataService(
         MutateAsync((userId, ct) => boardPersistenceService.ToggleItemAsync(userId, section, itemId, null, ct),
             cancellationToken);
 
+    public Task<DailyItem?> CompleteDailyAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        MutateTypedAsync<DailyItem>(
+            (userId, ct) => boardPersistenceService.ToggleItemAsync(userId, BoardSection.Daily, itemId, null, ct),
+            cancellationToken);
+
     public Task<DailyItem?> CompleteDailyForDateAsync(Guid itemId, DateOnly completedOn,
         CancellationToken cancellationToken = default) =>
         MutateTypedAsync<DailyItem>((userId, ct) => boardPersistenceService.CompleteDailyForDateAsync(userId, itemId, completedOn, null, ct),

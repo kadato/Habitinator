@@ -2,13 +2,14 @@ using App.Shared.RCL.Services;
 
 namespace App.Shared.RCL.Models;
 
-/// <summary>One-tap board filters for due now, overdue, and this week.</summary>
+/// <summary>One-tap board filters for due now, overdue, this week, and high priority.</summary>
 public enum BoardQuickFilter
 {
     All,
     DueNow,
     Overdue,
-    ThisWeek
+    ThisWeek,
+    HighPriority
 }
 
 public static class BoardQuickFilterRules
@@ -23,6 +24,12 @@ public static class BoardQuickFilterRules
         if (filter == BoardQuickFilter.All)
         {
             return true;
+        }
+
+        // Priority applies to every section, so it does not need a per-section rule.
+        if (filter == BoardQuickFilter.HighPriority)
+        {
+            return BoardPriorityRules.IsHigh(item.Priority);
         }
 
         return section switch

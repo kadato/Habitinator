@@ -27,6 +27,7 @@ Use it when the user asks about their habits, dailies, todos, streaks, activity,
 - Checklist fields `checklistJson` and `json` on `set_checklist` accept a JSON string or a native array of `{text, isDone}` objects.
 - Daily subtasks reset when the daily starts a new repeat cycle. A checked subtask stores `doneOn`, the local day it was checked.
 - Habits move with `habit_plus` and `habit_minus`. Past dailies complete with `daily_complete_for_date`. Today's items toggle with `toggle_item` or `batch_toggle_items`.
+- `set_priority` sets `None`, `Low`, `Medium`, `High`, or `Urgent` on any habit, daily, or todo. `None` clears it. Use it instead of an `urgent` tag.
 - `batch_create_items` returns one result per item. Valid items persist even when siblings fail, so only fix and retry the failed entries.
 - `log_activity` accepts an optional `date`, either `yyyy-MM-dd` or `yesterday`, to backfill a past local day. Reuse `eventId` on retry for `log_activity` and `log_timer_session` so the server logs the event once. For creates, pass `idempotencyKey` and reuse it on retry.
 - A near-duplicate title fails with `Similar item exists: '<title>'`. The check compares items in the same section. It ignores case and accents. A contains match or a trigram score at or above 0.8 triggers the warning. Retry with `force: true` to create anyway. `allowDuplicate: true` still works.
@@ -55,6 +56,7 @@ The markers below mirror docs/mcp.md. `McpSchemaConformanceTests` parses both fi
 <!-- mcp-tool-schema: batch_create_items required(items:array) optional(idempotencyKey:string,dryRun:boolean) -->
 <!-- mcp-tool-schema: get_due_digest required() optional(snoozedIds:array) -->
 <!-- mcp-tool-schema: rename_item required(itemId:string,title:string) optional(section:string) -->
+<!-- mcp-tool-schema: set_priority required(itemId:string,priority:string) optional() -->
 <!-- mcp-tool-schema: toggle_item required() optional(itemId:string,title:string,section:string) -->
 <!-- mcp-tool-schema: batch_toggle_items required(itemIds:array) optional(section:string) -->
 <!-- mcp-tool-schema: archive_item required() optional(itemId:string,title:string,section:string) -->
@@ -75,7 +77,7 @@ The markers below mirror docs/mcp.md. `McpSchemaConformanceTests` parses both fi
 <!-- mcp-tool-schema: habit_plus required() optional(itemId:string,title:string) -->
 <!-- mcp-tool-schema: habit_minus required() optional(itemId:string,title:string) -->
 <!-- mcp-tool-schema: update_habit required(itemId:string) optional(title:string,notes:string,tags:string,trackPlus:boolean,trackMinus:boolean,resetPeriod:string,counter:integer,negativeCounter:integer,targetCount:integer,weekdays:integer,weekdayNames:array,checklistJson:string,sortOrder:number) -->
-<!-- mcp-tool-schema: update_todo required(itemId:string) optional(title:string,notes:string,tags:string,dueDate:string,checklistJson:string,sortOrder:number) -->
+<!-- mcp-tool-schema: update_todo required(itemId:string) optional(title:string,notes:string,tags:string,dueDate:string,repeat:string,repeatInterval:integer,repeatEndDate:string,checklistJson:string,sortOrder:number) -->
 <!-- mcp-tool-schema: get_overview required() optional(period:string,tag:string) -->
 <!-- mcp-tool-schema: get_dashboard required() optional(period:string,tag:string) -->
 <!-- mcp-tool-schema: get_daily_contributions required() optional(period:string,tag:string) -->

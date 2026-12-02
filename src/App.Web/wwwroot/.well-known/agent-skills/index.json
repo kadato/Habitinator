@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Read and update Habitinator boards over MCP: habits, dailies, todos, activity, and focus timer.",
       "url": "https://habitinator.app/.well-known/agent-skills/habitinator/SKILL.md",
-      "digest": "sha256:5c9ec28c9a449f38253b016660bd137586957a8518eff32271e187f94167ca00"
+      "digest": "sha256:abba8541645d1c810e1ee0161c84a1ac13884787843ffca8b89ac4e46d22789f"
     }
   ]
 }

@@ -129,11 +129,12 @@ dotnet build -t:Run -f net11.0-android
 
 ## Key features
 
-- **Board planner.** Track habits, dailies, and to-dos. Organize them with tags, notes, checklists, habit goals, archive, and streaks.
+- **Board planner.** Track habits, dailies, and to-dos. Organize them with tags, notes, checklists, priorities, habit goals, archive, and streaks. `!urgent`, `!p1`, and `!high` set the priority while you type.
+- **Recurring to-dos.** Repeat a to-do daily, weekly, monthly, or yearly, with an optional end date. Completing a to-do records the completion day. The to-do reopens when the next occurrence is due. A monthly repeat keeps the day you chose, so Jan 31 becomes Feb 28 and then Mar 31.
 - **Tag management.** Rename a tag to fix a typo or merge it into another. Delete a tag everywhere. Undo restores the whole change.
-- **Bulk actions.** Select cards across the board, then archive, tag, reschedule, or delete them in one step. Undo restores the batch.
+- **Bulk actions.** Select cards across the board, then archive, tag, move between sections, reschedule, or delete them in one step. Undo restores the batch.
 - **Calendar feed.** Add your dailies and dated to-dos to a calendar app with a read-only URL you can rotate or revoke.
-- **Upcoming view.** See overdue, due today, and due tomorrow todos in one digest.
+- **Upcoming view.** Browse overdue, due today, and upcoming to-dos and dailies by day, week, or month. The view also shows future occurrences of repeating to-dos.
 - **Focus timer.** Run stopwatch or Pomodoro sessions with per-item targets. Log sessions to activity.
 - **Statistics.** Browse the activity heatmap. Open any day for details.
 - **Command palette.** Press Ctrl+K or Cmd+K to jump anywhere. Board shortcuts cover the rest.

@@ -139,15 +139,19 @@ Dates accept `yyyy-MM-dd` and relative keywords `today`, `yesterday`, and `tomor
 
 Daily subtasks reset when the daily starts a new repeat cycle. A checked subtask stores `doneOn`, the local day it was checked.
 
+Priority is a stored level on every habit, daily, and to-do: `None`, `Low`, `Medium`, `High`, or `Urgent`. `set_priority` takes `itemId` and `priority`. `None` clears it. A section move keeps the priority, and the board's Priority quick filter shows only `High` and `Urgent` items. Use `set_priority` instead of adding an `urgent` tag.
+
+A to-do can repeat after it is completed. `update_todo` takes `repeat` (`None`, `Daily`, `Weekly`, `Monthly`, or `Yearly`), `repeatInterval` (1 to 999), and `repeatEndDate` (`yyyy-MM-dd`, or an empty string to clear). A repeat needs a due date to anchor the series. Completing the to-do records the completion day. The to-do stays completed until the next occurrence is due, then returns to the active list. A late completion skips the occurrences that already passed. A monthly or yearly series keeps its anchor day. If the month is shorter, the series uses the last day, so Jan 31 becomes Feb 28 and then Mar 31.
+
 ## Tools
 
-The board tools are `get_snapshot`, `get_board_summary`, `get_item`, `get_archived`, `get_sync_delta`, `get_streaks`, `list_tags`, `search_items`, `reorder_item`, `create_item`, `batch_create_items`, `get_due_digest`, `rename_item`, `toggle_item`, `batch_toggle_items`, `archive_item`, `bulk_archive`, `unarchive_item`, `bulk_unarchive`, `rename_tag`, `delete_tag`, and `delete_item`.
+The board tools are `get_snapshot`, `get_board_summary`, `get_item`, `get_archived`, `get_sync_delta`, `get_streaks`, `list_tags`, `search_items`, `reorder_item`, `create_item`, `batch_create_items`, `get_due_digest`, `rename_item`, `set_priority`, `toggle_item`, `batch_toggle_items`, `archive_item`, `bulk_archive`, `unarchive_item`, `bulk_unarchive`, `rename_tag`, `delete_tag`, and `delete_item`.
 
 `get_snapshot` reads the board mirror of habits, dailies, and todos. It accepts an optional `limit` and `format`, which defaults to `json` or can be set to `markdown`.
 
 `get_board_summary` returns an overview of active habits, today's completed and pending dailies, active and overdue todos, and streak totals. It accepts an optional `tag` filter and `format`, which defaults to `markdown` or can be set to `json`. Calling `get_board_summary` before the full snapshot saves context tokens.
 
-`create_item` takes `section` and `title`. It also takes optional `notes`, `tags`, `date`, `checklistJson`, `repeat`, `repeatInterval`, `weekdays`, `weekdayNames`, `resetPeriod`, `trackPlus`, `trackMinus`, `counter`, `negativeCounter`, `targetCount`, `idempotencyKey`, `dryRun`, `allowDuplicate`, and `force`. For Daily items, the date sets the start date. For Todo items, the date sets the due date. For Habit items, omit the date. `targetCount` sets an optional habit goal for the current reset period. For a Habit, `weekdays` or `weekdayNames` sets the days the habit is due. Omit both or pass `all` for every day.
+`create_item` takes `section` and `title`. It also takes optional `notes`, `tags`, `date`, `checklistJson`, `repeat`, `repeatInterval`, `weekdays`, `weekdayNames`, `resetPeriod`, `trackPlus`, `trackMinus`, `counter`, `negativeCounter`, `targetCount`, `idempotencyKey`, `dryRun`, `allowDuplicate`, and `force`. For Daily items, the date sets the start date. For Todo items, the date sets the due date. Add a repeat rule afterward with `update_todo`. For Habit items, omit the date. `targetCount` sets an optional habit goal for the current reset period. For a Habit, `weekdays` or `weekdayNames` sets the days the habit is due. Omit both or pass `all` for every day.
 
 `batch_create_items` creates multiple board items across sections in a single call. It accepts `items` plus an optional batch `idempotencyKey` and `dryRun`. It returns one per-item result per input: `{index, ok, id, item}` for created items and `{index, ok: false, field, error, message}` for failed ones. Valid items persist even when siblings fail, so a retry only needs to fix the failed entries. Reposting the same batch with the same key creates items exactly once. Keep item order stable across retries or pass explicit per-item keys.
 
@@ -167,9 +171,11 @@ The `section` parameter is optional on all ID-targeted tools and checklist tools
 
 `reorder_item` moves an item to a position. A missing item throws `InvalidParams`.
 
-If an item is missing, `get_item`, `rename_item`, `toggle_item`, `archive_item`, `unarchive_item`, `update_daily`, `update_todo`, `update_habit`, `habit_plus`, `habit_minus`, `daily_complete_for_date`, `daily_skip_for_date`, and `get_checklist` throw `InvalidParams`. Version conflicts throw `InvalidRequest`.
+`set_priority` sets the priority of a habit, daily, or to-do and returns the updated item. A missing item throws `InvalidParams`.
 
-The checklist tools are `get_checklist`, `add_checklist_item`, `set_checklist_item_done`, `remove_checklist_item`, and `set_checklist`. The daily tools are `daily_complete_for_date`, `daily_skip_for_date`, and `update_daily`. The habit tools are `habit_plus`, `habit_minus`, and `update_habit`. The todo tool is `update_todo`.
+If an item is missing, `get_item`, `rename_item`, `set_priority`, `toggle_item`, `archive_item`, `unarchive_item`, `update_daily`, `update_todo`, `update_habit`, `habit_plus`, `habit_minus`, `daily_complete_for_date`, `daily_skip_for_date`, and `get_checklist` throw `InvalidParams`. Version conflicts throw `InvalidRequest`.
+
+The checklist tools are `get_checklist`, `add_checklist_item`, `set_checklist_item_done`, `remove_checklist_item`, and `set_checklist`. The daily tools are `daily_complete_for_date`, `daily_skip_for_date`, and `update_daily`. The habit tools are `habit_plus`, `habit_minus`, and `update_habit`. The todo tool is `update_todo`, which also sets the repeat rule.
 
 The activity tools are `get_overview`, `get_dashboard`, `get_daily_contributions`, `get_habit_contributions`, `get_day_detail`, `list_activity_events`, and `log_activity`. The timer tools are `log_timer_session` and `get_timer_summary`. The data tools are `export_data` and `import_data`. Import JSON must stay under 10 MB. The settings tools are `get_preferences`, `put_preferences`, `set_preferences_json`, `get_notification_settings`, `put_notification_settings`, and `set_notification_settings_json`. The server rejects bad `HH:mm` values and out-of-range pomodoro numbers with `InvalidParams`.
 
@@ -236,6 +242,7 @@ The markers below are the machine-readable tool parameter schemas. `McpSchemaCon
 <!-- mcp-tool-schema: batch_create_items required(items:array) optional(idempotencyKey:string,dryRun:boolean) -->
 <!-- mcp-tool-schema: get_due_digest required() optional(snoozedIds:array) -->
 <!-- mcp-tool-schema: rename_item required(itemId:string,title:string) optional(section:string) -->
+<!-- mcp-tool-schema: set_priority required(itemId:string,priority:string) optional() -->
 <!-- mcp-tool-schema: toggle_item required() optional(itemId:string,title:string,section:string) -->
 <!-- mcp-tool-schema: batch_toggle_items required(itemIds:array) optional(section:string) -->
 <!-- mcp-tool-schema: archive_item required() optional(itemId:string,title:string,section:string) -->
@@ -256,7 +263,7 @@ The markers below are the machine-readable tool parameter schemas. `McpSchemaCon
 <!-- mcp-tool-schema: habit_plus required() optional(itemId:string,title:string) -->
 <!-- mcp-tool-schema: habit_minus required() optional(itemId:string,title:string) -->
 <!-- mcp-tool-schema: update_habit required(itemId:string) optional(title:string,notes:string,tags:string,trackPlus:boolean,trackMinus:boolean,resetPeriod:string,counter:integer,negativeCounter:integer,targetCount:integer,weekdays:integer,weekdayNames:array,checklistJson:string,sortOrder:number) -->
-<!-- mcp-tool-schema: update_todo required(itemId:string) optional(title:string,notes:string,tags:string,dueDate:string,checklistJson:string,sortOrder:number) -->
+<!-- mcp-tool-schema: update_todo required(itemId:string) optional(title:string,notes:string,tags:string,dueDate:string,repeat:string,repeatInterval:integer,repeatEndDate:string,checklistJson:string,sortOrder:number) -->
 <!-- mcp-tool-schema: get_overview required() optional(period:string,tag:string) -->
 <!-- mcp-tool-schema: get_dashboard required() optional(period:string,tag:string) -->
 <!-- mcp-tool-schema: get_daily_contributions required() optional(period:string,tag:string) -->

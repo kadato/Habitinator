@@ -3,6 +3,7 @@ using App.Shared.RCL.Services;
 
 using FluentAssertions;
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace App.Shared.Tests;
@@ -45,7 +46,7 @@ public sealed class UserDayServiceTests
     {
         var clock = new MutableClock(new DateTimeOffset(2026, 11, 22, 2, 0, 0, TimeSpan.Zero));
         var preferences = new MutablePreferences(TimeSpan.Zero);
-        var service = new UserDayService(clock, new FixedTimeZone(), preferences, NullLogger<UserDayService>.Instance);
+        var service = new UserDayService(clock, new FixedTimeZone(), ProviderFor(preferences), NullLogger<UserDayService>.Instance);
         await service.InitializeAsync();
         service.Today.Should().Be(new DateOnly(2026, 11, 22));
 
@@ -59,7 +60,14 @@ public sealed class UserDayServiceTests
     }
 
     private static UserDayService NewService(MutableClock clock, TimeSpan dayStart) =>
-        new(clock, new FixedTimeZone(), new FixedPreferences(dayStart), NullLogger<UserDayService>.Instance);
+        new(clock, new FixedTimeZone(), ProviderFor(new FixedPreferences(dayStart)), NullLogger<UserDayService>.Instance);
+
+    private static ServiceProvider ProviderFor(IUserPreferencesService preferences)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(preferences);
+        return services.BuildServiceProvider();
+    }
 
     private sealed class MutableClock(DateTimeOffset utcNow) : IClock
     {

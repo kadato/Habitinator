@@ -1,5 +1,6 @@
 using App.Shared.RCL.Models;
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services;
@@ -7,10 +8,17 @@ namespace App.Shared.RCL.Services;
 public sealed class UserDayService(
     IClock clock,
     IUserTimeZoneService timeZone,
-    IUserPreferencesService preferences,
+    IServiceProvider services,
     ILogger<UserDayService> logger) : IUserDayService, IDisposable
 {
     private readonly SemaphoreSlim _initGate = new(1, 1);
+
+    // Resolved on first use, not in the constructor. The preferences service reads the signed-in
+    // user, and the MAUI session provider it depends on reaches back to the board store, so taking
+    // preferences here would close a container cycle: board -> day -> preferences -> session -> board.
+    private readonly Lazy<IUserPreferencesService> _preferences =
+        new(() => services.GetRequiredService<IUserPreferencesService>());
+
     private TimeSpan _dayStartLocalTime;
     private DateOnly _lastSeenDay;
     private bool _initialized;
@@ -29,7 +37,7 @@ public sealed class UserDayService(
             return;
         }
 
-        await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _initGate.WaitAsync(cancellationToken);
         try
         {
             if (_initialized)
@@ -37,11 +45,11 @@ public sealed class UserDayService(
                 return;
             }
 
-            await timeZone.InitializeAsync().ConfigureAwait(false);
-            _dayStartLocalTime = await LoadDayStartAsync(cancellationToken).ConfigureAwait(false);
+            await timeZone.InitializeAsync();
+            _dayStartLocalTime = await LoadDayStartAsync(cancellationToken);
             _initialized = true;
             _lastSeenDay = Today;
-            preferences.Changed += OnPreferencesChanged;
+            _preferences.Value.Changed += OnPreferencesChanged;
         }
         finally
         {
@@ -70,7 +78,7 @@ public sealed class UserDayService(
     {
         try
         {
-            var prefs = await preferences.GetAsync(cancellationToken).ConfigureAwait(false);
+            var prefs = await _preferences.Value.GetAsync(cancellationToken);
             return prefs.DayStartLocalTime;
         }
         catch (OperationCanceledException)
@@ -93,7 +101,7 @@ public sealed class UserDayService(
     {
         try
         {
-            var dayStart = await LoadDayStartAsync(CancellationToken.None).ConfigureAwait(false);
+            var dayStart = await LoadDayStartAsync(CancellationToken.None);
             var previousDay = _lastSeenDay;
             _dayStartLocalTime = dayStart;
 
@@ -141,9 +149,9 @@ public sealed class UserDayService(
         }
 
         _disposed = true;
-        if (_initialized)
+        if (_initialized && _preferences.IsValueCreated)
         {
-            preferences.Changed -= OnPreferencesChanged;
+            _preferences.Value.Changed -= OnPreferencesChanged;
         }
 
         _initGate.Dispose();

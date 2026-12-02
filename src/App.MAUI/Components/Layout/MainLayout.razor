@@ -2,6 +2,7 @@
 @using global::App.Shared.RCL.Services
 @using global::App.Shared.RCL.Services.CommandPalette
 @using global::App.Shared.RCL.Themes
+@using Microsoft.AspNetCore.Components.Routing
 @inject IApiSession Session
 @inject IAppUpdaterService UpdaterService
 @inject IDialogService DialogService
@@ -10,6 +11,7 @@
 @inject IBoardReadService BoardData
 @inject ICommandPaletteService PaletteService
 @inject MobileBackHandler MobileBack
+@inject InAppRouteHistory RouteHistory
 
 <PageTitle>@PageTitles.Brand</PageTitle>
 
@@ -76,17 +78,7 @@
 }
 
 @code {
-    private static bool IsAuthPath(string path) =>
-        path.Equals("/auth/login", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/auth/register", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/auth/forgot-password", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/auth/reset-password", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/login", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/register", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsHomePath(string path) => string.IsNullOrEmpty(path);
-
-    private static bool IsPublicWhenLoggedOut(string path) => IsAuthPath(path) || IsHomePath(path);
+    private static bool IsPublicWhenLoggedOut(string path) => AppRoutes.IsAuth(path) || AppRoutes.IsHome(path);
 
     private bool _sessionInitialized;
 
@@ -94,6 +86,7 @@
     {
         base.OnInitialized();
         MobileBack.SetHandler(HandleNativeBackAsync);
+        Nav.LocationChanged += OnMauiLocationChanged;
         Session.Changed += OnSessionChanged;
         IsDarkMode = GetSystemDarkMode();
         // Start session load off the render path so the shell paints immediately.
@@ -112,6 +105,28 @@
         }
 
         _ = InvokeAsync(OnSessionChangedAsync);
+    }
+
+    /// <summary>
+    ///     Keeps the in-app route stack in step with the Blazor router. Auth pages are not part of
+    ///     the stack, so back cannot bounce between a protected page and the sign-in redirect.
+    /// </summary>
+    private void OnMauiLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!Session.IsLoggedIn)
+        {
+            RouteHistory.Clear();
+            return;
+        }
+
+        var path = new Uri(e.Location).LocalPath.TrimEnd('/');
+        if (AppRoutes.IsAuth(path))
+        {
+            RouteHistory.Clear();
+            return;
+        }
+
+        RouteHistory.Track(e.Location);
     }
 
     private async Task LoadSessionAsync()
@@ -146,6 +161,16 @@
         }
 
         _sessionInitialized = true;
+        RouteHistory.Clear();
+        if (Session.IsLoggedIn)
+        {
+            var startPath = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
+            if (!AppRoutes.IsAuth(startPath))
+            {
+                RouteHistory.Track(Nav.Uri);
+            }
+        }
+
         if (Session.IsLoggedIn)
         {
             _ = WarmUpCachesAsync();
@@ -178,6 +203,10 @@
 
     private async Task OnSessionChangedAsync()
     {
+        // A login or logout starts a new route history. The next location change
+        // records the page the user lands on.
+        RouteHistory.Clear();
+
         if (_sessionInitialized && !Session.IsLoggedIn)
         {
             var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
@@ -189,6 +218,12 @@
 
         if (Session.IsLoggedIn)
         {
+            var currentPath = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
+            if (!AppRoutes.IsAuth(currentPath))
+            {
+                RouteHistory.Track(Nav.Uri);
+            }
+
             await LoadPreferencesAsync();
             _ = WarmUpCachesAsync();
         }
@@ -223,8 +258,10 @@
     }
 
     /// <summary>
-    /// Handles the Android system back press. The handler closes overlays first.
-    /// It returns to the board root next. A confirmed double press exits the app.
+    /// Handles the Android system back press. The handler closes overlays first,
+    /// then returns to the previous route with its query, the way browser back
+    /// does on the web. A confirmed double press on the board root or an auth
+    /// page exits the app.
     /// </summary>
     /// <returns>True when the handler consumed the press.</returns>
     private async Task<bool> HandleNativeBackAsync()
@@ -235,8 +272,20 @@
             return true;
         }
 
+        if (RouteHistory.TryPop(out var previous) && previous is not null)
+        {
+            MobileBack.ResetExitState();
+            // Replace the current route before navigating, so the location change
+            // is not recorded as a new forward entry.
+            RouteHistory.ReplaceCurrent(previous);
+            Nav.NavigateTo(previous, replace: true);
+            return true;
+        }
+
         var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
-        if (!IsHomePath(path))
+        // An auth page has no in-app page behind it. Treat it like the board root and let
+        // the double press exit the app; navigating to "/" would only bounce back to login.
+        if (!AppRoutes.IsHome(path) && !AppRoutes.IsAuth(path))
         {
             MobileBack.ResetExitState();
             Nav.NavigateTo("/");
@@ -349,6 +398,7 @@
         if (disposing)
         {
             MobileBack.SetHandler(null);
+            Nav.LocationChanged -= OnMauiLocationChanged;
             Session.Changed -= OnSessionChanged;
         }
 

@@ -86,6 +86,7 @@ public static class ClientServiceRegistration
         Add(lifetime, typeof(ICalendarFeedClientService), typeof(RemoteCalendarFeedService));
         Add(lifetime, typeof(IAiAssistantService), typeof(RemoteAiAssistantService));
         Add(lifetime, typeof(MobileBackHandler), typeof(MobileBackHandler));
+        Add(lifetime, typeof(InAppRouteHistory), typeof(InAppRouteHistory));
 
         services.Add(new ServiceDescriptor(
             typeof(IBoardSyncStatus),

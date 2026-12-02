@@ -12,15 +12,34 @@ namespace App.MAUI;
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.KeyboardHidden)]
 public class MainActivity : MauiAppCompatActivity
 {
+    private BackPressCallback? _backCallback;
+
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         EnableEdgeToEdge(Window, Resources);
 
-        // Route the system back gesture to the Blazor overlay stack first.
-        // The handler closes dialogs, drawers, and the palette before the app
-        // exits. On the board root, a double press confirms exit.
-        OnBackPressedDispatcher.AddCallback(this, new BackPressCallback(this));
+        // Route the system back gesture to the Blazor overlay stack first. The handler closes
+        // dialogs, drawers, and the palette before the app exits. On the board root, a double
+        // press confirms exit. The BlazorWebView handler adds its own callback while it builds
+        // and AndroidX dispatches to the most recently added callback, so register here, again
+        // once the first layout has produced the WebView, and on every resume.
+        RegisterBackCallback();
+        Window?.DecorView?.ViewTreeObserver?.AddOnGlobalLayoutListener(new FirstLayoutListener(this));
+    }
+
+    protected override void OnPostResume()
+    {
+        base.OnPostResume();
+        RegisterBackCallback();
+    }
+
+    private void RegisterBackCallback()
+    {
+        _backCallback?.Remove();
+
+        _backCallback = new BackPressCallback(this);
+        OnBackPressedDispatcher.AddCallback(this, _backCallback);
     }
 
     private async Task HandleBackPressedAsync()
@@ -54,6 +73,17 @@ public class MainActivity : MauiAppCompatActivity
         : AndroidX.Activity.OnBackPressedCallback(true)
     {
         public override void HandleOnBackPressed() => _ = activity.HandleBackPressedAsync();
+    }
+
+    /// <summary>Moves the app callback ahead of the BlazorWebView one once the view tree exists.</summary>
+    private sealed class FirstLayoutListener(MainActivity activity)
+        : Java.Lang.Object, Android.Views.ViewTreeObserver.IOnGlobalLayoutListener
+    {
+        public void OnGlobalLayout()
+        {
+            activity.RegisterBackCallback();
+            activity.Window?.DecorView?.ViewTreeObserver?.RemoveOnGlobalLayoutListener(this);
+        }
     }
 
     private static void EnableEdgeToEdge(Android.Views.Window? window, Resources? resources)

@@ -120,12 +120,29 @@ globalThis.HabitinatorMobileBack = (function () {
         // depth 0 means a real navigation. Blazor's router handles it.
     }
 
+    // The newest dialog that is actually on screen. MudBlazor leaves closed dialogs in the
+    // document for a moment, and the last node is not always the one the user sees.
     function topDialog() {
         var dialogs = document.querySelectorAll('.mud-dialog');
-        return dialogs.length ? dialogs[dialogs.length - 1] : null;
+        for (var i = dialogs.length - 1; i >= 0; i--) {
+            if (dialogs[i].getClientRects().length > 0) {
+                return dialogs[i];
+            }
+        }
+        return null;
+    }
+
+    function isVisible(el) {
+        return !!el && el.getClientRects().length > 0;
     }
 
     function clickBackdropFor(dlg) {
+        var scrim = document.querySelector('.mud-overlay-dialog');
+        if (isVisible(scrim)) {
+            scrim.click();
+            return true;
+        }
+
         var container = dlg.closest ? dlg.closest('.mud-dialog-container') : null;
         if (container) {
             container.click();
@@ -210,15 +227,18 @@ globalThis.HabitinatorMobileBack = (function () {
                 return clickBackdropFor(dlg);
             }
             try {
-                var popOverlay = document.querySelector('.mud-overlay-popover, .mud-popover-fixed');
-                if (popOverlay && popOverlay.getClientRects().length > 0) {
-                    popOverlay.click();
-                    return true;
-                }
                 var popover = document.querySelector('.mud-popover.mud-popover-open');
                 if (popover) {
-                    var esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-                    popover.dispatchEvent(esc);
+                    // The scrim is a plain .mud-overlay. Clicking it runs the same outside-click
+                    // handler a tap would. Fixed popovers can outlive their scrim, so fall back
+                    // to a click on the page body, which also reaches that handler.
+                    var popScrim = document.querySelector('.mud-overlay:not(.mud-overlay-dialog):not(.mud-overlay-drawer)');
+                    if (isVisible(popScrim)) {
+                        popScrim.click();
+                        return true;
+                    }
+
+                    document.body.click();
                     return true;
                 }
             } catch (e) { /* fall through to the count check */ }

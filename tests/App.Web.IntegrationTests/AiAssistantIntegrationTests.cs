@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
 using App.Web.Data;
 using App.Web.Services;
 
@@ -376,6 +377,253 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     }
 
     [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_bulk_archive_and_unarchive()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-bulk-{suffix}@test.local", Email = $"tool-bulk-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var flights = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Book flights", itemId: null, cancellationToken: CancellationToken.None);
+        var bags = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pack bags", itemId: null, cancellationToken: CancellationToken.None);
+
+        var idsJson = $$"""["{{flights.Id}}", "{{bags.Id}}"]""";
+
+        var archive = await aiService.ExecuteToolAsync(
+            user.Id, "bulk_archive", $$"""{"itemIds": {{idsJson}}}""", CancellationToken.None);
+        archive.IsSuccess.Should().BeTrue();
+        archive.Result.Should().Contain("Archived 2 items").And.Contain("Book flights").And.Contain("Pack bags");
+
+        var active = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        active.Todos.Should().NotContain(todo => todo.Id == flights.Id || todo.Id == bags.Id);
+
+        var archived = await boards.GetArchivedSnapshotAsync(user.Id, CancellationToken.None);
+        archived.Todos.Select(todo => todo.Id).Should().Contain([flights.Id, bags.Id]);
+
+        var archivedList = await aiService.ExecuteToolAsync(user.Id, "get_archived", "{}", CancellationToken.None);
+        archivedList.IsSuccess.Should().BeTrue();
+        archivedList.Result.Should().Contain(flights.Id.ToString()).And.Contain("Book flights");
+
+        var restore = await aiService.ExecuteToolAsync(
+            user.Id, "bulk_unarchive", $$"""{"itemIds": {{idsJson}}}""", CancellationToken.None);
+        restore.IsSuccess.Should().BeTrue();
+        restore.Result.Should().Contain("Restored 2 items");
+
+        var restored = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        restored.Todos.Select(todo => todo.Id).Should().Contain([flights.Id, bags.Id]);
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_batch_toggle_items()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-batch-toggle-{suffix}@test.local", Email = $"tool-batch-toggle-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var daily = await boards.CreateItemAsync(user.Id, BoardSection.Daily, "Stretch", itemId: null, cancellationToken: CancellationToken.None);
+        var todo = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Water plants", itemId: null, cancellationToken: CancellationToken.None);
+        var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Read", itemId: null, cancellationToken: CancellationToken.None);
+
+        var toggle = await aiService.ExecuteToolAsync(
+            user.Id,
+            "batch_toggle_items",
+            $$"""{"itemIds": ["{{daily.Id}}", "{{todo.Id}}"]}""",
+            CancellationToken.None);
+
+        toggle.IsSuccess.Should().BeTrue();
+        toggle.Result.Should().Contain("Toggled 2 items");
+
+        var snapshot = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        snapshot.Dailies.First(d => d.Id == daily.Id).IsCompleted.Should().BeTrue();
+        snapshot.Todos.First(t => t.Id == todo.Id).IsCompleted.Should().BeTrue();
+
+        var habitToggle = await aiService.ExecuteToolAsync(
+            user.Id,
+            "batch_toggle_items",
+            $$"""{"itemIds": ["{{habit.Id}}"]}""",
+            CancellationToken.None);
+
+        habitToggle.IsSuccess.Should().BeFalse();
+        habitToggle.Result.Should().Contain("habit_plus");
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_reorder_item()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-reorder-{suffix}@test.local", Email = $"tool-reorder-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var first = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "First", itemId: null, cancellationToken: CancellationToken.None);
+        var second = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Second", itemId: null, cancellationToken: CancellationToken.None);
+        var third = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Third", itemId: null, cancellationToken: CancellationToken.None);
+
+        var before = (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.Select(todo => todo.Id).ToList();
+        before.Should().BeEquivalentTo([first.Id, second.Id, third.Id]);
+        var movedId = before[^1];
+
+        var result = await aiService.ExecuteToolAsync(
+            user.Id,
+            "reorder_item",
+            $$"""{"itemId": "{{movedId}}", "position": 0}""",
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Result.Should().Contain("'First'").And.Contain("position 0");
+
+        var snapshot = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        snapshot.Todos.Select(todo => todo.Id).Should().Equal([movedId, .. before.Take(before.Count - 1)]);
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_rename_tag()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-rename-tag-{suffix}@test.local", Email = $"tool-rename-tag-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var first = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Write report", itemId: null, cancellationToken: CancellationToken.None);
+        var second = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Review report", itemId: null, cancellationToken: CancellationToken.None);
+
+        await aiService.ExecuteToolAsync(user.Id, "update_tags", $$"""{"itemId": "{{first.Id}}", "tags": "work,home"}""", CancellationToken.None);
+        await aiService.ExecuteToolAsync(user.Id, "update_tags", $$"""{"itemId": "{{second.Id}}", "tags": "work"}""", CancellationToken.None);
+
+        var result = await aiService.ExecuteToolAsync(
+            user.Id, "rename_tag", """{"oldTag": "work", "newTag": "job"}""", CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Result.Should().Contain("Renamed tag 'work' to 'job' on 2 items");
+
+        var snapshot = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        snapshot.Todos.First(todo => todo.Id == first.Id).Tags.Should().Be("job,home");
+        snapshot.Todos.First(todo => todo.Id == second.Id).Tags.Should().Be("job");
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_bulk_tools_reject_bad_ids()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-bulk-bad-{suffix}@test.local", Email = $"tool-bulk-bad-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var empty = await aiService.ExecuteToolAsync(user.Id, "bulk_archive", """{"itemIds": []}""", CancellationToken.None);
+        empty.IsSuccess.Should().BeFalse();
+        empty.Result.Should().Contain("at least one item id");
+
+        var invalid = await aiService.ExecuteToolAsync(user.Id, "batch_toggle_items", """{"itemIds": ["not-a-guid"]}""", CancellationToken.None);
+        invalid.IsSuccess.Should().BeFalse();
+        invalid.Result.Should().Contain("not a valid item GUID");
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_bulk_archive_waits_for_the_confirm_button()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-bulk-confirm-{suffix}@test.local", Email = $"tool-bulk-confirm-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var items = new List<BoardItem>();
+        for (var i = 0; i < 6; i++)
+        {
+            items.Add(await boards.CreateItemAsync(user.Id, BoardSection.Todo, $"Archive me {i}", itemId: null, cancellationToken: CancellationToken.None));
+        }
+
+        var ids = string.Join(",", items.Select(item => $"\"{item.Id}\""));
+        var pending = await aiService.ExecuteToolAsync(
+            user.Id,
+            "bulk_archive",
+            $$"""{"itemIds": [{{ids}}]}""",
+            CancellationToken.None);
+
+        pending.IsSuccess.Should().BeTrue();
+        pending.ConfirmationToken.Should().NotBeNullOrWhiteSpace();
+        pending.ConfirmationPrompt.Should().Contain("Archive 6 items");
+        pending.Result.Should().Contain("has not happened");
+
+        var before = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        before.Todos.Should().HaveCount(6);
+
+        var confirmed = await aiService.ConfirmBulkArchiveAsync(
+            user.Id,
+            new AiBulkArchiveConfirmRequest { Token = pending.ConfirmationToken },
+            CancellationToken.None);
+
+        confirmed.Success.Should().BeTrue();
+        confirmed.ArchivedCount.Should().Be(6);
+        confirmed.Titles.Should().BeEquivalentTo(items.Select(item => item.Title));
+        (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.Should().BeEmpty();
+        (await boards.GetArchivedSnapshotAsync(user.Id, CancellationToken.None)).Todos.Should().HaveCount(6);
+
+        var reused = await aiService.ConfirmBulkArchiveAsync(
+            user.Id,
+            new AiBulkArchiveConfirmRequest { Token = pending.ConfirmationToken },
+            CancellationToken.None);
+
+        reused.Success.Should().BeFalse();
+        reused.Error.Should().Contain("Nothing was archived");
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_bulk_archive_of_five_runs_immediately()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-bulk-five-{suffix}@test.local", Email = $"tool-bulk-five-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var ids = new List<Guid>();
+        for (var i = 0; i < 5; i++)
+        {
+            var item = await boards.CreateItemAsync(user.Id, BoardSection.Todo, $"Archive five {i}", itemId: null, cancellationToken: CancellationToken.None);
+            ids.Add(item.Id);
+        }
+
+        var idList = string.Join(",", ids.Select(id => $"\"{id}\""));
+        var result = await aiService.ExecuteToolAsync(
+            user.Id,
+            "bulk_archive",
+            $$"""{"itemIds": [{{idList}}]}""",
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.ConfirmationToken.Should().BeNull();
+        result.Result.Should().Contain("Archived 5 items");
+        (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task AiAssistantService_CreateItem_RejectsUnknownSection()
     {
         using var scope = factory.Services.CreateScope();
@@ -491,6 +739,85 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         var updated = snapshot.Dailies.First(d => d.Id == created.Id);
         updated.DailyRepeat.Should().Be(DailyRepeatType.Weekly);
         updated.DailyWeekdays.Should().Be(DailyWeekdays.From(DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday));
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_set_due_date_sets_the_repeat_rule()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-todo-repeat-{suffix}@test.local", Email = $"tool-todo-repeat-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var created = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pay rent", itemId: null, cancellationToken: CancellationToken.None);
+
+        var args = $$"""
+            { "itemId": "{{created.Id}}", "dueDate": "2027-01-31", "repeat": "Monthly", "repeatInterval": 2, "repeatEndDate": "2027-12-31" }
+            """;
+        var result = await aiService.ExecuteToolAsync(user.Id, "set_due_date", args, CancellationToken.None);
+        result.IsSuccess.Should().BeTrue();
+
+        var snapshot = await boards.GetSnapshotAsync(user.Id, CancellationToken.None);
+        var updated = snapshot.Todos.First(t => t.Id == created.Id);
+        updated.TodoDueDate.Should().Be(new DateOnly(2027, 1, 31));
+        updated.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        updated.TodoRepeatInterval.Should().Be(2);
+        updated.TodoRepeatAnchorDay.Should().Be(31);
+        updated.TodoRepeatEndDate.Should().Be(new DateOnly(2027, 12, 31));
+
+        // A repeat needs a date to anchor its series.
+        var undated = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Undated", itemId: null, cancellationToken: CancellationToken.None);
+        var bad = await aiService.ExecuteToolAsync(
+            user.Id,
+            "set_due_date",
+            $$"""{ "itemId": "{{undated.Id}}", "repeat": "Weekly" }""",
+            CancellationToken.None);
+
+        bad.IsSuccess.Should().BeFalse();
+        bad.Result.Should().Contain("due date");
+    }
+
+    [Fact]
+    public async Task AiAssistantService_ExecuteToolCall_set_due_date_keeps_the_anchor_on_a_plain_read()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = new ApplicationUser { UserName = $"tool-todo-anchor-{suffix}@test.local", Email = $"tool-todo-anchor-{suffix}@test.local" };
+        await userManager.CreateAsync(user, "TestUser1!Aa");
+
+        var created = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pay rent", itemId: null, cancellationToken: CancellationToken.None);
+        await boards.UpdateTodoAsync(
+            user.Id,
+            created.Id,
+            new UpdateTodoArgs(
+                "Pay rent",
+                null,
+                null,
+                null,
+                new DateOnly(2027, 2, 28),
+                Repeat: TodoRepeatType.Monthly,
+                RepeatInterval: 1,
+                RepeatAnchorDay: 31),
+            CancellationToken.None);
+
+        // A call that only names the to-do must not reset the anchor to the clamped date.
+        var result = await aiService.ExecuteToolAsync(
+            user.Id,
+            "set_due_date",
+            $$"""{ "itemId": "{{created.Id}}" }""",
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var updated = (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.First(t => t.Id == created.Id);
+        updated.TodoRepeatAnchorDay.Should().Be(31);
     }
 
     [Fact]
@@ -795,6 +1122,53 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         result.Error.Should().Contain("HTTPS");
         result.Models.Should().NotBeEmpty();
         result.Models.Select(m => m.Id).Should().Contain("llama3.2");
+    }
+
+    [Fact]
+    public async Task AiBulkArchiveConfirm_Endpoint_ArchivesTheSignedItemList()
+    {
+        using var scope = factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var email = $"bulk-confirm-route-{suffix}@integration.test";
+        const string password = "TestUser1!Aa";
+        var user = new ApplicationUser { UserName = email, Email = email };
+        await userManager.CreateAsync(user, password);
+
+        var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password, RememberMe: false));
+        login.EnsureSuccessStatusCode();
+        var auth = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        var ids = new List<Guid>();
+        for (var i = 0; i < 6; i++)
+        {
+            var item = await boards.CreateItemAsync(user.Id, BoardSection.Todo, $"Route archive {i}", itemId: null, cancellationToken: CancellationToken.None);
+            ids.Add(item.Id);
+        }
+
+        var idList = string.Join(",", ids.Select(id => $"\"{id}\""));
+        var pending = await aiService.ExecuteToolAsync(
+            user.Id,
+            "bulk_archive",
+            $$"""{"itemIds": [{{idList}}]}""",
+            CancellationToken.None);
+        pending.ConfirmationToken.Should().NotBeNullOrWhiteSpace();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/ai/bulk-archive/confirm",
+            new AiBulkArchiveConfirmRequest { Token = pending.ConfirmationToken });
+        response.EnsureSuccessStatusCode();
+        var confirmed = await response.Content.ReadFromJsonAsync<AiBulkArchiveConfirmResponse>(s_json);
+
+        confirmed.Should().NotBeNull();
+        confirmed.Success.Should().BeTrue();
+        confirmed.ArchivedCount.Should().Be(6);
+        (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.Should().BeEmpty();
     }
 
     private async Task<HttpClient> CreateSignedInClientAsync()

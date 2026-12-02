@@ -23,6 +23,17 @@ internal static class AiApiRoutes
         aiApi.MapPost("/models", ModelsAsync);
         aiApi.MapPost("/chat", ChatAsync);
         aiApi.MapPost("/chat/stream", StreamChatAsync);
+        aiApi.MapPost("/bulk-archive/confirm", ConfirmBulkArchiveAsync);
+    }
+
+    private static async Task<Ok<AiBulkArchiveConfirmResponse>> ConfirmBulkArchiveAsync(
+        CurrentUserId user,
+        AiBulkArchiveConfirmRequest request,
+        AiAssistantService aiService,
+        CancellationToken cancellationToken)
+    {
+        var result = await aiService.ConfirmBulkArchiveAsync(user.Value, request, cancellationToken);
+        return TypedResults.Ok(result);
     }
 
     private static async Task<Results<Ok<AiModelsResponse>, NotFound>> ModelsAsync(

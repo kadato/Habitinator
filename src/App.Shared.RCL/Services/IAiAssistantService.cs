@@ -10,5 +10,9 @@ public interface IAiAssistantService
 
     Task<AiChatResponse> SendChatAsync(AiChatRequest request, CancellationToken cancellationToken = default);
 
+    Task<AiBulkArchiveConfirmResponse> ConfirmBulkArchiveAsync(
+        AiBulkArchiveConfirmRequest request,
+        CancellationToken cancellationToken = default);
+
     IAsyncEnumerable<AiChatStreamEvent> StreamChatAsync(AiChatRequest request, CancellationToken cancellationToken = default);
 }

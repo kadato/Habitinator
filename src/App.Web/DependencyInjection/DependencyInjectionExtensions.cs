@@ -207,6 +207,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<AiAssistantService>();
         services.AddScoped<IAiAssistantService, WebAiAssistantService>();
         services.AddSingleton<AiApiKeyProtector>();
+        services.AddSingleton<BulkArchiveConfirmationService>();
         services.AddScoped<AiQuotaService>();
         services.AddOptions<SmtpOptions>().BindConfiguration(SmtpOptions.SectionName);
         services.AddSingleton<IEmailSender>(sp =>

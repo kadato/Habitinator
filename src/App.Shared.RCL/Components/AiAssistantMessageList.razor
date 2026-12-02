@@ -10,9 +10,6 @@
                 <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
                     AI is off
                 </MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Turn it on in Settings.
-                </MudText>
             </div>
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
@@ -33,7 +30,7 @@ else if (!HasApiKey)
                     No API key saved
                 </MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Chat uses the server key when one is set. Add your own key in Settings to use another provider.
+                    Server key is used when set.
                 </MudText>
             </div>
             <MudButton Variant="Variant.Outlined"
@@ -50,11 +47,8 @@ else if (!HasApiKey)
 @if (Entries.Count <= 1)
 {
     <div class="ai-empty-state mb-4">
-        <MudText Typo="Typo.h6" HtmlTag="h2" Class="font-weight-bold mb-1">
+        <MudText Typo="Typo.h6" HtmlTag="h2" Class="font-weight-bold mb-3">
             Ask about your board
-        </MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-            Plan today, check pending, or get ideas.
         </MudText>
 
         <div class="ai-prompts-grid">
@@ -116,7 +110,8 @@ else if (!HasApiKey)
                     {
                         <AiAssistantToolCard Tools="@entry.Tools"
                                              ShowDetails="@entry.ShowDetails"
-                                             OnToggle="() => OnToggleDetails.InvokeAsync(entry)" />
+                                             OnToggle="() => OnToggleDetails.InvokeAsync(entry)"
+                                             OnConfirmArchive="OnConfirmArchive" />
                     }
                 }
                 else
@@ -214,6 +209,8 @@ else if (!HasApiKey)
     [Parameter] public EventCallback<AiChatSuggestedItem> OnQuickAdd { get; set; }
 
     [Parameter] public EventCallback<AiChatEntry> OnToggleDetails { get; set; }
+
+    [Parameter] public EventCallback<AiToolExecution> OnConfirmArchive { get; set; }
 
     private static List<AiChatSuggestedItem> ExtractSuggestions(string? content)
     {

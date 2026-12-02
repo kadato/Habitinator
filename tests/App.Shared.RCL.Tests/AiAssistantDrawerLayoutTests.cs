@@ -343,6 +343,51 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Pending_bulk_archive_confirms_from_the_tool_card()
+    {
+        var tool = new AiToolExecution
+        {
+            ToolName = "bulk_archive",
+            Arguments = "{\"itemIds\":[]}",
+            Result = "Confirmation required: archiving 6 items has not happened.",
+            ConfirmationToken = "signed-token",
+            ConfirmationPrompt = "Archive 6 items?",
+            IsSuccess = true
+        };
+        _aiService.StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>())
+            .Returns(StreamEvents(
+                new AiChatStreamEvent { Type = "tool_end", ToolExecution = tool },
+                new AiChatStreamEvent { Type = "delta", Text = "Please confirm the archive." },
+                new AiChatStreamEvent { Type = "done" }));
+        _aiService.ConfirmBulkArchiveAsync(Arg.Any<AiBulkArchiveConfirmRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new AiBulkArchiveConfirmResponse
+            {
+                Success = true,
+                ArchivedCount = 6,
+                Titles = ["One", "Two", "Three", "Four", "Five", "Six"]
+            });
+
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        await cut.WaitForElementAsync(".ai-text-field textarea");
+        await cut.Find(".ai-text-field textarea").InputAsync("archive six to-dos");
+        await cut.Find(".ai-send-btn").ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Archive 6 items?"),
+            TimeSpan.FromSeconds(5));
+        var confirm = cut.FindAll("button").First(button => button.TextContent.Contains("Confirm archive", StringComparison.Ordinal));
+
+        await confirm.ClickAsync();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Archived 6 items"),
+            TimeSpan.FromSeconds(5));
+        await _aiService.Received(1).ConfirmBulkArchiveAsync(
+            Arg.Is<AiBulkArchiveConfirmRequest>(request => request.Token == "signed-token"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Storage_failure_does_not_block_sending()
     {
         _ctx.JSInterop.Setup<string?>("localStorage.getItem", _ => true)

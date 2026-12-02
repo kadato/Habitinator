@@ -58,7 +58,8 @@
                                     OnRetry="RetryLastAsync"
                                     OnEditUserMessage="EditUserMessageAsync"
                                     OnQuickAdd="QuickAddFromAiAsync"
-                                    OnToggleDetails="ToggleToolDetails" />
+                                    OnToggleDetails="ToggleToolDetails"
+                                    OnConfirmArchive="ConfirmBulkArchiveAsync" />
         </div>
 
         <AiAssistantComposer InputText="@_inputText"
@@ -90,6 +91,7 @@
     private string? _activeModel;
     private bool _isSending;
     private bool _isStreaming;
+    private bool _confirmingArchive;
     private CancellationTokenSource? _streamCts;
     private UserPreferences? _preferences;
     private IReadOnlyList<AiModelOption> _modelOptions = [];
@@ -712,6 +714,59 @@
         }
     }
 
+    /// <summary>
+    ///     Redeems the signed item list from a pending bulk archive card. The model never calls
+    ///     this; only the Confirm archive button does.
+    /// </summary>
+    private async Task ConfirmBulkArchiveAsync(AiToolExecution tool)
+    {
+        if (_confirmingArchive || string.IsNullOrWhiteSpace(tool.ConfirmationToken))
+        {
+            return;
+        }
+
+        _confirmingArchive = true;
+        try
+        {
+            var response = await AiService.ConfirmBulkArchiveAsync(
+                new AiBulkArchiveConfirmRequest { Token = tool.ConfirmationToken },
+                CancellationToken.None);
+            tool.ConfirmationToken = null;
+            tool.ConfirmationPrompt = null;
+            tool.IsSuccess = response.Success;
+            tool.Result = response.Success
+                ? $"Archived {response.ArchivedCount} items: {string.Join(", ", response.Titles.Select(title => $"'{title}'"))}."
+                : response.Error ?? "Could not archive these items.";
+            _announcement = response.Success
+                ? $"Archived {response.ArchivedCount} items."
+                : tool.Result;
+            if (response.Success)
+            {
+                _ = NotifyBoardRefreshInBackgroundAsync();
+                Snackbar.Add($"Archived {response.ArchivedCount} items.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(tool.Result, Severity.Error);
+            }
+
+            StateHasChanged();
+            await ThreadStore.PersistAsync(_threadsStorageKey);
+        }
+        catch (Exception ex)
+        {
+            tool.IsSuccess = false;
+            tool.Result = $"Could not archive these items: {ex.Message}";
+            _announcement = tool.Result;
+            Snackbar.Add(tool.Result, Severity.Error);
+            StateHasChanged();
+        }
+        finally
+        {
+            _confirmingArchive = false;
+        }
+    }
+
     private static List<AiChatMessage> PruneContextMessages(List<AiChatEntry> entries)
     {
         var recent = entries.TakeLast(14).ToList();
@@ -762,7 +817,7 @@
                 // other subscribers in the background so the toast does not wait
                 // on the refresh.
                 _ = NotifyBoardRefreshInBackgroundAsync();
-                Snackbar.Add($"Added {item.Section} '{item.Title}' to your board!", Severity.Success);
+                Snackbar.Add($"Added {item.Section} '{item.Title}' to your board.", Severity.Success);
             }
         }
         catch (Exception ex)

@@ -16,6 +16,7 @@ namespace App.Web.Services;
 
 public sealed partial class AiAssistantService(
     BoardPersistenceService boards,
+    BulkArchiveConfirmationService bulkArchiveConfirmations,
     ActivityStatisticsService stats,
     IHttpClientFactory httpFactory,
     IWebHostEnvironment environment,
@@ -30,6 +31,11 @@ public sealed partial class AiAssistantService(
     private const int MaxToolIterations = 5;
 
     private const int MaxCreateItemsBatch = 50;
+
+    private const int MaxBulkItems = 50;
+
+    /// <summary>Larger archives need a user confirmation from the tool card.</summary>
+    private const int MaxUnconfirmedArchiveItems = 5;
 
     private const int MaxOutputTokens = 1024;
 

@@ -88,6 +88,40 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         }
     }
 
+    public async Task<AiBulkArchiveConfirmResponse> ConfirmBulkArchiveAsync(
+        AiBulkArchiveConfirmRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await Client.PostAsJsonAsync(
+                "api/ai/bulk-archive/confirm",
+                request,
+                SharedJson.Info<AiBulkArchiveConfirmRequest>(),
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
+                return new AiBulkArchiveConfirmResponse
+                {
+                    Success = false,
+                    Error = string.IsNullOrWhiteSpace(errorText)
+                        ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}"
+                        : errorText
+                };
+            }
+
+            var result = await response.Content.ReadFromJsonAsync(
+                SharedJson.Info<AiBulkArchiveConfirmResponse>(),
+                cancellationToken);
+            return result ?? new AiBulkArchiveConfirmResponse { Success = false, Error = "Empty response from server." };
+        }
+        catch (Exception ex)
+        {
+            return new AiBulkArchiveConfirmResponse { Success = false, Error = ex.Message };
+        }
+    }
+
     public async IAsyncEnumerable<AiChatStreamEvent> StreamChatAsync(
         AiChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)

@@ -131,6 +131,107 @@ public sealed class AiChatThreadStoreTests
     }
 
     [Fact]
+    public async Task Persist_then_load_restores_tool_cards_and_the_details_toggle()
+    {
+        var store = new AiChatThreadStore(_js);
+        var thread = store.EnsureThread("model");
+        thread.Entries.Add(new AiChatEntry
+        {
+            Message = AiChatMessage.Assistant("Confirm the archive."),
+            ShowDetails = true,
+            Tools =
+            [
+                new AiToolExecution
+                {
+                    ToolName = "bulk_archive",
+                    Arguments = "{\"itemIds\":[\"a\"]}",
+                    Result = "Confirmation required: archiving 6 items has not happened.",
+                    IsSuccess = true,
+                    ConfirmationToken = "signed-token",
+                    ConfirmationPrompt = "Archive 6 items?"
+                }
+            ]
+        });
+
+        await store.PersistAsync(StorageKey);
+
+        var json = _js.Storage[StorageKey]!;
+        json.Should().Contain("\"ToolName\":\"bulk_archive\"");
+        json.Should().Contain("\"ConfirmationToken\":\"signed-token\"");
+        json.Should().NotContain("\"Messages\"");
+
+        var reloaded = new AiChatThreadStore(_js);
+        (await reloaded.LoadAsync(StorageKey)).Should().BeTrue();
+        reloaded.EnsureThread("model");
+        reloaded.ActiveEntries.Should().HaveCount(2);
+        var entry = reloaded.ActiveEntries[1];
+        entry.ShowDetails.Should().BeTrue();
+        entry.Tools.Should().ContainSingle();
+        entry.Tools[0].ConfirmationToken.Should().Be("signed-token");
+        entry.Tools[0].ConfirmationPrompt.Should().Be("Archive 6 items?");
+    }
+
+    [Fact]
+    public async Task Load_reads_the_legacy_message_only_shape()
+    {
+        _js.Storage[StorageKey] = StoredJson(
+            ("old-thread", "Old", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), 2));
+        var store = new AiChatThreadStore(_js);
+
+        (await store.LoadAsync(StorageKey)).Should().BeTrue();
+        store.EnsureThread("model");
+
+        store.ActiveEntries.Should().HaveCount(2);
+        var entry = store.ActiveEntries[0];
+        entry.Message.Content.Should().Be("question 0");
+        entry.Tools.Should().BeEmpty();
+        entry.ShowDetails.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Persist_keeps_at_most_twenty_tools_per_entry()
+    {
+        var store = new AiChatThreadStore(_js);
+        var thread = store.EnsureThread("model");
+        thread.Entries[0].Tools = Enumerable.Range(0, 25)
+            .Select(i => new AiToolExecution { ToolName = $"tool_{i}", Result = "ok" })
+            .ToList();
+
+        await store.PersistAsync(StorageKey);
+
+        var reloaded = new AiChatThreadStore(_js);
+        (await reloaded.LoadAsync(StorageKey)).Should().BeTrue();
+        reloaded.EnsureThread("model");
+        reloaded.ActiveEntries[0].Tools.Should().HaveCount(20);
+        reloaded.ActiveEntries[0].Tools[^1].ToolName.Should().Be("tool_19");
+    }
+
+    [Fact]
+    public async Task Persist_truncates_a_long_tool_result_instead_of_dropping_the_thread()
+    {
+        var store = new AiChatThreadStore(_js);
+        var thread = store.EnsureThread("model");
+        thread.Entries[0].Tools =
+        [
+            new AiToolExecution
+            {
+                ToolName = "get_snapshot",
+                Result = new string('x', 500_000)
+            }
+        ];
+
+        await store.PersistAsync(StorageKey);
+
+        _js.Storage.Should().ContainKey(StorageKey, "a read tool must not push the thread past the size cap");
+        var reloaded = new AiChatThreadStore(_js);
+        (await reloaded.LoadAsync(StorageKey)).Should().BeTrue();
+        reloaded.EnsureThread("model");
+        var result = reloaded.ActiveEntries[0].Tools[0].Result;
+        result.Should().HaveLength(4_001);
+        result.Should().EndWith("…");
+    }
+
+    [Fact]
     public async Task Persist_skips_the_write_when_the_payload_is_too_large()
     {
         var store = new AiChatThreadStore(_js);

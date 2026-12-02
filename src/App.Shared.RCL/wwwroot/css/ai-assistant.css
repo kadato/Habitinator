@@ -413,6 +413,18 @@
     border: 1px solid color-mix(in srgb, var(--mud-palette-error) 40%, transparent);
 }
 
+.ai-status-pill--pending {
+    background: color-mix(in srgb, var(--mud-palette-warning) 16%, var(--mud-palette-surface));
+    color: var(--mud-palette-warning);
+    border: 1px solid color-mix(in srgb, var(--mud-palette-warning) 45%, transparent);
+}
+
+.ai-tool-confirm {
+    margin-top: 0.4rem;
+    border: 1px solid color-mix(in srgb, var(--mud-palette-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--mud-palette-warning) 8%, var(--mud-palette-surface));
+}
+
 .ai-details-toggle-btn {
     text-transform: none !important;
     font-size: 0.75rem !important;

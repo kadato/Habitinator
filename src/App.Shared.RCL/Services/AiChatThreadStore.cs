@@ -46,6 +46,8 @@ public sealed class AiChatThreadStore(IJSRuntime js)
 {
     private const int MaxThreads = 20;
     private const int MaxEntriesPerThread = 100;
+    private const int MaxToolsPerEntry = 20;
+    private const int MaxToolTextLength = 4_000;
     private const int MaxStorageCharacters = 400_000;
 
     private readonly List<AiChatThread> _threads = [];
@@ -115,7 +117,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
                         {
                             continue;
                         }
-                        var entries = s.Messages?.Take(MaxEntriesPerThread).Select(m => new AiChatEntry { Message = m }).ToList() ?? [];
+                        var entries = ToEntries(s);
                         if (entries.Count == 0)
                         {
                             continue;
@@ -164,6 +166,47 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         return true;
     }
 
+    /// <summary>
+    ///     Reads the entry list, or the message-only list written before tool cards were stored.
+    ///     A tool card keeps its confirmation token, so a pending archive survives a reload until
+    ///     the short-lived token expires.
+    /// </summary>
+    private static List<AiChatEntry> ToEntries(StoredThread stored)
+    {
+        if (stored.Entries is { Count: > 0 } entries)
+        {
+            return entries
+                .Take(MaxEntriesPerThread)
+                .Where(entry => entry.Message is not null)
+                .Select(entry => new AiChatEntry
+                {
+                    Message = entry.Message!,
+                    Tools = entry.Tools?.Take(MaxToolsPerEntry).ToList() ?? [],
+                    ShowDetails = entry.ShowDetails
+                })
+                .ToList();
+        }
+
+        return stored.Messages?.Take(MaxEntriesPerThread).Select(message => new AiChatEntry { Message = message }).ToList() ?? [];
+    }
+
+    /// <summary>
+    ///     Copies a tool result for storage. A read tool can return a whole board snapshot, so
+    ///     long text is cut instead of pushing the thread past the storage cap.
+    /// </summary>
+    private static AiToolExecution ToStoredTool(AiToolExecution tool) => new()
+    {
+        ToolName = tool.ToolName,
+        Arguments = Truncate(tool.Arguments),
+        Result = Truncate(tool.Result),
+        IsSuccess = tool.IsSuccess,
+        ConfirmationToken = tool.ConfirmationToken,
+        ConfirmationPrompt = tool.ConfirmationPrompt
+    };
+
+    private static string Truncate(string text) =>
+        text.Length <= MaxToolTextLength ? text : text[..MaxToolTextLength] + "…";
+
     public async Task PersistAsync(string storageKey)
     {
         try
@@ -173,7 +216,12 @@ public sealed class AiChatThreadStore(IJSRuntime js)
                 Id = t.Id,
                 Title = t.Title,
                 UpdatedAt = t.UpdatedAt,
-                Messages = t.Entries.Take(MaxEntriesPerThread).Select(e => e.Message).ToList()
+                Entries = t.Entries.Take(MaxEntriesPerThread).Select(e => new StoredEntry
+                {
+                    Message = e.Message,
+                    Tools = e.Tools.Count > 0 ? e.Tools.Take(MaxToolsPerEntry).Select(ToStoredTool).ToList() : null,
+                    ShowDetails = e.ShowDetails
+                }).ToList()
             }).ToList();
             var json = await Task.Run(() => JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread));
             if (json.Length < MaxStorageCharacters)
@@ -256,7 +304,22 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         public string? Id { get; set; }
         public string? Title { get; set; }
         public DateTime UpdatedAt { get; set; }
+
+        /// <summary>Written by versions before tool cards were stored. Read when <see cref="Entries" /> is absent.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<AiChatMessage>? Messages { get; set; }
+
+        public List<StoredEntry>? Entries { get; set; }
+    }
+
+    internal sealed class StoredEntry
+    {
+        public AiChatMessage? Message { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<AiToolExecution>? Tools { get; set; }
+
+        public bool ShowDetails { get; set; }
     }
 }
 

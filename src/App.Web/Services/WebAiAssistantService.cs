@@ -83,6 +83,24 @@ internal sealed class WebAiAssistantService(
         return await service.ChatAsync(userId.Value, preferences, request, cancellationToken);
     }
 
+    public async Task<AiBulkArchiveConfirmResponse> ConfirmBulkArchiveAsync(
+        AiBulkArchiveConfirmRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
+        var userId = AuthenticatedUserId.TryGet(state.User);
+        if (userId is null)
+        {
+            return new AiBulkArchiveConfirmResponse
+            {
+                Success = false,
+                Error = "You must be signed in to confirm a board action."
+            };
+        }
+
+        return await service.ConfirmBulkArchiveAsync(userId.Value, request, cancellationToken);
+    }
+
     public async IAsyncEnumerable<AiChatStreamEvent> StreamChatAsync(
         AiChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)

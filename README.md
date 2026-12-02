@@ -133,6 +133,7 @@ dotnet build -t:Run -f net11.0-android
 - **Recurring to-dos.** Repeat a to-do daily, weekly, monthly, or yearly, with an optional end date. Completing a to-do records the completion day. The to-do reopens when the next occurrence is due. A monthly repeat keeps the day you chose, so Jan 31 becomes Feb 28 and then Mar 31.
 - **Tag management.** Rename a tag to fix a typo or merge it into another. Delete a tag everywhere. Undo restores the whole change.
 - **Bulk actions.** Select cards across the board, then archive, tag, move between sections, reschedule, or delete them in one step. Undo restores the batch.
+- **Undo and redo.** Undo the last change from the toast, Ctrl+Z, or the command palette. Ctrl+Shift+Z redoes it, and the toast after an undo offers Redo too. The palette also opens the undo history, where you can undo or redo any entry still in the stack. Replayable changes are stored on the device, so the undo history survives a reload. An entry whose item changed in the meantime is dropped rather than overwriting the newer edit.
 - **Calendar feed.** Add your dailies and dated to-dos to a calendar app with a read-only URL you can rotate or revoke.
 - **Upcoming view.** Browse overdue, due today, and upcoming to-dos and dailies by day, week, or month. The view also shows future occurrences of repeating to-dos.
 - **Focus timer.** Run stopwatch or Pomodoro sessions with per-item targets. Log sessions to activity.
@@ -141,6 +142,7 @@ dotnet build -t:Run -f net11.0-android
 - **AI assistant.** Chat with the board from the drawer. Pick provider and model. Set custom instructions.
 - **External AI access.** Connect Claude, Cursor, VS Code, or OpenCode over MCP with OAuth or personal tokens.
 - **Reminders.** Set a daily reminder, focus timer alerts, sync alerts, sound, and quiet hours.
+- **Home-screen widget (Android).** See today's dailies with done and skipped marks. The plus button opens the new-daily editor.
 - **Local-first sync.** Each device keeps a mirror and an outbox queue. Pause sync and inspect pending work. Conflicts resolve without data loss.
 
 ---

@@ -3,8 +3,8 @@ using App.Shared.RCL.Models;
 namespace App.Shared.RCL.Services;
 
 /// <summary>
-///     Creates a quick-add item and applies its parsed tags and due date. The command palette,
-///     board columns, and Upcoming share this path, so the section rules live in one place.
+///     Creates a quick-add item and applies its parsed tags, due date, and priority. The command
+///     palette, board columns, and Upcoming share this path, so the section rules live in one place.
 /// </summary>
 public static class BoardQuickAdd
 {
@@ -17,12 +17,14 @@ public static class BoardQuickAdd
         string? tags,
         DateOnly? dueDate,
         Guid? itemId = null,
-        DateOnly? defaultDueDate = null)
+        DateOnly? defaultDueDate = null,
+        BoardPriority priority = BoardPriority.None)
     {
         var created = await board.CreateItemAsync(section, title, itemId);
         var hasTags = !string.IsNullOrWhiteSpace(tags);
         var due = dueDate ?? defaultDueDate;
-        if (!hasTags && !due.HasValue)
+        var hasPriority = priority != BoardPriority.None;
+        if (!hasTags && !due.HasValue && !hasPriority)
         {
             return created;
         }
@@ -31,24 +33,36 @@ public static class BoardQuickAdd
         {
             switch (created)
             {
-                case HabitItem habit when section == BoardSection.Habit && hasTags:
-                    await board.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(habit) with { Tags = tags });
+                case HabitItem habit when section == BoardSection.Habit:
+                    if (hasTags || hasPriority)
+                    {
+                        await board.UpdateHabitAsync(created.Id,
+                            UpdateHabitArgs.From(habit) with { Tags = tags, Priority = priority });
+                    }
+
                     break;
-                case DailyItem daily when section == BoardSection.Daily && hasTags:
-                    await board.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(daily) with { Tags = tags });
+                case DailyItem daily when section == BoardSection.Daily:
+                    if (hasTags || hasPriority)
+                    {
+                        await board.UpdateDailyAsync(created.Id,
+                            UpdateDailyArgs.From(daily) with { Tags = tags, Priority = priority });
+                    }
+
                     break;
                 case TodoItem todo when section == BoardSection.Todo:
-                    await board.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(todo) with
-                    {
-                        Tags = hasTags ? tags : created.Tags,
-                        DueDate = due ?? todo.TodoDueDate
-                    });
+                    await board.UpdateTodoAsync(created.Id,
+                        (UpdateTodoArgs.From(todo) with
+                        {
+                            Tags = hasTags ? tags : created.Tags,
+                            Priority = priority
+                        })
+                        .WithDueDate(due ?? todo.TodoDueDate));
                     break;
             }
         }
         catch
         {
-            // The item exists. Tag and due-date enrichment is best effort.
+            // The item exists. Tag, due-date, and priority enrichment is best effort.
         }
 
         return created;

@@ -104,7 +104,7 @@
 /* Quick filters, section tabs, and column filters share one segmented shape. */
 .board-quick-filters {
     display: inline-grid;
-    grid-template-columns: repeat(4, minmax(4.6rem, 1fr));
+    grid-template-columns: repeat(5, minmax(4.6rem, 1fr));
     align-items: center;
     gap: var(--board-segment-gap);
     padding: var(--board-segment-pad);
@@ -214,15 +214,19 @@
     }
 
     .board-quick-filters {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        display: flex;
+        justify-content: space-between;
+        gap: 2px;
         width: 100%;
         margin-left: 0;
     }
 
     .board-quick-filter {
-        padding-inline: var(--space-2);
-        overflow: hidden;
-        text-overflow: ellipsis;
+        flex: 0 0 auto;
+        width: auto;
+        padding-inline: 0.3rem;
+        overflow: visible;
+        text-overflow: clip;
         white-space: nowrap;
     }
 }
@@ -1098,10 +1102,20 @@
 }
 
 /* 320px cannot hold Select all next to the five actions. The cards are still
-   selectable; the bulk actions keep their full set. */
+   selectable; the bulk actions keep their full set. The quick filter row also
+   tightens here so all five chips keep their full labels on one row. */
 @media (max-width: 359.98px) {
     .board-selection-action--select-all {
         display: none !important;
+    }
+
+    .board-quick-filters {
+        gap: 0;
+    }
+
+    .board-quick-filter {
+        padding-inline: 0.2rem;
+        font-size: 0.75rem;
     }
 }
 

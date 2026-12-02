@@ -277,7 +277,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
             return [];
         }
 
-        var (parsedTitle, tags, dueDate) = BoardPaletteCommands.ParseInlineTitle(
+        var (parsedTitle, tags, dueDate, priority) = BoardPaletteCommands.ParseInlineTitle(
             title,
             _userDay?.Today ?? DailySchedule.LocalToday());
         var preview = parsedTitle;
@@ -289,6 +289,10 @@ public sealed class CommandPaletteService : ICommandPaletteService
         if (dueDate.HasValue)
         {
             parts.Add($"Due: {dueDate.Value:yyyy-MM-dd}");
+        }
+        if (priority != BoardPriority.None)
+        {
+            parts.Add($"{BoardPriorityRules.Label(priority)} priority");
         }
 
         var subtitle = parts.Count > 0

@@ -158,7 +158,14 @@ public partial class MainBoard
         BoardQuickFilter.DueNow => "Due now",
         BoardQuickFilter.Overdue => "Overdue",
         BoardQuickFilter.ThisWeek => "This week",
+        BoardQuickFilter.HighPriority => "Priority",
         _ => "All"
+    };
+
+    private static string GetQuickFilterTitle(BoardQuickFilter filter) => filter switch
+    {
+        BoardQuickFilter.HighPriority => "Show only high and urgent items",
+        _ => GetQuickFilterLabel(filter)
     };
 
     private static readonly BoardQuickFilter[] QuickFilterOptions =
@@ -166,7 +173,8 @@ public partial class MainBoard
         BoardQuickFilter.All,
         BoardQuickFilter.DueNow,
         BoardQuickFilter.Overdue,
-        BoardQuickFilter.ThisWeek
+        BoardQuickFilter.ThisWeek,
+        BoardQuickFilter.HighPriority
     ];
 
     private int TodayDailyScheduled =>

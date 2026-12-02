@@ -45,6 +45,39 @@
     margin-left: 0;
 }
 
+/* Priority flag. Icon only, so it fits next to the streak and the menu at 320px. */
+.board-priority {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+    color: var(--priority-color);
+}
+
+.board-priority ::deep .mud-icon-root {
+    display: block;
+    flex-shrink: 0;
+    font-size: 1rem !important;
+    line-height: 1;
+}
+
+.board-priority--low {
+    --priority-color: light-dark(#475569, #cbd5e1);
+}
+
+.board-priority--medium {
+    --priority-color: light-dark(#2563eb, #93c5fd);
+}
+
+.board-priority--high {
+    --priority-color: light-dark(#c2410c, #fb923c);
+}
+
+.board-priority--urgent {
+    --priority-color: light-dark(#b91c1c, #fca5a5);
+}
+
 .board-card.board-row--done {
     background: color-mix(in srgb, var(--mud-palette-surface) 40%, var(--mud-palette-background));
     border-color: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent);
@@ -292,8 +325,10 @@ button.board-card__tag-badge--more:focus-visible {
 
 .board-card__foot-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
+    row-gap: 0.25rem;
     min-width: 0;
     line-height: 1;
 }
@@ -335,6 +370,31 @@ a.board-todo-due:hover {
     align-self: center;
     margin: 0 !important;
     line-height: 1;
+}
+
+.board-todo-repeat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--hab-type-todo) 10%, transparent);
+    color: color-mix(in srgb, var(--hab-type-todo) 78%, var(--mud-palette-text-primary));
+    font-size: 0.66rem;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.board-todo-repeat > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.board-todo-repeat ::deep .mud-icon-root {
+    font-size: 0.85rem;
 }
 
 .board-daily-overdue {

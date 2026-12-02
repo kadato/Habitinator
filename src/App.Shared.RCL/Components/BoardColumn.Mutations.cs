@@ -112,7 +112,7 @@ public partial class BoardColumn
         {
             _draftError = false;
             var rawTitle = _draft.Trim();
-            var (title, tags, dueDate) = BoardQuickAddParser.ParseInlineTitle(rawTitle, BoardToday());
+            var (title, tags, dueDate, priority) = BoardQuickAddParser.ParseInlineTitle(rawTitle, BoardToday());
             if (!_duplicateConfirmed)
             {
                 var existing = Items.FirstOrDefault(i => BoardTitleSimilarity.IsSimilar(i.Title, title));
@@ -134,6 +134,7 @@ public partial class BoardColumn
                     Id = newId,
                     Title = title,
                     Tags = tags,
+                    Priority = priority,
                     CreatedAtUtc = DateTimeOffset.UtcNow,
                     SortOrder = GetInitialSortOrderForOptimisticCreation()
                 },
@@ -142,6 +143,7 @@ public partial class BoardColumn
                     Id = newId,
                     Title = title,
                     Tags = tags,
+                    Priority = priority,
                     CreatedAtUtc = DateTimeOffset.UtcNow,
                     SortOrder = GetInitialSortOrderForOptimisticCreation()
                 },
@@ -150,6 +152,7 @@ public partial class BoardColumn
                     Id = newId,
                     Title = title,
                     Tags = tags,
+                    Priority = priority,
                     TodoDueDate = todoDueDate,
                     CreatedAtUtc = DateTimeOffset.UtcNow,
                     SortOrder = GetInitialSortOrderForOptimisticCreation()
@@ -160,7 +163,7 @@ public partial class BoardColumn
             using var undoBatch = UndoService.BeginBatch($"Added \"{title}\"");
             await ApplyCreationAsync(newId, tempItem, async () =>
             {
-                await BoardQuickAdd.CreateWithDetailsAsync(BoardData, Section, title, tags, todoDueDate, newId);
+                await BoardQuickAdd.CreateWithDetailsAsync(BoardData, Section, title, tags, todoDueDate, newId, priority: priority);
             });
         }
         finally
@@ -300,7 +303,7 @@ public partial class BoardColumn
         return ApplyOverrideAsync(
             item.Id,
             optimistic,
-            () => BoardData.UpdateTodoAsync(item.Id, UpdateTodoArgs.From(todo) with { DueDate = tomorrow }));
+            () => BoardData.UpdateTodoAsync(item.Id, UpdateTodoArgs.From(todo).WithDueDate(tomorrow)));
     }
 
     private Task OpenItemEditorAsync(BoardItem item)

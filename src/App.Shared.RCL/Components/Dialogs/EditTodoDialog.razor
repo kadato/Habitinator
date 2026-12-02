@@ -18,13 +18,53 @@
                 <EditDialogNotes @bind-Notes="_notes"
                                  @bind-Notes:after="() => ScheduleSave()"/>
 
+                <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
+
                 <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                     <span class="hab-modal__section-label">
                         <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                         Due date
                     </span>
-                    <MudDatePicker @bind-Date="_dueDate" @bind-Date:after="() => { _ = SaveNowAsync(); }" Variant="Variant.Outlined" Editable="true" Class="hab-modal__field" DateFormat="@DateFormatService.DateFormat" Placeholder="No due date" Clearable="true" Margin="Margin.Dense" aria-label="Due date"/>
+                    <MudDatePicker @bind-Date="_dueDate" @bind-Date:after="OnDueDateChangedAsync" Variant="Variant.Outlined" Editable="true" Class="hab-modal__field" DateFormat="@DateFormatService.DateFormat" Placeholder="No due date" Clearable="true" Margin="Margin.Dense" aria-label="Due date"/>
                 </div>
+
+                <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+                    <span class="hab-modal__section-label">Repeats</span>
+                    <MudSelect T="TodoRepeatType" @bind-Value="_repeat" @bind-Value:after="OnRepeatChangedAsync" Variant="Variant.Outlined" Class="hab-modal__field" Margin="Margin.Dense" Dense="true" aria-label="Repeats" Disabled="@(_dueDate is null)" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.None">Never</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Daily">Daily</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Weekly">Weekly</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Monthly">Monthly</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Yearly">Yearly</MudSelectItem>
+                    </MudSelect>
+                    @if (_dueDate is null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-1">
+                            Add a due date to repeat this to-do.
+                        </MudText>
+                    }
+                </div>
+
+                @if (_repeat != TodoRepeatType.None && _dueDate is not null)
+                {
+                    <div class="hab-modal__section">
+                        <span class="hab-modal__section-label">Repeat every</span>
+                        <div class="edit-daily-repeat-every">
+                            <button type="button" class="counter-adjust__btn counter-adjust__btn--step-minus" aria-label="Decrease repeat interval" @onclick="DecrementRepeatLocal" disabled="@(_repeatInterval < 2)">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </button>
+                            <MudNumericField @bind-Value="_repeatInterval" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="edit-daily-repeat-every__n" Min="1" Max="@TodoRepeatSchedule.MaxInterval" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Repeat every" Adornment="Adornment.End" AdornmentText="@TodoRepeatSchedule.UnitLabel(_repeat, _repeatInterval)" />
+                            <button type="button" class="counter-adjust__btn counter-adjust__btn--step-plus" aria-label="Increase repeat interval" @onclick="IncrementRepeatLocal" disabled="@(_repeatInterval >= TodoRepeatSchedule.MaxInterval)">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+                        <span class="hab-modal__section-label">Ends on</span>
+                        <MudDatePicker @bind-Date="_repeatEndDate" @bind-Date:after="() => { _ = SaveNowAsync(); }" Variant="Variant.Outlined" Editable="true" Class="hab-modal__field" DateFormat="@DateFormatService.DateFormat" Placeholder="Never" Clearable="true" MinDate="_dueDate" Margin="Margin.Dense" aria-label="Repeat end date"/>
+                    </div>
+                }
 
                 <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
                     <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")">
@@ -72,9 +112,14 @@
     private string _title = string.Empty;
     private string? _notes;
     private string _tags = string.Empty;
+    private BoardPriority _priority;
     private TagPicker? _tagPicker;
     private List<ChecklistRow> _checklistRows = [];
     private DateTime? _dueDate;
+    private TodoRepeatType _repeat;
+    private int _repeatInterval = 1;
+    private int? _repeatAnchorDay;
+    private DateTime? _repeatEndDate;
     private bool _checklistOpen;
     private bool _tagsOpen;
 
@@ -86,7 +131,13 @@
         _title = Item.Title;
         _notes = Item.Notes;
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
+        _priority = Item.Priority;
         _dueDate = Item.TodoDueDate?.ToDateTime(TimeOnly.MinValue);
+        _repeat = Item.TodoRepeat;
+        _repeatInterval = TodoRepeatSchedule.NormalizeInterval(Item.TodoRepeatInterval);
+        _repeatAnchorDay = TodoRepeatSchedule.NormalizeAnchorDay(Item.TodoRepeatAnchorDay)
+            ?? (Item.TodoRepeat == TodoRepeatType.None ? null : Item.TodoDueDate?.Day);
+        _repeatEndDate = Item.TodoRepeatEndDate?.ToDateTime(TimeOnly.MinValue);
         _checklistRows = EditDialogHelpers.ParseChecklistRows(Item.ChecklistJson);
         _checklistOpen = true;
         _tagsOpen = !string.IsNullOrWhiteSpace(_tags);
@@ -94,18 +145,117 @@
 
     private void OnShellClick() => _tagPicker?.Dismiss();
 
+    /// <summary>
+    ///     A repeat needs a due date to anchor its series, so clearing the date clears the rule.
+    ///     An end date before the due date cannot produce an occurrence and is dropped too.
+    /// </summary>
+    private async Task OnDueDateChangedAsync()
+    {
+        if (_dueDate is null)
+        {
+            _repeat = TodoRepeatType.None;
+            _repeatInterval = 1;
+            _repeatAnchorDay = null;
+            _repeatEndDate = null;
+        }
+        else
+        {
+            // The due date is the series anchor, so a moved date re-anchors the monthly day.
+            _repeatAnchorDay = DueDate()?.Day;
+            if (_repeatEndDate is { } end && end.Date < _dueDate.Value.Date)
+            {
+                _repeatEndDate = null;
+            }
+        }
+
+        await SaveNowAsync();
+    }
+
+    private async Task OnRepeatChangedAsync()
+    {
+        if (_repeat == TodoRepeatType.None)
+        {
+            _repeatInterval = 1;
+            _repeatAnchorDay = null;
+            _repeatEndDate = null;
+        }
+        else
+        {
+            // A new rule anchors to the due date it starts from.
+            _repeatAnchorDay = DueDate()?.Day;
+        }
+
+        await SaveNowAsync();
+    }
+
+    private void IncrementRepeatLocal()
+    {
+        if (_repeatInterval < TodoRepeatSchedule.MaxInterval)
+        {
+            _repeatInterval++;
+            ScheduleSave(400);
+        }
+    }
+
+    private void DecrementRepeatLocal()
+    {
+        if (_repeatInterval > 1)
+        {
+            _repeatInterval--;
+            ScheduleSave(400);
+        }
+    }
+
+    private TodoRepeatType EffectiveRepeat =>
+        TodoRepeatSchedule.EffectiveRepeat(_repeat, DueDate());
+
+    private DateOnly? DueDate() => _dueDate is { } d ? DateOnly.FromDateTime(d.Date) : null;
+
+    private DateOnly? RepeatEndDate() =>
+        EffectiveRepeat == TodoRepeatType.None || _repeatEndDate is not { } end
+            ? null
+            : DateOnly.FromDateTime(end.Date);
+
     protected override async Task SaveValuesAsync(CancellationToken cancellationToken = default)
     {
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
-        DateOnly? due = _dueDate is { } d ? DateOnly.FromDateTime(d.Date) : null;
-        await BoardData.UpdateTodoAsync(Item.Id, new UpdateTodoArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, checklistPayload, due), cancellationToken);
+        await BoardData.UpdateTodoAsync(
+            Item.Id,
+            new UpdateTodoArgs(
+                title,
+                EditDialogHelpers.CleanStringPayload(_notes),
+                tagsPayload,
+                checklistPayload,
+                DueDate(),
+                Repeat: EffectiveRepeat,
+                RepeatInterval: TodoRepeatSchedule.NormalizeInterval(_repeatInterval),
+                RepeatEndDate: RepeatEndDate(),
+                RepeatAnchorDay: EffectiveRepeat == TodoRepeatType.None
+                    ? null
+                    : _repeatAnchorDay ?? DueDate()?.Day,
+                Priority: _priority),
+            cancellationToken);
+    }
+
+    private async Task OnPriorityChanged(BoardPriority priority)
+    {
+        _priority = priority;
+        await SaveNowAsync();
     }
 
     protected override EditTodoDialogResult BuildResult(EditDialogAction action)
     {
-        DateOnly? due = _dueDate is { } d ? DateOnly.FromDateTime(d.Date) : null;
-        return new EditTodoDialogResult(action, _title.Trim(), EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), EditDialogHelpers.SerializeChecklistRows(_checklistRows), due);
+        return new EditTodoDialogResult(
+            action,
+            _title.Trim(),
+            EditDialogHelpers.CleanStringPayload(_notes),
+            EditDialogHelpers.CleanStringPayload(_tags),
+            EditDialogHelpers.SerializeChecklistRows(_checklistRows),
+            DueDate(),
+            EffectiveRepeat,
+            TodoRepeatSchedule.NormalizeInterval(_repeatInterval),
+            RepeatEndDate());
     }
 }

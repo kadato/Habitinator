@@ -151,6 +151,7 @@
                         <button type="button"
                                 class="@GetQuickFilterClass(filter)"
                                 aria-pressed="@((filter == QuickFilter).ToString().ToLowerInvariant())"
+                                title="@GetQuickFilterTitle(filter)"
                                 @onclick="() => SetQuickFilter(filter)">
                             @GetQuickFilterLabel(filter)
                         </button>
@@ -198,6 +199,15 @@
                                 @onclick="OpenBulkTagDialogAsync">
                             <MudIcon Icon="@Icons.Material.Filled.Label" aria-hidden="true" />
                             <span class="board-selection-action__label app-show-desktop-only">Tag</span>
+                        </button>
+                        <button type="button"
+                                class="board-selection-action"
+                                aria-label="Move selected items to another section"
+                                title="Move to habits, dailies, or to-dos"
+                                disabled="@(SelectedCount == 0)"
+                                @onclick="OpenBulkMoveDialogAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" aria-hidden="true" />
+                            <span class="board-selection-action__label app-show-desktop-only">Move</span>
                         </button>
                         @if (CanBulkReschedule)
                         {

@@ -1,18 +1,24 @@
+using App.Shared.RCL.Models;
+
 namespace App.Shared.RCL.Services;
 
 /// <summary>
 /// Parses the inline quick-add syntax shared by the command palette, board columns, and the
 /// upcoming quick add. Supported hints: <c>#tag</c>, <c>due:today</c>, <c>due:tomorrow</c>,
 /// <c>due:yyyy-MM-dd</c>, <c>due:mon</c>, <c>@today</c>, <c>@tomorrow</c>, and
-/// <c>!urgent</c>, <c>!p1</c>, or <c>!high</c>.
+/// <c>!urgent</c>, <c>!p1</c>, or <c>!high</c>. The last three set the item priority instead
+/// of adding a tag.
 /// </summary>
 public static class BoardQuickAddParser
 {
-    public static (string Title, string? Tags, DateOnly? DueDate) ParseInlineTitle(string input, DateOnly? today = null)
+    public static (string Title, string? Tags, DateOnly? DueDate, BoardPriority Priority) ParseInlineTitle(
+        string input,
+        DateOnly? today = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         var tags = new List<string>();
         DateOnly? dueDate = null;
+        var priority = BoardPriority.None;
         var words = input.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         var kept = new List<string>();
         var currentDay = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -61,13 +67,13 @@ public static class BoardQuickAddParser
                 dueDate = currentDay.AddDays(1);
             }
             else if (word.Equals("!urgent", StringComparison.OrdinalIgnoreCase)
-                     || word.Equals("!p1", StringComparison.OrdinalIgnoreCase)
-                     || word.Equals("!high", StringComparison.OrdinalIgnoreCase))
+                     || word.Equals("!p1", StringComparison.OrdinalIgnoreCase))
             {
-                if (!tags.Contains("urgent", StringComparer.OrdinalIgnoreCase))
-                {
-                    tags.Add("urgent");
-                }
+                priority = BoardPriority.Urgent;
+            }
+            else if (word.Equals("!high", StringComparison.OrdinalIgnoreCase))
+            {
+                priority = priority > BoardPriority.High ? priority : BoardPriority.High;
             }
             else
             {
@@ -76,7 +82,7 @@ public static class BoardQuickAddParser
         }
 
         var title = kept.Count > 0 ? string.Join(' ', kept) : input.Trim();
-        return (title, tags.Count > 0 ? string.Join(", ", tags) : null, dueDate);
+        return (title, tags.Count > 0 ? string.Join(", ", tags) : null, dueDate, priority);
     }
 
     private static bool TryParseWeekday(string value, DateOnly today, out DateOnly targetDate)

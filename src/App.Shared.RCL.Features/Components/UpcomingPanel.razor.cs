@@ -122,7 +122,7 @@ public partial class UpcomingPanel : IDisposable
         CalView.Week => "Next week",
         _ => "Next month",
     };
-    private string SelectedAnchorId => $"upcoming-day-{_selected:yyyy-MM-dd}";
+    private string SelectedAnchorId => $"upcoming-day-{CalDateKey(_selected)}";
 
     private string HeadlineText
     {
@@ -355,14 +355,13 @@ public partial class UpcomingPanel : IDisposable
                 }
             }
         }
-        List<TodoItem> openTodos = showTodos ? [.. _snapshot.Todos.Where(t => !t.IsCompleted)] : [];
         if (showTodos)
         {
-            foreach (var todo in openTodos)
+            foreach (var todo in _snapshot.Todos)
             {
-                if (todo.TodoDueDate is { } due && byDate.TryGetValue(due, out var bucket))
+                foreach (var date in allDates.Where(date => UpcomingSchedule.TodoAppearsOn(todo, date, _today)))
                 {
-                    bucket.Todos.Add(todo);
+                    byDate[date].Todos.Add(todo);
                 }
             }
         }
@@ -383,7 +382,7 @@ public partial class UpcomingPanel : IDisposable
                         && (_selected != _today || !DailySchedule.IsSkippedOn(d, _today)))
             .OrderBy(d => d.Title, StringComparer.Ordinal)];
         List<TodoItem> allTodosForSelected = [.. _snapshot.Todos
-            .Where(t => !t.IsCompleted && t.TodoDueDate == _selected)
+            .Where(t => UpcomingSchedule.TodoAppearsOn(t, _selected, _today))
             .OrderBy(t => t.Title, StringComparer.Ordinal)];
         _selectedAllDailies = allDailiesForSelected.Count;
         _selectedAllTodos = allTodosForSelected.Count;
@@ -659,29 +658,43 @@ public partial class UpcomingPanel : IDisposable
             return bucket.Todos;
         }
         return [.. _snapshot.Todos
-            .Where(t => !t.IsCompleted && t.TodoDueDate == date)
+            .Where(t => UpcomingSchedule.TodoAppearsOn(t, date, _today))
             .OrderBy(t => t.Title, StringComparer.Ordinal)];
     }
 
     private static string DailyHint(DailyItem d) => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})";
 
-    private List<CalChip> CellChips(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
+    private List<CalChip> CellChips(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
     {
         List<CalChip> chips = [];
         chips.AddRange(dailies.Select(d => new CalChip(d.Title, DailyHint(d), false, IsCheckedToday(d), false)));
-        chips.AddRange(todos.Select(t => new CalChip(t.Title, t.TodoDueDate is { } due ? $"{t.Title} ({TodoDueRelativeText.Format(due, _today)})" : t.Title, true, false, false)));
+        chips.AddRange(todos.Select(t => new CalChip(t.Title, TodoHint(t, date), true, false, false)));
         return chips;
     }
+
+    /// <summary>A forecast occurrence names the repeat instead of the stored due date.</summary>
+    private string TodoHint(TodoItem todo, DateOnly date)
+    {
+        if (UpcomingSchedule.IsCurrentTodoOccurrence(todo, date))
+        {
+            return $"{todo.Title} ({TodoDueRelativeText.Format(date, _today)})";
+        }
+
+        return $"{todo.Title} (repeats {TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()})";
+    }
+
+    private static string TodoRepeatLabel(TodoItem todo) =>
+        TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
 
     /// <summary>
     /// Month cells collapse repeating dailies into one routine chip. Month cells show at most
     /// two to-dos. Week cells keep every item.
     /// </summary>
-    private List<CalChip> MonthChips(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
+    private List<CalChip> MonthChips(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
     {
         if (_filter == UpcomingFilter.Dailies)
         {
-            return CellChips(dailies, []);
+            return CellChips(date, dailies, []);
         }
         List<CalChip> chips = [];
         if (ShowDailies && dailies.Count > 0)
@@ -697,7 +710,7 @@ public partial class UpcomingPanel : IDisposable
                 chips.Add(new CalChip($"{dailies.Count} dailies", hint, false, false, true));
             }
         }
-        var visibleTodos = todos.Take(2).Select(t => new CalChip(t.Title, t.TodoDueDate is { } due ? $"{t.Title} ({TodoDueRelativeText.Format(due, _today)})" : t.Title, true, false, false));
+        var visibleTodos = todos.Take(2).Select(t => new CalChip(t.Title, TodoHint(t, date), true, false, false));
         chips.AddRange(visibleTodos);
         return chips;
     }
@@ -859,7 +872,7 @@ public partial class UpcomingPanel : IDisposable
         try
         {
             var next = todo.TodoDueDate.Value.AddDays(days);
-            var args = UpdateTodoArgs.From(todo) with { DueDate = next };
+            var args = UpdateTodoArgs.From(todo).WithDueDate(next);
             await BoardData.UpdateTodoAsync(todo.Id, args);
             await RefreshAsync();
         }
@@ -883,7 +896,7 @@ public partial class UpcomingPanel : IDisposable
         }
         try
         {
-            var args = UpdateTodoArgs.From(todo) with { DueDate = date };
+            var args = UpdateTodoArgs.From(todo).WithDueDate(date);
             await BoardData.UpdateTodoAsync(todo.Id, args);
             await RefreshAsync();
         }
@@ -927,7 +940,7 @@ public partial class UpcomingPanel : IDisposable
             {
                 foreach (var todo in _overdue)
                 {
-                    var args = UpdateTodoArgs.From(todo) with { DueDate = _today };
+                    var args = UpdateTodoArgs.From(todo).WithDueDate(_today);
                     await BoardData.UpdateTodoAsync(todo.Id, args);
                 }
             }
@@ -984,7 +997,7 @@ public partial class UpcomingPanel : IDisposable
         {
             return;
         }
-        var (title, tags, parsedDue) = BoardQuickAddParser.ParseInlineTitle(rawTitle, _selected);
+        var (title, tags, parsedDue, priority) = BoardQuickAddParser.ParseInlineTitle(rawTitle, _selected);
         _addingTodo = true;
         try
         {
@@ -1000,7 +1013,8 @@ public partial class UpcomingPanel : IDisposable
                     title,
                     tags,
                     parsedDue,
-                    defaultDueDate: _selected);
+                    defaultDueDate: _selected,
+                    priority: priority);
             }
             _newTodoTitle = string.Empty;
             await RefreshAsync();

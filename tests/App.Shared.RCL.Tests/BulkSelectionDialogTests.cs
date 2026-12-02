@@ -194,6 +194,51 @@ public sealed class BulkSelectionDialogTests : IAsyncDisposable
         choice.DueDate.Should().BeNull();
     }
 
+    [Fact]
+    public async Task Bulk_Move_Dialog_Returns_The_Chosen_Section()
+    {
+        var provider = _ctx.Render<MudDialogProvider>();
+        var dialogs = _ctx.Services.GetRequiredService<IDialogService>();
+        var reference = await dialogs.ShowAsync<BulkMoveDialog>(
+            string.Empty,
+            new DialogParameters<BulkMoveDialog>
+            {
+                { x => x.ItemCount, 2 },
+                { x => x.HabitCount, 2 },
+                { x => x.DailyCount, 0 },
+                { x => x.TodoCount, 0 }
+            });
+        provider.Render();
+
+        await ClickAsync(provider, "Move to dailies");
+
+        var result = await reference.Result;
+        ArgumentNullException.ThrowIfNull(result);
+        result.Data.Should().BeOfType<BulkMoveChoice>().Subject.TargetSection.Should().Be(BoardSection.Daily);
+    }
+
+    [Fact]
+    public async Task Bulk_Move_Dialog_Disables_The_Current_Section()
+    {
+        var provider = _ctx.Render<MudDialogProvider>();
+        var dialogs = _ctx.Services.GetRequiredService<IDialogService>();
+        await dialogs.ShowAsync<BulkMoveDialog>(
+            string.Empty,
+            new DialogParameters<BulkMoveDialog>
+            {
+                { x => x.ItemCount, 2 },
+                { x => x.HabitCount, 2 },
+                { x => x.DailyCount, 0 },
+                { x => x.TodoCount, 0 }
+            });
+        provider.Render();
+
+        var habits = provider.FindAll("button").First(b => b.TextContent.Contains("Move to habits", StringComparison.Ordinal));
+        habits.HasAttribute("disabled").Should().BeTrue();
+        var dailies = provider.FindAll("button").First(b => b.TextContent.Contains("Move to dailies", StringComparison.Ordinal));
+        dailies.HasAttribute("disabled").Should().BeFalse();
+    }
+
     private static async Task ClickAsync(IRenderedComponent<MudDialogProvider> provider, string text)
     {
         var button = provider.FindAll("button").First(b => b.TextContent.Trim().Contains(text, StringComparison.Ordinal));

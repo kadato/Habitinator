@@ -78,7 +78,8 @@ public partial class BoardItemCard
     private bool HasBodyExtra => !string.IsNullOrWhiteSpace(Item.Notes) || SubTotal > 0 || TagsList.Count > 0;
 
     private string CardClass => $"board-card {RowClass}{(IsFocusTarget ? " board-card--focus-target" : string.Empty)}{(SelectionMode ? " board-card--selection" : string.Empty)}{(IsSelected ? " board-card--selected" : string.Empty)}";
-    private string SelectBoxClass => $"board-check board-check--select{(IsSelected ? " board-check--selected" : string.Empty)}";
+    private string PriorityBadgeClass => $"board-priority board-priority--{Item.Priority.ToString().ToLowerInvariant()}";
+    private string PriorityTitle => $"{BoardPriorityRules.Label(Item.Priority)} priority"; private string SelectBoxClass => $"board-check board-check--select{(IsSelected ? " board-check--selected" : string.Empty)}";
     private string RowClass => GetRowClass(Item);
     private string CheckClass => GetCheckClass(Item);
     private static string AriaBool(bool condition) => condition ? "true" : "false";
@@ -212,6 +213,26 @@ public partial class BoardItemCard
     private int DailyStreak => Daily?.Counter ?? 0;
 
     private DateOnly? TodoDueDate => Todo?.TodoDueDate;
+
+    private string TodoRepeatBadge => Todo is { } todo && TodoRepeatSchedule.HasRepeat(todo)
+        ? $"Repeats {TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()}"
+        : string.Empty;
+
+    private string TodoRepeatTitle
+    {
+        get
+        {
+            if (Todo is not { } todo || !TodoRepeatSchedule.HasRepeat(todo))
+            {
+                return string.Empty;
+            }
+
+            var label = TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
+            return todo.TodoRepeatEndDate is { } end
+                ? $"Repeats {label} until {DateFormatService.Format(end)}."
+                : $"Repeats {label}.";
+        }
+    }
 
     private DateOnly? DailyPostponedUntil => Daily?.DailyPostponedUntil;
 

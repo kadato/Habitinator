@@ -20,6 +20,8 @@
             <EditDialogNotes @bind-Notes="_notes"
                              @bind-Notes:after="() => ScheduleSave()"/>
 
+            <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
+
             <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
                 <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")">
                     <span>Checklist@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
@@ -175,6 +177,7 @@
     private string? _notes;
     private string _tags = string.Empty;
     private TagPicker? _tagPicker;
+    private BoardPriority _priority;
     private DateTime? _startDate;
     private DailyRepeatType _repeat = DailyRepeatType.Daily;
     private int _repeatInterval = 1;
@@ -220,6 +223,7 @@
         _title = Item.Title;
         _notes = Item.Notes;
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
+        _priority = Item.Priority;
         _counter = Item.Counter;
         _currentStreak = Item.Counter;
         _startDate = Item.DailyStartDate?.ToDateTime(TimeOnly.MinValue);
@@ -341,7 +345,13 @@
         var start = _startDate is { } d ? DateOnly.FromDateTime(d.Date) : Item.DailyStartDate;
         var interval = _repeatInterval < 1 ? 1 : Math.Min(999, _repeatInterval);
         var weekdays = _repeat == DailyRepeatType.Weekly ? DailyWeekdays.Normalize(_weekdays) : DailyWeekdays.None;
-        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays), cancellationToken);
+        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays, _priority), cancellationToken);
+    }
+
+    private async Task OnPriorityChanged(BoardPriority priority)
+    {
+        _priority = priority;
+        await SaveNowAsync();
     }
 
     protected override EditDailyDialogResult BuildResult(EditDialogAction action)

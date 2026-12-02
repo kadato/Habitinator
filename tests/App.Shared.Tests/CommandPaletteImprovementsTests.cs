@@ -1,3 +1,4 @@
+using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.CommandPalette;
 
@@ -147,20 +148,37 @@ public sealed class CommandPaletteQuickAddTests
         var today = DateOnly.FromDateTime(DateTime.Today);
         var tomorrow = today.AddDays(1);
 
-        var (t1, tags1, due1) = BoardPaletteCommands.ParseInlineTitle("Buy groceries #groceries due:tomorrow");
+        var (t1, tags1, due1, priority1) = BoardPaletteCommands.ParseInlineTitle("Buy groceries #groceries due:tomorrow");
         Assert.Equal("Buy groceries", t1);
         Assert.Equal("groceries", tags1);
         Assert.Equal(tomorrow, due1);
+        Assert.Equal(BoardPriority.None, priority1);
 
-        var (t2, tags2, due2) = BoardPaletteCommands.ParseInlineTitle("Submit report @today !urgent");
+        var (t2, tags2, due2, priority2) = BoardPaletteCommands.ParseInlineTitle("Submit report @today !urgent");
         Assert.Equal("Submit report", t2);
-        Assert.Equal("urgent", tags2);
+        Assert.Null(tags2);
         Assert.Equal(today, due2);
+        Assert.Equal(BoardPriority.Urgent, priority2);
 
-        var (t3, tags3, due3) = BoardPaletteCommands.ParseInlineTitle("Project deadline due:2026-12-25 #work");
+        var (t3, tags3, due3, priority3) = BoardPaletteCommands.ParseInlineTitle("Project deadline due:2026-12-25 #work");
         Assert.Equal("Project deadline", t3);
         Assert.Equal("work", tags3);
         Assert.Equal(new DateOnly(2026, 12, 25), due3);
+        Assert.Equal(BoardPriority.None, priority3);
+    }
+
+    [Fact]
+    public void ParseInlineTitle_maps_priority_tokens()
+    {
+        var (_, _, _, urgent) = BoardPaletteCommands.ParseInlineTitle("Fix leak !p1");
+        var (_, _, _, high) = BoardPaletteCommands.ParseInlineTitle("Review plan !high");
+        var (_, _, _, both) = BoardPaletteCommands.ParseInlineTitle("Ship release !high !urgent");
+        var (_, _, _, unknown) = BoardPaletteCommands.ParseInlineTitle("Read book !someday");
+
+        Assert.Equal(BoardPriority.Urgent, urgent);
+        Assert.Equal(BoardPriority.High, high);
+        Assert.Equal(BoardPriority.Urgent, both);
+        Assert.Equal(BoardPriority.None, unknown);
     }
 
     [Fact]
@@ -168,8 +186,8 @@ public sealed class CommandPaletteQuickAddTests
     {
         var anchor = new DateOnly(2026, 1, 15);
 
-        var (_, _, due) = BoardPaletteCommands.ParseInlineTitle("due:today", anchor);
-        var (_, _, tomorrow) = BoardPaletteCommands.ParseInlineTitle("due:tomorrow", anchor);
+        var (_, _, due, _) = BoardPaletteCommands.ParseInlineTitle("due:today", anchor);
+        var (_, _, tomorrow, _) = BoardPaletteCommands.ParseInlineTitle("due:tomorrow", anchor);
 
         Assert.Equal(anchor, due);
         Assert.Equal(anchor.AddDays(1), tomorrow);

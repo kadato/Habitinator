@@ -53,17 +53,19 @@ internal sealed partial class BoardPaletteCommands
             return;
         }
 
-        // Extract inline tags like "#evening" and a simple "due tomorrow|today|yyyy-MM-dd" hint.
-        var (parsedTitle, tags, dueDate) = ParseInlineTitle(clean, GetLocalToday());
+        // Extract inline tags like "#evening", a simple "due tomorrow|today|yyyy-MM-dd" hint, and a priority token.
+        var (parsedTitle, tags, dueDate, priority) = ParseInlineTitle(clean, GetLocalToday());
         _isCreatingItem = true;
         _close();
         try
         {
-            var item = await BoardQuickAdd.CreateWithDetailsAsync(_boardData, section, parsedTitle, tags, dueDate);
+            var item = await BoardQuickAdd.CreateWithDetailsAsync(_boardData, section, parsedTitle, tags, dueDate,
+                priority: priority);
 
             await _notifyRefresh();
             var dueSuffix = dueDate.HasValue ? $" (Due: {dueDate.Value:yyyy-MM-dd})" : "";
-            await _notifier.NotifyAsync($"Added {section}: '{item.Title}'{dueSuffix}.", Severity.Success);
+            var prioritySuffix = priority == BoardPriority.None ? "" : $" ({BoardPriorityRules.Label(priority)} priority)";
+            await _notifier.NotifyAsync($"Added {section}: '{item.Title}'{dueSuffix}{prioritySuffix}.", Severity.Success);
         }
         catch
         {
@@ -75,7 +77,9 @@ internal sealed partial class BoardPaletteCommands
         }
     }
 
-    internal static (string Title, string? Tags, DateOnly? DueDate) ParseInlineTitle(string input, DateOnly? today = null) =>
+    internal static (string Title, string? Tags, DateOnly? DueDate, BoardPriority Priority) ParseInlineTitle(
+        string input,
+        DateOnly? today = null) =>
         BoardQuickAddParser.ParseInlineTitle(input, today);
 
     private static string GetDefaultTitle(BoardSection section) =>

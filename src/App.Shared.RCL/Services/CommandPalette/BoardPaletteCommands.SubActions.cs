@@ -267,7 +267,7 @@ internal sealed partial class BoardPaletteCommands
                 {
                     _close();
                     var today = GetLocalToday();
-                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t) with { DueDate = today });
+                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(today));
                     await _notifyRefresh();
                     await _notifier.NotifyAsync($"Due date for '{t.Title}' set to today.", Severity.Success);
                 },
@@ -282,7 +282,7 @@ internal sealed partial class BoardPaletteCommands
                 {
                     _close();
                     var tomorrow = GetLocalToday().AddDays(1);
-                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t) with { DueDate = tomorrow });
+                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(tomorrow));
                     await _notifyRefresh();
                     await _notifier.NotifyAsync($"Due date for '{t.Title}' set to tomorrow.", Severity.Success);
                 },
@@ -300,7 +300,7 @@ internal sealed partial class BoardPaletteCommands
                 Action: async () =>
                 {
                     _close();
-                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t) with { DueDate = null });
+                    await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(null));
                     await _notifyRefresh();
                     await _notifier.NotifyAsync($"Cleared due date for '{t.Title}'.", Severity.Info);
                 },

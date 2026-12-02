@@ -169,6 +169,40 @@ public sealed class BoardQuickFilterRulesTests
     }
 
     [Fact]
+    public void HighPriority_keeps_high_and_urgent_items_in_every_section()
+    {
+        var habit = new HabitItem { Id = Guid.NewGuid(), Title = "Run", Priority = BoardPriority.High };
+        var daily = new DailyItem { Id = Guid.NewGuid(), Title = "Stretch", Priority = BoardPriority.Urgent };
+        var todo = new TodoItem { Id = Guid.NewGuid(), Title = "File taxes", Priority = BoardPriority.Low };
+
+        BoardQuickFilterRules.Matches(BoardSection.Habit, habit, BoardQuickFilter.HighPriority, Today)
+            .Should().BeTrue();
+        BoardQuickFilterRules.Matches(BoardSection.Daily, daily, BoardQuickFilter.HighPriority, Today)
+            .Should().BeTrue();
+        BoardQuickFilterRules.Matches(BoardSection.Todo, todo, BoardQuickFilter.HighPriority, Today)
+            .Should().BeFalse();
+        BoardQuickFilterRules.Matches(BoardSection.Todo, todo with { Priority = BoardPriority.None },
+            BoardQuickFilter.HighPriority, Today).Should().BeFalse();
+    }
+
+    [Fact]
+    public void HighPriority_keeps_a_completed_item_out_of_the_due_filters()
+    {
+        // Priority is independent of completion, so a done item still matches while the
+        // due-window filters ignore it. This keeps the quick filter honest for finished work.
+        var done = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Done but urgent",
+            IsCompleted = true,
+            Priority = BoardPriority.Urgent,
+        };
+
+        BoardQuickFilterRules.Matches(BoardSection.Todo, done, BoardQuickFilter.DueNow, Today).Should().BeFalse();
+        BoardQuickFilterRules.Matches(BoardSection.Todo, done, BoardQuickFilter.HighPriority, Today).Should().BeTrue();
+    }
+
+    [Fact]
     public void All_keeps_everything()
     {
         var future = new TodoItem

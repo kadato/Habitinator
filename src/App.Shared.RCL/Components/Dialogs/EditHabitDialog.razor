@@ -17,6 +17,8 @@
         <EditDialogNotes @bind-Notes="_notes"
                          @bind-Notes:after="() => ScheduleSave()"/>
 
+        <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
+
         <div class="hab-modal__section habit-metrics">
             <span class="hab-modal__section-label">Counters and goal</span>
 
@@ -196,6 +198,7 @@
     private string? _notes;
     private string _tags = string.Empty;
     private TagPicker? _tagPicker;
+    private BoardPriority _priority;
     private bool _trackPlus = true;
     private bool _trackMinus = true;
     private HabitResetPeriod _resetPeriod = HabitResetPeriod.Daily;
@@ -217,6 +220,7 @@
         _title = Item.Title;
         _notes = Item.Notes;
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
+        _priority = Item.Priority;
         _trackPlus = Item.TrackPlus;
         _trackMinus = Item.TrackMinus;
         _resetPeriod = Item.ResetPeriod;
@@ -251,7 +255,7 @@
         : "Set 0 for no goal.";
 
     private string WeekdayHint => _weekdays == HabitSchedule.EveryDay
-        ? "Every day. Clear a day to make the habit due only on the selected days."
+        ? "Every day."
         : $"Due {HabitSchedule.Label(_weekdays)}. A goal that is already met hides the habit from Due now.";
 
     private Task ToggleWeekday(DayOfWeek day)
@@ -267,7 +271,13 @@
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
-        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: HabitGoal.Normalize(_targetCount), Weekdays: _weekdays), cancellationToken);
+        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: HabitGoal.Normalize(_targetCount), Weekdays: _weekdays, Priority: _priority), cancellationToken);
+    }
+
+    private async Task OnPriorityChanged(BoardPriority priority)
+    {
+        _priority = priority;
+        await SaveNowAsync();
     }
 
     protected override EditHabitDialogResult BuildResult(EditDialogAction action)

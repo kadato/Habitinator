@@ -1,0 +1,28 @@
+<div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+    <span class="hab-modal__section-label">Priority</span>
+    <MudSelect T="BoardPriority"
+               Value="Value"
+               ValueChanged="OnValueChanged"
+               Variant="Variant.Outlined"
+               Class="hab-modal__field"
+               Margin="Margin.Dense"
+               Dense="true"
+               AnchorOrigin="Origin.BottomLeft"
+               TransformOrigin="Origin.TopLeft"
+               aria-label="Priority">
+        @foreach (var priority in BoardPriorityRules.All)
+        {
+            <MudSelectItem T="BoardPriority" Value="priority">@BoardPriorityRules.Label(priority)</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+@code {
+    /// <summary>The stored level. The parent owns the value and the save.</summary>
+    [Parameter] public BoardPriority Value { get; set; }
+
+    [Parameter] public EventCallback<BoardPriority> ValueChanged { get; set; }
+
+    private Task OnValueChanged(BoardPriority value) =>
+        value == Value ? Task.CompletedTask : ValueChanged.InvokeAsync(value);
+}

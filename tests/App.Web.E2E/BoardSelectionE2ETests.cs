@@ -1,4 +1,6 @@
 
+using System.Text.Json.Nodes;
+
 using Deque.AxeCore.Playwright;
 
 using FluentAssertions;
@@ -7,9 +9,11 @@ using Microsoft.Playwright;
 
 namespace App.Web.E2E;
 
-/// <summary>Bulk selection on the board: archive, a tag change, and undo.</summary>
+/// <summary>Bulk selection on the board: archive, tag, move, reschedule, and undo.</summary>
 public sealed class BoardSelectionE2ETests
 {
+    private static readonly HashSet<string> MovedTitles =
+        new(StringComparer.Ordinal) { "Drink a glass of water", "Read 10 minutes" };
     [SkippableFact]
     public async Task Bulk_archive_hides_the_selected_cards_and_undo_brings_them_back()
     {
@@ -98,6 +102,68 @@ public sealed class BoardSelectionE2ETests
     }
 
     [SkippableFact]
+    public async Task Bulk_move_moves_habits_to_dailies_and_survives_reload()
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        var page = await browser.NewPageAsync();
+        await WebE2E.SignInAsGuestAsync(page);
+
+        await page.Locator("button[aria-label='Select items']")
+            .ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
+        await page.Locator("button[role='checkbox'][aria-label='Select Drink a glass of water']")
+            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+        await page.Locator("button[role='checkbox'][aria-label='Select Read 10 minutes']")
+            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+
+        await page.Locator("button[aria-label='Move selected items to another section']")
+            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+
+        var dialog = page.Locator("[data-dialog-label='Move to another section']");
+        await Assertions.Expect(dialog).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Move to dailies" })
+            .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
+        await Assertions.Expect(dialog)
+            .ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = 20_000 });
+
+        var dailiesColumn = page.Locator(".board-column").Filter(new()
+        {
+            Has = page.Locator("h2.board-title", new() { HasTextString = "Dailies" })
+        });
+        await Assertions.Expect(dailiesColumn.Locator(".board-card__title", new() { HasTextString = "Drink a glass of water" }))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+        await Assertions.Expect(dailiesColumn.Locator(".board-card__title", new() { HasTextString = "Read 10 minutes" }))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+
+        // The move reaches the server from the outbox; poll the API, then reload.
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        JsonNode? latest = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            latest = await ReadSnapshotAsync(page.Context.APIRequest);
+            if (CountMoved(latest) == 2)
+            {
+                break;
+            }
+
+            await Task.Delay(250);
+        }
+
+        latest.Should().NotBeNull();
+        CountMoved(latest).Should().Be(2, "the outbox must move both items on the server");
+
+        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(page.Locator(".board-column").Filter(new()
+        {
+            Has = page.Locator("h2.board-title", new() { HasTextString = "Dailies" })
+        }).Locator(".board-card__title", new() { HasTextString = "Drink a glass of water" }))
+            .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+    }
+
+    [SkippableFact]
     public async Task Bulk_due_date_moves_a_todo_to_tomorrow_and_survives_reload()
     {
         await WebE2E.EnsureBaseUrlReachableAsync();
@@ -176,4 +242,15 @@ public sealed class BoardSelectionE2ETests
         await Assertions.Expect(page.Locator("[role='toolbar'][aria-label='Selected items']"))
             .ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = 10_000 });
     }
+
+    private static async Task<JsonNode> ReadSnapshotAsync(IAPIRequestContext request)
+    {
+        var response = await request.GetAsync($"{WebE2E.BaseUrl}/api/board");
+        response.Ok.Should().BeTrue("the guest must be able to read the board");
+        return JsonNode.Parse(await response.TextAsync())!;
+    }
+
+    private static int CountMoved(JsonNode snapshot) =>
+        snapshot["dailies"]!.AsArray().Count(row =>
+            row?["title"]?.GetValue<string>() is { } title && MovedTitles.Contains(title));
 }

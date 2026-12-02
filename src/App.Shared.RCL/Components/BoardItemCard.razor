@@ -91,6 +91,12 @@
             }
         </button>
         <div class="board-card__head-actions">
+            @if (Item.Priority != BoardPriority.None)
+            {
+                <span class="@PriorityBadgeClass" role="img" title="@PriorityTitle" aria-label="@PriorityTitle">
+                    <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" aria-hidden="true" />
+                </span>
+            }
             @if (Section == BoardSection.Daily && DailyStreak > 0)
             {
                 <div class="board-streak board-streak--active">
@@ -303,11 +309,18 @@
                     }
                     else
                     {
-                        <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="Open this date in Upcoming. The Back button returns here." aria-label="@($"Open {DateFormatService.Format(due)}, {TodoDueRelativeLabel(due)}, in Upcoming. The Back button returns here.")">
+                        <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="Open this date in Upcoming." aria-label="@($"Open {DateFormatService.Format(due)}, {TodoDueRelativeLabel(due)}, in Upcoming.")">
                             <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
                             <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
                             <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
                         </a>
+                    }
+                    @if (TodoRepeatBadge.Length > 0)
+                    {
+                        <span class="board-todo-repeat" title="@TodoRepeatTitle" aria-label="@TodoRepeatTitle">
+                            <MudIcon Icon="@Icons.Material.Filled.EventRepeat" Size="Size.Small" aria-hidden="true" />
+                            <span>@TodoRepeatBadge</span>
+                        </span>
                     }
                 }
                 @if (Section == BoardSection.Daily && DailyPostponedUntil is { } postponedUntil && postponedUntil > BoardToday())

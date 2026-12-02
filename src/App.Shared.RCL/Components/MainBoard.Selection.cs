@@ -241,6 +241,78 @@ public partial class MainBoard
         }
     }
 
+    private async Task OpenBulkMoveDialogAsync()
+    {
+        var entries = SelectedEntries();
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        var dialog = await DialogService.ShowAsync<BulkMoveDialog>(
+            string.Empty,
+            new DialogParameters<BulkMoveDialog>
+            {
+                { x => x.ItemCount, entries.Count },
+                { x => x.HabitCount, entries.Count(entry => entry.Section == BoardSection.Habit) },
+                { x => x.DailyCount, entries.Count(entry => entry.Section == BoardSection.Daily) },
+                { x => x.TodoCount, entries.Count(entry => entry.Section == BoardSection.Todo) }
+            },
+            DialogDefaults.SmallEditor);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: BulkMoveChoice choice })
+        {
+            await MoveSelectedAsync(entries, choice.TargetSection);
+        }
+    }
+
+    private async Task MoveSelectedAsync(IReadOnlyList<BoardItem> entries, BoardSection targetSection)
+    {
+        var movable = entries.Where(entry => entry.Section != targetSection).ToList();
+        if (movable.Count == 0)
+        {
+            EndSelection();
+            return;
+        }
+
+        var count = movable.Count;
+        var noun = ItemNoun(count);
+        var target = SectionName(targetSection);
+        var moved = 0;
+        try
+        {
+            using (UndoService.BeginBatch($"Move {count} {noun} to {target}"))
+            {
+                foreach (var item in movable)
+                {
+                    if (await BoardDataService.MoveItemAsync(item.Section, targetSection, item.Id) is not null)
+                    {
+                        moved++;
+                    }
+                }
+            }
+
+            EndSelection();
+            await OnBoardChanged();
+            await Notifier.NotifyAsync(
+                moved == count
+                    ? $"Moved {count} {noun} to {target}."
+                    : $"Moved {moved} of {count} {noun} to {target}. The rest could not be moved.",
+                moved == count ? Severity.Success : Severity.Warning);
+        }
+        catch (Exception)
+        {
+            await Notifier.NotifyAsync("Couldn't move the selected items. Try again.", Severity.Error);
+        }
+    }
+
+    private static string SectionName(BoardSection section) => section switch
+    {
+        BoardSection.Habit => "habits",
+        BoardSection.Daily => "dailies",
+        _ => "to-dos"
+    };
+
     private async Task ApplyBulkTagsAsync(
         IReadOnlyList<BoardItem> entries,
         BulkTagChoice choice)
@@ -387,9 +459,8 @@ public partial class MainBoard
 
                     var updated = await BoardDataService.UpdateTodoAsync(
                         item.Id,
-                        UpdateTodoArgs.From(todo) with
+                        UpdateTodoArgs.From(todo).WithDueDate(choice.DueDate) with
                         {
-                            DueDate = choice.DueDate,
                             ExpectedUpdatedAtUtc = item.ServerUpdatedAtUtc
                         });
                     if (updated is not null)

@@ -286,4 +286,93 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         var allBtn = cut.FindAll("button").Single(b => b.TextContent.Contains("All ("));
         allBtn.ClassList.Should().Contain("cal-seg__btn--active");
     }
+
+    [Fact]
+    public void Month_Grid_Forecasts_Future_Occurrences_Of_A_Repeating_Todo()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var repeat = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water plants",
+            TodoDueDate = today,
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 2,
+        };
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [repeat])));
+        _viewState.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<UpcomingViewState?>(new UpcomingViewState("Month", "Todos")));
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        cut.WaitForState(() => cut.FindAll(".cal-grid--month button").Count == 42, TimeSpan.FromSeconds(5));
+
+        MonthCell(cut, today).TextContent.Should().Contain("Water plants");
+        MonthCell(cut, today.AddDays(1)).TextContent.Should().NotContain("Water plants");
+        MonthCell(cut, today.AddDays(2)).TextContent.Should().Contain("Water plants");
+        MonthCell(cut, today.AddDays(4)).TextContent.Should().Contain("Water plants");
+    }
+
+    [Fact]
+    public void Completed_Repeat_Appears_On_Its_Next_Occurrence()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var repeat = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water plants",
+            TodoDueDate = today,
+            IsCompleted = true,
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1,
+            TodoLastCompletedOn = today,
+        };
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [repeat])));
+        _viewState.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<UpcomingViewState?>(new UpcomingViewState("Month", "Todos")));
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        cut.WaitForState(() => cut.FindAll(".cal-grid--month button").Count == 42, TimeSpan.FromSeconds(5));
+
+        MonthCell(cut, today).TextContent.Should().NotContain("Water plants");
+        MonthCell(cut, today.AddDays(1)).TextContent.Should().Contain("Water plants");
+    }
+
+    [Fact]
+    public void Future_Occurrence_Lists_The_Repeat_And_Hides_Completion()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var repeat = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water plants",
+            TodoDueDate = today,
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1,
+        };
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [repeat])));
+        _viewState.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<UpcomingViewState?>(new UpcomingViewState("Month", "Todos")));
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        cut.WaitForState(() => cut.FindAll(".cal-grid--month button").Count == 42, TimeSpan.FromSeconds(5));
+
+        MonthCell(cut, today.AddDays(2)).Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            var agenda = cut.Find("#upcoming-day-2024-01-10");
+            agenda.TextContent.Should().Contain("Water plants");
+            agenda.TextContent.Should().Contain("Repeats daily");
+            agenda.QuerySelectorAll("button[aria-label='Mark Water plants complete']").Should().BeEmpty();
+        }, TimeSpan.FromSeconds(5));
+    }
+
+    private static AngleSharp.Dom.IElement MonthCell(IRenderedComponent<UpcomingPanel> cut, DateOnly date) =>
+        cut.Find($".cal-grid--month button[data-cal-date='{date:yyyy-MM-dd}']");
 }

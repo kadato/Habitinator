@@ -22,7 +22,8 @@ public sealed record HabitUpdateRequest(
     [StringLength(8000)] string? ChecklistJson = null,
     double? SortOrder = null,
     [Range(0, 1_000_000)] int? TargetCount = null,
-    [Range(0, 127)] int Weekdays = 0);
+    [Range(0, 127)] int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None);
 
 [ValidatableType]
 public sealed record DailyUpdateRequest(
@@ -35,7 +36,8 @@ public sealed record DailyUpdateRequest(
     [StringLength(8000)] string? ChecklistJson,
     int Counter = 0,
     double? SortOrder = null,
-    int Weekdays = 0);
+    int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None);
 
 [ValidatableType]
 public sealed record TodoUpdateRequest(
@@ -44,7 +46,12 @@ public sealed record TodoUpdateRequest(
     [StringLength(500)] string? Tags,
     [StringLength(8000)] string? ChecklistJson,
     DateOnly? DueDate,
-    double? SortOrder = null);
+    double? SortOrder = null,
+    TodoRepeatType Repeat = TodoRepeatType.None,
+    int RepeatInterval = 1,
+    DateOnly? RepeatEndDate = null,
+    int? RepeatAnchorDay = null,
+    BoardPriority Priority = BoardPriority.None);
 
 [ValidatableType]
 public sealed record DailyCompleteForDateRequest(DateOnly CompletedOn);
@@ -54,4 +61,7 @@ public sealed record DailySkipForDateRequest(DateOnly SkippedOn);
 
 [ValidatableType]
 public sealed record DailyPostponeRequest(DateOnly Until);
+
+[ValidatableType]
+public sealed record MoveItemRequest(BoardSection TargetSection);
 

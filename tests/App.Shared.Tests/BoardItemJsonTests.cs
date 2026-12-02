@@ -152,6 +152,83 @@ public sealed class BoardItemJsonTests
     }
 
     [Fact]
+    public void Priority_RoundTripsAndDefaultsToNone()
+    {
+        var original = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "File taxes",
+            Priority = BoardPriority.Urgent
+        };
+        var snapshot = new BoardSnapshot([], [], [original]);
+
+        var json = JsonSerializer.Serialize(snapshot, JsonDefaults.Api);
+        var back = JsonSerializer.Deserialize<BoardSnapshot>(json, JsonDefaults.Api);
+
+        back.Should().NotBeNull();
+        back.Todos.Should().ContainSingle().Which.Priority.Should().Be(BoardPriority.Urgent);
+        json.Should().Contain("\"priority\":4");
+
+        // Payloads written before the field existed must still read.
+        var legacy = JsonSerializer.Deserialize<BoardSnapshot>(
+            """{ "habits": [ { "id": "11111111-1111-1111-1111-111111111111", "title": "Read" } ], "dailies": [], "todos": [] }""",
+            JsonDefaults.Api);
+
+        legacy.Should().NotBeNull();
+        legacy.Habits.Should().ContainSingle().Which.Priority.Should().Be(BoardPriority.None);
+    }
+
+    [Fact]
+    public void Todo_Repeat_RoundTrips()
+    {
+        var original = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay rent",
+            TodoDueDate = new DateOnly(2026, 12, 1),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 2,
+            TodoRepeatAnchorDay = 31,
+            TodoRepeatEndDate = new DateOnly(2027, 12, 1),
+            IsCompleted = true,
+            TodoLastCompletedOn = new DateOnly(2026, 12, 1)
+        };
+        var snapshot = new BoardSnapshot([], [], [original]);
+
+        var json = JsonSerializer.Serialize(snapshot, JsonDefaults.Api);
+        var back = JsonSerializer.Deserialize<BoardSnapshot>(json, JsonDefaults.Api);
+
+        back.Should().NotBeNull();
+        back.Todos.Should().ContainSingle().Which.Should().Be(original);
+        json.Should().Contain("\"todoRepeat\":3");
+        json.Should().Contain("\"todoRepeatInterval\":2");
+    }
+
+    [Fact]
+    public void LegacyTodo_WithoutRepeatFields_DefaultsToNoRepeat()
+    {
+        const string json = """
+        {
+          "habits": [],
+          "dailies": [],
+          "todos": [
+            { "id": "33333333-3333-3333-3333-333333333333", "title": "Milk", "todoDueDate": "2024-01-09" }
+          ]
+        }
+        """;
+
+        var snapshot = JsonSerializer.Deserialize<BoardSnapshot>(json, JsonDefaults.Api)
+                       ?? throw new InvalidOperationException("Snapshot did not deserialize.");
+
+        var todo = snapshot.Todos.Should().ContainSingle().Subject;
+        todo.TodoRepeat.Should().Be(TodoRepeatType.None);
+        todo.TodoRepeatInterval.Should().Be(1);
+        todo.TodoRepeatAnchorDay.Should().BeNull();
+        todo.TodoRepeatEndDate.Should().BeNull();
+        todo.TodoLastCompletedOn.Should().BeNull();
+    }
+
+    [Fact]
     public void StandaloneItem_RoundTripsTheSectionDiscriminator()
     {
         var original = new HabitItem { Id = Guid.NewGuid(), Title = "Read", Counter = 3 };

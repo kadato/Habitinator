@@ -12,11 +12,17 @@ public sealed class BoardItemConfiguration : IEntityTypeConfiguration<BoardItemE
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Notes).HasMaxLength(4000);
         builder.Property(x => x.Tags).HasMaxLength(500);
+        builder.Property(x => x.Priority).IsRequired();
         builder.Property(x => x.ChecklistJson).HasMaxLength(8000);
         builder.Property(x => x.DailyLastCompletedOn);
         builder.Property(x => x.DailyPostponedUntil);
         builder.Property(x => x.DailyPostponedFrom);
         builder.Property(x => x.DailySkippedOn);
+        builder.Property(x => x.TodoRepeat);
+        builder.Property(x => x.TodoRepeatInterval);
+        builder.Property(x => x.TodoRepeatAnchorDay);
+        builder.Property(x => x.TodoRepeatEndDate);
+        builder.Property(x => x.TodoLastCompletedOn);
         builder.Property(x => x.TrackPlus).IsRequired();
         builder.Property(x => x.TrackMinus).IsRequired();
         builder.Property(x => x.ResetPeriod).IsRequired();

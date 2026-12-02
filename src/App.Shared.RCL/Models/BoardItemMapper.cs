@@ -16,6 +16,7 @@ public static class BoardItemMapper
         {
             DailyItem daily => WithLocalDay(daily, today),
             HabitItem habit => WithLocalDay(habit, today),
+            TodoItem todo => WithLocalDay(todo, today),
             _ => item
         };
     }
@@ -28,8 +29,31 @@ public static class BoardItemMapper
 
     public static HabitItem WithLocalDay(HabitItem habit, DateOnly today) => ApplyHabitDay(habit, today);
 
-    /// <summary>To-dos do not change at the day boundary. Kept for symmetric call sites.</summary>
-    public static TodoItem WithLocalDay(TodoItem todo, DateOnly today) => todo;
+    /// <summary>
+    ///     Reopens a completed repeating to-do on its next occurrence. The stored row keeps the old
+    ///     due date and completion day until the next mutation, so every read must apply the same
+    ///     rule. The toggle paths call <see cref="TodoRepeatSchedule.RollForwardDueDate" /> before
+    ///     they flip the check, so the series cannot advance twice.
+    /// </summary>
+    public static TodoItem WithLocalDay(TodoItem todo, DateOnly today)
+    {
+        return TodoRepeatSchedule.RollForwardDueDate(
+            todo.IsCompleted,
+            todo.TodoDueDate,
+            todo.TodoRepeat,
+            todo.TodoRepeatInterval,
+            todo.TodoLastCompletedOn,
+            todo.TodoRepeatEndDate,
+            today,
+            todo.TodoRepeatAnchorDay) is { } due
+            ? todo with
+            {
+                IsCompleted = false,
+                TodoDueDate = due,
+                TodoLastCompletedOn = null
+            }
+            : todo;
+    }
 
     private static HabitItem ApplyHabitDay(HabitItem habit, DateOnly today)
     {

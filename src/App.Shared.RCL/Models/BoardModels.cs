@@ -28,6 +28,19 @@ public enum DailyRepeatType
     Yearly
 }
 
+/// <summary>
+///     How often a to-do comes back after it is completed. Unlike a daily, a to-do has one open
+///     occurrence at a time, so the rule describes the gap between occurrences.
+/// </summary>
+public enum TodoRepeatType
+{
+    None,
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly
+}
+
 /// <param name="DoneOn">
 ///     Local day the subtask was checked. The check stays current for the rest of the daily's
 ///     repeat cycle. Rows written before this field existed have no day, so the next cycle

@@ -13,10 +13,10 @@ public sealed class SqliteBoardLocalStore(
     ILogger<SqliteBoardLocalStore> logger) : IBoardLocalStore, IDisposable
 {
     /// <summary>Bump when <see cref="EnsureSqliteBoardColumnsAsync" /> gains a migration step.</summary>
-    internal const int CurrentSchemaVersion = 2;
+    internal const int CurrentSchemaVersion = 5;
 
     // PRAGMA does not accept parameters. Keep this in sync with CurrentSchemaVersion.
-    private const string SetSchemaVersionSql = "PRAGMA user_version = 2;";
+    private const string SetSchemaVersionSql = "PRAGMA user_version = 5;";
 
     private readonly SemaphoreSlim _schemaLock = new(1, 1);
     private volatile bool _schemaReady;
@@ -508,7 +508,13 @@ public sealed class SqliteBoardLocalStore(
                 ("DailyPostponedUntil", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedUntil TEXT NULL;"),
                 ("DailyPostponedFrom", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedFrom TEXT NULL;"),
                 ("TargetCount", "ALTER TABLE BoardItems ADD COLUMN TargetCount INTEGER NULL;"),
-                ("DailySkippedOn", "ALTER TABLE BoardItems ADD COLUMN DailySkippedOn TEXT NULL;")
+                ("DailySkippedOn", "ALTER TABLE BoardItems ADD COLUMN DailySkippedOn TEXT NULL;"),
+                ("TodoRepeat", "ALTER TABLE BoardItems ADD COLUMN TodoRepeat INTEGER NOT NULL DEFAULT 0;"),
+                ("TodoRepeatInterval", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatInterval INTEGER NOT NULL DEFAULT 1;"),
+                ("TodoRepeatAnchorDay", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatAnchorDay INTEGER NULL;"),
+                ("TodoRepeatEndDate", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatEndDate TEXT NULL;"),
+                ("TodoLastCompletedOn", "ALTER TABLE BoardItems ADD COLUMN TodoLastCompletedOn TEXT NULL;"),
+                ("Priority", "ALTER TABLE BoardItems ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;")
             ];
 
             foreach (var (column, ddl) in boardMigrations)

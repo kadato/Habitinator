@@ -15,5 +15,6 @@ public enum BoardOutboxOperationKind
     Archive = 10,
     Unarchive = 11,
     SkipDailyForDate = 12,
-    PostponeDaily = 13
+    PostponeDaily = 13,
+    Move = 14
 }

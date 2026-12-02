@@ -19,6 +19,8 @@ public class BoardItemFields
 
     public string? Tags { get; set; }
 
+    public BoardPriority Priority { get; set; }
+
     public string? ChecklistJson { get; set; }
 
     public bool IsArchived { get; set; }
@@ -65,6 +67,16 @@ public class BoardItemFields
 
     public DateOnly? TodoDueDate { get; set; }
 
+    public TodoRepeatType TodoRepeat { get; set; }
+
+    public int TodoRepeatInterval { get; set; } = 1;
+
+    public int? TodoRepeatAnchorDay { get; set; }
+
+    public DateOnly? TodoRepeatEndDate { get; set; }
+
+    public DateOnly? TodoLastCompletedOn { get; set; }
+
     /// <summary>Copies every stored field from another projection.</summary>
     public void CopyFrom(BoardItemFields source)
     {
@@ -75,6 +87,7 @@ public class BoardItemFields
         Title = source.Title;
         Notes = source.Notes;
         Tags = source.Tags;
+        Priority = source.Priority;
         ChecklistJson = source.ChecklistJson;
         IsArchived = source.IsArchived;
         SortOrder = source.SortOrder;
@@ -98,6 +111,11 @@ public class BoardItemFields
         DailyPostponedFrom = source.DailyPostponedFrom;
         DailySkippedOn = source.DailySkippedOn;
         TodoDueDate = source.TodoDueDate;
+        TodoRepeat = source.TodoRepeat;
+        TodoRepeatInterval = source.TodoRepeatInterval;
+        TodoRepeatAnchorDay = source.TodoRepeatAnchorDay;
+        TodoRepeatEndDate = source.TodoRepeatEndDate;
+        TodoLastCompletedOn = source.TodoLastCompletedOn;
     }
 
     /// <summary>Copies every stored field from a section item.</summary>
@@ -110,6 +128,7 @@ public class BoardItemFields
         Title = item.Title;
         Notes = item.Notes;
         Tags = item.Tags;
+        Priority = item.Priority;
         ChecklistJson = item.ChecklistJson;
         IsArchived = item.IsArchived;
         SortOrder = item.SortOrder;
@@ -143,10 +162,48 @@ public class BoardItemFields
             case TodoItem todo:
                 IsCompleted = todo.IsCompleted;
                 TodoDueDate = todo.TodoDueDate;
+                TodoRepeat = todo.TodoRepeat;
+                TodoRepeatInterval = todo.TodoRepeatInterval;
+                TodoRepeatAnchorDay = todo.TodoRepeatAnchorDay;
+                TodoRepeatEndDate = todo.TodoRepeatEndDate;
+                TodoLastCompletedOn = todo.TodoLastCompletedOn;
                 break;
             default:
                 throw new InvalidOperationException($"Unknown board item type {item.GetType().Name}.");
         }
+    }
+
+    /// <summary>
+    ///     Resets the section-specific fields for a move to <paramref name="section" />. The
+    ///     shared fields (title, notes, tags, priority, checklist, archive state, sort order) stay;
+    ///     completion, counters, schedules, and dates start fresh for the target section.
+    /// </summary>
+    public void ChangeSection(BoardSection section, DateOnly today)
+    {
+        Section = section;
+        IsCompleted = false;
+        Counter = 0;
+        NegativeCounter = 0;
+        TrackPlus = true;
+        TrackMinus = true;
+        ResetPeriod = HabitResetPeriod.Daily;
+        HabitPeriodStart = section == BoardSection.Habit ? today : null;
+        TargetCount = null;
+        HabitWeekdays = 0;
+        DailyStartDate = null;
+        DailyRepeat = DailyRepeatType.Daily;
+        DailyRepeatInterval = 1;
+        DailyWeekdays = 0;
+        DailyLastCompletedOn = null;
+        DailyPostponedUntil = null;
+        DailyPostponedFrom = null;
+        DailySkippedOn = null;
+        TodoDueDate = null;
+        TodoRepeat = TodoRepeatType.None;
+        TodoRepeatInterval = 1;
+        TodoRepeatAnchorDay = null;
+        TodoRepeatEndDate = null;
+        TodoLastCompletedOn = null;
     }
 
     /// <summary>
@@ -161,6 +218,7 @@ public class BoardItemFields
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
             SortOrder = SortOrder,
@@ -181,6 +239,7 @@ public class BoardItemFields
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
             SortOrder = SortOrder,
@@ -197,22 +256,36 @@ public class BoardItemFields
             DailyPostponedFrom = DailyPostponedFrom,
             DailySkippedOn = DailySkippedOn
         },
-        BoardSection.Todo => new TodoItem
+        BoardSection.Todo => ToTodoModel(),
+        _ => throw new InvalidOperationException($"Unknown board section {Section}.")
+    };
+
+    private TodoItem ToTodoModel()
+    {
+        var repeat = TodoRepeatSchedule.EffectiveRepeat(TodoRepeat, TodoDueDate);
+        return new TodoItem
         {
             Id = Id,
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
             SortOrder = SortOrder,
             ServerUpdatedAtUtc = ServerUpdatedAtUtc,
             CreatedAtUtc = CreatedAtUtc,
             IsCompleted = IsCompleted,
-            TodoDueDate = TodoDueDate
-        },
-        _ => throw new InvalidOperationException($"Unknown board section {Section}.")
-    };
+            TodoDueDate = TodoDueDate,
+            TodoRepeat = repeat,
+            TodoRepeatInterval = TodoRepeatSchedule.NormalizeInterval(TodoRepeatInterval),
+            TodoRepeatAnchorDay = repeat == TodoRepeatType.None
+                ? null
+                : TodoRepeatSchedule.NormalizeAnchorDay(TodoRepeatAnchorDay),
+            TodoRepeatEndDate = repeat == TodoRepeatType.None ? null : TodoRepeatEndDate,
+            TodoLastCompletedOn = TodoLastCompletedOn
+        };
+    }
 
     /// <summary>Returns a copy of every stored field.</summary>
     public virtual BoardItemFields Clone()

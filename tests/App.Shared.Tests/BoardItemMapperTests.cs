@@ -192,4 +192,60 @@ public class BoardItemMapperTests
 
         BoardItemMapper.WithLocalDay(item, Today).Should().Be(item);
     }
+
+    [Fact]
+    public void Todo_CompletedRepeat_ReopensOnTheNextDueDay()
+    {
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water plants",
+            TodoDueDate = Today.AddDays(-1),
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1,
+            IsCompleted = true,
+            TodoLastCompletedOn = Today.AddDays(-1)
+        };
+
+        var mapped = BoardItemMapper.WithLocalDay(item, Today);
+
+        mapped.IsCompleted.Should().BeFalse();
+        mapped.TodoDueDate.Should().Be(Today);
+        mapped.TodoLastCompletedOn.Should().BeNull();
+    }
+
+    [Fact]
+    public void Todo_CompletedRepeat_WaitsForTheNextOccurrence()
+    {
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Pay rent",
+            TodoDueDate = Today,
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 1,
+            IsCompleted = true,
+            TodoLastCompletedOn = Today
+        };
+
+        BoardItemMapper.WithLocalDay(item, Today).Should().Be(item);
+    }
+
+    [Fact]
+    public void Todo_CompletedRepeat_StaysCompletedPastTheEndDate()
+    {
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Water plants",
+            TodoDueDate = Today.AddDays(-1),
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1,
+            TodoRepeatEndDate = Today.AddDays(-1),
+            IsCompleted = true,
+            TodoLastCompletedOn = Today.AddDays(-1)
+        };
+
+        BoardItemMapper.WithLocalDay(item, Today).Should().Be(item);
+    }
 }

@@ -41,5 +41,8 @@ public record EditTodoDialogResult(
     string? Notes,
     string? Tags,
     string? ChecklistJson,
-    DateOnly? DueDate
+    DateOnly? DueDate,
+    TodoRepeatType Repeat = TodoRepeatType.None,
+    int RepeatInterval = 1,
+    DateOnly? RepeatEndDate = null
 );

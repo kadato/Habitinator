@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129183833_AddHabitWeekdays";
+    public override string LastMigrationId => "20261201131943_AddBoardPriority";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -186,6 +186,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(4000)
                     .HasColumnType("character varying(4000)");
 
+                b.Property<int>("Priority")
+                    .HasColumnType("integer");
+
                 b.Property<int>("ResetPeriod")
                     .HasColumnType("integer");
 
@@ -208,6 +211,21 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)");
+
+                b.Property<DateTime?>("TodoLastCompletedOn")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("TodoRepeat")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("TodoRepeatAnchorDay")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("TodoRepeatEndDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("TodoRepeatInterval")
+                    .HasColumnType("integer");
 
                 b.Property<bool>("TrackMinus")
                     .HasColumnType("boolean");

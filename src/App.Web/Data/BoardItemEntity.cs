@@ -18,6 +18,9 @@ public sealed class BoardItemEntity
 
     public string? Tags { get; set; }
 
+    /// <summary>Urgency of the item, see <c>BoardPriority</c>. Zero means unprioritized.</summary>
+    public int Priority { get; set; }
+
     public bool TrackPlus { get; set; } = true;
 
     public bool TrackMinus { get; set; } = true;
@@ -67,6 +70,21 @@ public sealed class BoardItemEntity
 
     /// <summary>UTC date a daily occurrence was skipped. The day is not due but bridges the streak.</summary>
     public DateTime? DailySkippedOn { get; set; }
+
+    /// <summary>Repeat rule for a to-do, see <c>TodoRepeatType</c> and <c>TodoRepeatSchedule</c>.</summary>
+    public int TodoRepeat { get; set; }
+
+    /// <summary>Number of repeat periods between to-do occurrences, 1 to 999.</summary>
+    public int TodoRepeatInterval { get; set; } = 1;
+
+    /// <summary>Day of the month a monthly or yearly series keeps across shorter months.</summary>
+    public int? TodoRepeatAnchorDay { get; set; }
+
+    /// <summary>UTC date of the last day a repeating to-do may come back.</summary>
+    public DateTime? TodoRepeatEndDate { get; set; }
+
+    /// <summary>UTC date the current to-do occurrence was completed. Anchors the next occurrence.</summary>
+    public DateTime? TodoLastCompletedOn { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }
 

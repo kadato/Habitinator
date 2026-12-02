@@ -21,7 +21,7 @@ public partial class BoardItemEntityEntityType
             "App.Web.Data.BoardItemEntity",
             typeof(BoardItemEntity),
             baseEntityType,
-            propertyCount: 29,
+            propertyCount: 35,
             navigationCount: 1,
             foreignKeyCount: 1,
             unnamedIndexCount: 5,
@@ -183,6 +183,14 @@ public partial class BoardItemEntityEntityType
             maxLength: 4000);
         notes.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
+        var priority = runtimeEntityType.AddProperty(
+            "Priority",
+            typeof(int),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("Priority", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<Priority>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: 0);
+        priority.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
         var resetPeriod = runtimeEntityType.AddProperty(
             "ResetPeriod",
             typeof(int),
@@ -233,6 +241,46 @@ public partial class BoardItemEntityEntityType
             fieldInfo: typeof(BoardItemEntity).GetField("<Title>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             maxLength: 200);
         title.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var todoLastCompletedOn = runtimeEntityType.AddProperty(
+            "TodoLastCompletedOn",
+            typeof(DateTime?),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("TodoLastCompletedOn", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<TodoLastCompletedOn>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            nullable: true);
+        todoLastCompletedOn.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var todoRepeat = runtimeEntityType.AddProperty(
+            "TodoRepeat",
+            typeof(int),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("TodoRepeat", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<TodoRepeat>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: 0);
+        todoRepeat.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var todoRepeatAnchorDay = runtimeEntityType.AddProperty(
+            "TodoRepeatAnchorDay",
+            typeof(int?),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("TodoRepeatAnchorDay", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<TodoRepeatAnchorDay>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            nullable: true);
+        todoRepeatAnchorDay.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var todoRepeatEndDate = runtimeEntityType.AddProperty(
+            "TodoRepeatEndDate",
+            typeof(DateTime?),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("TodoRepeatEndDate", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<TodoRepeatEndDate>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            nullable: true);
+        todoRepeatEndDate.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var todoRepeatInterval = runtimeEntityType.AddProperty(
+            "TodoRepeatInterval",
+            typeof(int),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("TodoRepeatInterval", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<TodoRepeatInterval>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: 0);
+        todoRepeatInterval.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
         var trackMinus = runtimeEntityType.AddProperty(
             "TrackMinus",

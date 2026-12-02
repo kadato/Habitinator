@@ -20,6 +20,12 @@ public abstract record BoardItem
 
     public string? Tags { get; init; }
 
+    /// <summary>
+    ///     Urgency of the item. <see cref="BoardPriority.None" /> is the default, so items written
+    ///     before priorities existed stay unprioritized. Survives a section move.
+    /// </summary>
+    public BoardPriority Priority { get; init; }
+
     /// <summary>Subtask list for dailies and to-dos, and the optional habit checklist.</summary>
     public string? ChecklistJson { get; init; }
 
@@ -129,4 +135,29 @@ public sealed record TodoItem : BoardItem
 
     /// <summary>Due date for to-dos. Stored in the same DB column as the daily start date.</summary>
     public DateOnly? TodoDueDate { get; init; }
+
+    /// <summary>
+    ///     Repeat rule for a recurring to-do. <see cref="TodoRepeatType.None" /> means a one-off.
+    ///     See <see cref="TodoRepeatSchedule" /> for the next-occurrence rules.
+    /// </summary>
+    public TodoRepeatType TodoRepeat { get; init; }
+
+    /// <summary>Number of repeat periods between occurrences, 1 to 999.</summary>
+    public int TodoRepeatInterval { get; init; } = 1;
+
+    /// <summary>
+    ///     Day of the month a monthly or yearly series is anchored to, 1 to 31. It keeps the
+    ///     intended day across shorter months, so Jan 31 becomes Feb 28 and then Mar 31.
+    ///     Null means the current due date's day.
+    /// </summary>
+    public int? TodoRepeatAnchorDay { get; init; }
+
+    /// <summary>Last day a repeating to-do may come back. Null means it repeats without an end.</summary>
+    public DateOnly? TodoRepeatEndDate { get; init; }
+
+    /// <summary>
+    ///     Local day the current occurrence was completed. Anchors the next occurrence, so a
+    ///     to-do completed late does not reopen on a day that is already past.
+    /// </summary>
+    public DateOnly? TodoLastCompletedOn { get; init; }
 }

@@ -191,11 +191,27 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
             TodoDueDate = new DateOnly(2026, 6, 1),
             AwaitingServerCreate = false
         };
+        var todo = new BoardLocalRow
+        {
+            Id = Guid.NewGuid(),
+            UserKey = "alice",
+            Section = BoardSection.Todo,
+            Title = "Pay rent",
+            IsCompleted = true,
+            TodoDueDate = new DateOnly(2027, 1, 31),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 2,
+            TodoRepeatAnchorDay = 31,
+            TodoRepeatEndDate = new DateOnly(2027, 12, 31),
+            TodoLastCompletedOn = new DateOnly(2027, 1, 31),
+            AwaitingServerCreate = false
+        };
 
-        await Store.UpsertItemsAsync([habit, daily]);
+        await Store.UpsertItemsAsync([habit, daily, todo]);
 
         (await Store.FindItemAsync("alice", habit.Id)).Should().BeEquivalentTo(habit);
         (await Store.FindItemAsync("alice", daily.Id)).Should().BeEquivalentTo(daily);
+        (await Store.FindItemAsync("alice", todo.Id)).Should().BeEquivalentTo(todo);
     }
 
     [Fact]

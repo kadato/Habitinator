@@ -26,6 +26,7 @@ public class BoardItemFieldsTests
             Title = "Stretch",
             Notes = "before breakfast",
             Tags = "health,morning",
+            Priority = BoardPriority.High,
             ChecklistJson = """[{"text":"arms","done":false}]""",
             IsArchived = true,
             SortOrder = 12.5,
@@ -48,7 +49,12 @@ public class BoardItemFieldsTests
             DailyPostponedUntil = new DateOnly(2026, 5, 8),
             DailyPostponedFrom = new DateOnly(2026, 5, 6),
             DailySkippedOn = new DateOnly(2026, 5, 7),
-            TodoDueDate = new DateOnly(2026, 5, 9)
+            TodoDueDate = new DateOnly(2026, 5, 9),
+            TodoRepeat = TodoRepeatType.Weekly,
+            TodoRepeatInterval = 3,
+            TodoRepeatAnchorDay = 9,
+            TodoRepeatEndDate = new DateOnly(2026, 12, 31),
+            TodoLastCompletedOn = new DateOnly(2026, 5, 8)
         };
 
         var copy = new BoardItemFields();
@@ -66,6 +72,7 @@ public class BoardItemFieldsTests
             Title = "Practice guitar",
             Notes = "twenty minutes",
             Tags = "music",
+            Priority = BoardPriority.Urgent,
             ChecklistJson = """[{"text":"tune","done":false}]""",
             IsArchived = true,
             SortOrder = 3.25,
@@ -99,6 +106,7 @@ public class BoardItemFieldsTests
             Title = "Water the plants",
             Notes = "the fern too",
             Tags = "home",
+            Priority = BoardPriority.Low,
             ChecklistJson = """[{"text":"fern","done":true,"doneOn":"2026-05-06"}]""",
             IsArchived = true,
             SortOrder = 1.75,
@@ -134,13 +142,19 @@ public class BoardItemFieldsTests
             Title = "Book the dentist",
             Notes = "annual check",
             Tags = "health",
+            Priority = BoardPriority.Medium,
             ChecklistJson = """[{"text":"find clinic","done":true}]""",
             IsArchived = true,
             SortOrder = 0.5,
             ServerUpdatedAtUtc = Updated,
             CreatedAtUtc = Created,
             IsCompleted = true,
-            TodoDueDate = new DateOnly(2026, 6, 1)
+            TodoDueDate = new DateOnly(2026, 6, 1),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 2,
+            TodoRepeatAnchorDay = 31,
+            TodoRepeatEndDate = new DateOnly(2027, 6, 1),
+            TodoLastCompletedOn = new DateOnly(2026, 6, 1)
         };
 
         var fields = new BoardItemFields();
@@ -196,6 +210,126 @@ public class BoardItemFieldsTests
     }
 
     [Fact]
+    public void TodoToModel_DropsARepeatWithoutADueDateAndClampsTheInterval()
+    {
+        var undated = new BoardItemFields
+        {
+            Section = BoardSection.Todo,
+            Title = "Legacy",
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 0
+        }.ToModel().Should().BeOfType<TodoItem>().Subject;
+
+        undated.TodoRepeat.Should().Be(TodoRepeatType.None);
+        undated.TodoRepeatInterval.Should().Be(1);
+
+        var high = new BoardItemFields
+        {
+            Section = BoardSection.Todo,
+            Title = "Legacy",
+            TodoDueDate = new DateOnly(2026, 6, 1),
+            TodoRepeat = (TodoRepeatType)99,
+            TodoRepeatInterval = 5_000
+        }.ToModel().Should().BeOfType<TodoItem>().Subject;
+
+        high.TodoRepeat.Should().Be(TodoRepeatType.None);
+        high.TodoRepeatInterval.Should().Be(999);
+        high.TodoRepeatAnchorDay.Should().BeNull();
+    }
+
+    [Fact]
+    public void TodoToModel_NormalizesTheAnchorDay()
+    {
+        var repeated = new BoardItemFields
+        {
+            Section = BoardSection.Todo,
+            Title = "Rent",
+            TodoDueDate = new DateOnly(2026, 1, 31),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatAnchorDay = 31
+        }.ToModel().Should().BeOfType<TodoItem>().Subject;
+
+        repeated.TodoRepeatAnchorDay.Should().Be(31);
+
+        var outOfRange = new BoardItemFields
+        {
+            Section = BoardSection.Todo,
+            Title = "Rent",
+            TodoDueDate = new DateOnly(2026, 1, 31),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatAnchorDay = 32
+        }.ToModel().Should().BeOfType<TodoItem>().Subject;
+
+        outOfRange.TodoRepeatAnchorDay.Should().BeNull();
+
+        var undated = new BoardItemFields
+        {
+            Section = BoardSection.Todo,
+            Title = "Rent",
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatAnchorDay = 31
+        }.ToModel().Should().BeOfType<TodoItem>().Subject;
+
+        undated.TodoRepeatAnchorDay.Should().BeNull();
+    }
+
+    [Fact]
+    public void ChangeSection_ResetsTheTargetSectionStateAndKeepsTheSharedFields()
+    {
+        var fields = new BoardItemFields
+        {
+            Id = Id,
+            Section = BoardSection.Todo,
+            Title = "Pay rent",
+            Notes = "Landlord",
+            Tags = "home",
+            Priority = BoardPriority.High,
+            ChecklistJson = """[{"text":"receipt","done":false}]""",
+            IsArchived = false,
+            SortOrder = 9,
+            ServerUpdatedAtUtc = Updated,
+            CreatedAtUtc = Created,
+            IsCompleted = true,
+            TodoDueDate = new DateOnly(2026, 12, 5),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 2,
+            TodoRepeatAnchorDay = 5,
+            TodoRepeatEndDate = new DateOnly(2027, 12, 5),
+            TodoLastCompletedOn = new DateOnly(2026, 12, 5)
+        };
+
+        fields.ChangeSection(BoardSection.Daily, new DateOnly(2026, 12, 6));
+
+        fields.Section.Should().Be(BoardSection.Daily);
+        fields.Title.Should().Be("Pay rent");
+        fields.Notes.Should().Be("Landlord");
+        fields.Tags.Should().Be("home");
+        fields.Priority.Should().Be(BoardPriority.High);
+        fields.ChecklistJson.Should().Be("""[{"text":"receipt","done":false}]""");
+        fields.SortOrder.Should().Be(9);
+        fields.ServerUpdatedAtUtc.Should().Be(Updated);
+        fields.CreatedAtUtc.Should().Be(Created);
+        fields.IsCompleted.Should().BeFalse();
+        fields.DailyStartDate.Should().BeNull();
+        fields.DailyRepeat.Should().Be(DailyRepeatType.Daily);
+        fields.DailyRepeatInterval.Should().Be(1);
+        fields.TodoDueDate.Should().BeNull();
+        fields.TodoRepeat.Should().Be(TodoRepeatType.None);
+        fields.TodoRepeatAnchorDay.Should().BeNull();
+        fields.TodoRepeatEndDate.Should().BeNull();
+        fields.TodoLastCompletedOn.Should().BeNull();
+        fields.HabitPeriodStart.Should().BeNull();
+
+        fields.ChangeSection(BoardSection.Habit, new DateOnly(2026, 12, 7));
+
+        fields.Section.Should().Be(BoardSection.Habit);
+        fields.HabitPeriodStart.Should().Be(new DateOnly(2026, 12, 7));
+        fields.Counter.Should().Be(0);
+        fields.TargetCount.Should().BeNull();
+        fields.DailyRepeat.Should().Be(DailyRepeatType.Daily);
+    }
+
+    [Fact]
     public void ToModel_RejectsUnknownSection()
     {
         var fields = new BoardItemFields { Section = (BoardSection)99, Title = "Nowhere" };
@@ -203,6 +337,34 @@ public class BoardItemFieldsTests
         var act = () => fields.ToModel();
 
         act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ToModel_NormalizesAnUnknownPriority()
+    {
+        var stored = new BoardItemFields
+        {
+            Section = BoardSection.Habit,
+            Title = "Legacy",
+            Priority = (BoardPriority)99
+        }.ToModel();
+
+        stored.Priority.Should().Be(BoardPriority.None);
+    }
+
+    [Fact]
+    public void ChangeSection_KeepsTheSharedPriority()
+    {
+        var fields = new BoardItemFields
+        {
+            Section = BoardSection.Habit,
+            Title = "Read",
+            Priority = BoardPriority.Urgent
+        };
+
+        fields.ChangeSection(BoardSection.Todo, new DateOnly(2026, 12, 6));
+
+        fields.Priority.Should().Be(BoardPriority.Urgent);
     }
 
     private static void ShouldMatchEveryProperty(BoardItemFields expected, BoardItemFields actual)

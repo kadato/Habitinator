@@ -4,4 +4,11 @@
 	<color name="colorPrimary">#2563eb</color>
 	<color name="colorPrimaryDark">#2563eb</color>
 	<color name="colorAccent">#2563eb</color>
+
+	<!-- Home-screen widget. values-night overrides the same names. -->
+	<color name="widget_background">#F8FAFC</color>
+	<color name="widget_text_primary">#0F172A</color>
+	<color name="widget_text_secondary">#64748B</color>
+	<color name="widget_accent">#2563EB</color>
+	<color name="widget_row_pressed">#1A2563EB</color>
 </resources>

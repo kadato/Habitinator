@@ -81,6 +81,7 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(UndoReplayRecord))]
 [JsonSerializable(typeof(UndoReplayGroup))]
 [JsonSerializable(typeof(List<UndoReplayGroup>))]
+[JsonSerializable(typeof(TodayDailiesWidgetSnapshot))]
 [JsonSerializable(typeof(UpdateTodoOutboxPayload))]
 [JsonSerializable(typeof(UpdateDailyOutboxPayload))]
 [JsonSerializable(typeof(AuthStatusDto))]

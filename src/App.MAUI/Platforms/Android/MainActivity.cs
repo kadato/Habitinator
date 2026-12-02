@@ -1,9 +1,13 @@
 using Android.App;
+using Android.Content;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
 
 using AndroidX.Core.View;
+
+using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
 
 namespace App.MAUI;
 
@@ -12,11 +16,18 @@ namespace App.MAUI;
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density | ConfigChanges.KeyboardHidden)]
 public class MainActivity : MauiAppCompatActivity
 {
+    /// <summary>Action the home-screen widget sends when its quick-add button is pressed.</summary>
+    public const string QuickAddAction = "com.habitinator.app.action.QUICK_ADD";
+
+    /// <summary>Board section the widget's quick add should open. Value is a <see cref="BoardSection" /> name.</summary>
+    public const string ExtraQuickAddSection = "habitinator.quick_add_section";
+
     private BackPressCallback? _backCallback;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        HandleWidgetLaunch(Intent);
         EnableEdgeToEdge(Window, Resources);
 
         // Route the system back gesture to the Blazor overlay stack first. The handler closes
@@ -26,6 +37,35 @@ public class MainActivity : MauiAppCompatActivity
         // once the first layout has produced the WebView, and on every resume.
         RegisterBackCallback();
         Window?.DecorView?.ViewTreeObserver?.AddOnGlobalLayoutListener(new FirstLayoutListener(this));
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        HandleWidgetLaunch(intent);
+    }
+
+    /// <summary>
+    ///     Turns a widget quick-add tap into a one-shot request the board consumes after it loads.
+    ///     The request survives the app being cold-started by the tap.
+    /// </summary>
+    private static void HandleWidgetLaunch(Intent? intent)
+    {
+        if (intent?.GetStringExtra(ExtraQuickAddSection) is not { } value)
+        {
+            return;
+        }
+
+        intent.RemoveExtra(ExtraQuickAddSection);
+        if (!Enum.TryParse<BoardSection>(value, ignoreCase: true, out var section))
+        {
+            return;
+        }
+
+        if (IPlatformApplication.Current?.Services?.GetService(typeof(IQuickAddRequestStore)) is IQuickAddRequestStore store)
+        {
+            store.Request(section);
+        }
     }
 
     protected override void OnPostResume()

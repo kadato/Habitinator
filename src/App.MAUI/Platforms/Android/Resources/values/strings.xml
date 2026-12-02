@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+	<string name="today_dailies_widget_title">Today</string>
+	<string name="today_dailies_widget_description">Today\'s dailies and a quick add</string>
+	<string name="today_dailies_widget_quick_add">Add a daily</string>
+</resources>

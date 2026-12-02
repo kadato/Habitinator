@@ -31,6 +31,7 @@ public partial class App : Application
         base.OnStart();
         RequestLocalStoreReady();
         RequestDailyReminderReschedule();
+        RequestTodayDailiesWidgetRefresh();
         Connectivity.ConnectivityChanged += OnConnectivityChanged;
     }
 
@@ -72,6 +73,7 @@ public partial class App : Application
         }
 
         RequestDailyReminderReschedule();
+        RequestTodayDailiesWidgetRefresh();
         RequestHubAndSync();
     }
 
@@ -124,6 +126,20 @@ public partial class App : Application
         if (sp.GetService(typeof(MauiDailyReminderService)) is MauiDailyReminderService scheduler)
         {
             _ = RunStartupTaskAsync(sp, "daily reminder reschedule", scheduler.SynchronizeAsync);
+        }
+    }
+
+    private static void RequestTodayDailiesWidgetRefresh()
+    {
+        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        {
+            return;
+        }
+
+        if (sp.GetService(typeof(MauiTodayDailiesWidgetService)) is MauiTodayDailiesWidgetService widget)
+        {
+            widget.Start();
+            widget.RequestRefresh();
         }
     }
 

@@ -93,6 +93,7 @@ public static class MauiProgram
         // Platform-only services.
         builder.Services.AddSingleton<MauiBoardHubService>();
         builder.Services.AddSingleton<MauiDailyReminderService>();
+        builder.Services.AddSingleton<MauiTodayDailiesWidgetService>();
         builder.Services.AddTransient<AuthMessageHandler>();
         builder.Services.AddTransient<ClearSessionOnUnauthorizedHandler>();
         builder.Services.AddHttpClient("apiAuth", c => c.BaseAddress = new Uri(apiBase));

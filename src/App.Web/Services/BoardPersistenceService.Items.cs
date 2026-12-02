@@ -168,6 +168,62 @@ public sealed partial class BoardPersistenceService
             entity => ToModelWithDailyStreaksAsync(userId, entity, cancellationToken),
             cancellationToken);
 
+    /// <summary>
+    ///     Converts an item to <paramref name="targetSection" /> in place. The common fields
+    ///     stay and every section-specific field resets to the defaults a new item gets, so
+    ///     completion, counters, schedules, and dates do not leak across sections.
+    /// </summary>
+    public Task<BoardMutationResult> MoveItemAsync(
+        Guid userId,
+        BoardSection section,
+        Guid itemId,
+        BoardSection targetSection,
+        DateTimeOffset? expectedUpdatedAtUtc = null,
+        CancellationToken cancellationToken = default) =>
+        MutateItemAsync(
+            userId,
+            section,
+            itemId,
+            expectedUpdatedAtUtc,
+            async entity =>
+            {
+                if (entity.Section != targetSection)
+                {
+                    ApplySectionChange(entity, targetSection, await TodayAsync(userId, cancellationToken));
+                }
+
+                return true;
+            },
+            entity => ToModelWithDailyStreaksAsync(userId, entity, cancellationToken),
+            cancellationToken);
+
+    private static void ApplySectionChange(BoardItemEntity entity, BoardSection targetSection, DateOnly today)
+    {
+        entity.Section = targetSection;
+        entity.IsCompleted = false;
+        entity.Counter = 0;
+        entity.NegativeCounter = 0;
+        entity.TrackPlus = true;
+        entity.TrackMinus = true;
+        entity.ResetPeriod = (int)HabitResetPeriod.Daily;
+        entity.HabitPeriodStart = targetSection == BoardSection.Habit ? ToUtcDate(today) : null;
+        entity.TargetCount = null;
+        entity.HabitWeekdays = 0;
+        entity.DailyStartDate = null;
+        entity.DailyRepeatType = (int)DailyRepeatType.Daily;
+        entity.DailyRepeatInterval = 1;
+        entity.DailyWeekdays = 0;
+        entity.DailyLastCompletedOn = null;
+        entity.DailyPostponedUntil = null;
+        entity.DailyPostponedFrom = null;
+        entity.DailySkippedOn = null;
+        entity.TodoRepeat = (int)TodoRepeatType.None;
+        entity.TodoRepeatInterval = 1;
+        entity.TodoRepeatAnchorDay = null;
+        entity.TodoRepeatEndDate = null;
+        entity.TodoLastCompletedOn = null;
+    }
+
     public async Task<IReadOnlyList<BoardItem>> BulkArchiveAsync(
         Guid userId,
         IReadOnlyList<Guid> itemIds,
@@ -249,10 +305,19 @@ public sealed partial class BoardPersistenceService
                 async entity =>
                 {
                     var dueUtc = args.DueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    var repeat = TodoRepeatSchedule.EffectiveRepeat(args.Repeat, args.DueDate);
 
-                    await ApplyCommonEditsAsync(entity, new CommonItemEditFields(args.Title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder),
+                    await ApplyCommonEditsAsync(entity, new CommonItemEditFields(args.Title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder, args.Priority),
                         userId, BoardSection.Todo, cancellationToken);
                     entity.DailyStartDate = dueUtc;
+                    entity.TodoRepeat = (int)repeat;
+                    entity.TodoRepeatInterval = TodoRepeatSchedule.NormalizeInterval(args.RepeatInterval);
+                    entity.TodoRepeatAnchorDay = repeat == TodoRepeatType.None
+                        ? null
+                        : TodoRepeatSchedule.NormalizeAnchorDay(args.RepeatAnchorDay);
+                    entity.TodoRepeatEndDate = repeat == TodoRepeatType.None
+                        ? null
+                        : args.RepeatEndDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
                     return true;
                 },
@@ -264,7 +329,8 @@ public sealed partial class BoardPersistenceService
         string? Notes,
         string? Tags,
         string? ChecklistJson,
-        double? SortOrder);
+        double? SortOrder,
+        BoardPriority Priority);
 
     /// <param name="checklistDoneOn">
     ///     Local day for a daily checklist. Undated checks get this day so they stay current in
@@ -281,6 +347,7 @@ public sealed partial class BoardPersistenceService
         entity.Title = ZalgoSanitizer.SanitizeAndTrim(fields.Title);
         entity.Notes = string.IsNullOrWhiteSpace(fields.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(fields.Notes);
         entity.Tags = CanonicalizeTags(fields.Tags);
+        entity.Priority = (int)BoardPriorityRules.Normalize(fields.Priority);
         entity.ChecklistJson = DailyChecklistJson.Normalize(fields.ChecklistJson);
         if (entity.ChecklistJson is not null && checklistDoneOn is { } doneOn)
         {

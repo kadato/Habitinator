@@ -148,6 +148,7 @@ internal static class BoardApiRoutes
         boardApi.MapPut("/{section}/{itemId:guid}", HandleRenameItemAsync);
         boardApi.MapPost("/{section}/{itemId:guid}/archive", HandleArchiveItemAsync);
         boardApi.MapPost("/{section}/{itemId:guid}/unarchive", HandleUnarchiveItemAsync);
+        boardApi.MapPost("/{section}/{itemId:guid}/move", HandleMoveItemAsync);
         boardApi.MapDelete("/{section}/{itemId:guid}", HandleDeleteItemAsync);
         boardApi.MapPost("/{section}/{itemId:guid}/toggle", HandleToggleItemAsync);
         boardApi.MapPost("/seed-demo", HandleSeedDemoAsync);
@@ -225,6 +226,15 @@ internal static class BoardApiRoutes
         ExecuteBoardMutationAsync(ctx, user, "POST", null, (expected, ct) =>
             ctx.Board.UnarchiveItemAsync(user.Value, section, itemId, expected, ct));
 
+    private static Task<IResult> HandleMoveItemAsync(
+        [AsParameters] BoardMutationContext ctx,
+        CurrentUserId user,
+        BoardSection section,
+        Guid itemId,
+        MoveItemRequest request) =>
+        ExecuteBoardMutationAsync(ctx, user, "POST", request, (expected, ct) =>
+            ctx.Board.MoveItemAsync(user.Value, section, itemId, request.TargetSection, expected, ct));
+
     private static Task<IResult> HandleDeleteItemAsync(
         [AsParameters] BoardMutationContext ctx,
         CurrentUserId user,
@@ -281,7 +291,8 @@ internal static class BoardApiRoutes
                 request.SortOrder,
                 expected,
                 request.TargetCount,
-                HabitSchedule.Normalize(request.Weekdays)), ct));
+                HabitSchedule.Normalize(request.Weekdays),
+                request.Priority), ct));
 
     private static void MapTodoRoutes(RouteGroupBuilder boardApi)
     {
@@ -301,7 +312,12 @@ internal static class BoardApiRoutes
                 DailyChecklistJson.Normalize(request.ChecklistJson),
                 request.DueDate,
                 request.SortOrder,
-                expected), ct));
+                expected,
+                request.Repeat,
+                request.RepeatInterval,
+                request.RepeatEndDate,
+                request.RepeatAnchorDay,
+                request.Priority), ct));
 
     private static void MapDailyRoutes(RouteGroupBuilder boardApi)
     {
@@ -328,7 +344,8 @@ internal static class BoardApiRoutes
                 request.Counter,
                 request.SortOrder,
                 expected,
-                request.Weekdays), ct));
+                request.Weekdays,
+                request.Priority), ct));
 
     private static Task<IResult> HandleCompleteDailyForDateAsync(
         [AsParameters] BoardMutationContext ctx,

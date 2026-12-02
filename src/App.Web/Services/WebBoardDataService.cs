@@ -59,6 +59,11 @@ public sealed class WebBoardDataService(
         MutateAsync((userId, ct) => boardPersistenceService.UnarchiveItemAsync(userId, section, itemId, null, ct),
             cancellationToken);
 
+    public Task<BoardItem?> MoveItemAsync(BoardSection section, BoardSection targetSection, Guid itemId,
+        CancellationToken cancellationToken = default) =>
+        MutateAsync((userId, ct) => boardPersistenceService.MoveItemAsync(userId, section, itemId, targetSection, null, ct),
+            cancellationToken);
+
     public async Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default)
     {
         var userId = await GetCurrentUserIdAsync(cancellationToken);

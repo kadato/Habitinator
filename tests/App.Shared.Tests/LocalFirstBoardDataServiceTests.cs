@@ -26,6 +26,38 @@ public sealed class LocalFirstBoardDataServiceTests
     }
 
     [Fact]
+    public async Task MoveItemAsync_ConvertsInPlaceAndQueuesOneMove()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Pay rent", cancellationToken: ct);
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Pay rent", "Landlord", "home", null, new DateOnly(2026, 12, 5), Repeat: TodoRepeatType.Monthly),
+            ct);
+
+        var moved = Assert.IsType<DailyItem>(await harness.Board.MoveItemAsync(BoardSection.Todo, BoardSection.Daily, item.Id, ct));
+
+        moved.Id.Should().Be(item.Id);
+        moved.Title.Should().Be("Pay rent");
+        moved.Notes.Should().Be("Landlord");
+        moved.Tags.Should().Be("home");
+        moved.DailyStartDate.Should().BeNull();
+        moved.DailyRepeat.Should().Be(DailyRepeatType.Daily);
+        moved.IsCompleted.Should().BeFalse();
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+        snapshot.Dailies.Should().ContainSingle(x => x.Id == item.Id);
+        snapshot.Todos.Should().BeEmpty();
+
+        var move = (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.Move).Subject;
+        var payload = SharedJson.Deserialize<MoveOutboxPayload>(move.PayloadJson);
+        payload.Should().NotBeNull();
+        payload.Section.Should().Be(BoardSection.Todo);
+        payload.TargetSection.Should().Be(BoardSection.Daily);
+    }
+
+    [Fact]
     public async Task ToggleTodoAsync_WorksOfflineAndQueuesOutbox()
     {
         var harness = new Harness();
@@ -39,6 +71,136 @@ public sealed class LocalFirstBoardDataServiceTests
         var snapshot = await harness.Board.GetSnapshotAsync(ct);
         snapshot.Todos.Should().ContainSingle(x => x.Id == item.Id && x.IsCompleted);
         (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task UpdateTodoAsync_StoresTheRepeatRule()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var due = new DateOnly(2026, 12, 1);
+        var end = new DateOnly(2027, 12, 1);
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Pay rent", cancellationToken: ct);
+
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Pay rent", null, null, null, due, Repeat: TodoRepeatType.Monthly, RepeatInterval: 2, RepeatEndDate: end, RepeatAnchorDay: 31),
+            ct);
+
+        var todo = (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle().Subject;
+        todo.TodoDueDate.Should().Be(due);
+        todo.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        todo.TodoRepeatInterval.Should().Be(2);
+        todo.TodoRepeatAnchorDay.Should().Be(31);
+        todo.TodoRepeatEndDate.Should().Be(end);
+    }
+
+    [Fact]
+    public async Task UpdateTodoAsync_ClearingTheDueDate_ClearsTheRepeat()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Pay rent", cancellationToken: ct);
+
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Pay rent", null, null, null, new DateOnly(2026, 12, 1), Repeat: TodoRepeatType.Daily),
+            ct);
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Pay rent", null, null, null, null, Repeat: TodoRepeatType.Daily),
+            ct);
+
+        var todo = (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle().Subject;
+        todo.TodoDueDate.Should().BeNull();
+        todo.TodoRepeat.Should().Be(TodoRepeatType.None);
+        todo.TodoRepeatEndDate.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ToggleTodoAsync_SetsTheCompletionDayAndReopensOnTheNextOccurrence()
+    {
+        var day = new TestUserDayService { Today = new DateOnly(2026, 12, 1) };
+        var harness = new Harness(userDay: day);
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Water plants", cancellationToken: ct);
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Water plants", null, null, null, day.Today, Repeat: TodoRepeatType.Daily),
+            ct);
+
+        var completed = (TodoItem?)await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
+
+        completed.Should().NotBeNull();
+        completed.IsCompleted.Should().BeTrue();
+        completed.TodoLastCompletedOn.Should().Be(day.Today);
+
+        var stored = await harness.Store.FindItemAsync(Harness.UserKey, item.Id, ct);
+        stored!.IsCompleted.Should().BeTrue();
+        stored.TodoRepeat.Should().Be(TodoRepeatType.Daily);
+        stored.TodoDueDate.Should().Be(day.Today);
+        stored.TodoLastCompletedOn.Should().Be(day.Today);
+
+        day.Today = day.Today.AddDays(1);
+        var reopened = (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle().Subject;
+        reopened.IsCompleted.Should().BeFalse();
+        reopened.TodoDueDate.Should().Be(day.Today);
+        reopened.TodoLastCompletedOn.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ToggleTodoAsync_AdvancesAStaleCompletedRepeatBeforeCompleting()
+    {
+        var day = new TestUserDayService { Today = new DateOnly(2026, 12, 1) };
+        var harness = new Harness(userDay: day);
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Water plants", cancellationToken: ct);
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Water plants", null, null, null, day.Today, Repeat: TodoRepeatType.Daily),
+            ct);
+        await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
+
+        // The store still holds yesterday's completion, while the board shows the
+        // next occurrence as open. The check must complete today's occurrence.
+        day.Today = day.Today.AddDays(1);
+        var completed = (TodoItem?)await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
+
+        completed.Should().NotBeNull();
+        completed.IsCompleted.Should().BeTrue();
+        completed.TodoDueDate.Should().Be(day.Today);
+        completed.TodoLastCompletedOn.Should().Be(day.Today);
+    }
+
+    [Fact]
+    public async Task ToggleTodoAsync_KeepsTheMonthlyAnchorDayAcrossFebruary()
+    {
+        var day = new TestUserDayService { Today = new DateOnly(2027, 1, 31) };
+        var harness = new Harness(userDay: day);
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "Pay rent", cancellationToken: ct);
+        await harness.Board.UpdateTodoAsync(
+            item.Id,
+            new UpdateTodoArgs("Pay rent", null, null, null, day.Today,
+                Repeat: TodoRepeatType.Monthly, RepeatInterval: 1, RepeatAnchorDay: 31),
+            ct);
+        await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
+
+        // February clamps the occurrence to the 28th, but the anchor stays on the 31st.
+        day.Today = new DateOnly(2027, 2, 28);
+        var february = (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle().Subject;
+        february.TodoDueDate.Should().Be(new DateOnly(2027, 2, 28));
+        february.TodoRepeatAnchorDay.Should().Be(31);
+
+        var completed = (TodoItem?)await harness.Board.ToggleItemAsync(BoardSection.Todo, item.Id, ct);
+        completed.Should().NotBeNull();
+        completed.TodoDueDate.Should().Be(new DateOnly(2027, 2, 28));
+
+        day.Today = new DateOnly(2027, 3, 31);
+        var march = (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle().Subject;
+        march.IsCompleted.Should().BeFalse();
+        march.TodoDueDate.Should().Be(new DateOnly(2027, 3, 31));
+        march.TodoRepeatAnchorDay.Should().Be(31);
     }
 
     [Fact]
@@ -247,6 +409,52 @@ public sealed class LocalFirstBoardDataServiceTests
             outbox.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.UpdateHabit).Subject.PayloadJson,
             JsonDefaults.Api);
         payload!.TargetCount.Should().Be(8);
+    }
+
+    [Fact]
+    public async Task UpdateHabitAsync_PersistsPriority()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var created = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        var habit = Assert.IsType<HabitItem>(created);
+
+        var updated = await harness.Board.UpdateHabitAsync(
+            habit.Id,
+            UpdateHabitArgs.From(habit) with { Priority = BoardPriority.High },
+            ct);
+
+        var updatedHabit = Assert.IsType<HabitItem>(updated);
+        updatedHabit.Priority.Should().Be(BoardPriority.High);
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+        snapshot.Habits.Should().ContainSingle(x => x.Id == habit.Id && x.Priority == BoardPriority.High);
+        var outbox = await harness.Store.ListOutboxAsync(Harness.UserKey);
+        var payload = System.Text.Json.JsonSerializer.Deserialize<UpdateHabitOutboxPayload>(
+            outbox.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.UpdateHabit).Subject.PayloadJson,
+            JsonDefaults.Api);
+        payload!.Priority.Should().Be(BoardPriority.High);
+    }
+
+    [Fact]
+    public async Task UpdateTodoAsync_PersistsPriority()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var created = await harness.Board.CreateItemAsync(BoardSection.Todo, "File taxes", cancellationToken: ct);
+        var todo = Assert.IsType<TodoItem>(created);
+
+        var updated = await harness.Board.UpdateTodoAsync(
+            todo.Id,
+            UpdateTodoArgs.From(todo) with { Priority = BoardPriority.Urgent },
+            ct);
+
+        var updatedTodo = Assert.IsType<TodoItem>(updated);
+        updatedTodo.Priority.Should().Be(BoardPriority.Urgent);
+        var outbox = await harness.Store.ListOutboxAsync(Harness.UserKey);
+        var payload = System.Text.Json.JsonSerializer.Deserialize<UpdateTodoOutboxPayload>(
+            outbox.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.UpdateTodo).Subject.PayloadJson,
+            JsonDefaults.Api);
+        payload!.Priority.Should().Be(BoardPriority.Urgent);
     }
 
     [Fact]

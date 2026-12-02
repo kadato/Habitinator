@@ -35,7 +35,7 @@ public static class UpcomingSchedule
                 .Where(d => isToday ? DailySchedule.IsDueOnDate(d, date) : DailySchedule.IsScheduledOrPostponedOn(d, date))
                 .OrderBy(d => d.Title, StringComparer.Ordinal)];
             List<TodoItem> todos = [.. snapshot.Todos
-                .Where(t => !t.IsCompleted && t.TodoDueDate == date)
+                .Where(t => TodoAppearsOn(t, date, today))
                 .OrderBy(t => t.Title, StringComparer.Ordinal)];
             days.Add(new UpcomingDay(date, isToday, dailies, todos));
         }
@@ -51,6 +51,45 @@ public static class UpcomingSchedule
             .Where(t => !t.IsCompleted && t.TodoDueDate is { } due && due < today)
             .OrderBy(t => t.TodoDueDate)
             .ThenBy(t => t.Title, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    ///     True when the to-do is listed on <paramref name="date" />: an open one-off on its due
+    ///     date, the open occurrence of a repeating to-do on its due date, or a forecast
+    ///     occurrence of the series. A forecast starts after today for an overdue open occurrence,
+    ///     because the overdue card already lists that occurrence.
+    /// </summary>
+    public static bool TodoAppearsOn(TodoItem todo, DateOnly date, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(todo);
+        if (todo.TodoDueDate is not { } due)
+        {
+            return false;
+        }
+
+        if (todo.TodoRepeat == TodoRepeatType.None)
+        {
+            return !todo.IsCompleted && due == date;
+        }
+
+        if (!todo.IsCompleted && due == date)
+        {
+            return true;
+        }
+
+        if (date < today || (!todo.IsCompleted && due < today && date == today))
+        {
+            return false;
+        }
+
+        return TodoRepeatSchedule.FirstOccurrenceOnOrAfter(todo, date) == date;
+    }
+
+    /// <summary>True when <paramref name="date" /> is the occurrence the stored row represents.</summary>
+    public static bool IsCurrentTodoOccurrence(TodoItem todo, DateOnly date)
+    {
+        ArgumentNullException.ThrowIfNull(todo);
+        return !todo.IsCompleted && todo.TodoDueDate == date;
     }
 
     /// <summary>Short schedule reason shown under an upcoming daily, e.g. "Mon, Wed, Fri" or "Every 2 weeks".</summary>

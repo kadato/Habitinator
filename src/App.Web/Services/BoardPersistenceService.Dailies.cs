@@ -182,15 +182,15 @@ public sealed partial class BoardPersistenceService
             expectedUpdatedAtUtc,
             async entity =>
             {
+                today = await TodayAsync(userId, cancellationToken);
                 if (section == BoardSection.Daily)
                 {
-                    today = await TodayAsync(userId, cancellationToken);
                     ToggleDaily(entity, today, userId, itemId);
                     streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
                 }
                 else
                 {
-                    ToggleTodo(entity, userId, itemId);
+                    ToggleTodo(entity, userId, itemId, today);
                 }
 
                 return true;
@@ -248,7 +248,7 @@ public sealed partial class BoardPersistenceService
 
                 DateOnly? newStartD = startUtc is { } su ? DateOnly.FromDateTime(su) : null;
 
-                await ApplyCommonEditsAsync(entity, new CommonItemEditFields(args.Title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder),
+                await ApplyCommonEditsAsync(entity, new CommonItemEditFields(args.Title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder, args.Priority),
                     userId, BoardSection.Daily, cancellationToken, checklistDoneOn: today);
                 entity.DailyStartDate = startUtc;
                 entity.DailyRepeatType = (int)args.Repeat;
@@ -297,10 +297,31 @@ public sealed partial class BoardPersistenceService
             customLabel: entity.Title);
     }
 
-    private void ToggleTodo(BoardItemEntity entity, Guid userId, Guid itemId)
+    private void ToggleTodo(BoardItemEntity entity, Guid userId, Guid itemId, DateOnly today)
     {
+        // The board shows a completed repeating to-do as open once its next occurrence is due,
+        // while the row still holds the previous occurrence. Advance the row first so the check
+        // completes the occurrence the user saw, not the one that already passed.
+        if (TodoRepeatSchedule.RollForwardDueDate(
+                entity.IsCompleted,
+                ToDateOnly(entity.DailyStartDate),
+                (TodoRepeatType)entity.TodoRepeat,
+                entity.TodoRepeatInterval,
+                ToDateOnly(entity.TodoLastCompletedOn),
+                ToDateOnly(entity.TodoRepeatEndDate),
+                today,
+                entity.TodoRepeatAnchorDay) is { } due)
+        {
+            entity.IsCompleted = false;
+            entity.DailyStartDate = ToUtcDate(due);
+            entity.TodoLastCompletedOn = null;
+        }
+
         var wasCompleted = entity.IsCompleted;
         entity.IsCompleted = !entity.IsCompleted;
+        entity.TodoLastCompletedOn = entity.IsCompleted
+            ? ToUtcDate(today)
+            : null;
         AddActivityEvent(userId,
             wasCompleted ? ActivityEventType.TodoUncomplete : ActivityEventType.TodoComplete,
             itemId,

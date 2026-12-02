@@ -25,13 +25,24 @@ public sealed class UpcomingScheduleTests
             DailyWeekdays = weekdays
         };
 
-    private static TodoItem NewTodo(string title, DateOnly? due, bool done = false) => new()
-    {
-        Id = Guid.NewGuid(),
-        Title = title,
-        IsCompleted = done,
-        TodoDueDate = due
-    };
+    private static TodoItem NewTodo(
+        string title,
+        DateOnly? due,
+        bool done = false,
+        TodoRepeatType repeat = TodoRepeatType.None,
+        int interval = 1,
+        DateOnly? lastCompleted = null,
+        DateOnly? end = null) => new()
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            IsCompleted = done,
+            TodoDueDate = due,
+            TodoRepeat = repeat,
+            TodoRepeatInterval = interval,
+            TodoLastCompletedOn = lastCompleted,
+            TodoRepeatEndDate = end
+        };
 
     [Fact]
     public void WalkForward_DailyInterval1_YieldsConsecutiveDays()
@@ -127,6 +138,108 @@ public sealed class UpcomingScheduleTests
         var snapshot = new BoardSnapshot([], [], []);
         UpcomingSchedule.GetUpcomingDays(snapshot, new DateOnly(2024, 1, 1), 0).Should().HaveCount(1);
         UpcomingSchedule.GetUpcomingDays(snapshot, new DateOnly(2024, 1, 1), 500).Should().HaveCount(UpcomingSchedule.MaxDaysAhead);
+    }
+
+    [Fact]
+    public void GetUpcomingDays_ListsFutureOccurrencesOfARepeatingTodo()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        var repeat = NewTodo("Water plants", today, repeat: TodoRepeatType.Daily, interval: 2);
+        var snapshot = new BoardSnapshot([], [], [repeat]);
+
+        var days = UpcomingSchedule.GetUpcomingDays(snapshot, today, 5);
+
+        days[0].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+        days[1].TodosDue.Should().BeEmpty();
+        days[2].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+        days[4].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+    }
+
+    [Fact]
+    public void GetUpcomingDays_CompletedRepeatStartsAtItsNextOccurrence()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        var repeat = NewTodo(
+            "Water plants",
+            today,
+            done: true,
+            repeat: TodoRepeatType.Daily,
+            lastCompleted: today);
+        var snapshot = new BoardSnapshot([], [], [repeat]);
+
+        var days = UpcomingSchedule.GetUpcomingDays(snapshot, today, 3);
+
+        days[0].TodosDue.Should().BeEmpty();
+        days[1].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+    }
+
+    [Fact]
+    public void GetUpcomingDays_OverdueRepeatForecastsFromTomorrow()
+    {
+        // The overdue occurrence is in the overdue card, so the schedule forecast starts tomorrow.
+        var today = new DateOnly(2024, 1, 8);
+        var repeat = NewTodo("Water plants", new DateOnly(2024, 1, 1), repeat: TodoRepeatType.Daily);
+        var snapshot = new BoardSnapshot([], [], [repeat]);
+
+        var days = UpcomingSchedule.GetUpcomingDays(snapshot, today, 2);
+
+        days[0].TodosDue.Should().BeEmpty();
+        days[1].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+        UpcomingSchedule.GetOverdueTodos(snapshot, today).Select(t => t.Title).Should().Equal("Water plants");
+    }
+
+    [Fact]
+    public void GetUpcomingDays_EndDateStopsTheForecast()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        var repeat = NewTodo(
+            "Water plants",
+            today,
+            repeat: TodoRepeatType.Daily,
+            end: today.AddDays(1));
+        var snapshot = new BoardSnapshot([], [], [repeat]);
+
+        var days = UpcomingSchedule.GetUpcomingDays(snapshot, today, 5);
+
+        days[0].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+        days[1].TodosDue.Select(t => t.Title).Should().Equal("Water plants");
+        days[2].TodosDue.Should().BeEmpty();
+        days[4].TodosDue.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TodoAppearsOn_KeepsOneOffAndCompletedOneOffOutOfTheForecast()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        var oneOff = NewTodo("Call plumber", today.AddDays(1));
+        var doneOneOff = NewTodo("Done", today.AddDays(1), done: true);
+
+        UpcomingSchedule.TodoAppearsOn(oneOff, today.AddDays(1), today).Should().BeTrue();
+        UpcomingSchedule.TodoAppearsOn(oneOff, today, today).Should().BeFalse();
+        UpcomingSchedule.TodoAppearsOn(doneOneOff, today.AddDays(1), today).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TodoAppearsOn_MonthlyRepeatClampsTheShortMonth()
+    {
+        var today = new DateOnly(2027, 1, 31);
+        var repeat = NewTodo("Rent", today, repeat: TodoRepeatType.Monthly);
+        var snapshot = new BoardSnapshot([], [], [repeat]);
+
+        var days = UpcomingSchedule.GetUpcomingDays(snapshot, today, 30);
+
+        days.Where(d => d.TodosDue.Count > 0).Select(d => d.Date)
+            .Should().Equal(new DateOnly(2027, 1, 31), new DateOnly(2027, 2, 28));
+    }
+
+    [Fact]
+    public void TodoAppearsOn_MonthlyRepeatKeepsTheAnchorDay()
+    {
+        var today = new DateOnly(2027, 1, 31);
+        var anchored = NewTodo("Rent", today, repeat: TodoRepeatType.Monthly) with { TodoRepeatAnchorDay = 31 };
+
+        UpcomingSchedule.TodoAppearsOn(anchored, new DateOnly(2027, 3, 31), today).Should().BeTrue();
+        UpcomingSchedule.TodoAppearsOn(anchored, new DateOnly(2027, 3, 28), today).Should().BeFalse();
     }
 
     [Fact]

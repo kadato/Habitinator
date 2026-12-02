@@ -4,8 +4,9 @@ using System.Text;
 namespace App.Shared.RCL.Models;
 
 /// <summary>
-///     Builds an iCalendar file from the open to-dos and the daily occurrences in a window.
-///     Dates are all-day entries in the user's local calendar, so no time zone is attached.
+///     Builds an iCalendar file from the open to-dos, the upcoming occurrences of recurring to-dos,
+///     and the daily occurrences in a window. Dates are all-day entries in the user's local
+///     calendar, so no time zone is attached.
 /// </summary>
 public static class CalendarExport
 {
@@ -26,24 +27,65 @@ public static class CalendarExport
         var stamp = ToUtcStamp(generatedAtUtc ?? DateTimeOffset.UtcNow);
 
         List<CalendarEntry> entries = [];
+        var lastDay = today.AddDays(days - 1);
         foreach (var todo in snapshot.Todos)
         {
-            if (todo.IsCompleted || todo.TodoDueDate is not { } due)
+            if (todo.TodoDueDate is not { } due)
             {
                 continue;
             }
 
-            entries.Add(new CalendarEntry(
-                due,
-                1,
-                $"todo-{todo.Id:N}@habitinator",
-                "To-do",
-                todo.Title,
-                todo.Notes,
-                todo.Tags));
+            if (todo.TodoRepeat == TodoRepeatType.None)
+            {
+                if (!todo.IsCompleted)
+                {
+                    entries.Add(TodoEntry(todo, due, legacyUid: true));
+                }
+
+                continue;
+            }
+
+            // A completed occurrence is not shown. Its next occurrence and the ones after it are.
+            var first = todo.IsCompleted
+                ? TodoRepeatSchedule.NextOccurrence(
+                    todo.TodoDueDate,
+                    todo.TodoRepeat,
+                    todo.TodoRepeatInterval,
+                    todo.TodoLastCompletedOn,
+                    todo.TodoRepeatEndDate,
+                    todo.TodoRepeatAnchorDay)
+                : due;
+            if (first is { } current && current <= lastDay && (!todo.IsCompleted || current >= today))
+            {
+                entries.Add(TodoEntry(todo, current, legacyUid: !todo.IsCompleted));
+            }
+
+            // Walk the series from the first occurrence. An open overdue occurrence keeps its old
+            // date, while the chain jumps to the first day from today and skips the missed dates.
+            for (var i = 0; first is { } baseDate && baseDate <= lastDay && i <= days; i++)
+            {
+                var reference = baseDate >= today ? baseDate : today.AddDays(-1);
+                var next = TodoRepeatSchedule.NextOccurrence(
+                    baseDate,
+                    todo.TodoRepeat,
+                    todo.TodoRepeatInterval,
+                    reference,
+                    todo.TodoRepeatEndDate,
+                    todo.TodoRepeatAnchorDay);
+                if (next is not { } nextDate)
+                {
+                    break;
+                }
+
+                if (nextDate >= today && nextDate <= lastDay)
+                {
+                    entries.Add(TodoEntry(todo, nextDate, legacyUid: false));
+                }
+
+                first = nextDate;
+            }
         }
 
-        var lastDay = today.AddDays(days - 1);
         foreach (var daily in snapshot.Dailies)
         {
             for (var date = today; date <= lastDay; date = date.AddDays(1))
@@ -123,6 +165,22 @@ public static class CalendarExport
 
     private static string ToUtcStamp(DateTimeOffset value) =>
         value.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    ///     One to-do occurrence. The current open occurrence keeps the legacy UID so an existing
+    ///     calendar subscription does not duplicate it. Later occurrences carry their date.
+    /// </summary>
+    private static CalendarEntry TodoEntry(TodoItem todo, DateOnly date, bool legacyUid) =>
+        new(
+            date,
+            1,
+            legacyUid
+                ? $"todo-{todo.Id:N}@habitinator"
+                : $"todo-{todo.Id:N}-{date:yyyyMMdd}@habitinator",
+            "To-do",
+            todo.Title,
+            todo.Notes,
+            todo.Tags);
 
     /// <summary>Escapes a TEXT value per RFC 5545. Backslash first so the other escapes are not doubled.</summary>
     private static string EscapeText(string? value)

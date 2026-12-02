@@ -90,7 +90,7 @@ public sealed partial class BoardPersistenceService
                     await SyncHabitEventsAsync(userId, itemId, ActivityEventType.HabitPlus, entity.Counter, newCounter, title, cancellationToken);
                     await SyncHabitEventsAsync(userId, itemId, ActivityEventType.HabitMinus, entity.NegativeCounter, newNegativeCounter, title, cancellationToken);
 
-                    await ApplyCommonEditsAsync(entity, new CommonItemEditFields(title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder),
+                    await ApplyCommonEditsAsync(entity, new CommonItemEditFields(title, args.Notes, args.Tags, args.ChecklistJson, args.SortOrder, args.Priority),
                         userId, BoardSection.Habit, cancellationToken);
                     entity.TrackPlus = trackPlus;
                     entity.TrackMinus = trackMinus;

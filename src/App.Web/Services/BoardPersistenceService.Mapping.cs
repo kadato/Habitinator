@@ -71,6 +71,7 @@ public sealed partial class BoardPersistenceService
             Title = entity.Title,
             Notes = entity.Notes,
             Tags = entity.Tags,
+            Priority = BoardPriorityRules.Normalize(entity.Priority),
             ChecklistJson = entity.ChecklistJson,
             IsArchived = entity.IsArchived,
             SortOrder = entity.SortOrder,
@@ -93,7 +94,16 @@ public sealed partial class BoardPersistenceService
             DailyPostponedUntil = ToDateOnly(entity.DailyPostponedUntil),
             DailyPostponedFrom = ToDateOnly(entity.DailyPostponedFrom),
             DailySkippedOn = ToDateOnly(entity.DailySkippedOn),
-            TodoDueDate = todoDue
+            TodoDueDate = todoDue,
+            TodoRepeat = entity.Section == BoardSection.Todo ? ResolveTodoRepeat(entity) : TodoRepeatType.None,
+            TodoRepeatInterval = entity.Section == BoardSection.Todo
+                ? TodoRepeatSchedule.NormalizeInterval(entity.TodoRepeatInterval)
+                : 1,
+            TodoRepeatAnchorDay = entity.Section == BoardSection.Todo
+                ? TodoRepeatSchedule.NormalizeAnchorDay(entity.TodoRepeatAnchorDay)
+                : null,
+            TodoRepeatEndDate = entity.Section == BoardSection.Todo ? ToDateOnly(entity.TodoRepeatEndDate) : null,
+            TodoLastCompletedOn = entity.Section == BoardSection.Todo ? ToDateOnly(entity.TodoLastCompletedOn) : null
         };
     }
 
@@ -123,6 +133,11 @@ public sealed partial class BoardPersistenceService
         var interval = entity.DailyRepeatInterval < 1 ? 1 : Math.Min(999, entity.DailyRepeatInterval);
         return (repeat, interval, DailyWeekdays.Normalize(entity.DailyWeekdays));
     }
+
+    private static TodoRepeatType ResolveTodoRepeat(BoardItemEntity entity) =>
+        Enum.IsDefined((TodoRepeatType)entity.TodoRepeat)
+            ? (TodoRepeatType)entity.TodoRepeat
+            : TodoRepeatType.None;
 
     private static HabitResetPeriod ResolveResetPeriod(BoardItemEntity entity)
     {

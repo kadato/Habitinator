@@ -46,6 +46,13 @@ public sealed record PostponeDailyOutboxPayload(
 
 public sealed record ItemIdOutboxPayload(Guid ItemId, DateTimeOffset? ExpectedServerUpdatedAtUtc = null) : IOutboxItemIdPayload;
 
+/// <summary>Converts an item to another section. The source section keys the server route.</summary>
+public sealed record MoveOutboxPayload(
+    BoardSection Section,
+    BoardSection TargetSection,
+    Guid ItemId,
+    DateTimeOffset? ExpectedServerUpdatedAtUtc = null) : IOutboxItemIdPayload;
+
 public sealed record UpdateHabitOutboxPayload(
     Guid ItemId,
     string Title,
@@ -60,7 +67,8 @@ public sealed record UpdateHabitOutboxPayload(
     DateTimeOffset? ExpectedServerUpdatedAtUtc = null,
     double? SortOrder = null,
     int? TargetCount = null,
-    int Weekdays = 0) : IOutboxItemIdPayload;
+    int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None) : IOutboxItemIdPayload;
 
 public sealed record UpdateTodoOutboxPayload(
     Guid ItemId,
@@ -70,7 +78,12 @@ public sealed record UpdateTodoOutboxPayload(
     string? ChecklistJson,
     DateOnly? DueDate,
     DateTimeOffset? ExpectedServerUpdatedAtUtc = null,
-    double? SortOrder = null) : IOutboxItemIdPayload;
+    double? SortOrder = null,
+    TodoRepeatType Repeat = TodoRepeatType.None,
+    int RepeatInterval = 1,
+    DateOnly? RepeatEndDate = null,
+    int? RepeatAnchorDay = null,
+    BoardPriority Priority = BoardPriority.None) : IOutboxItemIdPayload;
 
 public sealed record UpdateDailyOutboxPayload(
     Guid ItemId,
@@ -84,7 +97,8 @@ public sealed record UpdateDailyOutboxPayload(
     int Counter,
     DateTimeOffset? ExpectedServerUpdatedAtUtc = null,
     double? SortOrder = null,
-    int Weekdays = 0) : IOutboxItemIdPayload;
+    int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None) : IOutboxItemIdPayload;
 
 public static class BoardOutboxPayloadMapper
 {
@@ -108,6 +122,7 @@ public static class BoardOutboxPayloadMapper
             BoardOutboxOperationKind.CompleteDailyForDate => RemapItemId(payloadJson, clientId, serverId, (CompleteDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<CompleteDailyOutboxPayload>()),
             BoardOutboxOperationKind.SkipDailyForDate => RemapItemId(payloadJson, clientId, serverId, (SkipDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<SkipDailyOutboxPayload>()),
             BoardOutboxOperationKind.PostponeDaily => RemapItemId(payloadJson, clientId, serverId, (PostponeDailyOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<PostponeDailyOutboxPayload>()),
+            BoardOutboxOperationKind.Move => RemapItemId(payloadJson, clientId, serverId, (MoveOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<MoveOutboxPayload>()),
             BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => RemapItemId(payloadJson, clientId, serverId, (ItemIdOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<ItemIdOutboxPayload>()),
             BoardOutboxOperationKind.UpdateHabit => RemapItemId(payloadJson, clientId, serverId, (UpdateHabitOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<UpdateHabitOutboxPayload>()),
             BoardOutboxOperationKind.UpdateTodo => RemapItemId(payloadJson, clientId, serverId, (UpdateTodoOutboxPayload p, Guid id) => p with { ItemId = id }, SharedJson.Info<UpdateTodoOutboxPayload>()),

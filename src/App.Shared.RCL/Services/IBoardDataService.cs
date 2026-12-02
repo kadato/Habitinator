@@ -15,7 +15,8 @@ public sealed record UpdateHabitArgs(
     double? SortOrder = null,
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
     int? TargetCount = null,
-    int Weekdays = 0)
+    int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None)
 {
     public static UpdateHabitArgs From(HabitItem item) => new(
         item.Title,
@@ -29,7 +30,8 @@ public sealed record UpdateHabitArgs(
         item.ChecklistJson,
         item.SortOrder,
         TargetCount: item.TargetCount,
-        Weekdays: item.HabitWeekdays);
+        Weekdays: item.HabitWeekdays,
+        Priority: item.Priority);
 }
 
 public sealed record UpdateTodoArgs(
@@ -39,7 +41,12 @@ public sealed record UpdateTodoArgs(
     string? ChecklistJson,
     DateOnly? DueDate,
     double? SortOrder = null,
-    DateTimeOffset? ExpectedUpdatedAtUtc = null)
+    DateTimeOffset? ExpectedUpdatedAtUtc = null,
+    TodoRepeatType Repeat = TodoRepeatType.None,
+    int RepeatInterval = 1,
+    DateOnly? RepeatEndDate = null,
+    int? RepeatAnchorDay = null,
+    BoardPriority Priority = BoardPriority.None)
 {
     public static UpdateTodoArgs From(TodoItem item) => new(
         item.Title,
@@ -47,7 +54,22 @@ public sealed record UpdateTodoArgs(
         item.Tags,
         item.ChecklistJson,
         item.TodoDueDate,
-        item.SortOrder);
+        item.SortOrder,
+        Repeat: item.TodoRepeat,
+        RepeatInterval: item.TodoRepeatInterval,
+        RepeatEndDate: item.TodoRepeatEndDate,
+        RepeatAnchorDay: item.TodoRepeatAnchorDay,
+        Priority: item.Priority);
+
+    /// <summary>
+    ///     Moves the occurrence and re-anchors the series to the new day. Use this for a user's
+    ///     move or defer, not for the automatic roll-forward, which keeps the stored anchor.
+    /// </summary>
+    public UpdateTodoArgs WithDueDate(DateOnly? dueDate) => this with
+    {
+        DueDate = dueDate,
+        RepeatAnchorDay = TodoRepeatSchedule.AnchorDayFor(Repeat, dueDate)
+    };
 }
 
 public sealed record UpdateDailyArgs(
@@ -61,7 +83,8 @@ public sealed record UpdateDailyArgs(
     int Counter,
     double? SortOrder = null,
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
-    int Weekdays = 0)
+    int Weekdays = 0,
+    BoardPriority Priority = BoardPriority.None)
 {
     public static UpdateDailyArgs From(DailyItem item) => new(
         item.Title,
@@ -74,7 +97,8 @@ public sealed record UpdateDailyArgs(
         item.Counter,
         item.SortOrder,
         null,
-        item.DailyWeekdays);
+        item.DailyWeekdays,
+        item.Priority);
 }
 
 /// <summary>
@@ -112,6 +136,13 @@ public interface IBoardMutationService
     Task<BoardItem?> ArchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
 
     Task<BoardItem?> UnarchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Converts an item to another section. Title, notes, tags, checklist, and sort order
+    ///     stay; completion, counters, schedules, and dates reset for the target section.
+    /// </summary>
+    Task<BoardItem?> MoveItemAsync(BoardSection section, BoardSection targetSection, Guid itemId,
+        CancellationToken cancellationToken = default);
 
     Task<BoardItem?> ToggleItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default);
 

@@ -437,14 +437,14 @@ public sealed partial class LocalFirstBoardDataService(
             .Select(x => ToEffectiveModel(x, today))
             .OfType<DailyItem>()];
         List<TodoItem> todos = [.. BoardOrdering.SortTodos(
-            items.Where(x => x.Section == BoardSection.Todo),
+            items.Where(x => x.Section == BoardSection.Todo)
+                .Select(x => ToEffectiveModel(x, today))
+                .OfType<TodoItem>(),
             x => x.IsCompleted,
-            x => x.TodoDueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            x => x.TodoDueDate,
             x => x.SortOrder ?? double.MaxValue,
             x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue,
-            x => x.Id)
-            .Select(x => x.ToModel())
-            .OfType<TodoItem>()];
+            x => x.Id)];
         return (habits, dailies, todos);
     }
 

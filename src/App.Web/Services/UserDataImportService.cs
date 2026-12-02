@@ -144,6 +144,7 @@ public sealed class UserDataImportService(
         entity.Title = ZalgoSanitizer.SanitizeAndTrim(item.Title);
         entity.Notes = string.IsNullOrWhiteSpace(item.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(item.Notes);
         entity.Tags = string.IsNullOrWhiteSpace(item.Tags) ? null : ZalgoSanitizer.SanitizeAndTrim(item.Tags);
+        entity.Priority = (int)BoardPriorityRules.Normalize(item.Priority);
         entity.ChecklistJson = DailyChecklistJson.Normalize(item.ChecklistJson);
         entity.SortOrder = item.SortOrder ?? 0;
         entity.DeletedAtUtc = null;
@@ -180,6 +181,16 @@ public sealed class UserDataImportService(
             case TodoItem todo:
                 entity.IsCompleted = todo.IsCompleted;
                 entity.DailyStartDate = todo.TodoDueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var repeat = TodoRepeatSchedule.EffectiveRepeat(todo.TodoRepeat, todo.TodoDueDate);
+                entity.TodoRepeat = (int)repeat;
+                entity.TodoRepeatInterval = TodoRepeatSchedule.NormalizeInterval(todo.TodoRepeatInterval);
+                entity.TodoRepeatAnchorDay = repeat == TodoRepeatType.None
+                    ? null
+                    : TodoRepeatSchedule.NormalizeAnchorDay(todo.TodoRepeatAnchorDay);
+                entity.TodoRepeatEndDate = repeat == TodoRepeatType.None
+                    ? null
+                    : todo.TodoRepeatEndDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                entity.TodoLastCompletedOn = todo.TodoLastCompletedOn?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
                 break;
         }
     }

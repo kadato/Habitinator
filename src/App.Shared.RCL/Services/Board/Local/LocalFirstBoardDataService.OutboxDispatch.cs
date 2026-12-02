@@ -199,7 +199,8 @@ public sealed partial class LocalFirstBoardDataService
                             p.ChecklistJson,
                             p.SortOrder,
                             TargetCount: p.TargetCount,
-                            Weekdays: p.Weekdays),
+                            Weekdays: p.Weekdays,
+                            Priority: p.Priority),
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,
                         cancellationToken);
@@ -217,7 +218,13 @@ public sealed partial class LocalFirstBoardDataService
                             p.Tags,
                             p.ChecklistJson,
                             p.DueDate,
-                            p.SortOrder),
+                            p.SortOrder,
+                            null,
+                            p.Repeat,
+                            p.RepeatInterval,
+                            p.RepeatEndDate,
+                            p.RepeatAnchorDay,
+                            p.Priority),
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,
                         cancellationToken);
@@ -240,7 +247,8 @@ public sealed partial class LocalFirstBoardDataService
                             p.Counter,
                             p.SortOrder,
                             null,
-                            p.Weekdays),
+                            p.Weekdays,
+                            p.Priority),
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,
                         cancellationToken);
@@ -264,6 +272,19 @@ public sealed partial class LocalFirstBoardDataService
                     var p = DeserializePayload<SectionItemOutboxPayload>(head, "Invalid unarchive payload.");
                     var updated = await api.UnarchiveItemAsync(
                         p.Section,
+                        p.ItemId,
+                        head.OperationId,
+                        p.ExpectedServerUpdatedAtUtc,
+                        cancellationToken);
+                    await Patch(p.ItemId, updated);
+                    return;
+                }
+            case BoardOutboxOperationKind.Move:
+                {
+                    var p = DeserializePayload<MoveOutboxPayload>(head, "Invalid move payload.");
+                    var updated = await api.MoveItemAsync(
+                        p.Section,
+                        p.TargetSection,
                         p.ItemId,
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,

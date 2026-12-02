@@ -206,6 +206,111 @@ public sealed class CalendarExportTests
             .Should().Be(CalendarExport.MaxDaysAhead);
     }
 
+    [Fact]
+    public void Build_Writes_Upcoming_Occurrences_Of_A_Repeating_Todo()
+    {
+        var todo = new TodoItem
+        {
+            Id = TodoId,
+            Title = "Water the plants",
+            TodoDueDate = new DateOnly(2026, 12, 3),
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1
+        };
+
+        var ics = Build(new BoardSnapshot([], [], [todo]), daysAhead: 5);
+
+        StartDates(ics).Should().Equal(
+            new DateOnly(2026, 12, 3),
+            new DateOnly(2026, 12, 4),
+            new DateOnly(2026, 12, 5));
+        ics.Should().Contain("UID:todo-11111111111111111111111111111111@habitinator\r\n");
+        ics.Should().Contain("UID:todo-11111111111111111111111111111111-20261204@habitinator\r\n");
+    }
+
+    [Fact]
+    public void Build_Shows_An_Overdue_Occurrence_And_Resumes_The_Series_Today()
+    {
+        var todo = new TodoItem
+        {
+            Id = TodoId,
+            Title = "Water the plants",
+            TodoDueDate = new DateOnly(2026, 11, 20),
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1
+        };
+
+        var ics = Build(new BoardSnapshot([], [], [todo]), daysAhead: 3);
+
+        StartDates(ics).Should().Equal(
+            new DateOnly(2026, 11, 20),
+            new DateOnly(2026, 12, 1),
+            new DateOnly(2026, 12, 2),
+            new DateOnly(2026, 12, 3));
+    }
+
+    [Fact]
+    public void Build_Stops_A_Repeating_Todo_At_Its_End_Date()
+    {
+        var todo = new TodoItem
+        {
+            Id = TodoId,
+            Title = "Pay rent",
+            TodoDueDate = new DateOnly(2026, 12, 1),
+            TodoRepeat = TodoRepeatType.Weekly,
+            TodoRepeatInterval = 1,
+            TodoRepeatEndDate = new DateOnly(2026, 12, 8)
+        };
+
+        var ics = Build(new BoardSnapshot([], [], [todo]), daysAhead: 30);
+
+        StartDates(ics).Should().Equal(
+            new DateOnly(2026, 12, 1),
+            new DateOnly(2026, 12, 8));
+    }
+
+    [Fact]
+    public void Build_Shows_The_Next_Occurrence_Of_A_Completed_Repeating_Todo()
+    {
+        var todo = new TodoItem
+        {
+            Id = TodoId,
+            Title = "Water the plants",
+            TodoDueDate = new DateOnly(2026, 12, 1),
+            TodoRepeat = TodoRepeatType.Daily,
+            TodoRepeatInterval = 1,
+            IsCompleted = true,
+            TodoLastCompletedOn = new DateOnly(2026, 12, 1)
+        };
+
+        var ics = Build(new BoardSnapshot([], [], [todo]), daysAhead: 2);
+
+        StartDates(ics).Should().ContainSingle().Which.Should().Be(new DateOnly(2026, 12, 2));
+        ics.Should().Contain("UID:todo-11111111111111111111111111111111-20261202@habitinator\r\n");
+    }
+
+    [Fact]
+    public void Build_Keeps_The_Monthly_Anchor_Day()
+    {
+        var todo = new TodoItem
+        {
+            Id = TodoId,
+            Title = "Pay rent",
+            TodoDueDate = new DateOnly(2026, 12, 31),
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 1,
+            TodoRepeatAnchorDay = 31
+        };
+
+        var ics = Build(new BoardSnapshot([], [], [todo]), daysAhead: 150);
+
+        StartDates(ics).Should().Equal(
+            new DateOnly(2026, 12, 31),
+            new DateOnly(2027, 1, 31),
+            new DateOnly(2027, 2, 28),
+            new DateOnly(2027, 3, 31));
+    }
+
     private static string Build(BoardSnapshot snapshot, int daysAhead = CalendarExport.DefaultDaysAhead) =>
         CalendarExport.Build(snapshot, Today, daysAhead, GeneratedAt);
 

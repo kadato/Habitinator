@@ -123,6 +123,31 @@ public sealed partial class LocalFirstBoardDataService
                 cancellationToken),
             cancellationToken);
 
+    public Task<BoardItem?> MoveItemAsync(BoardSection section, BoardSection targetSection, Guid itemId,
+        CancellationToken cancellationToken = default) =>
+        MutateWithSyncAsync(
+            async (local, userKey) =>
+            {
+                var today = await TodayAsync(cancellationToken);
+                return await UpdateRowAsync(
+                    local,
+                    userKey,
+                    new RowUpdateOp(itemId, section, BoardOutboxOperationKind.Move,
+                        (_, expected) => new MoveOutboxPayload(section, targetSection, itemId, expected)),
+                    row =>
+                    {
+                        if (row.Section != targetSection)
+                        {
+                            row.ChangeSection(targetSection, today);
+                        }
+
+                        row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
+                        return Task.CompletedTask;
+                    },
+                    cancellationToken);
+            },
+            cancellationToken);
+
     public async Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default)
     {
         await store.EnsureReadyAsync(cancellationToken);
@@ -461,12 +486,14 @@ public sealed partial class LocalFirstBoardDataService
                         expected,
                         row.SortOrder,
                         row.TargetCount,
-                        HabitSchedule.Normalize(args.Weekdays))),
+                        HabitSchedule.Normalize(args.Weekdays),
+                        row.Priority)),
                     async row =>
                     {
                         row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
                         row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
                         row.Tags = CanonicalTags(args.Tags);
+                        row.Priority = BoardPriorityRules.Normalize(args.Priority);
                         row.TrackPlus = args.TrackPlus;
                         row.TrackMinus = args.TrackMinus;
                         row.ResetPeriod = args.ResetPeriod;
@@ -496,16 +523,28 @@ public sealed partial class LocalFirstBoardDataService
                     row.Notes,
                     row.Tags,
                     row.ChecklistJson,
-                    args.DueDate,
+                    row.TodoDueDate,
                     expected,
-                    row.SortOrder)),
+                    row.SortOrder,
+                    row.TodoRepeat,
+                    row.TodoRepeatInterval,
+                    row.TodoRepeatEndDate,
+                    row.TodoRepeatAnchorDay,
+                    row.Priority)),
                 async row =>
                 {
                     row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
                     row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
                     row.Tags = CanonicalTags(args.Tags);
+                    row.Priority = BoardPriorityRules.Normalize(args.Priority);
                     row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                     row.TodoDueDate = args.DueDate;
+                    row.TodoRepeat = TodoRepeatSchedule.EffectiveRepeat(args.Repeat, args.DueDate);
+                    row.TodoRepeatInterval = TodoRepeatSchedule.NormalizeInterval(args.RepeatInterval);
+                    row.TodoRepeatAnchorDay = row.TodoRepeat == TodoRepeatType.None
+                        ? null
+                        : TodoRepeatSchedule.NormalizeAnchorDay(args.RepeatAnchorDay);
+                    row.TodoRepeatEndDate = row.TodoRepeat == TodoRepeatType.None ? null : args.RepeatEndDate;
                     await HandleSortOrderUpdateAsync(local, userKey, BoardSection.Todo, itemId, args.SortOrder, row, cancellationToken);
                 },
                 cancellationToken),
@@ -531,12 +570,14 @@ public sealed partial class LocalFirstBoardDataService
                     args.Counter,
                     expected,
                     row.SortOrder,
-                    DailyWeekdays.Normalize(args.Weekdays))),
+                    DailyWeekdays.Normalize(args.Weekdays),
+                    row.Priority)),
                 async row =>
                 {
                     row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
                     row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
                     row.Tags = CanonicalTags(args.Tags);
+                    row.Priority = BoardPriorityRules.Normalize(args.Priority);
                     row.DailyStartDate = args.StartDate;
                     row.DailyRepeat = args.Repeat;
                     row.DailyRepeatInterval = Math.Max(1, Math.Min(999, args.RepeatInterval));

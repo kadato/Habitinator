@@ -129,7 +129,11 @@ public class BoardPersistenceMappingTests
             CreatedAtUtc = Created,
             UpdatedAtUtc = Updated,
             IsCompleted = true,
-            DailyStartDate = Utc(2026, 6, 1)
+            DailyStartDate = Utc(2026, 6, 1),
+            TodoRepeat = (int)TodoRepeatType.Monthly,
+            TodoRepeatInterval = 2,
+            TodoRepeatEndDate = Utc(2027, 6, 1),
+            TodoLastCompletedOn = Utc(2026, 6, 1)
         };
 
         var todo = BoardPersistenceService.ToStoredModel(entity, Today)
@@ -145,6 +149,10 @@ public class BoardPersistenceMappingTests
         todo.ServerUpdatedAtUtc.Should().Be(Updated);
         todo.IsCompleted.Should().BeTrue();
         todo.TodoDueDate.Should().Be(new DateOnly(2026, 6, 1));
+        todo.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        todo.TodoRepeatInterval.Should().Be(2);
+        todo.TodoRepeatEndDate.Should().Be(new DateOnly(2027, 6, 1));
+        todo.TodoLastCompletedOn.Should().Be(new DateOnly(2026, 6, 1));
     }
 
     private static DateTime Utc(int year, int month, int day) =>

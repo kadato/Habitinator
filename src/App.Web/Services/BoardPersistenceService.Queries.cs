@@ -152,14 +152,14 @@ public sealed partial class BoardPersistenceService
                 .Select(x => ToModelWithToday(x, today, dailyStreaks))
                 .OfType<DailyItem>()],
             [.. BoardOrdering.SortTodos(
-                items.Where(x => x.Section == BoardSection.Todo),
+                items.Where(x => x.Section == BoardSection.Todo)
+                    .Select(x => ToModelWithToday(x, today, dailyStreaks))
+                    .OfType<TodoItem>(),
                 x => x.IsCompleted,
-                x => x.DailyStartDate,
-                x => x.SortOrder,
-                x => x.CreatedAtUtc,
-                x => x.Id)
-                .Select(x => ToModelWithToday(x, today, dailyStreaks))
-                .OfType<TodoItem>()],
+                x => x.TodoDueDate,
+                x => x.SortOrder ?? double.MaxValue,
+                x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue,
+                x => x.Id)],
             Truncated: truncated);
     }
 

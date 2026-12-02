@@ -145,8 +145,26 @@ public sealed partial class LocalFirstBoardDataService
                     break;
                 }
             case BoardSection.Todo:
-                row.IsCompleted = !row.IsCompleted;
-                break;
+                {
+                    if (TodoRepeatSchedule.RollForwardDueDate(
+                            row.IsCompleted,
+                            row.TodoDueDate,
+                            row.TodoRepeat,
+                            row.TodoRepeatInterval,
+                            row.TodoLastCompletedOn,
+                            row.TodoRepeatEndDate,
+                            today,
+                            row.TodoRepeatAnchorDay) is { } due)
+                    {
+                        row.IsCompleted = false;
+                        row.TodoDueDate = due;
+                        row.TodoLastCompletedOn = null;
+                    }
+
+                    row.IsCompleted = !row.IsCompleted;
+                    row.TodoLastCompletedOn = row.IsCompleted ? today : null;
+                    break;
+                }
         }
     }
 

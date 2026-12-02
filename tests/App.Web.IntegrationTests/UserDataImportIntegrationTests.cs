@@ -173,6 +173,48 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
         return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!.Id;
     }
 
+    [Fact]
+    public async Task Import_RestoresPriorityAndTheTodoRepeatRule()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var (token, _) = await RegisterAndLoginAsync(client);
+        var todoId = await CreateItemAsync(client, token, BoardSection.Todo, "Renew passport");
+        await UpdateTodoAsync(client, token, todoId);
+
+        var export = await ExportAsync(client, token);
+        await ImportAsync(client, token, JsonSerializer.Serialize(export, s_json));
+
+        var snapshot = await GetSnapshotAsync(client, token);
+        var todo = snapshot.Todos.Should().ContainSingle(t => t.Id == todoId).Subject;
+        todo.Priority.Should().Be(BoardPriority.High);
+        todo.TodoDueDate.Should().Be(new DateOnly(2026, 1, 31));
+        todo.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        todo.TodoRepeatAnchorDay.Should().Be(31);
+        todo.TodoRepeatEndDate.Should().Be(new DateOnly(2026, 12, 31));
+
+        // Unprioritized rows in an old export stay unprioritized.
+        var reexport = await ExportAsync(client, token);
+        ((TodoItem)reexport.Items.Single(e => e.Item.Id == todoId).Item).Priority
+            .Should().Be(BoardPriority.High);
+    }
+
+    private static async Task UpdateTodoAsync(HttpClient client, string token, Guid itemId)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Put, $"/api/board/todos/{itemId}");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        req.Content = JsonContent.Create(
+            new TodoUpdateRequest(
+                "Renew passport", null, null, null, new DateOnly(2026, 1, 31),
+                Repeat: TodoRepeatType.Monthly,
+                RepeatInterval: 1,
+                RepeatEndDate: new DateOnly(2026, 12, 31),
+                RepeatAnchorDay: 31,
+                Priority: BoardPriority.High),
+            options: s_json);
+        var res = await client.SendAsync(req);
+        res.EnsureSuccessStatusCode();
+    }
+
     private static async Task UpdateDailyAsync(HttpClient client, string token, Guid itemId)
     {
         using var req = new HttpRequestMessage(HttpMethod.Put, $"/api/board/dailies/{itemId}");

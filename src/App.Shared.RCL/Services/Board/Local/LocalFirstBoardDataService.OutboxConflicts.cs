@@ -26,6 +26,7 @@ public sealed partial class LocalFirstBoardDataService
         return string.Equals(a.Title, b.Title, StringComparison.Ordinal)
                && string.Equals(a.Notes ?? string.Empty, b.Notes ?? string.Empty, StringComparison.Ordinal)
                && string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal)
+               && a.Priority == b.Priority
                && string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal)
                && NullableDoubleEquals(a.SortOrder, b.SortOrder)
                && a.IsArchived == b.IsArchived;
@@ -217,6 +218,11 @@ public sealed partial class LocalFirstBoardDataService
         if (!string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal))
         {
             fields.Add("tags");
+        }
+
+        if (a.Priority != b.Priority)
+        {
+            fields.Add("priority");
         }
 
         if (!string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal))

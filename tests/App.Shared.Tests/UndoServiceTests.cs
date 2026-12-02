@@ -428,6 +428,56 @@ public sealed class UndoableBoardDataServiceTests
     }
 
     [Fact]
+    public async Task MoveItemAsync_registers_undo_that_moves_back_and_restores_the_fields()
+    {
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Read",
+            Tags = "focus",
+            IsCompleted = true,
+            TodoDueDate = new DateOnly(2027, 1, 31),
+            TodoRepeat = TodoRepeatType.Monthly,
+        };
+        _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(item));
+        _inner.MoveItemAsync(BoardSection.Todo, BoardSection.Daily, item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(new DailyItem { Id = item.Id, Title = "Read" }));
+        _undoService.IsUndoing.Returns(false);
+        Func<Task>? undo = null;
+        _undoService.When(x => x.RegisterUndo(
+                Arg.Any<string>(),
+                Arg.Any<Func<Task>>(),
+                Arg.Any<IReadOnlyCollection<string>>()))
+            .Do(call => undo = (Func<Task>)call[1]!);
+
+        await _undoableService.MoveItemAsync(BoardSection.Todo, BoardSection.Daily, item.Id);
+
+        _undoService.Received(1).RegisterUndo(
+            Arg.Is("Move \"Read\" to Dailies"),
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>());
+        undo.Should().NotBeNull();
+
+        await undo();
+
+        await _inner.Received(1).MoveItemAsync(
+            BoardSection.Daily,
+            BoardSection.Todo,
+            item.Id,
+            Arg.Any<CancellationToken>());
+        await _inner.Received(1).UpdateTodoAsync(
+            item.Id,
+            Arg.Is<UpdateTodoArgs>(args =>
+                args.Title == "Read"
+                && args.Tags == "focus"
+                && args.DueDate == new DateOnly(2027, 1, 31)
+                && args.Repeat == TodoRepeatType.Monthly),
+            Arg.Any<CancellationToken>());
+        await _inner.Received(1).ToggleItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CreateItemAsync_with_zalgo_title_should_register_undo_with_sanitized_title()
     {
         const string zalgoTitle = "k\u0300\u0301\u0302\u0303\u0304a\u0300\u0301\u0302\u0303\u0304r\u0300\u0301\u0302\u0303\u0304o\u0300\u0301\u0302\u0303\u0304l\u0300\u0301\u0302\u0303\u0304y\u0300\u0301\u0302\u0303\u0304";

@@ -143,6 +143,7 @@ public partial class MainBoard : IAsyncDisposable
         var today = UserDay.Today;
         Habits = [.. Habits.Select(h => BoardItemMapper.WithLocalDay(h, today))];
         Dailies = [.. Dailies.Select(d => BoardItemMapper.WithLocalDay(d, today))];
+        Todos = [.. Todos.Select(t => BoardItemMapper.WithLocalDay(t, today))];
         RecomputeFilters();
         ApplyDefaultMobileSection();
     }

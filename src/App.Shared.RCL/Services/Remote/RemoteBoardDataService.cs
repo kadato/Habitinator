@@ -127,7 +127,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
         catch (HttpRequestException ex)
         {
             throw new InvalidOperationException(
-                "Could not reach the API. Start App.Web, then try again. On the Android emulator use base URL http://10.0.2.2:5050 because 127.0.0.1 is the emulator itself.",
+                "Couldn't reach the server.",
                 ex);
         }
     }
@@ -261,6 +261,28 @@ public sealed class RemoteBoardDataService : IBoardDataService
             HttpMethod.Post,
             $"api/board/{section}/{itemId}/unarchive",
             content: null,
+            operationId,
+            expectedServerUpdatedAtUtc,
+            cancellationToken);
+
+    public Task<BoardItem?> MoveItemAsync(
+        BoardSection section,
+        BoardSection targetSection,
+        Guid itemId,
+        CancellationToken cancellationToken = default) =>
+        MoveItemAsync(section, targetSection, itemId, Guid.Empty, null, cancellationToken);
+
+    public Task<BoardItem?> MoveItemAsync(
+        BoardSection section,
+        BoardSection targetSection,
+        Guid itemId,
+        Guid operationId,
+        DateTimeOffset? expectedServerUpdatedAtUtc,
+        CancellationToken cancellationToken = default) =>
+        SendBoardItemMutationAsync(
+            HttpMethod.Post,
+            $"api/board/{section}/{itemId}/move",
+            JsonContent.Create(new MoveItemRequest(targetSection), SharedJson.Info<MoveItemRequest>()),
             operationId,
             expectedServerUpdatedAtUtc,
             cancellationToken);
@@ -407,7 +429,8 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.ChecklistJson,
             args.SortOrder,
             args.TargetCount,
-            HabitSchedule.Normalize(args.Weekdays));
+            HabitSchedule.Normalize(args.Weekdays),
+            args.Priority);
         return SendBoardItemMutationAsync(
             HttpMethod.Put,
             $"api/board/habits/{itemId}",
@@ -441,7 +464,12 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.Tags,
             args.ChecklistJson,
             args.DueDate,
-            args.SortOrder);
+            args.SortOrder,
+            args.Repeat,
+            args.RepeatInterval,
+            args.RepeatEndDate,
+            args.RepeatAnchorDay,
+            args.Priority);
         return SendBoardItemMutationAsync(
             HttpMethod.Put,
             $"api/board/todos/{itemId}",
@@ -479,7 +507,8 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.ChecklistJson,
             args.Counter,
             args.SortOrder,
-            args.Weekdays);
+            args.Weekdays,
+            args.Priority);
         return SendBoardItemMutationAsync(
             HttpMethod.Put,
             $"api/board/dailies/{itemId}",

@@ -56,6 +56,32 @@ public sealed class AiToolExecution
     public string Result { get; set; } = string.Empty;
 
     public bool IsSuccess { get; set; } = true;
+
+    /// <summary>
+    ///     Set when a tool needs the user to confirm before it runs. The drawer renders a confirm
+    ///     button and posts the token to the confirm endpoint. Nothing has happened yet.
+    /// </summary>
+    public string? ConfirmationToken { get; set; }
+
+    /// <summary>One-line question shown next to the confirm button.</summary>
+    public string? ConfirmationPrompt { get; set; }
+}
+
+[ValidatableType]
+public sealed class AiBulkArchiveConfirmRequest
+{
+    public string Token { get; set; } = string.Empty;
+}
+
+public sealed class AiBulkArchiveConfirmResponse
+{
+    public bool Success { get; set; }
+
+    public string? Error { get; set; }
+
+    public int ArchivedCount { get; set; }
+
+    public List<string> Titles { get; set; } = [];
 }
 
 [ValidatableType]

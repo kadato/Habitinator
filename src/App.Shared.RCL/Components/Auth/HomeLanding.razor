@@ -11,10 +11,6 @@
         <div class="auth-landing__benefits" aria-label="What Habitinator does">
             <div class="auth-landing__benefit">
                 <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
-                <span>Habits, dailies, and to-dos on one board.</span>
-            </div>
-            <div class="auth-landing__benefit">
-                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
                 <span>Focus timer with Pomodoro and session targets.</span>
             </div>
             <div class="auth-landing__benefit">
@@ -23,7 +19,6 @@
             </div>
         </div>
 
-        <h2 class="auth-card__section-title">Try it now</h2>
         <div class="auth-landing__guest-block">
             <div class="auth-landing__guest-paper guest-login-paper">
                 @if (UseCookieGuestLogin)
@@ -50,7 +45,7 @@
                         @(_guestBusy ? "Loading demo board…" : "Try the demo board")
                     </MudButton>
                 }
-                <p class="auth-landing__guest-hint">No account needed. You get your own copy of the demo board, and it is removed automatically.</p>
+                <p class="auth-landing__guest-hint">No account needed. Your copy is removed automatically.</p>
             </div>
         </div>
 

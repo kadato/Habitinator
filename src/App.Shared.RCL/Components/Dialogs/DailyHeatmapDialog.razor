@@ -244,7 +244,7 @@
             }
 
             _error = ex.Message;
-            await NotifySafeAsync("Could not load daily history. Please try again.", MudBlazor.Severity.Error);
+            await NotifySafeAsync("Couldn't load daily history.", MudBlazor.Severity.Error);
         }
         finally
         {

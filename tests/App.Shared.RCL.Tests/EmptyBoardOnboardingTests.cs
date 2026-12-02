@@ -32,7 +32,7 @@ public sealed class EmptyBoardOnboardingTests : IAsyncDisposable
     {
         var cut = _ctx.Render<EmptyBoardOnboarding>();
 
-        cut.Markup.Should().Contain("Habits count, dailies repeat, to-dos end.");
+        cut.Markup.Should().Contain("Start your board");
         cut.Markup.Should().Contain("Morning routine");
         cut.Markup.Should().Contain("Fitness");
         cut.Markup.Should().Contain("Focus");

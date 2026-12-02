@@ -234,7 +234,7 @@
             }
 
             _error = ex.Message;
-            await NotifySafeAsync("Could not load habit history. Please try again.", Severity.Error);
+            await NotifySafeAsync("Couldn't load habit history.", Severity.Error);
         }
         finally
         {

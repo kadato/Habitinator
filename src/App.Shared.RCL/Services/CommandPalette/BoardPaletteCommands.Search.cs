@@ -89,7 +89,7 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.IncrementHabitPlusAsync(h.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Incremented '{h.Title}' (+1).", Severity.Success);
+                    await _notifier.NotifyAsync($"Logged '{h.Title}'.", Severity.Success);
                 },
                 ChildrenProvider: () => Task.FromResult(GetHabitSubActions(h))));
         }
@@ -113,7 +113,7 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.ToggleItemAsync(BoardSection.Daily, d.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync(isDone ? $"Reopened '{d.Title}'." : $"Completed '{d.Title}'!", Severity.Success);
+                    await _notifier.NotifyAsync(isDone ? $"Reopened '{d.Title}'." : $"Completed '{d.Title}'.", Severity.Success);
                 },
                 ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone))));
         }
@@ -150,7 +150,7 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.ToggleItemAsync(BoardSection.Todo, t.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync(t.IsCompleted ? $"Reopened '{t.Title}'." : $"Completed '{t.Title}'!", Severity.Success);
+                    await _notifier.NotifyAsync(t.IsCompleted ? $"Reopened '{t.Title}'." : $"Completed '{t.Title}'.", Severity.Success);
                 },
                 ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t))));
         }

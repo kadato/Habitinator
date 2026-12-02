@@ -22,7 +22,7 @@ internal sealed partial class TimerPaletteCommands
 
         return new CommandItem(
             Id: id,
-            Title: sessionActive ? "Start new focus session..." : "Start focus session...",
+            Title: sessionActive ? "Start new focus session…" : "Start focus session…",
             Subtitle: "Choose Stopwatch or Pomodoro mode, then select target and duration",
             Category: category,
             Icon: Icons.Material.Filled.PlayCircleOutline,

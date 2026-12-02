@@ -111,9 +111,6 @@ public partial class StatisticsPanel
     private string SelectedPeriodLabel =>
         _periodOptions?.FirstOrDefault(o => o.Key == _selectedPeriodKey)?.Label ?? _selectedPeriodKey;
 
-    private static string GetDailyStreakTooltip(DailyContributionGraphDto daily) =>
-        $"Current streak: {daily.CurrentStreak} days. Previous streak: {daily.PreviousStreak} days. Longest streak: {daily.LongestStreak} days.";
-
     private static string FormatBusiestDayDetail(DateOnly day, int eventCount)
     {
         var weekday = day.ToString("dddd", CultureInfo.InvariantCulture);
@@ -137,9 +134,6 @@ public partial class StatisticsPanel
     }
 
     private string FormatRange(DateOnly from, DateOnly to) => $"{DateFormatService.Format(from)} - {DateFormatService.Format(to)}";
-
-    private static string GetWeeklyDeltaClass(int percentChange) =>
-        percentChange >= 0 ? "stats-weekly-tile__delta stats-weekly-tile__delta--up" : "stats-weekly-tile__delta stats-weekly-tile__delta--down";
 
     private string FormatWeekBarTooltip(ActivityWeekBarDto w) =>
         $"{DateFormatService.Format(w.WeekStart)} week: {w.EventCount} events, {w.FocusMinutes} min focus";

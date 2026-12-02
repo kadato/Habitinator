@@ -198,7 +198,7 @@ public sealed class TagManagerDialogTests : IAsyncDisposable
         await provider.WaitForElementAsync("[data-dialog-label='Manage tags']");
 
         await provider.WaitForAssertionAsync(() =>
-            provider.Markup.Should().Contain("The board is still loading. Try again in a moment."));
+            provider.Markup.Should().Contain("The board is still loading."));
         provider.FindAll("button[aria-label^='Rename tag']").Should().BeEmpty();
     }
 

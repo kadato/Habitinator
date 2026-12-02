@@ -163,7 +163,7 @@ internal sealed partial class TimerPaletteCommands
 
             new(
                 Id: "timer-target-custom",
-                Title: "Custom target label...",
+                Title: "Custom target label…",
                 Subtitle: $"Type a custom session label and choose duration for {modeName}",
                 Category: "Session Target",
                 Icon: Icons.Material.Filled.Edit,
@@ -234,7 +234,7 @@ internal sealed partial class TimerPaletteCommands
     [
         new(
             Id: $"start-{targetSlug}-custom",
-            Title: "Custom work duration and start...",
+            Title: "Custom work duration and start…",
             Subtitle: "Enter custom minutes like 35m and start immediately",
             Category: DurationCategory,
             Icon: Icons.Material.Filled.EditCalendar,
@@ -278,7 +278,7 @@ internal sealed partial class TimerPaletteCommands
         [
             new(
                 Id: $"start-{targetSlug}-custom",
-                Title: "Custom duration and start...",
+                Title: "Custom duration and start…",
                 Subtitle: "Enter custom minutes or mm:ss and start immediately",
                 Category: DurationCategory,
                 Icon: Icons.Material.Filled.EditCalendar,

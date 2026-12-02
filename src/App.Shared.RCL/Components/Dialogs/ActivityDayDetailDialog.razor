@@ -388,7 +388,7 @@
             _error = ex.Message;
             try
             {
-                await Notifier.NotifyAsync("Could not load day details. Please try again.", MudBlazor.Severity.Error);
+                await Notifier.NotifyAsync("Couldn't load day details.", MudBlazor.Severity.Error);
             }
             catch (Exception notifyEx)
             {

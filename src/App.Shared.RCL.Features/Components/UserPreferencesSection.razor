@@ -53,10 +53,6 @@
     }
     else if (Model is not null)
     {
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Profile, date and time, theme, and keyboard shortcuts. Timer lengths live in the Timer tab.
-        </MudText>
-
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Your profile</MudText>
@@ -113,11 +109,8 @@
                 </MudSelect>
                 @if (_timeZonesLoading)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">Loading...</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Loading…</MudText>
                 }
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Current: @_resolvedTimeZoneLabel
-                </MudText>
             </MudStack>
         </MudPaper>
 

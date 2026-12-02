@@ -15,7 +15,7 @@
                 </div>
                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Manage tags</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Rename a tag to fix a typo or merge it into another. Deleting removes the tag from every item, including archived items. Undo restores the whole change.
+                    Rename to fix a typo or merge. Delete removes the tag everywhere. Undo restores it.
                 </MudText>
             </div>
             <div class="hab-modal__body">
@@ -249,7 +249,7 @@
             var archived = await TryGetArchivedAsync();
             if (active.Truncated || archived.Truncated)
             {
-                _loadError = "The board is still loading. Try again in a moment.";
+                _loadError = "The board is still loading.";
                 return;
             }
 
@@ -259,7 +259,7 @@
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Could not load tags for the tag manager.");
-            _loadError = "Couldn't load tags. Check your connection and try again.";
+            _loadError = "Couldn't load tags.";
         }
         finally
         {
@@ -412,7 +412,7 @@
         await LoadAsync(showLoading: false);
         if (updated == 0)
         {
-            _renameError = "Couldn't rename the tag. Check your connection and try again.";
+            _renameError = "Couldn't rename the tag.";
             return;
         }
 
@@ -477,7 +477,7 @@
         await LoadAsync(showLoading: false);
         if (updated == 0)
         {
-            _statusMessage = "Couldn't delete the tag. Check your connection and try again.";
+            _statusMessage = "Couldn't delete the tag.";
             return;
         }
 

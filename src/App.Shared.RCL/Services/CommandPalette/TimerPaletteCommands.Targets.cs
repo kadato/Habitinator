@@ -29,7 +29,7 @@ internal sealed partial class TimerPaletteCommands
 
             items.Add(new CommandItem(
                 Id: "target-config-custom",
-                Title: "Custom target label...",
+                Title: "Custom target label…",
                 Subtitle: "Type a custom free-text label for this session",
                 Category: "Target",
                 Icon: Icons.Material.Filled.Edit,
@@ -107,7 +107,7 @@ internal sealed partial class TimerPaletteCommands
         [
             new(
                 Id: "duration-config-custom",
-                Title: "Custom duration and start...",
+                Title: "Custom duration and start…",
                 Subtitle: $"Enter custom duration and immediately start session for '{targetDisplay}'",
                 Category: DurationCategory,
                 Icon: Icons.Material.Filled.EditCalendar,
@@ -115,7 +115,7 @@ internal sealed partial class TimerPaletteCommands
                 Keywords: [KwCustom, KwDuration, KwStart, KwMinutes]),
             new(
                 Id: "duration-config-custom-milestone",
-                Title: "Set custom duration milestone...",
+                Title: "Set custom duration milestone…",
                 Subtitle: "Set time's up alert milestone without starting timer",
                 Category: DurationCategory,
                 Icon: Icons.Material.Filled.HourglassTop,

@@ -59,7 +59,7 @@ public sealed partial class AiAssistantService
             }
             if (overview.DailyContributions.Graphs.Count > 20)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- ...and {overview.DailyContributions.Graphs.Count - 20} more dailies.");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- and {overview.DailyContributions.Graphs.Count - 20} more dailies.");
             }
         }
 
@@ -79,7 +79,7 @@ public sealed partial class AiAssistantService
             }
             if (overview.HabitContributions.Graphs.Count > 20)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- ...and {overview.HabitContributions.Graphs.Count - 20} more habits.");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- and {overview.HabitContributions.Graphs.Count - 20} more habits.");
             }
         }
 

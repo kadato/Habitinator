@@ -32,13 +32,13 @@
     private string GetTooltip()
     {
         var target = TargetLabel is null ? string.Empty : $" - {TargetLabel}";
-        return $"{TimerService.StatusLabel}: {TimerService.GetDisplayTime()}{target}. Open the board timer.";
+        return $"{TimerService.StatusLabel}: {TimerService.GetDisplayTime()}{target}.";
     }
 
     private string GetAriaLabel()
     {
         var target = TargetLabel is null ? string.Empty : $" Target: {TargetLabel}.";
-        return $"Focus timer {TimerService.GetDisplayTime()}. {TimerService.StatusLabel}.{target} Open the board timer.";
+        return $"Focus timer {TimerService.GetDisplayTime()}. {TimerService.StatusLabel}.{target}";
     }
 
     private void OpenTimer() => Nav.NavigateTo("/");

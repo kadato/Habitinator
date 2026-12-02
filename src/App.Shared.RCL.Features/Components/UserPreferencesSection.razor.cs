@@ -21,7 +21,6 @@ public partial class UserPreferencesSection
     private string _datePreview = string.Empty;
     private string _timeZoneSelection = "Auto";
     private string _detectedTimeZoneLabel = "";
-    private string _resolvedTimeZoneLabel = "";
     private const string AutoTimeZoneValue = "Auto";
     private string? _displayNameError;
     private string? _dateFormatError;
@@ -49,7 +48,6 @@ public partial class UserPreferencesSection
         _detectedTimeZoneLabel = TimeZoneService.TimeZoneId ?? "Unknown";
         UpdateTimeZoneList();
         UpdateDatePreview();
-        UpdateResolvedTimeZoneLabel();
         ApplyTimeZoneOverride();
         EnsureTimeZonesAsync();
     }
@@ -156,13 +154,6 @@ public partial class UserPreferencesSection
         }
     }
 
-    private void UpdateResolvedTimeZoneLabel()
-    {
-        _resolvedTimeZoneLabel = _timeZoneSelection == "Auto"
-            ? _detectedTimeZoneLabel
-            : _timeZoneSelection;
-    }
-
     private void ApplyTimeZoneOverride()
     {
         TimeZoneService.SetOverride(Model?.TimeZoneOverrideId);
@@ -222,7 +213,6 @@ public partial class UserPreferencesSection
         }
         _timeZoneSelection = value;
         Model.TimeZoneOverrideId = value == AutoTimeZoneValue ? null : value;
-        UpdateResolvedTimeZoneLabel();
         await AutoSaveAsync();
     }
 

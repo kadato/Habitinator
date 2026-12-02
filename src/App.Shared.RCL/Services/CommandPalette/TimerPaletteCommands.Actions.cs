@@ -17,7 +17,7 @@ internal sealed partial class TimerPaletteCommands
         var targetDisplay = string.IsNullOrWhiteSpace(_timer.TargetId) ? "None" : _timer.TargetId;
         list.Add(new(
             Id: "timer-set-target",
-            Title: "Set session target...",
+            Title: "Set session target…",
             Subtitle: $"Target: {targetDisplay} - Assign habit, daily, to-do, or custom label",
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.AdsClick,
@@ -40,7 +40,7 @@ internal sealed partial class TimerPaletteCommands
 
         list.Add(new(
             Id: "timer-set-duration",
-            Title: "Set focus duration...",
+            Title: "Set focus duration…",
             Subtitle: durationSubtitle,
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.HourglassTop,

@@ -70,7 +70,7 @@
                     @if (_generatingMcpToken)
                     {
                         <span class="ai-spinner mr-2" aria-hidden="true"></span>
-                        <span>Generating...</span>
+                        <span>Generating…</span>
                     }
                     else
                     {
@@ -92,7 +92,7 @@
                                    Disabled="_testingMcp"
                                    StartIcon="@Icons.Material.Filled.Bolt"
                                    OnClick="TestMcpConnectionAsync">
-                            @(_testingMcp ? "Testing..." : "Test connection")
+                            @(_testingMcp ? "Testing…" : "Test connection")
                         </MudButton>
                     </div>
                     @if (_mcpTestResult is not null)
@@ -150,7 +150,7 @@
                                            Color="Color.Error"
                                            Disabled="_revokingAll"
                                            OnClick="RevokeAllMcpTokensAsync">
-                                    @(_revokingAll ? "Revoking..." : "Confirm revoke all")
+                                    @(_revokingAll ? "Revoking…" : "Confirm revoke all")
                                 </MudButton>
                                 <MudButton Variant="Variant.Text"
                                            Size="Size.Medium"
@@ -200,7 +200,7 @@
                                         <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
                                                    Disabled="_revokingId == token.Id"
                                                    OnClick="() => RevokeMcpTokenAsync(token.Id)">
-                                            @(_revokingId == token.Id ? "Revoking..." : "Confirm")
+                                            @(_revokingId == token.Id ? "Revoking…" : "Confirm")
                                         </MudButton>
                                         <MudButton Variant="Variant.Text" Size="Size.Small"
                                                    OnClick="() => _confirmRevokeTokenId = null">Cancel</MudButton>
@@ -222,9 +222,6 @@
                         </div>
                     }
                 }
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Revoking stops it right away.
-                </MudText>
             </div>
 
             <MudTabs Elevation="0" Rounded="true" Outlined="true" Class="mt-1">

@@ -140,14 +140,14 @@
         try
         {
             confirmed = await DialogService.ShowMessageBoxAsync(
-                "Focus session complete!",
+                "Focus complete",
                 $"Focus session complete for \"{label}\".\nLog this session to the board?",
                 "Yes, log session",
                 "No");
         }
         catch (Exception)
         {
-            await UserNotifier.NotifyAsync("Focus complete. Log progress using Stop and log on the timer.", Severity.Info, cancellationToken);
+            await UserNotifier.NotifyAsync("Focus complete. Open the board to log it.", Severity.Info, cancellationToken);
             TimerService.ResumeAfterFocusPromptNotDone();
             return;
         }
@@ -178,7 +178,7 @@
 
     private async Task OnPomodoroBreakDurationReachedAsync(CancellationToken cancellationToken)
     {
-        var message = "Break is over! Time to start the next focus session.";
+        var message = "Break complete.";
         try
         {
             await FocusClientAlerts.NotifyBreakTimeUpAsync("Break Complete", message, cancellationToken);
@@ -232,7 +232,7 @@
         catch (Exception)
         {
             await UserNotifier.NotifyAsync(
-                "Time's up. Open the board to log your session, or use Stop and log on the timer.",
+                "Time's up. Open the board to log it.",
                 Severity.Info,
                 cancellationToken);
             TimerService.ResumeAfterFocusPromptNotDone();

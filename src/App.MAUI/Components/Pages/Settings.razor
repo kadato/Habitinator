@@ -31,10 +31,6 @@
     }
     else if (_settingsIndex == SettingsSections.Account)
     {
-        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-            Sign-in, security, updates, and your data. Profile and appearance live in General.
-        </MudText>
-
         <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" Class="mb-1">Session</MudText>
@@ -53,9 +49,6 @@
         <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" Class="mb-1">App Updates</MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                    Check for new releases and update the application.
-                </MudText>
 
                 <div class="d-flex align-center justify-space-between">
                     <div>
@@ -73,7 +66,7 @@
                                    StartIcon="@Icons.Material.Filled.SystemUpdate">
                             @if (_isChecking)
                             {
-                                <span class="mr-2">Checking...</span>
+                                <span class="mr-2">Checking…</span>
                                 <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
                             }
                             else

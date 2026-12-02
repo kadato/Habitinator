@@ -315,17 +315,6 @@ public partial class BoardColumn : IAsyncDisposable
         };
     }
 
-    private string GetEmptyStateDesc()
-    {
-        return Section switch
-        {
-            BoardSection.Habit => "Add a habit to begin.",
-            BoardSection.Daily => "Add a daily to begin.",
-            BoardSection.Todo => "Add a to-do to begin.",
-            _ => "Add an item above to start."
-        };
-    }
-
     private string GetGlossaryText()
     {
         return Section switch

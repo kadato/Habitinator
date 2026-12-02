@@ -94,7 +94,7 @@
     private string _currentVersion = string.Empty;
     private bool _isDownloading;
     private int _progressPercent;
-    private string _statusText = "Downloading update...";
+    private string _statusText = "Downloading update…";
     private string _errorMessage = string.Empty;
 
     protected override void OnInitialized()
@@ -107,7 +107,7 @@
         _isDownloading = true;
         _progressPercent = 0;
         _errorMessage = string.Empty;
-        _statusText = "Downloading update...";
+        _statusText = "Downloading update…";
         StateHasChanged();
 
         try
@@ -117,7 +117,7 @@
                 _progressPercent = (int)(progress * 100);
                 if (_progressPercent >= 100)
                 {
-                    _statusText = "Launching installer...";
+                    _statusText = "Launching installer…";
                 }
                 InvokeAsync(StateHasChanged);
             });

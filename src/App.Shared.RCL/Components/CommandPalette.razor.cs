@@ -730,40 +730,40 @@ public partial class CommandPalette : IDisposable
     {
         if (_breadcrumbs.Count > 0)
         {
-            return $"Search actions for {_breadcrumbs[^1]}...";
+            return $"Search actions for {_breadcrumbs[^1]}…";
         }
 
         if (_pendingChord)
         {
-            return "G pressed. Press B, S, U, or P...";
+            return "G pressed. Press B, S, U, or P…";
         }
 
         if (_query.StartsWith('>'))
         {
-            return "Commands mode (e.g. navigation, export, appearance)...";
+            return "Commands mode (e.g. navigation, export, appearance)…";
         }
 
         if (_query.StartsWith('?') || _query.StartsWith('/'))
         {
-            return "Ask AI assistant anything...";
+            return "Ask AI assistant anything…";
         }
 
         if (_query.StartsWith('#'))
         {
-            return "Filtering by tag (e.g. #work, #health)...";
+            return "Filtering by tag (e.g. #work, #health)…";
         }
 
         if (_query.StartsWith('!'))
         {
-            return "Showing urgent and overdue items...";
+            return "Showing urgent and overdue items…";
         }
 
         if (_query.StartsWith('@'))
         {
-            return "Filter by section (@habits, @dailies, @todos)...";
+            return "Filter by section (@habits, @dailies, @todos)…";
         }
 
-        return "Search...";
+        return "Search…";
     }
 
     public string GetSearchResultsStatus()

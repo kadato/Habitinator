@@ -18,6 +18,10 @@ public sealed class CalendarExportE2ETests
         var page = await browser.NewPageAsync();
         await WebE2E.SignInAsGuestAsync(page);
 
+        // The export reads the local mirror, not the API. Sign-in can return before the
+        // first pull writes rows, and an empty mirror produces a calendar with no events.
+        await WebE2E.WaitForLocalMirrorAsync(page);
+
         await page.GotoAsync(
             $"{WebE2E.BaseUrl}/settings",
             new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });

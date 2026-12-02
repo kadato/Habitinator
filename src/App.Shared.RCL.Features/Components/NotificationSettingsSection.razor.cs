@@ -258,7 +258,7 @@ public partial class NotificationSettingsSection : IDisposable
         }
         catch (Exception ex)
         {
-            await Notifier.NotifyAsync($"Could not save settings: {ex.Message}", Severity.Error);
+            await Notifier.NotifyAsync($"Couldn't save settings: {ex.Message}", Severity.Error);
         }
     }
 

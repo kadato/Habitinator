@@ -33,7 +33,7 @@ public class DailyReminderTextTests
         var todoDueToday = new TodoItem { Id = Guid.NewGuid(), Title = "Hand in form", TodoDueDate = today };
         var snapshot = new BoardSnapshot([], [], [todoDueToday]);
         (var _, var body) = DailyReminderText.Build(snapshot, today);
-        body.Should().Contain("To-dos (deadline):");
+        body.Should().Contain("To-dos:");
         body.Should().Contain("Hand in form");
     }
 
@@ -66,7 +66,7 @@ public class DailyReminderTextTests
         var snapshot = new BoardSnapshot([], [done], [new TodoItem { Id = Guid.NewGuid(), Title = "No date" }]);
         (var t, var body) = DailyReminderText.Build(snapshot, today);
         t.Should().Be(DailyReminderText.DefaultTitle);
-        body.Should().ContainEquivalentOf("no dailies due");
+        body.Should().Be("Nothing due today.");
     }
 
     [Fact]
@@ -84,6 +84,6 @@ public class DailyReminderTextTests
         var snapshot = new BoardSnapshot([], [daily], []);
         (var _, var body) = DailyReminderText.Build(snapshot, today.AddDays(-1));
         body.Should().Contain("Tomorrow:");
-        body.Should().Contain("Open Upcoming to plan.");
+        body.Should().Contain("1 daily.");
     }
 }

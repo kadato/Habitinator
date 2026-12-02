@@ -44,8 +44,7 @@ public static class DailyReminderText
 
         if (dailies.Count == 0 && deadlineTodos.Count == 0 && tomorrowDailies.Count == 0 && tomorrowTodos.Count == 0)
         {
-            return (DefaultTitle,
-                "You have no dailies due and no to-dos with a due date for today. Open the app to work on your habits and tasks.");
+            return (DefaultTitle, "Nothing due today.");
         }
 
         StringBuilder sb = new(256);
@@ -73,20 +72,20 @@ public static class DailyReminderText
                 sb.AppendLine();
             }
 
-            sb.Append(CultureInfo.InvariantCulture, $"Tomorrow: {tomorrowTotal} scheduled");
-            if (tomorrowDailies.Count > 0 && tomorrowTodos.Count > 0)
+            List<string> parts = [];
+            if (tomorrowDailies.Count > 0)
             {
-                sb.Append(CultureInfo.InvariantCulture, $", {tomorrowDailies.Count} dailies and {tomorrowTodos.Count} to-dos");
+                parts.Add(Count(tomorrowDailies.Count, "daily", "dailies"));
             }
-            else if (tomorrowDailies.Count > 0)
+
+            if (tomorrowTodos.Count > 0)
             {
-                sb.Append(CultureInfo.InvariantCulture, $", {tomorrowDailies.Count} dailies");
+                parts.Add(Count(tomorrowTodos.Count, "to-do", "to-dos"));
             }
-            else
-            {
-                sb.Append(CultureInfo.InvariantCulture, $", {tomorrowTodos.Count} to-dos");
-            }
-            sb.Append(". Open Upcoming to plan.");
+
+            sb.Append("Tomorrow: ");
+            sb.Append(string.Join(", ", parts));
+            sb.Append('.');
         }
 
         var body = sb.ToString();
@@ -100,8 +99,7 @@ public static class DailyReminderText
 
     /// <summary>
     ///     Builds the same text as <see cref="Build" /> and, when the reminder names exactly one
-    ///     open daily, an action target for the Done and Skip buttons. The hint names the daily, so
-    ///     the action stays unambiguous even when a to-do deadline is also listed.
+    ///     open daily, an action target for the Done and Skip buttons.
     /// </summary>
     public static DailyReminderPlan BuildPlan(
         BoardSnapshot snapshot,
@@ -116,21 +114,45 @@ public static class DailyReminderText
             return new DailyReminderPlan(title, body, null);
         }
 
-        var daily = dueDailies[0];
-        var hint = $"\nDone completes \"{daily.Title}\". Skip skips it for today.";
-        if (maxBodyLength <= 0 || body.Length + hint.Length <= maxBodyLength)
-        {
-            body += hint;
-        }
-
         return new DailyReminderPlan(
             title,
             body,
-            new DailyReminderActionPayload(daily.Id, todayUtc));
+            new DailyReminderActionPayload(dueDailies[0].Id, todayUtc));
+    }
+
+    /// <summary>
+    ///     Builds the day's notifications. A day with one due daily keeps the Done and Skip buttons
+    ///     on the digest. A day with several due dailies gives each daily its own notification, and
+    ///     the digest stays as the summary, so no button has to choose between dailies.
+    /// </summary>
+    public static DailyReminderPlanSet BuildPlanSet(
+        BoardSnapshot snapshot,
+        DateOnly todayUtc,
+        string? dateFormat = null,
+        int maxBodyLength = 1800)
+    {
+        var digest = BuildPlan(snapshot, todayUtc, dateFormat, maxBodyLength);
+        var dueDailies = DueDailies(snapshot, todayUtc);
+        if (dueDailies.Count <= 1)
+        {
+            return new DailyReminderPlanSet(digest, []);
+        }
+
+        List<DailyReminderActionPlan> actions = [.. dueDailies
+            .OrderBy(d => d.Title, StringComparer.Ordinal)
+            .Select(d => new DailyReminderActionPlan(
+                d.Title,
+                string.Empty,
+                new DailyReminderActionPayload(d.Id, todayUtc)))];
+
+        return new DailyReminderPlanSet(digest, actions);
     }
 
     private static List<DailyItem> DueDailies(BoardSnapshot snapshot, DateOnly todayUtc) =>
         [.. snapshot.Dailies.Where(d => DailySchedule.IsDueOnDate(d, todayUtc))];
+
+    private static string Count(int count, string singular, string plural) =>
+        $"{count} {(count == 1 ? singular : plural)}";
 
     private static List<TodoItem> DeadlineTodos(BoardSnapshot snapshot, DateOnly todayUtc) =>
         [.. snapshot.Todos
@@ -144,7 +166,7 @@ public static class DailyReminderText
         DateOnly todayUtc,
         string? dateFormat)
     {
-        sb.Append("To-dos (deadline): ");
+        sb.Append("To-dos: ");
         for (var i = 0; i < deadlineTodos.Count; i++)
         {
             if (i > 0)

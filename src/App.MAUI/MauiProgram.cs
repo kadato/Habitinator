@@ -11,9 +11,11 @@ using Microsoft.Extensions.Logging;
 #pragma warning restore IDE0005
 
 using Plugin.LocalNotification;
+using Plugin.LocalNotification.Core;
 using Plugin.LocalNotification.Core.Models;
 using Plugin.LocalNotification.Core.Models.AndroidOption;
 using Plugin.LocalNotification.Core.Models.AppleOption;
+using Plugin.LocalNotification.EventArgs;
 
 namespace App.MAUI;
 
@@ -118,9 +120,67 @@ public static class MauiProgram
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
+        builder.Logging.AddProvider(new DebugFileLoggerProvider(
+            Path.Combine(FileSystem.AppDataDirectory, "debug.log")));
 #endif
 
-        return builder.Build();
+        var app = builder.Build();
+        // The plugin reports a dropped reminder only through this hook.
+        LocalNotificationLogger.Logger = app.Services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Plugin.LocalNotification");
+        // Subscribe before the first activity exists. The plugin raises the tapped event from the
+        // activity's OnCreate, which runs before App.OnStart resolves the reminder service, so a
+        // subscription inside that service missed the tap that started the app.
+        LocalNotificationCenter.Current.NotificationActionTapped += OnNotificationActionTapped;
+        // The digest is the only scheduled reminder; this hook turns its delivery into the group.
+        LocalNotificationCenter.Current.NotificationReceiving = OnNotificationShowingAsync;
+        return app;
+    }
+
+    private static void OnNotificationActionTapped(NotificationActionEventArgs e)
+    {
+        if (IPlatformApplication.Current?.Services is not { } services
+            || services.GetService(typeof(MauiDailyReminderService)) is not MauiDailyReminderService scheduler)
+        {
+            return;
+        }
+
+        _ = scheduler.HandleActionAsync(e.ActionId, e.Request);
+    }
+
+    private static async Task<NotificationEventReceivingArgs> OnNotificationShowingAsync(NotificationRequest request)
+    {
+        try
+        {
+            if (IPlatformApplication.Current?.Services is { } services)
+            {
+                // A process started by the alarm can reach here before App.OnStart loads the
+                // session, and the board store needs the user key to find today's dailies.
+                if (services.GetService(typeof(IApiSession)) is IApiSession session && !session.IsReady)
+                {
+                    await session.LoadAsync();
+                }
+
+                if (services.GetService(typeof(MauiDailyReminderService)) is MauiDailyReminderService scheduler)
+                {
+                    await scheduler.PublishReminderChildrenAsync(request);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // A failed fan-out must not stop the digest itself from being shown.
+            IPlatformApplication.Current?.Services
+                .GetService<ILoggerFactory>()?
+                .CreateLogger("MauiProgram")
+                .LogWarning(ex, "Could not prepare the per-daily reminder notifications.");
+        }
+
+        // The plugin reads Request from the result and replaces the outgoing request with it, and the
+        // property defaults to an empty request. Echo the request back or the notification loses its
+        // id, title, and body.
+        return new NotificationEventReceivingArgs { Handled = false, Request = request };
     }
 
     private static void AddEmbeddedAppSettings(MauiAppBuilder builder)

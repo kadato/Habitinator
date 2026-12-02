@@ -19,7 +19,6 @@ public class DailyReminderPlanTests
         plan.CanAct.Should().BeTrue();
         plan.Action.Should().Be(new DailyReminderActionPayload(daily.Id, Today));
         plan.Body.Should().Contain("Dailies due:");
-        plan.Body.Should().Contain("Done completes \"Morning run\". Skip skips it for today.");
     }
 
     [Fact]
@@ -34,7 +33,6 @@ public class DailyReminderPlanTests
         plan.Action.Should().BeNull();
         plan.Body.Should().Contain("Morning run");
         plan.Body.Should().Contain("Evening walk");
-        plan.Body.Should().NotContain("Done completes");
     }
 
     [Fact]
@@ -46,8 +44,8 @@ public class DailyReminderPlanTests
         var plan = DailyReminderText.BuildPlan(new BoardSnapshot([], [daily], [todo]), Today);
 
         plan.CanAct.Should().BeTrue();
-        plan.Body.Should().Contain("To-dos (deadline):");
-        plan.Body.Should().Contain("Done completes \"Morning run\"");
+        plan.Body.Should().Contain("To-dos:");
+        plan.Body.Should().Contain("Hand in form");
     }
 
     [Fact]
@@ -96,7 +94,6 @@ public class DailyReminderPlanTests
         var plan = DailyReminderText.BuildPlan(new BoardSnapshot([], [daily], []), Today, maxBodyLength: 60);
 
         plan.Body.Length.Should().BeLessThanOrEqualTo(60);
-        plan.Body.Should().NotContain("Done completes");
     }
 
     [Fact]
@@ -108,6 +105,71 @@ public class DailyReminderPlanTests
         var copy = SharedJson.Deserialize<DailyReminderActionPayload>(json);
 
         copy.Should().Be(payload);
+    }
+
+    [Fact]
+    public void BuildPlanSet_KeepsTheDigestAction_ForOneDueDaily()
+    {
+        var daily = DueDaily("Morning run");
+
+        var set = DailyReminderText.BuildPlanSet(new BoardSnapshot([], [daily], []), Today);
+
+        set.HasPerDailyNotifications.Should().BeFalse();
+        set.Digest.CanAct.Should().BeTrue();
+        set.Digest.Action.Should().Be(new DailyReminderActionPayload(daily.Id, Today));
+    }
+
+    [Fact]
+    public void BuildPlanSet_GivesEachDailyItsOwnNotification_ForMultipleDueDailies()
+    {
+        var walk = DueDaily("Evening walk");
+        var run = DueDaily("Morning run");
+
+        var set = DailyReminderText.BuildPlanSet(new BoardSnapshot([], [walk, run], []), Today);
+
+        set.HasPerDailyNotifications.Should().BeTrue();
+        set.Digest.CanAct.Should().BeFalse();
+        set.Digest.Body.Should().Contain("Morning run").And.Contain("Evening walk");
+
+        set.Actions.Select(action => action.Title).Should().Equal("Evening walk", "Morning run");
+        set.Actions[0].Action.Should().Be(new DailyReminderActionPayload(walk.Id, Today));
+        set.Actions[1].Action.Should().Be(new DailyReminderActionPayload(run.Id, Today));
+        set.Actions.Should().OnlyContain(action => action.Body.Length == 0);
+    }
+
+    [Fact]
+    public void BuildPlanSet_KeepsDeadlineTodosInTheDigest_ForMultipleDailies()
+    {
+        var first = DueDaily("Morning run");
+        var second = DueDaily("Evening walk");
+        var todo = new TodoItem { Id = Guid.NewGuid(), Title = "Hand in form", TodoDueDate = Today };
+
+        var set = DailyReminderText.BuildPlanSet(new BoardSnapshot([], [first, second], [todo]), Today);
+
+        set.Actions.Should().HaveCount(2);
+        set.Digest.Body.Should().Contain("To-dos:").And.Contain("Hand in form");
+    }
+
+    [Fact]
+    public void BuildPlanSet_HasNoActions_WhenNoDailyIsDue()
+    {
+        var set = DailyReminderText.BuildPlanSet(new BoardSnapshot([], [], []), Today);
+
+        set.HasPerDailyNotifications.Should().BeFalse();
+        set.Digest.CanAct.Should().BeFalse();
+    }
+
+    [Fact]
+    public void BuildPlanSet_LeavesCompletedAndSkippedDailiesOut()
+    {
+        var completed = DueDaily("Morning run") with { IsCompleted = true, DailyLastCompletedOn = Today };
+        var skipped = DueDaily("Evening walk") with { DailySkippedOn = Today };
+        var open = DueDaily("Stretch");
+
+        var set = DailyReminderText.BuildPlanSet(new BoardSnapshot([], [completed, skipped, open], []), Today);
+
+        set.HasPerDailyNotifications.Should().BeFalse();
+        set.Digest.Action.Should().Be(new DailyReminderActionPayload(open.Id, Today));
     }
 
     private static DailyItem DueDaily(string title) => new()

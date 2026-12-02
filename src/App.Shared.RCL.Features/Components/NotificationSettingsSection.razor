@@ -87,24 +87,14 @@
     }
     else if (_model is not null)
     {
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Reminders, sounds, and quiet hours for this account.
-        </MudText>
-
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">In-app messages</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                Toasts confirm saves, mention conflicts, and report failures.
-            </MudText>
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">In-app messages</MudText>
             <MudStack Spacing="2">
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.InAppMessagesEnabled"
                            ValueChanged="OnInAppChanged"
-                           Label="Enable in-app messages"/>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Turns off every message type below.
-                </MudText>
+                           Label="All messages"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowSuccessToasts"
@@ -138,10 +128,7 @@
         </MudPaper>
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Scheduled and device alerts</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                Reminders and system alerts.
-            </MudText>
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">Scheduled and device alerts</MudText>
             <MudStack Spacing="2">
                 @if (DeviceRemindersSupported)
                 {
@@ -151,7 +138,7 @@
                                ValueChanged="OnDailyReminderEnabledChanged"
                                Label="Daily reminder"/>
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Nudge me at this time when dailies are still open.
+                        Only when dailies are still open.
                     </MudText>
                     <MudTimePicker Label="Daily reminder time"
                                    Time="_dailyReminderTime"
@@ -159,17 +146,11 @@
                                    Disabled="!_model.DailyReminderEnabled"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="mb-1"/>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        If one daily is due, the notification includes Done and Skip buttons.
-                    </MudText>
                 }
                 else
                 {
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Daily reminders are sent by the Android and Windows apps. This browser cannot schedule them.
-                    </MudText>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Browser notifications can still alert you when a focus timer ends.
+                        Daily reminders need the Android or Windows app.
                     </MudText>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
@@ -185,25 +166,16 @@
                            Value="_model.FocusTimerAlertsEnabled"
                            ValueChanged="OnFocusTimerAlertsEnabledChanged"
                            Label="Focus timer alerts"/>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Notifies you when a focus session or break ends.
-                </MudText>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SyncFailureAlertsEnabled"
                            ValueChanged="OnSyncFailureAlertsEnabledChanged"
-                           Label="Sync / offline issue alerts"/>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Notifies you when sync pauses, fails, or reconnects.
-                </MudText>
+                           Label="Sync issue alerts"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SoundEnabledForDeviceNotifications"
                            ValueChanged="OnSoundEnabledForDeviceNotificationsChanged"
-                           Label="Sound for device notifications"/>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Plays the system notification sound with device alerts.
-                </MudText>
+                           Label="Notification sound"/>
                 <MudDivider Class="my-2"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
@@ -211,7 +183,7 @@
                            ValueChanged="OnQuietHoursEnabledChanged"
                            Label="Quiet hours"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Success and warning messages are muted during these hours. Errors still show. Times use @GetTimeZoneDisplay().
+                    Success and warning toasts are muted here. Errors still show. Times use @GetTimeZoneDisplay().
                 </MudText>
                 <MudStack Row="true" Spacing="2" Class="quiet-hours-row">
                     <MudTimePicker Label="Quiet start"

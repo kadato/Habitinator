@@ -170,6 +170,7 @@ public static class DependencyInjectionExtensions
 
         services.AddHostedService<BoardMaintenanceHostedService>();
         services.AddHostedService<AiApiKeyEncryptionHostedService>();
+        services.AddScoped<IUndoHistoryStore, UndoHistoryStore>();
         services.AddScoped<IUndoService, UndoService>();
         services.AddScoped<WebBoardDataService>();
         services.AddScoped<IBoardDataService>(sp =>

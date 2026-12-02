@@ -1,0 +1,139 @@
+@using App.Shared.RCL.Services
+
+@using MudBlazor
+
+@inject IUndoService UndoService
+@implements IDisposable
+
+<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
+    <DialogContent>
+        <div class="hab-modal hab-modal--neutral hab-modal--wide history-dialog" data-dialog-label="Undo history" aria-label="Undo history" role="group">
+            <div class="hab-modal__grabber" aria-hidden="true"></div>
+            <div class="hab-modal__header">
+                <div class="hab-modal__topbar hab-modal__topbar--minimal">
+                    <DialogCloseButton OnClose="Close" />
+                </div>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Undo history</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Undo a change or redo one you undid.
+                </MudText>
+            </div>
+            <div class="hab-modal__body">
+                @if (!UndoService.CanUndo && !UndoService.CanRedo)
+                {
+                    <p class="history-empty">No changes yet.</p>
+                }
+                else
+                {
+                    @if (UndoService.CanUndo)
+                    {
+                        <section class="history-section" aria-labelledby="history-undo">
+                            <h3 id="history-undo" class="history-section__title">Undo</h3>
+                            <ul class="history-list">
+                                @foreach (var entry in UndoService.UndoHistory)
+                                {
+                                    <li class="history-row" @key="entry.Id">
+                                        <span class="history-row__label">@entry.Description</span>
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Text"
+                                                   Color="Color.Default"
+                                                   Disabled="_busy"
+                                                   OnClick="() => UndoEntryAsync(entry.Id)">
+                                            Undo
+                                        </MudButton>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                    @if (UndoService.CanRedo)
+                    {
+                        <section class="history-section" aria-labelledby="history-redo">
+                            <h3 id="history-redo" class="history-section__title">Redo</h3>
+                            <ul class="history-list">
+                                @foreach (var entry in UndoService.RedoHistory)
+                                {
+                                    <li class="history-row" @key="entry.Id">
+                                        <span class="history-row__label">@entry.Description</span>
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Text"
+                                                   Color="Color.Default"
+                                                   Disabled="_busy"
+                                                   OnClick="() => RedoEntryAsync(entry.Id)">
+                                            Redo
+                                        </MudButton>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                }
+            </div>
+            <div class="hab-modal__footer d-flex justify-end">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">Close</MudButton>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+
+    /// <summary>Called after a change so the caller can refresh the board.</summary>
+    [Parameter] public Func<Task>? OnChanged { get; set; }
+
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        UndoService.OnStateChanged += HandleStateChanged;
+    }
+
+    public void Dispose()
+    {
+        UndoService.OnStateChanged -= HandleStateChanged;
+    }
+
+    private void HandleStateChanged(object? sender, EventArgs e)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private Task UndoEntryAsync(Guid id)
+    {
+        return RunAsync(() => UndoService.UndoAsync(id));
+    }
+
+    private Task RedoEntryAsync(Guid id)
+    {
+        return RunAsync(() => UndoService.RedoAsync(id));
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await action();
+            if (OnChanged is not null)
+            {
+                await OnChanged();
+            }
+        }
+        finally
+        {
+            _busy = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}

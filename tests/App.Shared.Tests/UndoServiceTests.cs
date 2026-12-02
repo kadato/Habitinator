@@ -1,3 +1,4 @@
+using App.Shared.RCL.Components;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
@@ -368,6 +369,206 @@ public sealed class UndoServiceTests : IDisposable
 
         undone.Should().Equal("second", "first");
     }
+    [Fact]
+    public async Task RedoAsync_should_reapply_the_undone_action()
+    {
+        List<string> log = [];
+
+        _undoService.RegisterUndo("First", () =>
+        {
+            log.Add("undo");
+            return Task.CompletedTask;
+        }, () =>
+        {
+            log.Add("redo");
+            return Task.CompletedTask;
+        }, []);
+
+        await _undoService.UndoAsync();
+        _undoService.CanRedo.Should().BeTrue();
+        _undoService.LastRedoDescription.Should().Be("First");
+
+        await _undoService.RedoAsync();
+
+        log.Should().Equal("undo", "redo");
+        _undoService.CanRedo.Should().BeFalse();
+        _undoService.CanUndo.Should().BeTrue();
+        _undoService.LastActionDescription.Should().Be("First");
+    }
+
+    [Fact]
+    public async Task UndoAsync_should_offer_a_redo_toast_for_the_undone_action()
+    {
+        var id = _undoService.RegisterUndo(
+            "First",
+            () => Task.CompletedTask,
+            () => Task.CompletedTask,
+            []);
+
+        await _undoService.UndoAsync();
+
+        _snackbar.Received(1).Add<UndoToastContent>(
+            Arg.Is<Dictionary<string, object>>(parameters =>
+                (string)parameters[nameof(UndoToastContent.ActionLabel)] == "Redo"),
+            Arg.Any<Severity>(),
+            Arg.Any<Action<SnackbarOptions>>(),
+            $"habitinator-redo-{id:N}");
+    }
+
+    [Fact]
+    public async Task RedoAsync_should_dismiss_the_redo_toast()
+    {
+        var id = _undoService.RegisterUndo(
+            "First",
+            () => Task.CompletedTask,
+            () => Task.CompletedTask,
+            []);
+
+        await _undoService.UndoAsync();
+        await _undoService.RedoAsync();
+
+        _snackbar.Received(1).RemoveByKey($"habitinator-redo-{id:N}");
+    }
+
+    [Fact]
+    public async Task New_action_should_dismiss_the_redo_toast()
+    {
+        var id = _undoService.RegisterUndo(
+            "First",
+            () => Task.CompletedTask,
+            () => Task.CompletedTask,
+            []);
+
+        await _undoService.UndoAsync();
+        _undoService.RegisterUndo("Second", () => Task.CompletedTask, () => Task.CompletedTask, []);
+
+        _snackbar.Received(1).RemoveByKey($"habitinator-redo-{id:N}");
+    }
+
+    [Fact]
+    public async Task RedoAsync_without_a_redo_func_should_leave_the_redo_history_empty()
+    {
+        _undoService.RegisterUndo("First", () => Task.CompletedTask);
+
+        await _undoService.UndoAsync();
+
+        _undoService.CanRedo.Should().BeFalse();
+        _undoService.RedoHistory.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task New_action_should_clear_the_redo_history()
+    {
+        _undoService.RegisterUndo("First", () => Task.CompletedTask, () => Task.CompletedTask, []);
+
+        await _undoService.UndoAsync();
+        _undoService.CanRedo.Should().BeTrue();
+
+        _undoService.RegisterUndo("Second", () => Task.CompletedTask, () => Task.CompletedTask, []);
+
+        _undoService.CanRedo.Should().BeFalse();
+        _undoService.RedoHistory.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RedoAsync_should_replay_a_cascade_in_original_order()
+    {
+        List<string> log = [];
+        Func<Task> Record(string name) => () =>
+        {
+            log.Add(name);
+            return Task.CompletedTask;
+        };
+
+        var firstId = _undoService.RegisterUndo("First", Record("undo-first"), Record("redo-first"), ["item:x"]);
+        _undoService.RegisterUndo("Second", Record("undo-second"), Record("redo-second"), ["item:x"]);
+        _undoService.RegisterUndo("Third", Record("undo-third"), Record("redo-third"), ["item:y"]);
+
+        await _undoService.UndoAsync(firstId);
+        log.Should().Equal("undo-second", "undo-first");
+
+        await _undoService.RedoAsync();
+
+        log.Should().Equal("undo-second", "undo-first", "redo-first", "redo-second");
+        _undoService.CanRedo.Should().BeFalse();
+        _undoService.LastActionDescription.Should().Be("Second");
+    }
+
+    [Fact]
+    public async Task RedoAsync_older_entry_should_replay_newer_entries_first()
+    {
+        List<string> log = [];
+        Func<Task> Record(string name) => () =>
+        {
+            log.Add(name);
+            return Task.CompletedTask;
+        };
+
+        var firstId = _undoService.RegisterUndo("First", Record("undo-first"), Record("redo-first"), ["item:a"]);
+        var secondId = _undoService.RegisterUndo("Second", Record("undo-second"), Record("redo-second"), ["item:b"]);
+
+        await _undoService.UndoAsync(secondId);
+        await _undoService.UndoAsync(firstId);
+        log.Should().Equal("undo-second", "undo-first");
+
+        await _undoService.RedoAsync(secondId);
+
+        log.Should().Equal("undo-second", "undo-first", "redo-first", "redo-second");
+        _undoService.CanRedo.Should().BeFalse();
+        _undoService.LastActionDescription.Should().Be("Second");
+    }
+
+    [Fact]
+    public async Task BeginBatch_should_redo_sub_actions_in_original_order()
+    {
+        List<string> log = [];
+        Func<Task> Record(string name) => () =>
+        {
+            log.Add(name);
+            return Task.CompletedTask;
+        };
+
+        using (_undoService.BeginBatch("Batch"))
+        {
+            _undoService.RegisterUndo("Sub 1", Record("undo-1"), Record("redo-1"), []);
+            _undoService.RegisterUndo("Sub 2", Record("undo-2"), Record("redo-2"), []);
+        }
+
+        await _undoService.UndoAsync();
+        log.Should().Equal("undo-2", "undo-1");
+
+        await _undoService.RedoAsync();
+
+        log.Should().Equal("undo-2", "undo-1", "redo-1", "redo-2");
+        _undoService.LastActionDescription.Should().Be("Batch");
+    }
+
+    [Fact]
+    public async Task Histories_should_list_the_newest_entry_first()
+    {
+        _undoService.RegisterUndo("First", () => Task.CompletedTask, () => Task.CompletedTask, []);
+        _undoService.RegisterUndo("Second", () => Task.CompletedTask, () => Task.CompletedTask, []);
+
+        _undoService.UndoHistory.Select(e => e.Description).Should().Equal("Second", "First");
+        _undoService.RedoHistory.Should().BeEmpty();
+
+        await _undoService.UndoAsync();
+
+        _undoService.UndoHistory.Select(e => e.Description).Should().Equal("First");
+        _undoService.RedoHistory.Select(e => e.Description).Should().Equal("Second");
+    }
+
+    [Fact]
+    public async Task RedoAsync_failure_should_keep_the_failed_entry()
+    {
+        _undoService.RegisterUndo("First", () => Task.CompletedTask, () => throw new InvalidOperationException("boom"), []);
+
+        await _undoService.UndoAsync();
+        await _undoService.RedoAsync();
+
+        _undoService.CanRedo.Should().BeTrue();
+        _undoService.CanUndo.Should().BeFalse();
+    }
 }
 
 public sealed class UndoableBoardDataServiceTests
@@ -398,7 +599,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Add \"New Task\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -424,7 +627,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Rename \"Old Task\" to \"New Task\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -448,7 +653,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.When(x => x.RegisterUndo(
                 Arg.Any<string>(),
                 Arg.Any<Func<Task>>(),
-                Arg.Any<IReadOnlyCollection<string>>()))
+                Arg.Any<Func<Task>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<UndoReplayGroup>()))
             .Do(call => undo = (Func<Task>)call[1]!);
 
         await _undoableService.MoveItemAsync(BoardSection.Todo, BoardSection.Daily, item.Id);
@@ -456,7 +663,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Move \"Read\" to Dailies"),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
         undo.Should().NotBeNull();
 
         await undo();
@@ -495,7 +704,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Add \"karoly\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -522,7 +733,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Rename \"Old Task\" to \"karoly\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -544,7 +757,154 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Delete \"Deleted Todo\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
+    }
+
+    [Fact]
+    public async Task DeleteItemAsync_redo_should_delete_the_item_again()
+    {
+        var item = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Deleted Todo",
+        };
+        _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(item));
+        _inner.DeleteItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(true));
+        _undoService.IsUndoing.Returns(false);
+        Func<Task>? redo = null;
+        _undoService.RegisterUndo(
+                Arg.Any<string>(),
+                Arg.Any<Func<Task>>(),
+                Arg.Any<Func<Task>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<UndoReplayGroup>())
+            .Returns(call =>
+            {
+                redo = call.ArgAt<Func<Task>>(2);
+                return Guid.NewGuid();
+            });
+
+        await _undoableService.DeleteItemAsync(BoardSection.Todo, item.Id);
+
+        redo.Should().NotBeNull();
+        if (redo is null)
+        {
+            throw new InvalidOperationException("Delete did not register redo.");
+        }
+
+        await redo();
+        await _inner.Received(2).DeleteItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplayAsync_restores_a_created_item_by_deleting_it()
+    {
+        var item = new TodoItem { Id = Guid.NewGuid(), Title = "New task" };
+        _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(item));
+        _inner.DeleteItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(true));
+
+        var replayed = await _undoableService.ReplayAsync(
+            new UndoReplayRecord(item.Id, BoardSection.Todo, null, item),
+            redo: false,
+            CancellationToken.None);
+
+        replayed.Should().BeTrue();
+        await _inner.Received(1).DeleteItemAsync(BoardSection.Todo, item.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplayAsync_rejects_a_changed_item()
+    {
+        var after = new TodoItem { Id = Guid.NewGuid(), Title = "Read" };
+        var current = after with { Title = "Read later" };
+        _inner.GetItemAsync(after.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(current));
+
+        var replayed = await _undoableService.ReplayAsync(
+            new UndoReplayRecord(after.Id, BoardSection.Todo, after with { IsCompleted = false }, after),
+            redo: false,
+            CancellationToken.None);
+
+        replayed.Should().BeFalse();
+        await _inner.DidNotReceive().DeleteItemAsync(
+            Arg.Any<BoardSection>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _inner.DidNotReceive().UpdateTodoAsync(
+            Arg.Any<Guid>(), Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplayAsync_undo_restores_the_before_snapshot_fields()
+    {
+        var before = new TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Old title",
+            Notes = "Keep",
+            TodoDueDate = new DateOnly(2026, 12, 2),
+        };
+        var after = before with { Title = "New title" };
+        _inner.GetItemAsync(before.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(after));
+        _inner.UpdateTodoAsync(before.Id, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(before));
+
+        var replayed = await _undoableService.ReplayAsync(
+            new UndoReplayRecord(before.Id, BoardSection.Todo, before, after),
+            redo: false,
+            CancellationToken.None);
+
+        replayed.Should().BeTrue();
+        await _inner.Received(1).UpdateTodoAsync(
+            before.Id,
+            Arg.Is<UpdateTodoArgs>(args => args.Title == "Old title" && args.Notes == "Keep"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplayAsync_redo_restores_the_after_snapshot_fields()
+    {
+        var before = new TodoItem { Id = Guid.NewGuid(), Title = "Old title" };
+        var after = before with { Title = "New title" };
+        _inner.GetItemAsync(before.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(before));
+        _inner.UpdateTodoAsync(before.Id, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(after));
+
+        var replayed = await _undoableService.ReplayAsync(
+            new UndoReplayRecord(before.Id, BoardSection.Todo, before, after),
+            redo: true,
+            CancellationToken.None);
+
+        replayed.Should().BeTrue();
+        await _inner.Received(1).UpdateTodoAsync(
+            before.Id,
+            Arg.Is<UpdateTodoArgs>(args => args.Title == "New title"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplayAsync_matches_items_whose_server_timestamps_moved()
+    {
+        var before = new TodoItem { Id = Guid.NewGuid(), Title = "Old title" };
+        var after = before with { Title = "New title" };
+        var current = after with { ServerUpdatedAtUtc = DateTimeOffset.UtcNow };
+        _inner.GetItemAsync(before.Id, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(current));
+        _inner.UpdateTodoAsync(before.Id, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<BoardItem?>(before));
+
+        var replayed = await _undoableService.ReplayAsync(
+            new UndoReplayRecord(before.Id, BoardSection.Todo, before, after),
+            redo: false,
+            CancellationToken.None);
+
+        replayed.Should().BeTrue();
     }
 
     [Fact]
@@ -564,6 +924,7 @@ public sealed class UndoableBoardDataServiceTests
 
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Complete \"Task\""),
+            Arg.Any<Func<Task>>(),
             Arg.Any<Func<Task>>(),
             Arg.Any<IReadOnlyCollection<string>>());
     }
@@ -596,7 +957,7 @@ public sealed class UndoableBoardDataServiceTests
                 item.TrackPlus, item.TrackMinus, item.ResetPeriod,
                 item.Counter, item.NegativeCounter, item.ChecklistJson, SortOrder: 2.0));
 
-        _undoService.DidNotReceive().RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>());
+        _undoService.DidNotReceive().RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -625,7 +986,9 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.Received(1).RegisterUndo(
             Arg.Is("Edit \"Habit\""),
             Arg.Any<Func<Task>>(),
-            Arg.Any<IReadOnlyCollection<string>>());
+            Arg.Any<Func<Task>>(),
+            Arg.Any<IReadOnlyCollection<string>>(),
+            Arg.Any<UndoReplayGroup>());
     }
 
     [Fact]
@@ -647,7 +1010,7 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.IsUndoing.Returns(false);
 
         Func<Task>? undo = null;
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(call =>
             {
                 undo = call.ArgAt<Func<Task>>(1);
@@ -688,7 +1051,7 @@ public sealed class UndoableBoardDataServiceTests
         _undoService.IsUndoing.Returns(false);
 
         Func<Task>? undo = null;
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(call =>
             {
                 undo = call.ArgAt<Func<Task>>(1);
@@ -737,7 +1100,7 @@ public sealed class UndoableBoardDataServiceTests
         Func<Task>? renameUndoCallback = null;
         Func<Task>? deleteUndoCallback = null;
 
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(x =>
             {
                 var desc = (string)x[0]!;
@@ -834,7 +1197,7 @@ public sealed class UndoableBoardDataServiceTests
         Func<Task>? firstUndoCallback = null;
         Func<Task>? secondUndoCallback = null;
 
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(x =>
             {
                 var callback = (Func<Task>)x[1]!;
@@ -943,10 +1306,10 @@ public sealed class UndoableBoardDataServiceTests
 
         IReadOnlyCollection<string>? firstKeys = null;
         IReadOnlyCollection<string>? secondKeys = null;
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(x =>
             {
-                var keys = (IReadOnlyCollection<string>)x[2]!;
+                var keys = (IReadOnlyCollection<string>)x[3]!;
                 if (firstKeys is null)
                 {
                     firstKeys = keys;
@@ -1067,7 +1430,7 @@ public sealed class UndoableBoardDataServiceTests
             });
 
         Func<Task>? undo = null;
-        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>())
+        _undoService.RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>())
             .Returns(x =>
             {
                 undo = (Func<Task>)x[1]!;
@@ -1090,8 +1453,12 @@ public sealed class UndoableBoardDataServiceTests
         public List<Guid> RegisteredIds { get; } = [];
 
         public bool CanUndo => inner.CanUndo;
+        public bool CanRedo => inner.CanRedo;
         public bool IsUndoing => inner.IsUndoing;
         public string? LastActionDescription => inner.LastActionDescription;
+        public string? LastRedoDescription => inner.LastRedoDescription;
+        public IReadOnlyList<UndoHistoryEntry> UndoHistory => inner.UndoHistory;
+        public IReadOnlyList<UndoHistoryEntry> RedoHistory => inner.RedoHistory;
 
         public event EventHandler? OnStateChanged
         {
@@ -1103,6 +1470,12 @@ public sealed class UndoableBoardDataServiceTests
         {
             add => inner.OnUndoPerformed += value;
             remove => inner.OnUndoPerformed -= value;
+        }
+
+        public event EventHandler? OnRedoPerformed
+        {
+            add => inner.OnRedoPerformed += value;
+            remove => inner.OnRedoPerformed -= value;
         }
 
         public Guid RegisterUndo(string description, Func<Task> undoFunc)
@@ -1119,9 +1492,35 @@ public sealed class UndoableBoardDataServiceTests
             return id;
         }
 
+        public Guid RegisterUndo(string description, Func<Task> undoFunc, Func<Task> redoFunc, IReadOnlyCollection<string> conflictKeys)
+        {
+            var id = inner.RegisterUndo(description, undoFunc, redoFunc, conflictKeys);
+            RegisteredIds.Add(id);
+            return id;
+        }
+
+        public Guid RegisterUndo(
+            string description,
+            Func<Task> undoFunc,
+            Func<Task> redoFunc,
+            IReadOnlyCollection<string> conflictKeys,
+            UndoReplayGroup replayGroup)
+        {
+            var id = inner.RegisterUndo(description, undoFunc, redoFunc, conflictKeys, replayGroup);
+            RegisteredIds.Add(id);
+            return id;
+        }
+
+        public void AttachReplayHandler(Func<UndoReplayRecord, bool, CancellationToken, Task<bool>> handler)
+        {
+            inner.AttachReplayHandler(handler);
+        }
+
         public IDisposable BeginBatch(string description) => inner.BeginBatch(description);
         public Task UndoAsync() => inner.UndoAsync();
         public Task UndoAsync(Guid actionId) => inner.UndoAsync(actionId);
+        public Task RedoAsync() => inner.RedoAsync();
+        public Task RedoAsync(Guid actionId) => inner.RedoAsync(actionId);
     }
 
     [Fact]

@@ -2,10 +2,17 @@ using App.Shared.RCL.Models;
 
 namespace App.Shared.RCL.Services;
 
-public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoService undoService) : IBoardDataService
+public sealed class UndoableBoardDataService : IBoardDataService
 {
-    private readonly IBoardDataService _inner = inner;
-    private readonly IUndoService _undoService = undoService;
+    private readonly IBoardDataService _inner;
+    private readonly IUndoService _undoService;
+
+    public UndoableBoardDataService(IBoardDataService inner, IUndoService undoService)
+    {
+        _inner = inner;
+        _undoService = undoService;
+        _undoService.AttachReplayHandler(ReplayAsync);
+    }
 
     public Task<BoardSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
@@ -38,23 +45,59 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.ArchiveItemAsync(section, itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Archive \"{item.Title}\"", async () =>
-            {
-                await _inner.UnarchiveItemAsync(section, itemId, CancellationToken.None);
-            }, [ItemKey(itemId)]);
+            RegisterReplayUndo(
+                $"Archive \"{item.Title}\"",
+                async () =>
+                {
+                    await _inner.UnarchiveItemAsync(section, itemId, CancellationToken.None);
+                },
+                async () =>
+                {
+                    await _inner.ArchiveItemAsync(section, itemId, CancellationToken.None);
+                },
+                [ItemKey(itemId)],
+                itemId,
+                section,
+                item,
+                result);
         }
         return result;
     }
 
     public async Task<BoardItem?> UnarchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default)
     {
+        var item = await FindAnyItemAsync(itemId, cancellationToken);
         var result = await _inner.UnarchiveItemAsync(section, itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Unarchive \"{result.Title}\"", async () =>
+            if (item is not null)
             {
-                await _inner.ArchiveItemAsync(section, itemId, CancellationToken.None);
-            }, [ItemKey(itemId)]);
+                RegisterReplayUndo(
+                    $"Unarchive \"{result.Title}\"",
+                    async () =>
+                    {
+                        await _inner.ArchiveItemAsync(section, itemId, CancellationToken.None);
+                    },
+                    async () =>
+                    {
+                        await _inner.UnarchiveItemAsync(section, itemId, CancellationToken.None);
+                    },
+                    [ItemKey(itemId)],
+                    itemId,
+                    section,
+                    item,
+                    result);
+            }
+            else
+            {
+                _undoService.RegisterUndo($"Unarchive \"{result.Title}\"", async () =>
+                {
+                    await _inner.ArchiveItemAsync(section, itemId, CancellationToken.None);
+                }, async () =>
+                {
+                    await _inner.UnarchiveItemAsync(section, itemId, CancellationToken.None);
+                }, [ItemKey(itemId)]);
+            }
         }
         return result;
     }
@@ -65,11 +108,23 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.MoveItemAsync(section, targetSection, itemId, cancellationToken);
         if (result is not null && item is not null && section != targetSection && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Move \"{item.Title}\" to {SectionName(targetSection)}", async () =>
-            {
-                await MoveBackAsync(targetSection, section, itemId);
-                await RestoreSectionFieldsAsync(item);
-            }, [ItemKey(itemId)]);
+            RegisterReplayUndo(
+                $"Move \"{item.Title}\" to {SectionName(targetSection)}",
+                async () =>
+                {
+                    await MoveBackAsync(targetSection, section, itemId);
+                    await RestoreSectionFieldsAsync(item);
+                },
+                async () =>
+                {
+                    await _inner.MoveItemAsync(section, targetSection, itemId, CancellationToken.None);
+                    await RestoreSectionFieldsAsync(result);
+                },
+                [ItemKey(itemId)],
+                itemId,
+                section,
+                item,
+                result);
         }
         return result;
     }
@@ -94,10 +149,21 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var item = await _inner.CreateItemAsync(section, title, itemId, cancellationToken);
         if (!_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Add \"{item.Title}\"", async () =>
-            {
-                await _inner.DeleteItemAsync(section, item.Id, CancellationToken.None);
-            }, [ItemKey(item.Id)]);
+            RegisterReplayUndo(
+                $"Add \"{item.Title}\"",
+                async () =>
+                {
+                    await _inner.DeleteItemAsync(section, item.Id, CancellationToken.None);
+                },
+                async () =>
+                {
+                    await _inner.CreateItemAsync(section, item.Title, item.Id, CancellationToken.None);
+                },
+                [ItemKey(item.Id)],
+                item.Id,
+                section,
+                null,
+                item);
         }
         return item;
     }
@@ -114,10 +180,21 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.RenameItemAsync(section, itemId, title, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Rename \"{oldTitle}\" to \"{result.Title}\"", async () =>
-            {
-                await _inner.RenameItemAsync(section, itemId, oldTitle, CancellationToken.None);
-            }, [$"item:{itemId:N}:title"]);
+            RegisterReplayUndo(
+                $"Rename \"{oldTitle}\" to \"{result.Title}\"",
+                async () =>
+                {
+                    await _inner.RenameItemAsync(section, itemId, oldTitle, CancellationToken.None);
+                },
+                async () =>
+                {
+                    await _inner.RenameItemAsync(section, itemId, result.Title, CancellationToken.None);
+                },
+                [$"item:{itemId:N}:title"],
+                itemId,
+                section,
+                item,
+                result);
         }
         return result;
     }
@@ -133,10 +210,21 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var success = await _inner.DeleteItemAsync(section, itemId, cancellationToken);
         if (success && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Delete \"{item.Title}\"", async () =>
-            {
-                await RestoreDeletedItemAsync(item);
-            }, [ItemKey(item.Id)]);
+            RegisterReplayUndo(
+                $"Delete \"{item.Title}\"",
+                async () =>
+                {
+                    await RestoreDeletedItemAsync(item);
+                },
+                async () =>
+                {
+                    await _inner.DeleteItemAsync(section, itemId, CancellationToken.None);
+                },
+                [ItemKey(item.Id)],
+                itemId,
+                section,
+                item,
+                null);
         }
         return success;
     }
@@ -195,6 +283,9 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
             _undoService.RegisterUndo($"{actionVerb} \"{result.Title}\"", async () =>
             {
                 await _inner.ToggleItemAsync(section, itemId, CancellationToken.None);
+            }, async () =>
+            {
+                await _inner.ToggleItemAsync(section, itemId, CancellationToken.None);
             }, [$"item:{itemId:N}:completed"]);
         }
         return result;
@@ -226,17 +317,28 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.IncrementHabitPlusAsync(itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Incremented \"{item.Title}\"", async () =>
-            {
-                var current = await FindItemAsync(itemId, CancellationToken.None);
-                if (current is HabitItem habit)
+            RegisterReplayUndo(
+                $"Incremented \"{item.Title}\"",
+                async () =>
                 {
-                    await _inner.UpdateHabitAsync(
-                        itemId,
-                        UpdateHabitArgs.From(habit) with { Counter = Math.Max(0, habit.Counter - 1) },
-                        CancellationToken.None);
-                }
-            }, [$"item:{itemId:N}:counter"]);
+                    var current = await FindItemAsync(itemId, CancellationToken.None);
+                    if (current is HabitItem habit)
+                    {
+                        await _inner.UpdateHabitAsync(
+                            itemId,
+                            UpdateHabitArgs.From(habit) with { Counter = Math.Max(0, habit.Counter - 1) },
+                            CancellationToken.None);
+                    }
+                },
+                async () =>
+                {
+                    await _inner.IncrementHabitPlusAsync(itemId, CancellationToken.None);
+                },
+                [$"item:{itemId:N}:counter"],
+                itemId,
+                BoardSection.Habit,
+                item,
+                result);
         }
         return result;
     }
@@ -252,17 +354,28 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var result = await _inner.IncrementHabitMinusAsync(itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
-            _undoService.RegisterUndo($"Decremented \"{item.Title}\"", async () =>
-            {
-                var current = await FindItemAsync(itemId, CancellationToken.None);
-                if (current is HabitItem habit)
+            RegisterReplayUndo(
+                $"Decremented \"{item.Title}\"",
+                async () =>
                 {
-                    await _inner.UpdateHabitAsync(
-                        itemId,
-                        UpdateHabitArgs.From(habit) with { NegativeCounter = Math.Max(0, habit.NegativeCounter - 1) },
-                        CancellationToken.None);
-                }
-            }, [$"item:{itemId:N}:counter"]);
+                    var current = await FindItemAsync(itemId, CancellationToken.None);
+                    if (current is HabitItem habit)
+                    {
+                        await _inner.UpdateHabitAsync(
+                            itemId,
+                            UpdateHabitArgs.From(habit) with { NegativeCounter = Math.Max(0, habit.NegativeCounter - 1) },
+                            CancellationToken.None);
+                    }
+                },
+                async () =>
+                {
+                    await _inner.IncrementHabitMinusAsync(itemId, CancellationToken.None);
+                },
+                [$"item:{itemId:N}:counter"],
+                itemId,
+                BoardSection.Habit,
+                item,
+                result);
         }
         return result;
     }
@@ -283,10 +396,18 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var diff = item is HabitItem habit ? DiffHabit(habit, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
-            _undoService.RegisterUndo(
+            RegisterReplayUndo(
                 $"Edit \"{item.Title}\"",
                 () => UndoHabitEditAsync(itemId, diff),
-                KeysFor(itemId, diff));
+                async () =>
+                {
+                    await _inner.UpdateHabitAsync(itemId, args, CancellationToken.None);
+                },
+                KeysFor(itemId, diff),
+                itemId,
+                item.Section,
+                item,
+                result);
         }
         return result;
     }
@@ -307,10 +428,18 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var diff = item is TodoItem todo ? DiffTodo(todo, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
-            _undoService.RegisterUndo(
+            RegisterReplayUndo(
                 $"Edit \"{item.Title}\"",
                 () => UndoTodoEditAsync(itemId, diff),
-                KeysFor(itemId, diff));
+                async () =>
+                {
+                    await _inner.UpdateTodoAsync(itemId, args, CancellationToken.None);
+                },
+                KeysFor(itemId, diff),
+                itemId,
+                item.Section,
+                item,
+                result);
         }
         return result;
     }
@@ -331,10 +460,18 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
         var diff = item is DailyItem daily ? DiffDaily(daily, args) : [];
         if (result is not null && !_undoService.IsUndoing && diff.Count > 0)
         {
-            _undoService.RegisterUndo(
+            RegisterReplayUndo(
                 $"Edit \"{item.Title}\"",
                 () => UndoDailyEditAsync(itemId, diff),
-                KeysFor(itemId, diff));
+                async () =>
+                {
+                    await _inner.UpdateDailyAsync(itemId, args, CancellationToken.None);
+                },
+                KeysFor(itemId, diff),
+                itemId,
+                item.Section,
+                item,
+                result);
         }
         return result;
     }
@@ -615,6 +752,167 @@ public sealed class UndoableBoardDataService(IBoardDataService inner, IUndoServi
             ChecklistJson = ApplyChecklistDiff(daily.ChecklistJson, diff),
             Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, daily.Counter) : daily.Counter
         }, CancellationToken.None);
+    }
+
+    private void RegisterReplayUndo(
+        string description,
+        Func<Task> undoFunc,
+        Func<Task> redoFunc,
+        IReadOnlyCollection<string> conflictKeys,
+        Guid itemId,
+        BoardSection section,
+        BoardItem? before,
+        BoardItem? after)
+    {
+        _undoService.RegisterUndo(
+            description,
+            undoFunc,
+            redoFunc,
+            conflictKeys,
+            new UndoReplayGroup(
+                description,
+                [new UndoReplayRecord(itemId, section, before, after)]));
+    }
+
+    /// <summary>
+    ///     Applies one persisted record. The item must still be in the state the change left it in,
+    ///     otherwise the history would overwrite a newer edit. A mismatch returns false and the
+    ///     caller drops the stale entry.
+    /// </summary>
+    internal async Task<bool> ReplayAsync(
+        UndoReplayRecord record,
+        bool redo,
+        CancellationToken cancellationToken)
+    {
+        var target = redo ? record.After : record.Before;
+        var expected = redo ? record.Before : record.After;
+        var current = await FindAnyItemAsync(record.ItemId, cancellationToken);
+        if (!StatesMatch(current, expected))
+        {
+            return false;
+        }
+
+        await RestoreSnapshotAsync(record, target, cancellationToken);
+        return true;
+    }
+
+    private static bool StatesMatch(BoardItem? current, BoardItem? expected)
+    {
+        if (current is null || expected is null)
+        {
+            return current is null && expected is null;
+        }
+
+        // Server timestamps move on their own. They must not make an otherwise identical item look changed.
+        return Normalize(current) == Normalize(expected);
+    }
+
+    private static BoardItem Normalize(BoardItem item) =>
+        item with { ServerUpdatedAtUtc = null, CreatedAtUtc = null };
+
+    private async Task RestoreSnapshotAsync(
+        UndoReplayRecord record,
+        BoardItem? target,
+        CancellationToken cancellationToken)
+    {
+        if (target is null)
+        {
+            var current = await FindAnyItemAsync(record.ItemId, cancellationToken);
+            if (current is not null)
+            {
+                await _inner.DeleteItemAsync(current.Section, current.Id, cancellationToken);
+            }
+
+            return;
+        }
+
+        var existing = await FindAnyItemAsync(target.Id, cancellationToken);
+        if (existing is null)
+        {
+            await _inner.CreateItemAsync(target.Section, target.Title, target.Id, cancellationToken);
+            existing = await FindAnyItemAsync(target.Id, cancellationToken);
+            if (existing is null)
+            {
+                return;
+            }
+        }
+        else if (existing.Section != target.Section)
+        {
+            existing = await _inner.MoveItemAsync(existing.Section, target.Section, target.Id, cancellationToken);
+            if (existing is null)
+            {
+                return;
+            }
+        }
+
+        if (existing.IsArchived && !target.IsArchived)
+        {
+            existing = await _inner.UnarchiveItemAsync(target.Section, target.Id, cancellationToken);
+            if (existing is null)
+            {
+                return;
+            }
+        }
+
+        await RestoreSnapshotFieldsAsync(target, cancellationToken);
+
+        if (target.IsArchived && !existing.IsArchived)
+        {
+            await _inner.ArchiveItemAsync(target.Section, target.Id, cancellationToken);
+        }
+    }
+
+    private async Task RestoreSnapshotFieldsAsync(BoardItem target, CancellationToken cancellationToken)
+    {
+        switch (target)
+        {
+            case HabitItem habit:
+                await _inner.UpdateHabitAsync(target.Id, UpdateHabitArgs.From(habit), cancellationToken);
+                break;
+            case DailyItem daily:
+                await _inner.UpdateDailyAsync(target.Id, UpdateDailyArgs.From(daily), cancellationToken);
+                await SyncCompletionAsync(BoardSection.Daily, target.Id, daily.IsCompleted, cancellationToken);
+                break;
+            case TodoItem todo:
+                await _inner.UpdateTodoAsync(target.Id, UpdateTodoArgs.From(todo), cancellationToken);
+                await SyncCompletionAsync(BoardSection.Todo, target.Id, todo.IsCompleted, cancellationToken);
+                break;
+        }
+    }
+
+    private async Task SyncCompletionAsync(
+        BoardSection section,
+        Guid itemId,
+        bool targetCompleted,
+        CancellationToken cancellationToken)
+    {
+        var current = await _inner.GetItemAsync(itemId, cancellationToken);
+        var completed = current switch
+        {
+            DailyItem daily => daily.IsCompleted,
+            TodoItem todo => todo.IsCompleted,
+            _ => false
+        };
+
+        if (current is not null && completed != targetCompleted)
+        {
+            await _inner.ToggleItemAsync(section, itemId, cancellationToken);
+        }
+    }
+
+    private async Task<BoardItem?> FindAnyItemAsync(Guid itemId, CancellationToken cancellationToken)
+    {
+        var active = await _inner.GetItemAsync(itemId, cancellationToken);
+        if (active is not null)
+        {
+            return active;
+        }
+
+        var archived = await _inner.GetArchivedSnapshotAsync(cancellationToken);
+        IEnumerable<BoardItem> items = archived.Habits.Cast<BoardItem>()
+            .Concat(archived.Dailies)
+            .Concat(archived.Todos);
+        return items.FirstOrDefault(x => x.Id == itemId);
     }
 
     private static bool DatesEqual(DateOnly? itemDate, DateOnly? otherDate) =>

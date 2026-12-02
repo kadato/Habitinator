@@ -1,10 +1,12 @@
+using App.Shared.RCL.Components;
+using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 
 using MudBlazor;
 
 namespace App.Shared.RCL.Services.CommandPalette;
 
-/// <summary>Undo, single delete, and the bulk delete and archive commands.</summary>
+/// <summary>Undo, redo, history, single delete, and the bulk delete and archive commands.</summary>
 internal sealed partial class BoardPaletteCommands
 {
     public async Task UndoAsync()
@@ -19,6 +21,33 @@ internal sealed partial class BoardPaletteCommands
         {
             await _notifier.NotifyAsync("Nothing to undo.", Severity.Info);
         }
+    }
+
+    public async Task RedoAsync()
+    {
+        _close();
+        if (_undo.CanRedo)
+        {
+            await _undo.RedoAsync();
+            await _notifyRefresh();
+        }
+        else
+        {
+            await _notifier.NotifyAsync("Nothing to redo.", Severity.Info);
+        }
+    }
+
+    public async Task ShowHistoryAsync()
+    {
+        _close();
+
+        var parameters = new DialogParameters<HistoryDialog>
+        {
+            { x => x.OnChanged, _notifyRefresh }
+        };
+
+        var dialog = await _dialogs.ShowAsync<HistoryDialog>(string.Empty, parameters, DialogDefaults.Wide);
+        await dialog.Result;
     }
 
     public async Task DeleteItemAsync(BoardItem item)

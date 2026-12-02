@@ -124,6 +124,7 @@ public static class ClientServiceRegistration
 
     private static void AddComponentServices(IServiceCollection services)
     {
+        services.AddScoped<IUndoHistoryStore, UndoHistoryStore>();
         services.AddScoped<IUndoService, UndoService>();
         services.AddScoped<ITimerSessionLogService, TimerSessionLogService>();
         services.AddScoped<IUserNotifier, UserNotifier>();

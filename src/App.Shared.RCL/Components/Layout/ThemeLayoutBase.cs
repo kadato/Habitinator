@@ -206,6 +206,15 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
         }
     }
 
+    [JSInvokable]
+    public async Task OnRedoPressed()
+    {
+        if (UndoService.CanRedo)
+        {
+            await UndoService.RedoAsync();
+        }
+    }
+
     protected virtual Task OnAfterFirstRenderAsync() => Task.CompletedTask;
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

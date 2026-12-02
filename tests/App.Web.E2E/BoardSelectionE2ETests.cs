@@ -56,6 +56,17 @@ public sealed class BoardSelectionE2ETests
 
         await Assertions.Expect(waterTitle).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
         await Assertions.Expect(readTitle).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+
+        await page.Keyboard.PressAsync("Control+Shift+z");
+
+        await Assertions.Expect(waterTitle).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+        await Assertions.Expect(readTitle).ToHaveCountAsync(0, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+
+        // The redo must return both entries to the undo stack.
+        await page.Keyboard.PressAsync("Control+z");
+
+        await Assertions.Expect(waterTitle).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
+        await Assertions.Expect(readTitle).ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
     }
 
     [SkippableFact]

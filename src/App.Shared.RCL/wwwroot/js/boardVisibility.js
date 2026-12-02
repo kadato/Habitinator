@@ -544,6 +544,25 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     return true;
   }
 
+  function handleRedo(e, modalOpen) {
+    const mod = e.ctrlKey || e.metaKey;
+    const isRedo = mod && !e.altKey
+      && ((e.shiftKey && matchesKey(e, 'KeyZ', 'z')) || (!e.shiftKey && matchesKey(e, 'KeyY', 'y')));
+    if (!isRedo) {
+      return false;
+    }
+    if (isEditing() || modalOpen) {
+      return true;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const redoHelper = boardHelper || layoutHelper;
+    if (redoHelper) {
+      redoHelper.invokeMethodAsync("OnRedoPressed").catch(function () {});
+    }
+    return true;
+  }
+
   function handleEscapeOrModalKeys(e, helper, modalOpen, activeElement, isEdit) {
     if (e.code === 'Escape' || e.key === 'Escape') {
       if (isCommandPaletteOpen()) {
@@ -599,6 +618,11 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
 
     // 5. Global shortcut: Ctrl+Z / Cmd+Z, undo
     if (handleUndo(e, modalOpen)) {
+      return;
+    }
+
+    // 6. Global shortcut: Ctrl+Shift+Z or Cmd+Shift+Z, and Ctrl+Y or Cmd+Y, redo
+    if (handleRedo(e, modalOpen)) {
       return;
     }
 

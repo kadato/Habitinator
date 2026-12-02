@@ -71,7 +71,8 @@ public partial class MainBoard : IAsyncDisposable
         UserDay.DayChanged += OnUserDayChanged;
         RemoteBoardRefresh.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
         UndoService.OnStateChanged += HandleUndoStateChanged;
-        UndoService.OnUndoPerformed += HandleUndoPerformed;
+        UndoService.OnUndoPerformed += HandleHistoryPerformed;
+        UndoService.OnRedoPerformed += HandleHistoryPerformed;
         PreferencesService.Changed += OnPreferencesChanged;
 
         // Prefs, date format, and the SQLite mirror load together off the
@@ -301,7 +302,8 @@ public partial class MainBoard : IAsyncDisposable
         UserDay.DayChanged -= OnUserDayChanged;
         RemoteBoardRefresh.UnregisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
         UndoService.OnStateChanged -= HandleUndoStateChanged;
-        UndoService.OnUndoPerformed -= HandleUndoPerformed;
+        UndoService.OnUndoPerformed -= HandleHistoryPerformed;
+        UndoService.OnRedoPerformed -= HandleHistoryPerformed;
         PreferencesService.Changed -= OnPreferencesChanged;
         if (_boardClientScriptsStarted)
         {

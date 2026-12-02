@@ -141,6 +141,25 @@ internal sealed partial class BoardPaletteCommands(
             ShortcutBadge: "Ctrl+Z",
             Action: UndoAsync,
             Keywords: ["undo", "revert"]));
+
+        list.Add(new(
+            Id: "action-redo",
+            Title: "Redo last action",
+            Subtitle: "Reapply the change you just undid",
+            Category: ActionsCategory,
+            Icon: Icons.Material.Filled.Redo,
+            ShortcutBadge: "Ctrl+Shift+Z",
+            Action: RedoAsync,
+            Keywords: ["redo", "forward", "restore"]));
+
+        list.Add(new(
+            Id: "action-undo-history",
+            Title: "Show undo history",
+            Subtitle: "Browse recent changes and undo or redo any of them",
+            Category: ActionsCategory,
+            Icon: Icons.Material.Filled.History,
+            Action: ShowHistoryAsync,
+            Keywords: ["history", "undo", "redo", "changes", "recent"]));
     }
 
     /// <summary>

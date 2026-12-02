@@ -26,7 +26,7 @@ public partial class MainBoard
 
     private bool? _lastCanUndo;
 
-    private void HandleUndoPerformed(object? sender, EventArgs e)
+    private void HandleHistoryPerformed(object? sender, EventArgs e)
     {
         _ = InvokeAsync(async () =>
         {
@@ -59,6 +59,15 @@ public partial class MainBoard
         if (UndoService.CanUndo)
         {
             await HandleUndoAsync();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnRedoPressed()
+    {
+        if (UndoService.CanRedo)
+        {
+            await UndoService.RedoAsync();
         }
     }
 

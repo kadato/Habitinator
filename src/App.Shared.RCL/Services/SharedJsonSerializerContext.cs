@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.Board.Local;
 using App.Shared.RCL.Services.Remote;
+using App.Shared.RCL.Services.Widgets;
 
 namespace App.Shared.RCL.Services;
 
@@ -77,6 +78,9 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(MoveOutboxPayload))]
 [JsonSerializable(typeof(ItemIdOutboxPayload))]
 [JsonSerializable(typeof(UpdateHabitOutboxPayload))]
+[JsonSerializable(typeof(UndoReplayRecord))]
+[JsonSerializable(typeof(UndoReplayGroup))]
+[JsonSerializable(typeof(List<UndoReplayGroup>))]
 [JsonSerializable(typeof(UpdateTodoOutboxPayload))]
 [JsonSerializable(typeof(UpdateDailyOutboxPayload))]
 [JsonSerializable(typeof(AuthStatusDto))]

@@ -230,7 +230,7 @@ a {
 }
 
 .dark-theme .undo-toast-btn {
-    color: #60a5fa;
+    color: var(--mud-palette-text-primary);
     border-color: #60a5fa;
 }
 
@@ -1028,17 +1028,51 @@ input[type="number"].mud-input-slot {
     }
 }
 
-/* Toggles use var(--radius-md) on the track and var(--radius-sm) on the thumb. The thumb sits inside the track with an even gap. Mud keeps size and motion. */
+/* Settings switches: a 44x24 pill track with a 20px white thumb inset 2px.
+   Mud's default thumb is larger than its track and overhangs the end, and the
+   earlier overrides gave the thumb a square radius, so the control looked off
+   beside the outlined fields. The whole row is a label, so the small button
+   keeps the full row as its tap target. */
 .mud-switch-span-medium.mud-switch-span {
     padding: 7px !important;
 }
-.mud-switch-span .mud-switch-track {
-    border-radius: var(--radius-md) !important;
+
+.mud-switch-span {
+    overflow: visible !important;
 }
-.mud-switch-button .mud-switch-thumb-small,
-.mud-switch-button .mud-switch-thumb-medium,
-.mud-switch-button .mud-switch-thumb-large {
-    border-radius: var(--radius-sm) !important;
+
+.mud-switch-span .mud-switch-track {
+    border-radius: 999px !important;
+    opacity: 1 !important;
+    background: var(--hab-track-subtle) !important;
+}
+
+.mud-switch-base.mud-checked + .mud-switch-track {
+    opacity: 1 !important;
+    background: var(--mud-palette-primary) !important;
+}
+
+.mud-switch-base {
+    top: 7px !important;
+    left: 7px !important;
+    width: 24px !important;
+    min-width: 24px !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    padding: 2px !important;
+}
+
+.mud-switch-base.mud-checked {
+    transform: translateX(20px) !important;
+}
+
+.mud-switch-button .mud-switch-thumb-medium {
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    background: #fff !important;
+    color: #fff !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 /* MudMenu renders a custom activator as a div[role="button"]. That wrapper owns the
@@ -1264,7 +1298,7 @@ input[type="number"].mud-input-slot {
     justify-content: center;
     gap: 0.3rem;
     background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--mud-palette-text-primary);
     border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 32%, transparent);
     border-radius: var(--radius-md);
     padding: 0.25rem 0.65rem;
@@ -1281,7 +1315,7 @@ input[type="number"].mud-input-slot {
 .undo-toast-btn:hover {
     background: color-mix(in srgb, var(--mud-palette-primary) 22%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 55%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--mud-palette-text-primary);
 }
 
 .undo-toast-btn:focus-visible {
@@ -2006,6 +2040,16 @@ input[type="number"].mud-input-slot {
     }
 }
 
+/* On phones the Mud px-3 inset made the search and Tags controls sit 12px
+   inside their row, so they looked narrower than the section tabs and cards.
+   Four pixels matches the switcher's inner edge. */
+@media (max-width: 767.98px) {
+    .board-stat-strip {
+        padding-left: 0.25rem !important;
+        padding-right: 0.25rem !important;
+    }
+}
+
 /* On phones the search row leaves the top. It becomes a fixed bottom thumb
    bar. Search, tags, and archive stay in thumb reach above the bottom nav.
    Fixed, not sticky: sticky re-seats itself while scrolling and lands at a
@@ -2669,6 +2713,13 @@ input[type="number"].mud-input-slot {
 .board-search-field input.mud-input-slot,
 .board-add-field input.mud-input-slot {
     font-size: 16px !important;
+}
+
+/* The search pill sits next to the Tags button. MudBlazor's outlined border span is
+   not part of the scoped markup, so the radius needs a global rule to match the
+   8px pill next to it. The scoped rule in MainBoard.razor.css cannot reach it. */
+.board-search-pill .mud-input-outlined-border {
+    border-radius: var(--radius-md) !important;
 }
 
 @media (max-width: 959.98px) {

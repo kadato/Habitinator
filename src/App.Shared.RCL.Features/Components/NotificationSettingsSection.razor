@@ -144,6 +144,7 @@
                                    Time="_dailyReminderTime"
                                    TimeChanged="OnDailyReminderTimeChanged"
                                    Disabled="!_model.DailyReminderEnabled"
+                                   Variant="Variant.Outlined"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="mb-1"/>
                 }
@@ -190,12 +191,14 @@
                                    Time="_quietStart"
                                    TimeChanged="OnQuietStartChanged"
                                    Disabled="!_model.QuietHoursEnabled"
+                                   Variant="Variant.Outlined"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="quiet-time-picker"/>
                     <MudTimePicker Label="Quiet end"
                                    Time="_quietEnd"
                                    TimeChanged="OnQuietEndChanged"
                                    Disabled="!_model.QuietHoursEnabled"
+                                   Variant="Variant.Outlined"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="quiet-time-picker"/>
                 </MudStack>

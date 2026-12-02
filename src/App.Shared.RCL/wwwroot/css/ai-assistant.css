@@ -43,12 +43,14 @@
     white-space: nowrap;
 }
 
+/* Some menu roots wrap an icon button, and a few plain icon buttons use the
+   class directly. Hug the button instead of forcing a box, otherwise the inner
+   MudIconButton overflows a smaller wrapper and its centre drops below the row. */
 .ai-header-btn {
-    width: 30px !important;
-    height: 30px !important;
-    min-width: 24px !important;
-    min-height: 24px !important;
-    padding: 4px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
     color: var(--mud-palette-text-primary) !important;
     transition: background-color 0.15s ease;
     border-radius: var(--radius-sm, 6px);
@@ -476,13 +478,21 @@
     line-height: 1.4;
 }
 
+/* MudBlazor reserves 18.5px above an outlined input for a floating label. The
+   composer has a placeholder and no label, so the reservation pushed the text to
+   the bottom of the box and grew it to 65px. Without it the single line centres
+   in the 48px box and the send button can match the box height. */
+.ai-text-field textarea.mud-input-slot {
+    margin-top: 0 !important;
+}
+
 .ai-send-btn {
     width: 48px !important;
     min-width: 48px !important;
-    height: 100% !important;
+    height: 48px !important;
     min-height: 48px !important;
     border-radius: var(--radius-md, 8px) !important;
-    align-self: stretch !important;
+    align-self: center !important;
     margin: 0 !important;
     padding: 0 !important;
     display: flex !important;
@@ -834,15 +844,9 @@ html.kb-open .ai-assistant-drawer {
     display: none !important;
 }
 
-/* Touch pointers get full-size header and prompt targets. */
+/* Touch pointers get full-size prompt targets. The header buttons take their
+   size from MudBlazor so every control in that row stays identical. */
 @media (pointer: coarse) {
-    .ai-header-btn {
-        width: 44px !important;
-        height: 44px !important;
-        min-width: 44px !important;
-        min-height: 44px !important;
-    }
-
     .ai-header-avatar {
         width: 44px !important;
         height: 44px !important;
@@ -898,13 +902,6 @@ html.kb-open .ai-assistant-drawer {
 
     .ai-drawer-header {
         gap: 4px !important;
-    }
-
-    .ai-drawer-header .ai-header-btn {
-        width: 40px !important;
-        min-width: 40px !important;
-        height: 40px !important;
-        min-height: 40px !important;
     }
 
     .ai-model-pill {

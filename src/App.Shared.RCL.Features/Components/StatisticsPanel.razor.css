@@ -968,6 +968,10 @@
         overflow: visible;
         text-overflow: clip;
         line-height: 1.2;
+        /* "Longest streak" wraps to two lines where the other labels stay on one.
+           Reserving both lines keeps the three values on the same baseline. */
+        min-height: 2.4em;
+        min-height: 2lh;
     }
 
     ::deep .stats-kpi-card--sidebar .stats-kpi-card__icon {
@@ -975,7 +979,10 @@
     }
 
     ::deep .stats-kpi-card--sidebar .stats-kpi-card__value {
-        font-size: 1rem;
+        /* The value box is 101px. A yyyy/MM/dd date renders 102px at 1rem and
+           ellipsized the year. At 0.95rem with no left inset it fits. */
+        font-size: 0.95rem;
+        padding-left: 0;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;

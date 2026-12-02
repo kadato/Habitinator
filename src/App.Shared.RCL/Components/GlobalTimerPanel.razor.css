@@ -709,11 +709,9 @@
     }
 }
 
-/* Phones: the collapsed header keeps time only. The mode badge and the
-   duplicated target label repeat what the expanded panel already shows.
-   The Stopwatch/Pomodoro toggle buttons stay visible. */
+/* Phones: the collapsed header keeps the mode badge so the bar is not blank while
+   idle, and drops the target label that the expanded panel repeats. */
 @media (max-width: 767.98px) {
-    .timer-mobile-header-mode-badge,
     .timer-mobile-header-target {
         display: none !important;
     }

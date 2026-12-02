@@ -440,7 +440,9 @@
     flex-shrink: 0;
 }
 
-.cal-seg__btn:hover {
+/* Touch keeps :hover after a tap, and a class plus pseudo-class outranks the
+   active class alone, so the tapped segment lost its selected colour. */
+.cal-seg__btn:not(.cal-seg__btn--active):hover {
     color: var(--mud-palette-text-primary);
     background: color-mix(in srgb, var(--mud-palette-surface) 70%, transparent);
 }
@@ -450,7 +452,8 @@
     outline-offset: 2px;
 }
 
-.cal-seg__btn--active {
+.cal-seg__btn--active,
+.cal-seg__btn--active:hover {
     background: var(--mud-palette-surface);
     color: var(--mud-palette-primary);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);

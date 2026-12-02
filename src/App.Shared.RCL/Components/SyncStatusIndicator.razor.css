@@ -18,27 +18,28 @@
     color: var(--mud-palette-text-disabled);
 }
 
-/* App bar status button, sized like the profile icon button next to it. */
+/* App bar status button. The size, round shape, and icon size match the
+   MudIconButton neighbours so the row reads as one cluster. */
 .sync-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     align-self: center;
     vertical-align: middle;
-    width: var(--space-8);
-    height: var(--space-8);
+    width: 2.5rem;
+    height: 2.5rem;
     flex-shrink: 0;
     padding: 0;
     border: none;
-    border-radius: var(--radius-lg);
-    background: color-mix(in srgb, currentColor 12%, transparent);
+    border-radius: 50%;
+    background: transparent;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }
 
 .sync-icon-btn:hover {
-    background: color-mix(in srgb, currentColor 20%, transparent);
+    background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .sync-icon-btn:focus-visible {
@@ -59,13 +60,17 @@
     line-height: 0;
 }
 
-/* Top-bar status button needs a full thumb target on touch. */
+/* Touch icon buttons grow to 3rem, so the status button follows. */
 @media (pointer: coarse) {
     .sync-icon-btn {
-        width: 2.75rem;
-        height: 2.75rem;
-        min-width: 2.75rem;
-        min-height: 2.75rem;
+        width: 3rem;
+        height: 3rem;
+        min-width: 3rem;
+        min-height: 3rem;
+    }
+
+    .sync-icon-btn ::deep .sync-icon {
+        font-size: 1.5rem;
     }
 }
 

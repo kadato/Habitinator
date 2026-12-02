@@ -202,23 +202,21 @@
     }
 }
 
-/* Phones use the fixed bottom tab bar. The MAUI top bar carries only tabs,
-   so it hides entirely and the content clears the bottom bar instead. */
+/* Phones use the fixed bottom tab bar for navigation. The top bar keeps the
+   command palette, AI assistant, and sync status, so it stays visible and the
+   content clears it. */
 @media (max-width: 767.98px) {
-    .mud-appbar.app-top-bar {
-        display: none !important;
-    }
-
     .mud-appbar.app-top-bar .app-mobile-nav {
         display: none !important;
     }
 
     .app-shell-layout {
-        --app-top-bar-offset: 0rem;
+        --app-top-bar-offset: 3.9rem;
+        --board-sticky-top: 3.9rem;
     }
 
     .app-shell-layout .app-shell-main.mud-main-content {
-        padding-top: max(var(--space-2), env(safe-area-inset-top, 0px)) !important;
+        padding-top: calc(var(--app-top-bar-offset) + var(--space-1)) !important;
         padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
 }

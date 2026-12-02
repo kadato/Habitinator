@@ -137,12 +137,16 @@
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.board-quick-filter:hover {
+/* Touch keeps :hover after a tap, and a class plus pseudo-class outranks the
+   active class alone. Without the :not() the tapped chip swapped its selected
+   colour for the hover fill. */
+.board-quick-filter:not(.board-quick-filter--active):hover {
     color: var(--mud-palette-text-primary);
     background: color-mix(in srgb, var(--mud-palette-surface) 65%, transparent);
 }
 
-.board-quick-filter--active {
+.board-quick-filter--active,
+.board-quick-filter--active:hover {
     color: light-dark(#1d4ed8, #93c5fd);
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
@@ -213,18 +217,20 @@
         min-width: 1.4rem;
     }
 
+    /* Five equal segments read as one control. Content-width buttons looked
+       ragged, and the selected pill changed size each time. */
     .board-quick-filters {
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 2px;
         width: 100%;
         margin-left: 0;
     }
 
     .board-quick-filter {
-        flex: 0 0 auto;
-        width: auto;
-        padding-inline: 0.3rem;
+        width: 100%;
+        padding-inline: 0.2rem;
+        font-size: 0.75rem;
         overflow: visible;
         text-overflow: clip;
         white-space: nowrap;

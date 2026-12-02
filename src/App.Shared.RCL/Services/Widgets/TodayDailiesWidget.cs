@@ -23,6 +23,7 @@ public sealed record TodayDailiesWidgetContent(
     bool IsSignedIn,
     IReadOnlyList<TodayDailiesWidgetRow> Rows,
     int DueCount,
+    int DoneCount,
     int TotalCount)
 {
     /// <summary>True when the widget hides dailies past its row limit.</summary>
@@ -72,6 +73,7 @@ public static class TodayDailiesWidget
             snapshot.IsSignedIn,
             rows,
             DueCount: ordered.Count(entry => !entry.IsDone && !entry.IsSkipped),
+            DoneCount: ordered.Count(entry => entry.IsDone),
             TotalCount: ordered.Count);
     }
 

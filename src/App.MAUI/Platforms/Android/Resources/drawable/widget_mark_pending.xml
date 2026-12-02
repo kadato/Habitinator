@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The board's pending mark: an empty rounded square with a tinted fill and a
+     primary-tinted border, like a daily's check before it is ticked. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <path
+        android:fillColor="@color/widget_check_fill"
+        android:pathData="M4.75,0.75 L13.25,0.75 A4,4 0 0 1 17.25,4.75 L17.25,13.25 A4,4 0 0 1 13.25,17.25 L4.75,17.25 A4,4 0 0 1 0.75,13.25 L0.75,4.75 A4,4 0 0 1 4.75,0.75 Z"
+        android:strokeColor="@color/widget_check_stroke"
+        android:strokeWidth="1.5" />
+</vector>

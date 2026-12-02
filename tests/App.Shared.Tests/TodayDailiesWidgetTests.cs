@@ -45,6 +45,20 @@ public class TodayDailiesWidgetTests
     }
 
     [Fact]
+    public void Build_CountsDoneDailiesForTheHeaderProgress()
+    {
+        var done = Daily("Done", Today) with { DailyLastCompletedOn = Today };
+        var skipped = Daily("Skipped", Today) with { DailySkippedOn = Today };
+        var pending = Daily("Pending", Today);
+
+        var content = TodayDailiesWidget.Build(Snapshot(done, skipped, pending), Today);
+
+        content.DoneCount.Should().Be(1);
+        content.DueCount.Should().Be(1);
+        content.TotalCount.Should().Be(3);
+    }
+
+    [Fact]
     public void Build_TreatsYesterdayCompletionAsNotDoneToday()
     {
         var daily = Daily("Morning run", Today) with { DailyLastCompletedOn = Today.AddDays(-1) };

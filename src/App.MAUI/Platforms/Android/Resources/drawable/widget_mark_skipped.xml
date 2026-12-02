@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The board's skipped mark. The card shows it as a bare skip glyph beside a footnote,
+     but the widget list reads better when every row starts with the same 18dp box, so
+     the glyph sits inside an empty outline in the secondary text color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M4.75,0.75 L13.25,0.75 A4,4 0 0 1 17.25,4.75 L17.25,13.25 A4,4 0 0 1 13.25,17.25 L4.75,17.25 A4,4 0 0 1 0.75,13.25 L0.75,4.75 A4,4 0 0 1 4.75,0.75 Z"
+        android:strokeColor="@color/widget_text_secondary"
+        android:strokeWidth="1.5" />
+    <path
+        android:fillColor="@color/widget_text_secondary"
+        android:pathData="M4.5,13.5 L10.88,9 L4.5,4.5 L4.5,13.5 Z M12,4.5 L12,13.5 L13.5,13.5 L13.5,4.5 L12,4.5 Z" />
+</vector>

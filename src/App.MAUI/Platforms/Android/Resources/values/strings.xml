@@ -4,4 +4,23 @@
 	<string name="today_dailies_widget_title">Today</string>
 	<string name="today_dailies_widget_description">Today\'s dailies and a quick add</string>
 	<string name="today_dailies_widget_quick_add">Add a daily</string>
+	<!-- 1: dailies completed today, 2: dailies scheduled today. -->
+	<string name="today_dailies_widget_progress">%1$d / %2$d</string>
+	<string name="today_dailies_widget_all_done">All done</string>
+	<!-- 1: number of dailies past the row limit. -->
+	<string name="today_dailies_widget_more">+%1$d more</string>
+	<string name="today_dailies_widget_nothing_due">Nothing due today.</string>
+	<string name="today_dailies_widget_open_to_sign_in">Open Habitinator to sign in.</string>
+	<string name="today_dailies_widget_open_to_load">Open Habitinator to see today\'s dailies.</string>
+	<!-- 1: daily title, 2: done, not done, or skipped. -->
+	<string name="today_dailies_widget_row_description">%1$s, %2$s</string>
+	<string name="today_dailies_widget_done">done</string>
+	<string name="today_dailies_widget_not_done">not done</string>
+	<string name="today_dailies_widget_skipped">skipped</string>
+	<!-- Widget picker preview only. -->
+	<string name="today_dailies_widget_preview_progress">1 / 4</string>
+	<string name="today_dailies_widget_preview_pending">Morning run</string>
+	<string name="today_dailies_widget_preview_done"><strike>Read 20 pages</strike></string>
+	<string name="today_dailies_widget_preview_skipped">Rest day</string>
+	<string name="today_dailies_widget_preview_pending_2">Call the dentist</string>
 </resources>

@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The header copies a board column header: the section title at 1rem/600 and the
+     running count, with a plus button that carries the same 44dp target as the app. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
+    android:clipToOutline="true"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -18,25 +24,28 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="@font/karla_semibold"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="@string/today_dailies_widget_title"
             android:textColor="@color/widget_text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/widget_progress"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFamily="@font/karla_semibold"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_text_secondary"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <ImageButton
             android:id="@+id/widget_quick_add"
             android:layout_width="44dp"
             android:layout_height="44dp"
-            android:layout_marginStart="2dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/today_dailies_widget_quick_add"
             android:padding="10dp"
@@ -47,24 +56,26 @@
         android:id="@+id/widget_rows"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
         android:orientation="vertical" />
 
     <TextView
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:fontFamily="@font/karla_regular"
+        android:paddingTop="2dp"
         android:textColor="@color/widget_text_secondary"
-        android:textSize="12sp"
+        android:textSize="13sp"
         android:visibility="gone" />
 
     <TextView
         android:id="@+id/widget_more"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="@color/widget_text_secondary"
-        android:textSize="11sp"
+        android:fontFamily="@font/karla_semibold"
+        android:paddingTop="6dp"
+        android:paddingBottom="2dp"
+        android:textColor="@color/widget_accent"
+        android:textSize="12sp"
         android:visibility="gone" />
 </LinearLayout>

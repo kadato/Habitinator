@@ -72,7 +72,10 @@
         <!-- Splash Screen -->
         <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2563eb" BaseSize="128,128" />
 
-        <!-- Custom Fonts -->
+        <!-- Custom Fonts. The Android widget uses copies of the Karla files under
+             Platforms/Android/Resources/font, because a widget layout inflates in the
+             launcher's process and cannot read fonts shipped as MAUI assets. Update both
+             places when the font changes. -->
         <MauiFont Include="Resources\Fonts\*" />
 
         <!-- Raw Assets. Also remove the "Resources\Raw" prefix. -->

@@ -5,10 +5,20 @@
 	<color name="colorPrimaryDark">#2563eb</color>
 	<color name="colorAccent">#2563eb</color>
 
-	<!-- Home-screen widget. values-night overrides the same names. -->
-	<color name="widget_background">#F8FAFC</color>
+	<!-- Home-screen widget. These copy the board's design tokens: the surface, text,
+	     divider, and success colors from the Mud theme, and the readable daily ink
+	     from tokens.css. values-night overrides the same names. -->
+	<color name="widget_background">#FFFFFF</color>
 	<color name="widget_text_primary">#0F172A</color>
-	<color name="widget_text_secondary">#64748B</color>
-	<color name="widget_accent">#2563EB</color>
-	<color name="widget_row_pressed">#1A2563EB</color>
+	<color name="widget_text_secondary">#475569</color>
+	<color name="widget_accent">#1D4ED8</color>
+	<color name="widget_divider">#E2E8F0</color>
+	<!-- The card border: 10% text over the surface. -->
+	<color name="widget_card_border">#1A0F172A</color>
+	<color name="widget_success">#15803D</color>
+	<color name="widget_success_ink">#FFFFFF</color>
+	<!-- A pending daily check: a 12% primary fill with a 40% border. -->
+	<color name="widget_check_fill">#1F2563EB</color>
+	<color name="widget_check_stroke">#662563EB</color>
+	<color name="widget_row_pressed">#142563EB</color>
 </resources>

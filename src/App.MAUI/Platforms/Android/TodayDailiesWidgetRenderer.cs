@@ -19,6 +19,15 @@ internal static class TodayDailiesWidgetRenderer
     private const int OpenAppRequestCode = 100;
     private const int QuickAddRequestCode = 101;
 
+    // Header button plus the root's vertical padding.
+    private const int HeaderHeight = 60;
+
+    // One row is 36dp plus its 1dp divider.
+    private const int RowHeight = 37;
+
+    // The more-line's 6dp top padding, 2dp bottom padding, and 12sp line.
+    private const int MoreRowHeight = 26;
+
     public static void RefreshAll()
     {
         var context = global::Android.App.Application.Context;
@@ -48,33 +57,33 @@ internal static class TodayDailiesWidgetRenderer
         var today = DateOnly.FromDateTime(DateTime.Now);
         var content = snapshot is null
             ? null
-            : TodayDailiesWidget.Build(snapshot, today, RowsThatFit(manager, appWidgetId));
+            : BuildForTheWidgetHeight(manager, appWidgetId, snapshot, today);
 
         views.RemoveAllViews(Resource.Id.widget_rows);
         views.SetViewVisibility(Resource.Id.widget_more, ViewStates.Gone);
         views.SetViewVisibility(Resource.Id.widget_empty, ViewStates.Gone);
         views.SetViewVisibility(Resource.Id.widget_progress, ViewStates.Gone);
 
+        var openApp = OpenAppPendingIntent(context);
+
         if (content is not null && content.IsSignedIn)
         {
-            foreach (var row in content.Rows)
+            var rows = content.Rows;
+            for (var index = 0; index < rows.Count; index++)
             {
-                views.AddView(Resource.Id.widget_rows, BuildRow(context, row));
+                // Keep the last row's hairline when the more-row follows it, like the
+                // divider above a card's foot.
+                var isLast = index == rows.Count - 1 && !content.HasMore;
+                views.AddView(Resource.Id.widget_rows, BuildRow(context, rows[index], isLast));
             }
 
-            if (content.Rows.Count == 0)
+            if (rows.Count == 0)
             {
-                ShowMessage(views, Resource.Id.widget_empty, "Nothing due today.");
-            }
-            else if (content.DueCount == 0)
-            {
-                views.SetViewVisibility(Resource.Id.widget_progress, ViewStates.Visible);
-                views.SetTextViewText(Resource.Id.widget_progress, "All done");
+                ShowMessage(views, Resource.Id.widget_empty, context.GetString(Resource.String.today_dailies_widget_nothing_due));
             }
             else
             {
-                views.SetViewVisibility(Resource.Id.widget_progress, ViewStates.Visible);
-                views.SetTextViewText(Resource.Id.widget_progress, $"{content.DueCount} left");
+                ShowProgress(context, views, content);
             }
 
             if (content.HasMore)
@@ -82,54 +91,98 @@ internal static class TodayDailiesWidgetRenderer
                 views.SetViewVisibility(Resource.Id.widget_more, ViewStates.Visible);
                 views.SetTextViewText(
                     Resource.Id.widget_more,
-                    $"+{content.TotalCount - content.Rows.Count} more");
+                    context.GetString(Resource.String.today_dailies_widget_more, content.TotalCount - rows.Count));
+                views.SetOnClickPendingIntent(Resource.Id.widget_more, openApp);
             }
         }
         else if (snapshot is null)
         {
-            ShowMessage(views, Resource.Id.widget_empty, "Open Habitinator to see today's dailies.");
+            ShowMessage(views, Resource.Id.widget_empty, context.GetString(Resource.String.today_dailies_widget_open_to_load));
         }
         else
         {
-            ShowMessage(views, Resource.Id.widget_empty, "Open Habitinator to sign in.");
+            ShowMessage(views, Resource.Id.widget_empty, context.GetString(Resource.String.today_dailies_widget_open_to_sign_in));
         }
 
-        var openApp = OpenAppPendingIntent(context);
         views.SetOnClickPendingIntent(Resource.Id.widget_root, openApp);
         views.SetOnClickPendingIntent(Resource.Id.widget_quick_add, QuickAddPendingIntent(context));
 
         manager.UpdateAppWidget(appWidgetId, views);
     }
 
-    private static RemoteViews BuildRow(Context context, TodayDailiesWidgetRow row)
+    /// <summary>
+    ///     Shows the day's progress the way the board's today strip does: completed over
+    ///     scheduled, in the success color once every daily is done.
+    /// </summary>
+    private static void ShowProgress(Context context, RemoteViews views, TodayDailiesWidgetContent content)
+    {
+        views.SetViewVisibility(Resource.Id.widget_progress, ViewStates.Visible);
+
+        if (content.DueCount == 0 && content.DoneCount == content.TotalCount)
+        {
+            views.SetTextViewText(Resource.Id.widget_progress, context.GetString(Resource.String.today_dailies_widget_all_done));
+            views.SetTextColor(Resource.Id.widget_progress, new Android.Graphics.Color(context.GetColor(Resource.Color.widget_success)));
+            return;
+        }
+
+        views.SetTextViewText(
+            Resource.Id.widget_progress,
+            context.GetString(Resource.String.today_dailies_widget_progress, content.DoneCount, content.TotalCount));
+        views.SetTextColor(Resource.Id.widget_progress, new Android.Graphics.Color(context.GetColor(Resource.Color.widget_text_secondary)));
+    }
+
+    private static RemoteViews BuildRow(Context context, TodayDailiesWidgetRow row, bool isLast)
     {
         var views = new RemoteViews(context.PackageName!, Resource.Layout.today_dailies_widget_row);
-        var (mark, state) = MarkFor(row);
-        var markColor = row.IsDone
-            ? new Android.Graphics.Color(context.GetColor(Resource.Color.widget_accent))
-            : new Android.Graphics.Color(context.GetColor(Resource.Color.widget_text_secondary));
-        var titleColor = row.IsDone || row.IsSkipped
-            ? new Android.Graphics.Color(context.GetColor(Resource.Color.widget_text_secondary))
-            : new Android.Graphics.Color(context.GetColor(Resource.Color.widget_text_primary));
 
-        views.SetTextViewText(Resource.Id.widget_row_mark, mark);
-        views.SetTextColor(Resource.Id.widget_row_mark, markColor);
+        views.SetImageViewResource(Resource.Id.widget_row_mark, MarkResource(row));
         views.SetTextViewText(Resource.Id.widget_row_title, row.Title);
-        views.SetTextColor(Resource.Id.widget_row_title, titleColor);
-        views.SetContentDescription(Resource.Id.widget_row, $"{row.Title}, {state}");
+        views.SetTextColor(Resource.Id.widget_row_title, new Android.Graphics.Color(context.GetColor(TitleColor(row))));
+        views.SetContentDescription(
+            Resource.Id.widget_row,
+            context.GetString(
+                Resource.String.today_dailies_widget_row_description,
+                new Java.Lang.String(row.Title),
+                new Java.Lang.String(StateLabel(context, row))));
+
+        if (row.IsDone)
+        {
+            // The board strikes through a completed daily's title.
+            views.SetInt(
+                Resource.Id.widget_row_title,
+                "setPaintFlags",
+                (int)(Android.Graphics.PaintFlags.StrikeThruText | Android.Graphics.PaintFlags.AntiAlias));
+        }
+
+        views.SetViewVisibility(Resource.Id.widget_row_divider, isLast ? ViewStates.Gone : ViewStates.Visible);
         views.SetOnClickPendingIntent(Resource.Id.widget_row, OpenAppPendingIntent(context));
         return views;
     }
 
-    private static (string Mark, string State) MarkFor(TodayDailiesWidgetRow row)
+    private static int MarkResource(TodayDailiesWidgetRow row)
     {
         if (row.IsDone)
         {
-            return ("✓", "done");
+            return Resource.Drawable.widget_mark_done;
         }
 
-        return row.IsSkipped ? ("-", "skipped") : ("○", "not done");
+        return row.IsSkipped ? Resource.Drawable.widget_mark_skipped : Resource.Drawable.widget_mark_pending;
     }
+
+    private static string StateLabel(Context context, TodayDailiesWidgetRow row)
+    {
+        if (row.IsDone)
+        {
+            return context.GetString(Resource.String.today_dailies_widget_done);
+        }
+
+        return row.IsSkipped
+            ? context.GetString(Resource.String.today_dailies_widget_skipped)
+            : context.GetString(Resource.String.today_dailies_widget_not_done);
+    }
+
+    private static int TitleColor(TodayDailiesWidgetRow row) =>
+        row.IsDone || row.IsSkipped ? Resource.Color.widget_text_secondary : Resource.Color.widget_text_primary;
 
     private static void ShowMessage(RemoteViews views, int viewId, string message)
     {
@@ -138,10 +191,31 @@ internal static class TodayDailiesWidgetRenderer
     }
 
     /// <summary>
-    ///     Uses the height the launcher gave the widget so a small widget shows fewer rows
-    ///     instead of clipping them. The header and padding take about 60dp.
+    ///     Builds the rows for the space the launcher gave the widget. When dailies do not
+    ///     fit, the more-line takes one row's worth of space, so the count is rebuilt with
+    ///     that line reserved instead of letting it hang past the card's bottom edge.
     /// </summary>
-    private static int RowsThatFit(AppWidgetManager manager, int appWidgetId)
+    private static TodayDailiesWidgetContent BuildForTheWidgetHeight(
+        AppWidgetManager manager,
+        int appWidgetId,
+        TodayDailiesWidgetSnapshot snapshot,
+        DateOnly today)
+    {
+        var content = TodayDailiesWidget.Build(snapshot, today, RowsThatFit(manager, appWidgetId, reserveMoreRow: false));
+        if (!content.HasMore)
+        {
+            return content;
+        }
+
+        return TodayDailiesWidget.Build(snapshot, today, RowsThatFit(manager, appWidgetId, reserveMoreRow: true));
+    }
+
+    /// <summary>
+    ///     Uses the height the launcher gave the widget so a small widget shows fewer rows
+    ///     instead of clipping them. The header and padding take about 60dp, a row with its
+    ///     divider takes 37dp, and the more-line takes 26dp when it has to fit as well.
+    /// </summary>
+    private static int RowsThatFit(AppWidgetManager manager, int appWidgetId, bool reserveMoreRow)
     {
         var options = manager.GetAppWidgetOptions(appWidgetId);
         var minHeight = options?.GetInt(AppWidgetManager.OptionAppwidgetMinHeight) ?? 0;
@@ -150,7 +224,8 @@ internal static class TodayDailiesWidgetRenderer
             return 3;
         }
 
-        return Math.Clamp((minHeight - 60) / 36, 1, TodayDailiesWidget.MaxRows);
+        var reserved = reserveMoreRow ? MoreRowHeight : 0;
+        return Math.Clamp((minHeight - HeaderHeight - reserved) / RowHeight, 1, TodayDailiesWidget.MaxRows);
     }
 
     private static TodayDailiesWidgetSnapshot? ReadSnapshot(Context context)

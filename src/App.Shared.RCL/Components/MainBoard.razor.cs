@@ -19,10 +19,13 @@ public partial class MainBoard : IAsyncDisposable
     private List<TodoItem> Todos { get; set; } = [];
     private bool _isLoading;
     private bool _initialLoadComplete;
+    private bool _loadedFromPrerender;
+    private int _boardLoadVersion;
+    private Task _initialDataReady = Task.CompletedTask;
     private string? _loadError;
     private PersistingComponentStateSubscription _subscription;
 
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         _subscription = ApplicationState.RegisterOnPersisting(PersistBoardData);
         _searchText = UiSessionState.SearchText;
@@ -38,25 +41,31 @@ public partial class MainBoard : IAsyncDisposable
         if (TakeRestoredSnapshot() is { } restored
             && IsNonEmptySnapshot(restored))
         {
-            Habits = restored.Habits.ToList();
-            Dailies = restored.Dailies.ToList();
-            Todos = restored.Todos.ToList();
-            PruneStaleFilterTags();
-            RecomputeFilters();
-            _initialLoadComplete = true;
-            InitialBoardLoad.MarkComplete();
+            // The snapshot came from the server prerender. The local mirror may
+            // hold changes that the server snapshot does not, so the board reads
+            // it after the first paint.
+            _loadedFromPrerender = true;
+            ApplySnapshot(restored);
         }
         else if (BoardDataService.TryGetCachedSnapshot(out var cached)
             && cached is not null
             && IsNonEmptySnapshot(cached))
         {
-            Habits = cached.Habits.ToList();
-            Dailies = cached.Dailies.ToList();
-            Todos = cached.Todos.ToList();
-            PruneStaleFilterTags();
-            RecomputeFilters();
-            _initialLoadComplete = true;
-            InitialBoardLoad.MarkComplete();
+            ApplySnapshot(cached);
+        }
+        else if (IsServerPrerender)
+        {
+            // The server has the user's rows right now. Rendering them into the
+            // prerendered HTML means the board is on screen at first paint
+            // instead of after the WebAssembly runtime boots and reads the
+            // IndexedDB mirror. The snapshot is persisted, so the interactive
+            // render reuses it without another database read.
+            await SafeInitializeAsync(() => UserDay.InitializeAsync());
+            if (await TryLoadPrerenderSnapshotAsync() is { } prerendered)
+            {
+                _loadedFromPrerender = true;
+                ApplySnapshot(prerendered);
+            }
         }
 
         if (!_initialLoadComplete)
@@ -76,10 +85,64 @@ public partial class MainBoard : IAsyncDisposable
         UndoService.OnRedoPerformed += HandleHistoryPerformed;
         PreferencesService.Changed += OnPreferencesChanged;
 
-        // Prefs, date format, and the SQLite mirror load together off the
-        // render path. First paint shows cached rows or skeletons.
-        _ = InitializeBoardAsync();
-        return Task.CompletedTask;
+        if (IsServerPrerender)
+        {
+            // Prerender only. The interactive render restores the persisted
+            // snapshot in the branch above.
+            return;
+        }
+
+        // Preferences, the date format, and the local mirror load together off
+        // the render path. The first paint shows cached rows or skeletons. The
+        // retro prompt awaits this task instead of a network pull.
+        _initialDataReady = InitializeBoardAsync();
+    }
+
+    /// <summary>
+    ///     True while the page is rendered on the server for the first response.
+    ///     The WebAssembly client and Blazor Hybrid both run an in-process JS
+    ///     runtime, so the check excludes them even if their renderer reports a
+    ///     non-interactive state during startup.
+    /// </summary>
+    private bool IsServerPrerender =>
+        !RendererInfo.IsInteractive && JS is not IJSInProcessRuntime;
+
+    private void ApplySnapshot(BoardSnapshot snapshot)
+    {
+        Habits = snapshot.Habits.ToList();
+        Dailies = snapshot.Dailies.ToList();
+        Todos = snapshot.Todos.ToList();
+        PruneStaleFilterTags();
+        RecomputeFilters();
+        _initialLoadComplete = true;
+        _isLoading = false;
+        InitialBoardLoad.MarkComplete();
+    }
+
+    /// <summary>
+    ///     Loads the board on the server during prerender. If the load fails, the
+    ///     method returns null and the server renders the skeleton. The client
+    ///     then loads the board interactively.
+    /// </summary>
+    private async Task<BoardSnapshot?> TryLoadPrerenderSnapshotAsync()
+    {
+        // The service worker stores this response for offline reloads. A board
+        // frozen into that shell would hide every later local change, so the
+        // offline shell keeps the skeleton and the client reads the local mirror.
+        if (Nav.Uri.Contains("offlineShell=", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            return await BoardDataService.GetSnapshotAsync(cts.Token);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private async Task InitializeBoardAsync()
@@ -117,6 +180,15 @@ public partial class MainBoard : IAsyncDisposable
             // Best effort. Board renders with defaults.
         }
 
+        // The prerendered snapshot came from the server. Prefer the local mirror
+        // once it is readable, because the mirror also holds writes that the
+        // outbox has not sent yet. If the mirror is empty, keep the server rows
+        // instead of flashing an empty board until the first sync fills it.
+        if (_loadedFromPrerender)
+        {
+            await ApplyLocalMirrorAsync();
+        }
+
         // Preferences carry the day start. Re-normalize the rows already on screen and
         // recompute the due counts so the board and the retro prompt agree on
         // the current day, even when the prerendered snapshot is from just
@@ -135,6 +207,33 @@ public partial class MainBoard : IAsyncDisposable
 
     private static bool IsNonEmptySnapshot(BoardSnapshot snapshot) =>
         snapshot.Habits.Count + snapshot.Dailies.Count + snapshot.Todos.Count > 0;
+
+    private async Task ApplyLocalMirrorAsync()
+    {
+        var version = Volatile.Read(ref _boardLoadVersion);
+        try
+        {
+            var snapshot = await BoardDataService.GetSnapshotAsync();
+            if (!IsNonEmptySnapshot(snapshot))
+            {
+                return;
+            }
+
+            // A sync or a mutation painted newer rows while the mirror loaded.
+            if (Volatile.Read(ref _boardLoadVersion) != version)
+            {
+                return;
+            }
+
+            Habits = snapshot.Habits.ToList();
+            Dailies = snapshot.Dailies.ToList();
+            Todos = snapshot.Todos.ToList();
+        }
+        catch
+        {
+            // Keep the prerendered rows. The sync loop retries the local read.
+        }
+    }
 
     /// <summary>
     ///     Applies the current local day to rows that may have been restored from
@@ -362,6 +461,7 @@ public partial class MainBoard : IAsyncDisposable
 
     private async Task LoadBoardAsync(bool usePrerenderedState = true)
     {
+        Interlocked.Increment(ref _boardLoadVersion);
         if (usePrerenderedState
             && TakeRestoredSnapshot() is { } restored)
         {

@@ -177,21 +177,24 @@ public partial class MainBoard
         BoardQuickFilter.HighPriority
     ];
 
-    private int TodayDailyScheduled =>
-        Dailies.Count(d => DailySchedule.IsScheduledOrPostponedOn(d, UserDay.Today)
-                           && !DailySchedule.IsSkippedOn(d, UserDay.Today));
+    // The day strip is read several times per render. Each getter used to scan
+    // every daily and to-do, and the overdue getter ran the rollover math for
+    // each daily. Count them once when the rows or filters change.
+    private int _todayDailyScheduled;
+    private int _todayDailyDone;
+    private int _todayTodoTotal;
+    private int _todayTodoDone;
+    private int _todayOverdueCount;
 
-    private int TodayDailyDone =>
-        Dailies.Count(d => DailySchedule.IsScheduledOrPostponedOn(d, UserDay.Today)
-                           && DailySchedule.IsCompleteForDate(d, UserDay.Today));
+    private int TodayDailyScheduled => _todayDailyScheduled;
 
-    private int TodayTodoTotal => Todos.Count(t => t.TodoDueDate == UserDay.Today);
+    private int TodayDailyDone => _todayDailyDone;
 
-    private int TodayTodoDone => Todos.Count(t => t.TodoDueDate == UserDay.Today && t.IsCompleted);
+    private int TodayTodoTotal => _todayTodoTotal;
 
-    private int TodayOverdueCount =>
-        Dailies.Count(d => !d.IsCompleted && DailyRollover.GetOldestMiss(d, UserDay.Today, TimeZoneService) is not null)
-        + Todos.Count(t => !t.IsCompleted && t.TodoDueDate is { } due && due < UserDay.Today);
+    private int TodayTodoDone => _todayTodoDone;
+
+    private int TodayOverdueCount => _todayOverdueCount;
 
     private int TodayDailyPct =>
         TodayDailyScheduled == 0 ? 100 : (int)Math.Round(100.0 * TodayDailyDone / TodayDailyScheduled);
@@ -199,7 +202,7 @@ public partial class MainBoard
     private int TodayTodoPct =>
         TodayTodoTotal == 0 ? 100 : (int)Math.Round(100.0 * TodayTodoDone / TodayTodoTotal);
 
-    private bool HasTodayWork => TodayDailyScheduled > 0 || TodayTodoTotal > 0 || TodayOverdueCount > 0;
+    private bool HasTodayWork => _todayDailyScheduled > 0 || _todayTodoTotal > 0 || _todayOverdueCount > 0;
 
     private List<string> GetAllTagNamesForMenu() => _cachedTagMenu;
 
@@ -217,6 +220,15 @@ public partial class MainBoard
         var today = UserDay.Today;
         _cachedDailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
         _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
+        _todayDailyScheduled = Dailies.Count(d =>
+            DailySchedule.IsScheduledOrPostponedOn(d, today) && !DailySchedule.IsSkippedOn(d, today));
+        _todayDailyDone = Dailies.Count(d =>
+            DailySchedule.IsScheduledOrPostponedOn(d, today) && DailySchedule.IsCompleteForDate(d, today));
+        _todayTodoTotal = Todos.Count(t => t.TodoDueDate == today);
+        _todayTodoDone = Todos.Count(t => t.TodoDueDate == today && t.IsCompleted);
+        _todayOverdueCount =
+            Dailies.Count(d => !d.IsCompleted && DailyRollover.GetOldestMiss(d, today, TimeZoneService) is not null)
+            + Todos.Count(t => !t.IsCompleted && t.TodoDueDate is { } due && due < today);
         _cachedTagMenu = Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
             .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
             .ToHashSet(StringComparer.OrdinalIgnoreCase)

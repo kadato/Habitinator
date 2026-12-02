@@ -189,13 +189,32 @@ public partial class MainBoard
                 return;
             }
 
-            // The coordinator pulls once right after the first board load, and that
-            // pull drops rows the server deleted. Wait for it, then reload the local
-            // mirror so a demo reseed or a delete from another device cannot offer a
-            // daily the server no longer has. The wait is capped so a slow network
-            // never holds the prompt for long.
-            await WaitForInitialSyncAsync();
-            await LoadBoardAsync(usePrerenderedState: false);
+            if (_loadedFromPrerender)
+            {
+                // The first response carried the server rows, and the board's
+                // local read is settling them. Wait for that read so queued local
+                // writes are included. Do not wait for a network pull. A slow
+                // connection must not hold the prompt behind the sync.
+                try
+                {
+                    await _initialDataReady;
+                }
+                catch
+                {
+                    // Keep the prerendered rows. They are the server's view.
+                }
+            }
+            else
+            {
+                // No server rows were prerendered. The coordinator pulls once right
+                // after the first board load, and that pull drops rows the server
+                // deleted. Wait for it, then reload the local mirror so a demo
+                // reseed or a delete from another device cannot offer a daily the
+                // server no longer has. The wait is capped so a slow network never
+                // holds the prompt for long.
+                await WaitForInitialSyncAsync();
+                await LoadBoardAsync(usePrerenderedState: false);
+            }
 
             var missed = DailySchedule.GetYesterdayUncompletedDailies(Dailies, today, TimeZoneService);
             if (missed.Count == 0)

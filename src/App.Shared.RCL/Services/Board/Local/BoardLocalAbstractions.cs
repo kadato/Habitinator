@@ -9,6 +9,12 @@ public interface ICurrentUserKeyProvider
 
 public interface IBoardSyncRequestor
 {
+    /// <summary>
+    ///     Starts the background loop once, after the user signs in. Constructing the
+    ///     coordinator must not start network work, so the host calls this explicitly.
+    /// </summary>
+    void Start();
+
     void RequestSync(bool notifyOnProgress = true);
 
     /// <summary>Drains pending operations and pulls the mirror now, so reads after a mutation see the mirror.</summary>
@@ -41,6 +47,10 @@ public sealed class NoOpBoardLocalStoreLifecycle : IBoardLocalStoreLifecycle
 /// <summary>Server prerender has no outbox, so sync requests are no-ops.</summary>
 public sealed class NoOpBoardSyncRequestor : IBoardSyncRequestor
 {
+    public void Start()
+    {
+    }
+
     public void RequestSync(bool notifyOnProgress = true)
     {
     }

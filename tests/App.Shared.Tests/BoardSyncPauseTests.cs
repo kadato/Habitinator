@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace App.Shared.Tests;
 
-/// <summary>Covers the Data saver pause. Automatic sync makes no network calls while Sync now still runs.</summary>
+/// <summary>Covers the coordinator lifecycle and the Data saver pause. Automatic sync makes no network calls while Sync now still runs.</summary>
 public sealed class BoardSyncPauseTests
 {
     [Fact]
@@ -72,6 +72,41 @@ public sealed class BoardSyncPauseTests
         status.IsPaused.Should().BeTrue();
         store.Values[BoardSyncPausePreference.StoreKey].Should().Be("1");
         seen.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Start_waits_for_the_initial_load_before_the_first_pull()
+    {
+        var harness = new Harness();
+        harness.Coordinator.Start();
+        harness.Coordinator.Start();
+
+        await Task.Delay(200);
+        harness.Server.HitCount.Should().Be(0, "the loop waits for the first board load");
+
+        harness.InitialLoad.MarkComplete();
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline && harness.Server.HitCount == 0)
+        {
+            await Task.Delay(25);
+        }
+
+        harness.Server.HitCount.Should().BeGreaterThan(0, "the first load releases the initial pull");
+        harness.Coordinator.Dispose();
+    }
+
+    [Fact]
+    public async Task Start_after_dispose_does_nothing()
+    {
+        var harness = new Harness();
+        harness.Coordinator.Dispose();
+        harness.InitialLoad.MarkComplete();
+
+        harness.Coordinator.Start();
+        await Task.Delay(200);
+
+        harness.Server.HitCount.Should().Be(0, "a disposed coordinator must not start network work");
     }
 
     [Fact]
@@ -490,11 +525,13 @@ public sealed class BoardSyncPauseTests
                 new FakeUserKeys(),
                 Status,
                 new BoardSyncPausePreference(Status, new StubSettingsStore([])),
-                new BoardInitialLoadSignal(),
+                InitialLoad,
                 new RemoteBoardRefreshService(),
                 NullLogger<BoardSyncCoordinator>.Instance,
                 new FakeServices());
         }
+
+        public BoardInitialLoadSignal InitialLoad { get; } = new();
 
         public CountingServer Server { get; }
 

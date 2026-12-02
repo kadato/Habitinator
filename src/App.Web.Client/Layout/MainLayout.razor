@@ -11,6 +11,7 @@
 @inject IBoardReadService BoardData
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
 @inject ICommandPaletteService PaletteService
+@inject IBoardSyncRequestor BoardSyncRequestor
 
 <PageTitle>@SeoDefaults.DefaultTitle</PageTitle>
 
@@ -241,6 +242,8 @@
         {
             if (SessionProvider.IsLoggedIn)
             {
+                // The loop was waiting for an explicit start, not the constructor.
+                BoardSyncRequestor.Start();
                 // Let the board sync run before the stats warmup. The warmup is
                 // only useful when the user opens Statistics.
                 await Task.Delay(TimeSpan.FromSeconds(2));

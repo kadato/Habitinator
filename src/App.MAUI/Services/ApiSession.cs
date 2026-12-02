@@ -96,6 +96,8 @@ public sealed class ApiSession : IApiSession
             try
             {
                 await _hub.EnsureConnectedAsync(CancellationToken.None);
+                // The coordinator no longer starts its loop from the constructor.
+                _sync.Start();
                 _sync.RequestSync();
             }
             catch (Exception ex)

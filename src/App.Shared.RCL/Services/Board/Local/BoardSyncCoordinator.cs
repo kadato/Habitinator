@@ -32,6 +32,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         FullMode = BoundedChannelFullMode.DropOldest
     });
     private volatile bool _isActive = true;
+    private int _started;
     private bool _disposed;
 
     public BoardSyncCoordinator(
@@ -54,6 +55,20 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         _logger = logger;
         _services = services;
         _isOfflineProbe = isOfflineProbe ?? (() => false);
+    }
+
+    /// <summary>
+    ///     Starts the background sync loop. The hosts call this once after sign-in, so no
+    ///     network work starts from a constructor. A second call is a no-op, and a disposed
+    ///     coordinator ignores it.
+    /// </summary>
+    public void Start()
+    {
+        if (_disposed || Interlocked.Exchange(ref _started, 1) == 1)
+        {
+            return;
+        }
+
         _ = Task.Run(MonitorPeriodicLoopAsync, _appStopping.Token);
     }
 
@@ -62,7 +77,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     {
         try
         {
-            await PeriodicLoopAsync(_appStopping.Token).ConfigureAwait(false);
+            await PeriodicLoopAsync(_appStopping.Token);
         }
         catch (OperationCanceledException)
         {
@@ -318,7 +333,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             // sync status show up without waiting for the first timer tick.
             try
             {
-                await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken).ConfigureAwait(false);
+                await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -335,17 +350,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
                 var timerTask = _timer.WaitForNextTickAsync(cts.Token).AsTask();
-                var completed = await Task.WhenAny(channelTask, timerTask).ConfigureAwait(false);
-                await cts.CancelAsync().ConfigureAwait(false);
+                var completed = await Task.WhenAny(channelTask, timerTask);
+                await cts.CancelAsync();
 
                 if (completed == channelTask)
                 {
-                    notifyOnProgress = await channelTask.ConfigureAwait(false);
+                    notifyOnProgress = await channelTask;
                 }
 
                 try
                 {
-                    await RunPullAndDrainAsync(notifyOnProgress, cancellationToken).ConfigureAwait(false);
+                    await RunPullAndDrainAsync(notifyOnProgress, cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -367,7 +382,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     {
         try
         {
-            await _refresh.NotifyFromRemoteAsync(cancellationToken).ConfigureAwait(false);
+            await _refresh.NotifyFromRemoteAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

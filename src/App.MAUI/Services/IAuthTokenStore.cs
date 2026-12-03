@@ -19,52 +19,71 @@ public interface IAuthTokenStore
 public sealed class AuthTokenStore : IAuthTokenStore
 {
     private const int IoRetries = 3;
-    private const string TokenKey = "habitinator.jwt";
-    private const string EmailKey = "habitinator.email";
     private static readonly SemaphoreSlim StorageLock = new(1, 1);
+    private static readonly CachedSecret Token = new("habitinator.jwt");
+    private static readonly CachedSecret Email = new("habitinator.email");
 
-    public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default)
-    {
-        return GetAsyncInternal(TokenKey, cancellationToken);
-    }
+    public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
+        Token.GetAsync(cancellationToken);
 
-    public Task SetAccessTokenAsync(string? token, CancellationToken cancellationToken = default)
-    {
-        return SetOrRemoveAsync(TokenKey, token, cancellationToken);
-    }
+    public Task SetAccessTokenAsync(string? token, CancellationToken cancellationToken = default) =>
+        Token.SetAsync(token, cancellationToken);
 
     public Task<string?> GetEmailAsync(CancellationToken cancellationToken = default) =>
-        GetAsyncInternal(EmailKey, cancellationToken);
+        Email.GetAsync(cancellationToken);
 
-    public Task SetEmailAsync(string? email, CancellationToken cancellationToken = default)
+    public Task SetEmailAsync(string? email, CancellationToken cancellationToken = default) =>
+        Email.SetAsync(email, cancellationToken);
+
+    /// <summary>
+    ///     One secure entry with an in-memory copy. The session, the board key, and sync all read
+    ///     the token, and on Android each encrypted read costs hundreds of milliseconds. Writes
+    ///     update the copy, so a login or logout is visible immediately.
+    /// </summary>
+    private sealed class CachedSecret(string key)
     {
-        return SetOrRemoveAsync(EmailKey, email, cancellationToken);
-    }
+        private string? _value;
+        private bool _loaded;
 
-    private static Task<string?> GetAsyncInternal(string key, CancellationToken cancellationToken) =>
-        RunSerializedAsync(
-            async () =>
-            {
-                var t = await SecureStorage.GetAsync(key);
-                return string.IsNullOrWhiteSpace(t) ? null : t;
-            },
-            cancellationToken);
-
-    private static async Task SetOrRemoveAsync(string key, string? value, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            await RunSerializedAsync(
-                () =>
+        public Task<string?> GetAsync(CancellationToken cancellationToken) =>
+            RunSerializedAsync(
+                async () =>
                 {
-                    SecureStorage.Remove(key);
-                    return Task.CompletedTask;
+                    if (_loaded)
+                    {
+                        return _value;
+                    }
+
+                    var stored = await SecureStorage.GetAsync(key);
+                    _value = string.IsNullOrWhiteSpace(stored) ? null : stored;
+                    _loaded = true;
+                    return _value;
                 },
                 cancellationToken);
-        }
-        else
+
+        public Task SetAsync(string? value, CancellationToken cancellationToken)
         {
-            await RunSerializedAsync(() => SecureStorage.SetAsync(key, value), cancellationToken);
+            if (string.IsNullOrEmpty(value))
+            {
+                return RunSerializedAsync(
+                    () =>
+                    {
+                        SecureStorage.Remove(key);
+                        _value = null;
+                        _loaded = true;
+                        return Task.CompletedTask;
+                    },
+                    cancellationToken);
+            }
+
+            return RunSerializedAsync(
+                async () =>
+                {
+                    await SecureStorage.SetAsync(key, value);
+                    _value = value;
+                    _loaded = true;
+                },
+                cancellationToken);
         }
     }
 

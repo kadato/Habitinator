@@ -17,7 +17,7 @@ else
 {
     <MainBoard/>
 }
-else
+else if (Session.IsReady)
 {
     <HomeLanding UseCookieGuestLogin="false" OnContinueAsDemoGuest="ContinueAsDemoGuestAsync"/>
 }
@@ -55,14 +55,7 @@ else
         var r = await Auth.GuestJwtLoginAsync();
         if (r is null)
         {
-            if (Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet)
-            {
-                var offlineGuest = new LoginResponse("offline-guest-token", "guest@habitinator.local");
-                await Session.SetSessionAsync(offlineGuest);
-                return;
-            }
-
-            Nav.NavigateTo("/auth/login?guest=missing", replace: true);
+            Nav.NavigateTo("/auth/login?guest=offline", replace: true);
             return;
         }
 

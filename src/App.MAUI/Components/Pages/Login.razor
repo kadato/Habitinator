@@ -145,15 +145,9 @@
             var r = await Auth.GuestJwtLoginAsync();
             if (r is null)
             {
-                if (Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet)
-                {
-                    var offlineGuest = new LoginResponse("offline-guest-token", "guest@habitinator.local");
-                    await Session.SetSessionAsync(offlineGuest);
-                    Nav.NavigateTo("/");
-                    return;
-                }
-
-                _message = "Demo unavailable. Is server running?";
+                _message = Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet
+                    ? "You are offline. The demo board needs a connection to the server."
+                    : "Can't reach the demo server. Check your connection and try again.";
                 _hasError = true;
                 return;
             }

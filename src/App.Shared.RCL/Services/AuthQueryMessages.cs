@@ -29,6 +29,11 @@ public static class AuthQueryMessages
             return "Demo guest is not available.";
         }
 
+        if (query.TryGetValue("guest", out guest) && guest == "offline")
+        {
+            return "Can't reach the demo server. Check your connection and try again.";
+        }
+
         return null;
     }
 

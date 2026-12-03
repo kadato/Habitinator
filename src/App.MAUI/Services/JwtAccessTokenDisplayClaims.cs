@@ -8,7 +8,10 @@ internal static class JwtAccessTokenDisplayClaims
 {
     public static string? TryGetEmail(string? jwt)
     {
-        return TryGetStringClaim(jwt, "email");
+        // JwtTokenService writes ClaimTypes.Email, which serializes to the long URI. Older
+        // tokens and other issuers may use "email".
+        return TryGetStringClaim(jwt, "email")
+            ?? TryGetStringClaim(jwt, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress");
     }
 
     public static DateTimeOffset? TryGetExpiryUtc(string? jwt)

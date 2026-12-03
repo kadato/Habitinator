@@ -24,6 +24,7 @@ public sealed class ApiSession : IApiSession
     private readonly BoardSyncStatus _syncStatus;
     private readonly IAuthTokenStore _store;
     private readonly ILogger<ApiSession> _logger;
+    private readonly Lazy<Task> _load;
 
     public ApiSession(
         IAuthTokenStore store,
@@ -41,6 +42,10 @@ public sealed class ApiSession : IApiSession
         _syncStatus = syncStatus;
         _logger = logger;
         pause.PausedChanged += OnPauseChanged;
+        // The layout, the widget, and a notification event all ask for the session at startup.
+        // SecureStorage is slow on Android, so they share one load instead of each paying for
+        // its own encrypted read.
+        _load = new Lazy<Task>(() => LoadCoreAsync(CancellationToken.None));
     }
 
     public event EventHandler? Changed;
@@ -49,17 +54,28 @@ public sealed class ApiSession : IApiSession
     public bool IsLoggedIn { get; private set; }
     public string? Email { get; private set; }
 
-    public async Task LoadAsync(CancellationToken cancellationToken = default)
+    public Task LoadAsync(CancellationToken cancellationToken = default) => _load.Value;
+
+    private async Task LoadCoreAsync(CancellationToken cancellationToken)
     {
-        var t = await _store.GetAccessTokenAsync(cancellationToken);
-        var e = await _store.GetEmailAsync(cancellationToken);
-        if (string.IsNullOrEmpty(e) && !string.IsNullOrEmpty(t))
+        string? t = null;
+        string? e = null;
+        try
         {
+            t = await _store.GetAccessTokenAsync(cancellationToken);
+            // The access token carries the email, so a signed-in start needs one encrypted read.
+            // Only fall back to the stored copy when the token has no email claim.
             e = JwtAccessTokenDisplayClaims.TryGetEmail(t);
-            if (!string.IsNullOrEmpty(e))
+            if (string.IsNullOrEmpty(e))
             {
-                await _store.SetEmailAsync(e, cancellationToken);
+                e = await _store.GetEmailAsync(cancellationToken);
             }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A broken keystore must still let the app reach the sign-in page instead of
+            // leaving the shell stuck on the loading bar.
+            _logger.LogWarning(ex, "Could not read the stored session.");
         }
 
         IsLoggedIn = !string.IsNullOrEmpty(t);

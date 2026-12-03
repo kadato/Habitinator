@@ -40,13 +40,22 @@ public sealed class ApiAuthService
         Func<Task<HttpResponseMessage>> send,
         CancellationToken cancellationToken)
     {
-        using var res = await send();
-        if (!res.IsSuccessStatusCode)
+        try
         {
+            using var res = await send();
+            if (!res.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return await res.Content.ReadFromJsonAsync<LoginResponse>(Serializer, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Offline, a stopped dev server, and a wrong Api:BaseUrl all end up here. A caller
+            // shows the message, so the exception must not escape and leave the button spinning.
             return null;
         }
-
-        return await res.Content.ReadFromJsonAsync<LoginResponse>(Serializer, cancellationToken);
     }
 
     public async Task<RegistrationResult> RegisterAsync(

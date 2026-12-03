@@ -357,6 +357,20 @@ public sealed class BoardSyncPauseTests
     }
 
     [Fact]
+    public async Task StatsOverview_WhenSignInExpired_ThrowsSignInRequired()
+    {
+        var handler = new StatsCountingHandler
+        {
+            Responder = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        };
+        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
+
+        var act = () => remote.GetOverviewAsync(null, null);
+
+        await act.Should().ThrowAsync<SignInRequiredException>();
+    }
+
+    [Fact]
     public async Task StatsOverview_WhenPaused_BuildsLocallyWithoutNetwork()
     {
         var handler = new StatsCountingHandler();

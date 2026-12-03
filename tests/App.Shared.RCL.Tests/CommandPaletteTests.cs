@@ -93,6 +93,26 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SearchBoardItemsAsync_Flags_Urgent_Items_Without_Reading_Subtitle_Text()
+    {
+        var openDaily = new DailyItem { Id = Guid.NewGuid(), Title = "task stretch" };
+        var doneDaily = new DailyItem { Id = Guid.NewGuid(), Title = "task meditate", IsCompleted = true };
+        var dueTodo = new TodoItem { Id = Guid.NewGuid(), Title = "task taxes", TodoDueDate = new DateOnly(2026, 12, 3) };
+        var openTodo = new TodoItem { Id = Guid.NewGuid(), Title = "task read" };
+        var snapshot = new BoardSnapshot([], [openDaily, doneDaily], [dueTodo, openTodo]);
+
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(snapshot));
+
+        var results = await _paletteService.SearchBoardItemsAsync("task");
+
+        results.Single(r => r.Id == $"daily-{openDaily.Id}").IsUrgent.Should().BeTrue();
+        results.Single(r => r.Id == $"daily-{doneDaily.Id}").IsUrgent.Should().BeFalse();
+        results.Single(r => r.Id == $"todo-{dueTodo.Id}").IsUrgent.Should().BeTrue();
+        results.Single(r => r.Id == $"todo-{openTodo.Id}").IsUrgent.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task SearchBoardItemsAsync_Returns_MatchingItems_With_SubActions()
     {
         var habitId = Guid.NewGuid();

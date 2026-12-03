@@ -1,13 +1,30 @@
 globalThis.HabitinatorSortable = {
     instances: {},
-    init: function (columnId, containerElement, dotNetRef) {
-        if (this.instances[columnId]) {
-            if (this.instances[columnId].el === containerElement) {
-                this.instances[columnId].dotNetRef = dotNetRef;
-                return;
-            }
-            this.instances[columnId].destroy();
+
+    // Drop the entry before destroying it. Sortable throws when its element is already
+    // detached, and a throw here used to leave a destroyed instance behind, so the next
+    // init tried to destroy it again and the component died. Removing it first keeps the
+    // registry usable whatever Sortable does.
+    forget: function (columnId) {
+        const instance = this.instances[columnId];
+        if (!instance) return;
+        delete this.instances[columnId];
+        instance.dotNetRef = null;
+        if (!instance.el) return;
+        try {
+            instance.destroy();
+        } catch (error) {
+            // The element is gone; there is nothing left to unbind.
         }
+    },
+
+    init: function (columnId, containerElement, dotNetRef) {
+        const existing = this.instances[columnId];
+        if (existing && existing.el === containerElement) {
+            existing.dotNetRef = dotNetRef;
+            return;
+        }
+        this.forget(columnId);
 
         if (!containerElement) return;
 
@@ -57,11 +74,7 @@ globalThis.HabitinatorSortable = {
         this.instances[columnId] = instance;
     },
     destroy: function (columnId) {
-        if (this.instances[columnId]) {
-            this.instances[columnId].dotNetRef = null;
-            this.instances[columnId].destroy();
-            delete this.instances[columnId];
-        }
+        this.forget(columnId);
     }
 };
 

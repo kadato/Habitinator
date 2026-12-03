@@ -103,7 +103,8 @@
     <GlobalTimerPanel OnLogSaved="HandleTimerLogSavedAsync"
                       Habits="Habits"
                       Dailies="Dailies"
-                      Todos="Todos"/>
+                      Todos="Todos"
+                      BoardListsVersion="_boardListsVersion"/>
 
     @if (_initialLoadComplete && _loadError is null)
     {
@@ -440,11 +441,25 @@
                     </button>
                 </div>
 
-                <div class="board-section-tab-content" id="board-tab-panel-@_mobileSectionIndex" role="tabpanel" tabindex="0" aria-labelledby="board-tab-@_mobileSectionIndex">
-                    @foreach (var col in BoardColumns)
+                @{
+                    // The placeholder index from session state may be replaced by the
+                    // due-section default before the first board render. Register the
+                    // final choice here so only that one column mounts.
+                    _mountedMobileSections.Add(_mobileSectionIndex);
+                }
+                @foreach (var col in BoardColumns)
+                {
+                    var sectionIndex = (int)col.Section;
+                    if (_mountedMobileSections.Contains(sectionIndex))
                     {
-                        if (col.Section == (BoardSection)_mobileSectionIndex)
-                        {
+                        var isActive = sectionIndex == _mobileSectionIndex;
+                        <div class="board-section-tab-content"
+                             @key="col.Section"
+                             id="board-tab-panel-@sectionIndex"
+                             role="tabpanel"
+                             tabindex="@(isActive ? "0" : "-1")"
+                             aria-labelledby="board-tab-@sectionIndex"
+                             hidden="@(!isActive)">
                             <BoardColumn @key="col.Section" Section="col.Section"
                                          Items="col.Items"
                                          SearchQuery="@_searchText"
@@ -453,10 +468,11 @@
                                          SelectionMode="_selectionMode"
                                          SelectedIds="_selectedIds"
                                          OnToggleSelection="ToggleSelection"
-                                         OnChanged="OnBoardChanged"/>
-                        }
+                                         OnChanged="OnBoardChanged"
+                                         IsActive="isActive"/>
+                        </div>
                     }
-                </div>
+                }
                 </div>
             }
             @if (_isMobileViewport is null || _isMobileViewport is false)

@@ -235,6 +235,26 @@
     padding-bottom: 0.15rem;
     user-select: none;
     -webkit-user-select: none;
+
+    /* Long columns skip layout and paint for rows outside the viewport. The 92px size
+       hint matches a one-line card, so the scrollbar stays stable before a row first
+       renders. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 92px;
+}
+
+/* Sortable measures the dragged row and the placeholder it leaves behind. Keep those
+   fully rendered even though the offscreen rows stay contained. */
+.board-sortable-item.board-sortable-ghost,
+.board-sortable-item.board-sortable-chosen,
+.board-sortable-drag,
+.board-sortable-fallback-drag {
+    content-visibility: visible;
+}
+
+.board-list-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 92px;
 }
 
 .board-sortable-item ::deep .board-card {

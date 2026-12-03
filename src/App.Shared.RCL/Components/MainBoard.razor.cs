@@ -14,13 +14,14 @@ namespace App.Shared.RCL.Components;
 public partial class MainBoard : IAsyncDisposable
 {
     private const string HabitinatorLoadScriptFunction = "habitinatorLoadScript";
-    private List<HabitItem> Habits { get; set; } = [];
-    private List<DailyItem> Dailies { get; set; } = [];
-    private List<TodoItem> Todos { get; set; } = [];
+    private IReadOnlyList<HabitItem> Habits { get; set; } = [];
+    private IReadOnlyList<DailyItem> Dailies { get; set; } = [];
+    private IReadOnlyList<TodoItem> Todos { get; set; } = [];
     private bool _isLoading;
     private bool _initialLoadComplete;
     private bool _loadedFromPrerender;
     private int _boardLoadVersion;
+    private int _boardListsVersion;
     private Task _initialDataReady = Task.CompletedTask;
     private string? _loadError;
     private PersistingComponentStateSubscription _subscription;
@@ -109,15 +110,22 @@ public partial class MainBoard : IAsyncDisposable
 
     private void ApplySnapshot(BoardSnapshot snapshot)
     {
-        Habits = snapshot.Habits.ToList();
-        Dailies = snapshot.Dailies.ToList();
-        Todos = snapshot.Todos.ToList();
+        Habits = snapshot.Habits;
+        Dailies = snapshot.Dailies;
+        Todos = snapshot.Todos;
+        MarkBoardListsChanged();
         PruneStaleFilterTags();
         RecomputeFilters();
         _initialLoadComplete = true;
         _isLoading = false;
         InitialBoardLoad.MarkComplete();
     }
+
+    /// <summary>
+    ///     Bumps the version the timer panel watches. Comparing the lists themselves would
+    ///     rebuild the target options after every snapshot patch, which runs on each tap.
+    /// </summary>
+    private void MarkBoardListsChanged() => _boardListsVersion++;
 
     /// <summary>
     ///     Loads the board on the server during prerender. If the load fails, the
@@ -225,9 +233,10 @@ public partial class MainBoard : IAsyncDisposable
                 return;
             }
 
-            Habits = snapshot.Habits.ToList();
-            Dailies = snapshot.Dailies.ToList();
-            Todos = snapshot.Todos.ToList();
+            Habits = snapshot.Habits;
+            Dailies = snapshot.Dailies;
+            Todos = snapshot.Todos;
+            MarkBoardListsChanged();
         }
         catch
         {
@@ -245,6 +254,7 @@ public partial class MainBoard : IAsyncDisposable
         Habits = [.. Habits.Select(h => BoardItemMapper.WithLocalDay(h, today))];
         Dailies = [.. Dailies.Select(d => BoardItemMapper.WithLocalDay(d, today))];
         Todos = [.. Todos.Select(t => BoardItemMapper.WithLocalDay(t, today))];
+        MarkBoardListsChanged();
         RecomputeFilters();
         ApplyDefaultMobileSection();
     }
@@ -284,10 +294,10 @@ public partial class MainBoard : IAsyncDisposable
             {
                 if (!BoardSync.IsPaused)
                 {
-                    // A cold demo seed can take a few seconds. Keep the
-                    // skeletons up long enough to get the first rows rather
-                    // than painting an empty board.
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    // A cold demo seed can take a few seconds. Keep the skeletons up long
+                    // enough for the first rows, but do not hold an empty board for the HTTP
+                    // timeout when the server is unreachable. The sync loop retries later.
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                     await BoardSyncRequestor.SyncNowAsync(cts.Token);
                 }
 
@@ -465,17 +475,18 @@ public partial class MainBoard : IAsyncDisposable
         if (usePrerenderedState
             && TakeRestoredSnapshot() is { } restored)
         {
-            Habits = restored.Habits.ToList();
-            Dailies = restored.Dailies.ToList();
-            Todos = restored.Todos.ToList();
+            Habits = restored.Habits;
+            Dailies = restored.Dailies;
+            Todos = restored.Todos;
         }
         else
         {
             var snapshot = await BoardDataService.GetSnapshotAsync();
-            Habits = snapshot.Habits.ToList();
-            Dailies = snapshot.Dailies.ToList();
-            Todos = snapshot.Todos.ToList();
+            Habits = snapshot.Habits;
+            Dailies = snapshot.Dailies;
+            Todos = snapshot.Todos;
         }
+        MarkBoardListsChanged();
         PruneStaleFilterTags();
         RecomputeFilters();
         PruneSelection();

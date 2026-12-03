@@ -12,6 +12,30 @@ namespace App.Shared.RCL.Components;
 
 public partial class BoardColumn
 {
+    /// <summary>
+    ///     One card action entry point. The card passes an action instead of a lambda per
+    ///     action, so a parent render allocates one callback per item, not one per action.
+    /// </summary>
+    private Task DispatchItemActionAsync(BoardItem item, BoardItemAction action) =>
+        action switch
+        {
+            BoardItemAction.HabitUp => HabitUpAsync(item),
+            BoardItemAction.HabitDown => HabitDownAsync(item),
+            BoardItemAction.Toggle => ToggleAsync(item),
+            BoardItemAction.OpenEditor => OpenItemEditorAsync(item),
+            BoardItemAction.MoveUp => MoveUpAsync(item),
+            BoardItemAction.MoveDown => MoveDownAsync(item),
+            BoardItemAction.MoveToTop => MoveToTopAsync(item),
+            BoardItemAction.MoveToBottom => MoveToBottomAsync(item),
+            BoardItemAction.Delete => DeleteAsync(item.Id, item.Title),
+            BoardItemAction.Postpone => PostponeDailyAsync(item),
+            BoardItemAction.DelayTodo => DelayTodoAsync(item),
+            BoardItemAction.SkipToday => SkipTodayAsync(item),
+            BoardItemAction.StartFocus => StartFocusAsync(item),
+            BoardItemAction.ToggleSelection => OnToggleSelection.InvokeAsync(item),
+            _ => Task.CompletedTask
+        };
+
     private string _draft = string.Empty;
     private bool _draftError;
     private bool _isAdding;

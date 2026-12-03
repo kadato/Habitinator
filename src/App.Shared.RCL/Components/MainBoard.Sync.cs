@@ -17,13 +17,16 @@ public partial class MainBoard
     private bool _dailyRetroClientReady;
     private DateTimeOffset _lastLocalMutationTime = DateTimeOffset.MinValue;
     private bool _dayChangeRefreshInFlight;
-    private (bool IsOffline, bool IsSyncing, int PendingCount, string? ProblemMessage)? _lastSyncStatusKey;
+    private (bool IsOffline, bool IsSyncing, string? ProblemMessage)? _lastSyncStatusKey;
     private bool _remoteRefreshInFlight;
     private DateTimeOffset _lastRemoteRefreshUtc = DateTimeOffset.MinValue;
 
     private void OnBoardSyncStatusChanged(object? sender, EventArgs e)
     {
-        var key = (BoardSync.IsOffline, BoardSync.IsSyncing, BoardSync.PendingCount, BoardSync.SyncProblemMessage);
+        // The banner shows offline, syncing, and the problem message. The pending
+        // count belongs to the sync settings section, which subscribes on its own,
+        // so a queue change must not re-render every board card.
+        var key = (BoardSync.IsOffline, BoardSync.IsSyncing, BoardSync.SyncProblemMessage);
         if (key == _lastSyncStatusKey)
         {
             return;
@@ -313,19 +316,22 @@ public partial class MainBoard
         try
         {
             var streaks = await BoardDataService.GetStreakMapAsync();
+            List<DailyItem> updated = [.. Dailies];
             var anyChanged = false;
-            for (var i = 0; i < Dailies.Count; i++)
+            for (var i = 0; i < updated.Count; i++)
             {
-                var daily = Dailies[i];
+                var daily = updated[i];
                 if (streaks.TryGetValue(daily.Id, out var s) && s != daily.Counter)
                 {
-                    Dailies[i] = daily with { Counter = s };
+                    updated[i] = daily with { Counter = s };
                     anyChanged = true;
                 }
             }
 
             if (anyChanged)
             {
+                Dailies = updated;
+                MarkBoardListsChanged();
                 RecomputeFilters();
                 await InvokeAsync(StateHasChanged);
             }

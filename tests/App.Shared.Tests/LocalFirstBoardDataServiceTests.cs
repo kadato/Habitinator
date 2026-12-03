@@ -621,6 +621,95 @@ public sealed class LocalFirstBoardDataServiceTests
         harness.Board.TryGetCachedSnapshot(out _).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task GetSnapshotAsync_SecondReadReusesTheCachedSnapshot()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+
+        var first = await harness.Board.GetSnapshotAsync(ct);
+        var second = await harness.Board.GetSnapshotAsync(ct);
+
+        ReferenceEquals(first, second).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_AfterAUserSwitch_DoesNotServeThePreviousUsersSnapshot()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        (await harness.Board.GetSnapshotAsync(ct)).Habits.Should().ContainSingle();
+
+        harness.Users.SetUserKey("OTHER@LOCAL");
+        var switched = await harness.Board.GetSnapshotAsync(ct);
+
+        switched.Habits.Should().BeEmpty();
+        switched.Dailies.Should().BeEmpty();
+        switched.Todos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_AfterAnIncrement_ShowsTheNewCounter()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        await harness.Board.GetSnapshotAsync(ct);
+
+        await harness.Board.IncrementHabitPlusAsync(item.Id, ct);
+        var snapshot = await harness.Board.GetSnapshotAsync(ct);
+
+        snapshot.Habits.Should().ContainSingle(x => x.Id == item.Id && x.Counter == 1);
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_AfterArchiveAndUnarchive_TracksTheItem()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Todo, "File taxes", cancellationToken: ct);
+        (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle();
+
+        await harness.Board.ArchiveItemAsync(BoardSection.Todo, item.Id, ct);
+        (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().BeEmpty();
+
+        await harness.Board.UnarchiveItemAsync(BoardSection.Todo, item.Id, ct);
+        (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().ContainSingle(x => x.Id == item.Id);
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_AfterCompletingADaily_KeepsDoneDailiesLast()
+    {
+        var userDay = new TestUserDayService { Today = new DateOnly(2026, 8, 12) };
+        var harness = new Harness(userDay: userDay);
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Daily, "First", cancellationToken: ct);
+        var second = await harness.Board.CreateItemAsync(BoardSection.Daily, "Second", cancellationToken: ct);
+        (await harness.Board.GetSnapshotAsync(ct)).Dailies.Select(x => x.Title).Should().Equal("Second", "First");
+
+        await harness.Board.CompleteDailyAsync(second.Id, ct);
+
+        (await harness.Board.GetSnapshotAsync(ct)).Dailies.Select(x => x.Title).Should().Equal("First", "Second");
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_AfterAMutation_KeepsUnchangedSectionsByIdentity()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Buy milk", cancellationToken: ct);
+        var habit = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        var before = await harness.Board.GetSnapshotAsync(ct);
+
+        await harness.Board.IncrementHabitPlusAsync(habit.Id, ct);
+        var after = await harness.Board.GetSnapshotAsync(ct);
+
+        ReferenceEquals(before.Todos, after.Todos).Should().BeTrue();
+        after.Habits.Should().ContainSingle(x => x.Id == habit.Id && x.Counter == 1);
+    }
+
     private sealed class Harness
     {
         public const string UserKey = "WEBTEST@LOCAL";

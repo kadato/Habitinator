@@ -465,7 +465,7 @@ public sealed partial class LocalFirstBoardDataService
         return row.ToModel();
     }
 
-    private static async Task HandleSortOrderUpdateAsync(
+    private async Task HandleSortOrderUpdateAsync(
         IBoardLocalStore local,
         string userKey,
         BoardSection section,
@@ -664,7 +664,7 @@ public sealed partial class LocalFirstBoardDataService
         return BoardItemReorder.SortOrderForNewItem(min);
     }
 
-    private static async Task RebalanceLocalSortOrdersAsync(
+    private async Task RebalanceLocalSortOrdersAsync(
         IBoardLocalStore local,
         string userKey,
         BoardSection section,
@@ -685,6 +685,11 @@ public sealed partial class LocalFirstBoardDataService
         }
 
         await local.UpsertItemsAsync(items, cancellationToken);
+
+        // Every row in the section gets a new sort order. The single-item patch that
+        // follows the mutation would leave the others stale, so drop the cached
+        // ordering and let the next read rebuild it.
+        _cachedSnapshot = null;
     }
 
     private async Task AppendLocalActivityAsync(ActivityEventType type, Guid? boardItemId, string? titleSnapshot, CancellationToken cancellationToken, DateTimeOffset? occurredAtUtc = null)
@@ -719,7 +724,7 @@ public sealed partial class LocalFirstBoardDataService
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
             var result = await action(store, userKey);
-            _cachedSnapshot = null;
+            UpdateCachedSnapshotAfterMutation(result);
             return result;
         }
         finally

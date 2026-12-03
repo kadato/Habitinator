@@ -23,7 +23,7 @@ public sealed class BoardChromeE2ETests
         await WebE2E.SignInAsGuestAsync(page);
         await page.Locator("#board-tab-0").ClickAsync();
 
-        var mobileColumn = page.Locator(".board-columns-mobile");
+        var mobileColumn = page.Locator("#board-tab-panel-0");
         var filterButton = mobileColumn.GetByRole(AriaRole.Button, new() { Name = "Filter Habits: All" });
         await Assertions.Expect(filterButton)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
@@ -44,6 +44,41 @@ public sealed class BoardChromeE2ETests
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
         var after = await mobileColumn.Locator(".board-card").CountAsync();
         after.Should().BeLessThan(before, "the 1-2 logs filter must hide strong habits");
+    }
+
+    [SkippableFact]
+    public async Task Phone_keeps_a_visited_section_mounted_when_it_switches_away()
+    {
+        await WebE2E.EnsureBaseUrlReachableAsync();
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(
+            new BrowserTypeLaunchOptions { Headless = true });
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = 390, Height = 844 }
+        });
+        var page = await context.NewPageAsync();
+        await WebE2E.SignInAsGuestAsync(page);
+
+        await page.Locator("#board-tab-2").ClickAsync();
+        var todosPanel = page.Locator("#board-tab-panel-2");
+        await Assertions.Expect(todosPanel)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
+        var todos = await todosPanel.Locator(".board-card").CountAsync();
+        todos.Should().BeGreaterThan(0, "the demo board needs a to-do");
+
+        await page.Locator("#board-tab-0").ClickAsync();
+        await Assertions.Expect(page.Locator("#board-tab-panel-0"))
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+        await Assertions.Expect(todosPanel)
+            .ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = 10_000 });
+        (await todosPanel.Locator(".board-card").CountAsync()).Should()
+            .Be(todos, "switching away must not rebuild the column");
+
+        await page.Locator("#board-tab-2").ClickAsync();
+        await Assertions.Expect(todosPanel)
+            .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
     }
 
     [SkippableFact]

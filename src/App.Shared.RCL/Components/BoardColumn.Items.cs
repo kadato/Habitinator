@@ -18,26 +18,50 @@ public partial class BoardColumn
     private readonly Dictionary<Guid, BoardItem> _optimisticCreations = [];
     private IReadOnlyList<BoardItem> _visibleCache = [];
     private List<BoardItem> _effectiveCache = [];
+    private bool _cachesBuilt;
+    private BoardSection? _lastSection;
+    private bool? _lastSelectionMode;
+    private HabitListFilter? _lastHabitFilter;
+    private DailyListFilter? _lastDailyFilter;
+    private TodoListFilter? _lastTodoFilter;
 
     protected override void OnParametersSet()
     {
-        var optimisticStateCount = CountOptimisticState();
-        PruneSortOrderOverrides();
-        PruneOptimisticOverrides();
-        PruneOptimisticDeletions();
-        PruneOptimisticCreations();
+        RefreshLocalDay();
 
-        // Reinitialize the sortable only when the item list or the optimistic state actually changed.
-        var itemsChanged = !ReferenceEquals(_lastItemsForRefresh, Items) || Items.Count != _lastItemsCount;
-        var optimisticChanged = optimisticStateCount != CountOptimisticState();
-        if (itemsChanged || optimisticChanged)
+        // A parent render sets parameters on every pass, but most of them do not
+        // change what the column shows. Rebuild only when an input that feeds the
+        // caches changed. Each prune reads one dictionary built here instead of
+        // walking the full item list per optimistic entry.
+        var changed = PruneOptimisticState();
+
+        if (!ReferenceEquals(_lastItemsForRefresh, Items) || Items.Count != _lastItemsCount)
         {
             _lastItemsForRefresh = Items;
             _lastItemsCount = Items.Count;
-            _needRefresh = true;
+            changed = true;
         }
 
-        RebuildCaches();
+        if (_lastSection != Section
+            || _lastSelectionMode != SelectionMode
+            || _lastHabitFilter != _habitFilter
+            || _lastDailyFilter != _dailyFilter
+            || _lastTodoFilter != _todoFilter)
+        {
+            _lastSection = Section;
+            _lastSelectionMode = SelectionMode;
+            _lastHabitFilter = _habitFilter;
+            _lastDailyFilter = _dailyFilter;
+            _lastTodoFilter = _todoFilter;
+            changed = true;
+        }
+
+        if (!_cachesBuilt || changed)
+        {
+            _needRefresh = true;
+            RebuildCaches();
+            _cachesBuilt = true;
+        }
     }
 
     private void RebuildCaches()
@@ -64,14 +88,36 @@ public partial class BoardColumn
     private int CountOptimisticState() =>
         _sortOrderOverrides.Count + _optimisticOverrides.Count + _optimisticDeletions.Count + _optimisticCreations.Count;
 
-    private void PruneSortOrderOverrides()
+    /// <summary>Drops overrides that match the server rows. Returns true when any were removed.</summary>
+    private bool PruneOptimisticState()
     {
+        if (CountOptimisticState() == 0)
+        {
+            return false;
+        }
+
+        Dictionary<Guid, BoardItem> byId = new(Items.Count);
+        foreach (var item in Items)
+        {
+            byId[item.Id] = item;
+        }
+
+        var removed = PruneSortOrderOverrides(byId);
+        removed |= PruneOptimisticOverrides(byId);
+        removed |= PruneOptimisticDeletions(byId);
+        removed |= PruneOptimisticCreations(byId);
+        return removed;
+    }
+
+    private bool PruneSortOrderOverrides(Dictionary<Guid, BoardItem> byId)
+    {
+        var removed = false;
         foreach (var id in _sortOrderOverrides.Keys.ToList())
         {
-            var item = Items.FirstOrDefault(x => x.Id == id);
-            if (item is null)
+            if (!byId.TryGetValue(id, out var item))
             {
                 _sortOrderOverrides.Remove(id);
+                removed = true;
                 continue;
             }
 
@@ -79,18 +125,22 @@ public partial class BoardColumn
                 && Math.Abs(serverOrder - _sortOrderOverrides[id]) < 0.0001)
             {
                 _sortOrderOverrides.Remove(id);
+                removed = true;
             }
         }
+
+        return removed;
     }
 
-    private void PruneOptimisticOverrides()
+    private bool PruneOptimisticOverrides(Dictionary<Guid, BoardItem> byId)
     {
+        var removed = false;
         foreach (var id in _optimisticOverrides.Keys.ToList())
         {
-            var serverItem = Items.FirstOrDefault(x => x.Id == id);
-            if (serverItem is null)
+            if (!byId.TryGetValue(id, out var serverItem))
             {
                 _optimisticOverrides.Remove(id);
+                removed = true;
                 continue;
             }
 
@@ -120,8 +170,11 @@ public partial class BoardColumn
             if (match)
             {
                 _optimisticOverrides.Remove(id);
+                removed = true;
             }
         }
+
+        return removed;
     }
 
     private static bool CommonMatches(BoardItem serverItem, BoardItem overrideItem)
@@ -139,24 +192,32 @@ public partial class BoardColumn
                && serverItem.ChecklistJson == overrideItem.ChecklistJson;
     }
 
-    private void PruneOptimisticDeletions()
+    private bool PruneOptimisticDeletions(Dictionary<Guid, BoardItem> byId)
     {
-        foreach (var id in _optimisticDeletions.ToList())
+        var stale = _optimisticDeletions.Where(id => !byId.ContainsKey(id)).ToArray();
+        if (stale.Length == 0)
         {
-            var serverItem = Items.FirstOrDefault(x => x.Id == id);
-            if (serverItem is null)
-            {
-                _optimisticDeletions.Remove(id);
-            }
+            return false;
         }
+
+        _optimisticDeletions.ExceptWith(stale);
+        return true;
     }
 
-    private void PruneOptimisticCreations()
+    private bool PruneOptimisticCreations(Dictionary<Guid, BoardItem> byId)
     {
-        foreach (var id in _optimisticCreations.Keys.Where(id => Items.Any(x => x.Id == id)).ToList())
+        var stale = _optimisticCreations.Keys.Where(byId.ContainsKey).ToArray();
+        if (stale.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var id in stale)
         {
             _optimisticCreations.Remove(id);
         }
+
+        return true;
     }
 
     private double GetInitialSortOrderForOptimisticCreation()

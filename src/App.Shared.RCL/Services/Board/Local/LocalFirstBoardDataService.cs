@@ -30,10 +30,11 @@ public sealed partial class LocalFirstBoardDataService(
     private volatile CachedBoardSnapshot? _cachedSnapshot;
 
     /// <summary>
-    ///     Snapshot plus the local day it was built for. Daily completion is day-relative,
-    ///     so a snapshot from yesterday must never drive today's board.
+    ///     Snapshot plus the local day and user it was built for. Daily completion is
+    ///     day-relative, and a quiet re-login can switch accounts, so neither an old day
+    ///     nor another user's rows may drive the board.
     /// </summary>
-    private sealed record CachedBoardSnapshot(BoardSnapshot Snapshot, DateOnly Today);
+    private sealed record CachedBoardSnapshot(BoardSnapshot Snapshot, DateOnly Today, string UserKey);
 
     /// <summary>Raised whenever a local board mutation is applied to the store.</summary>
     public event EventHandler? Mutated;
@@ -87,18 +88,34 @@ public sealed partial class LocalFirstBoardDataService(
         // Prefs read stays outside the gate so sync work never blocks it.
         var today = await TodayAsync(cancellationToken);
 
+        // The board repaint after a mutation, palette search, the schedule,
+        // and the stats fallback all read here. A snapshot for the same local
+        // day and user stays valid until a mutation, sync, or user switch
+        // replaces it, so serve it before paying for a full row read and mapping.
+        // Resolving the user key is a memory read in the app; the row read it
+        // avoids is not.
+        var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
+        if (userKey is not null && IsWarm(_cachedSnapshot, userKey, today))
+        {
+            return _cachedSnapshot!.Snapshot;
+        }
+
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
             userKey ??= (await store.GetMetaAsync(cancellationToken)).BoundUserKey;
             if (string.IsNullOrWhiteSpace(userKey))
             {
                 return EmptySnapshot();
             }
 
+            if (IsWarm(_cachedSnapshot, userKey, today))
+            {
+                return _cachedSnapshot!.Snapshot;
+            }
+
             var snap = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
-            _cachedSnapshot = new CachedBoardSnapshot(snap, today);
+            _cachedSnapshot = new CachedBoardSnapshot(snap, today, userKey);
             return snap;
         }
         finally
@@ -106,6 +123,11 @@ public sealed partial class LocalFirstBoardDataService(
             _gate.Release();
         }
     }
+
+    private static bool IsWarm(CachedBoardSnapshot? cached, string userKey, DateOnly today) =>
+        cached is not null
+        && cached.Today == today
+        && string.Equals(cached.UserKey, userKey, StringComparison.Ordinal);
 
     // Only GetItemAsync uses this now (deep links into a fresh mirror).
     // GetSnapshotAsync stays local-only so first paint never waits on network.
@@ -140,13 +162,13 @@ public sealed partial class LocalFirstBoardDataService(
             var current = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
             if (!IsEmpty(current))
             {
-                _cachedSnapshot = new CachedBoardSnapshot(current, today);
+                _cachedSnapshot = new CachedBoardSnapshot(current, today, userKey);
                 return current;
             }
 
             await ReplaceMirrorAsync(userKey, fresh, cancellationToken);
             var replaced = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
-            _cachedSnapshot = new CachedBoardSnapshot(replaced, today);
+            _cachedSnapshot = new CachedBoardSnapshot(replaced, today, userKey);
             return replaced;
         }
         finally
@@ -403,11 +425,8 @@ public sealed partial class LocalFirstBoardDataService(
 
     private async Task<string?> ResolveAuthedUserKeyAsync(CancellationToken cancellationToken)
     {
-        if (!await users.HasAuthAsync(cancellationToken))
-        {
-            return null;
-        }
-
+        // GetUserKeyAsync already returns null without a token, so one provider call is enough.
+        // A separate HasAuthAsync check costs a second encrypted read on the first-paint path.
         var userKey = await users.GetUserKeyAsync(cancellationToken);
         return string.IsNullOrWhiteSpace(userKey) ? null : userKey;
     }

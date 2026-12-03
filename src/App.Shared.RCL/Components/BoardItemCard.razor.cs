@@ -18,19 +18,7 @@ public partial class BoardItemCard
     /// <summary>Current board search text. Matches are highlighted in the title, notes, and tags.</summary>
     [Parameter] public string? SearchQuery { get; set; }
 
-    [Parameter] public EventCallback OnHabitUp { get; set; }
-    [Parameter] public EventCallback OnHabitDown { get; set; }
-    [Parameter] public EventCallback OnToggle { get; set; }
-    [Parameter] public EventCallback OnOpenEditor { get; set; }
-    [Parameter] public EventCallback OnMoveToTop { get; set; }
-    [Parameter] public EventCallback OnMoveToBottom { get; set; }
-    [Parameter] public EventCallback OnMoveUp { get; set; }
-    [Parameter] public EventCallback OnMoveDown { get; set; }
-    [Parameter] public EventCallback OnDelete { get; set; }
-    [Parameter] public EventCallback OnPostpone { get; set; }
-    [Parameter] public EventCallback OnDelayTodo { get; set; }
-    [Parameter] public EventCallback OnSkipToday { get; set; }
-    [Parameter] public EventCallback OnStartFocus { get; set; }
+    [Parameter] public EventCallback<BoardItemAction> OnAction { get; set; }
     [Parameter] public EventCallback<(Guid ChecklistItemId, bool IsDone)> OnSetChecklistItemDone { get; set; }
 
     /// <summary>Selection mode replaces the card actions with a checkbox and a tap toggles the row.</summary>
@@ -38,8 +26,6 @@ public partial class BoardItemCard
 
     /// <summary>True while this row is part of the current bulk selection.</summary>
     [Parameter] public bool IsSelected { get; set; }
-
-    [Parameter] public EventCallback OnToggleSelection { get; set; }
 
     /// <summary>True when the focus timer is running on this item.</summary>
     [Parameter] public bool IsFocusTarget { get; set; }
@@ -355,7 +341,7 @@ public partial class BoardItemCard
         until.DayNumber == BoardToday().DayNumber + 1 ? "tomorrow" : DateFormatService.Format(until);
 
     private Task OnTitleActivate() =>
-        SelectionMode ? OnToggleSelection.InvokeAsync() : OnOpenEditor.InvokeAsync();
+        OnAction.InvokeAsync(SelectionMode ? BoardItemAction.ToggleSelection : BoardItemAction.OpenEditor);
 
     private async Task OnTitleKeyDown(KeyboardEventArgs e)
     {
@@ -367,11 +353,11 @@ public partial class BoardItemCard
 
         if ((e.Key is "+" or "=") && TrackPlus)
         {
-            await OnHabitUp.InvokeAsync();
+            await OnAction.InvokeAsync(BoardItemAction.HabitUp);
         }
         else if ((e.Key is "-" or "_" or "Subtract") && TrackMinus)
         {
-            await OnHabitDown.InvokeAsync();
+            await OnAction.InvokeAsync(BoardItemAction.HabitDown);
         }
     }
 

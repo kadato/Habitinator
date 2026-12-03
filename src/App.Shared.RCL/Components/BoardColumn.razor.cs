@@ -41,9 +41,17 @@ public partial class BoardColumn : IAsyncDisposable
 
     [Parameter] public EventCallback<BoardItem> OnToggleSelection { get; set; }
 
+    /// <summary>
+    ///     False while the phone shows another section. The column stays mounted so
+    ///     switching back does not rebuild its cache, filter state, and Sortable list.
+    /// </summary>
+    [Parameter] public bool IsActive { get; set; } = true;
+
     private HabitListFilter _habitFilter;
     private DailyListFilter _dailyFilter = DailyListFilter.Due;
     private TodoListFilter _todoFilter = TodoListFilter.Active;
+
+    protected override bool ShouldRender() => IsActive;
 
     protected override async Task OnInitializedAsync()
     {
@@ -66,6 +74,7 @@ public partial class BoardColumn : IAsyncDisposable
     {
         _ = InvokeAsync(() =>
         {
+            RefreshLocalDay();
             _needRefresh = true;
             InvalidateVisibleCache();
             StateHasChanged();
@@ -374,5 +383,13 @@ public partial class BoardColumn : IAsyncDisposable
         GC.SuppressFinalize(this);
     }
 
-    private DateOnly BoardToday() => UserDay.Today;
+    private DateOnly _today;
+
+    /// <summary>
+    ///     One local-day read per parent render. Each <see cref="IUserDayService.Today" /> call
+    ///     converts the clock to the user's timezone, and the card fragment read it twice per item.
+    /// </summary>
+    private DateOnly BoardToday() => _today;
+
+    private void RefreshLocalDay() => _today = UserDay.Today;
 }

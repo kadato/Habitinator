@@ -266,10 +266,10 @@
             }
             else
             {
-                <div role="list" aria-label="@($"{GetTitle()} items")">
+                <div class="board-list" role="list" aria-label="@($"{GetTitle()} items")">
                     @foreach (var item in visibleItems)
                     {
-                        <div @key="item.Id" role="listitem">
+                        <div @key="item.Id" class="board-list-item" role="listitem">
                             @ItemCard(item)
                         </div>
                     }
@@ -298,21 +298,8 @@
                        IsBusy="@IsItemBusy(item.Id)"
                        SelectionMode="SelectionMode"
                        IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"
-                       OnToggleSelection="@(() => OnToggleSelection.InvokeAsync(item))"
-                       OnHabitUp="@(() => HabitUpAsync(item))"
-                       OnHabitDown="@(() => HabitDownAsync(item))"
-                       OnToggle="@(() => ToggleAsync(item))"
-                       OnOpenEditor="@(() => OpenItemEditorAsync(item))"
-                       OnMoveUp="@(() => MoveUpAsync(item))"
-                       OnMoveDown="@(() => MoveDownAsync(item))"
-                       OnMoveToTop="@(() => MoveToTopAsync(item))"
-                       OnMoveToBottom="@(() => MoveToBottomAsync(item))"
-                       OnDelete="@(() => DeleteAsync(item.Id, item.Title))"
-                       OnPostpone="@(() => PostponeDailyAsync(item))"
-                       OnDelayTodo="@(() => DelayTodoAsync(item))"
-                       OnSkipToday="@(() => SkipTodayAsync(item))"
-                       OnStartFocus="@(() => StartFocusAsync(item))"
                        IsFocusTarget="@(TimerService.IsRunning && TimerService.BoardItemId == item.Id)"
+                       OnAction="@(action => DispatchItemActionAsync(item, action))"
                        OnSetChecklistItemDone="@(args => SetChecklistItemDoneAsync(item, args.ChecklistItemId, args.IsDone))"/>
     };
 }

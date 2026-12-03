@@ -13,14 +13,15 @@ namespace App.Shared.RCL.Components;
 
 public partial class MainBoard
 {
-    private List<HabitItem> _filteredHabits = [];
-    private List<DailyItem> _filteredDailies = [];
-    private List<TodoItem> _filteredTodos = [];
+    private IReadOnlyList<HabitItem> _filteredHabits = [];
+    private IReadOnlyList<DailyItem> _filteredDailies = [];
+    private IReadOnlyList<TodoItem> _filteredTodos = [];
     private string _searchText = string.Empty;
     private readonly HashSet<string> _selectedFilterTags = [];
     private bool _requireAllFilterTags;
     private BoardQuickFilter _quickFilter = BoardQuickFilter.All;
     private int _mobileSectionIndex;
+    private readonly HashSet<int> _mountedMobileSections = [];
     private ColumnSpec[] _cachedBoardColumns = [];
     private List<string> _cachedTagMenu = [];
     private string _cachedTagsTriggerTitle = "Filter by tags";
@@ -29,12 +30,12 @@ public partial class MainBoard
     private CancellationTokenSource? _searchDebounceCts;
     private MudMenu? _tagsMenu;
 
-    private List<HabitItem> FilteredHabits => _filteredHabits;
-    private List<DailyItem> FilteredDailies => _filteredDailies;
+    private IReadOnlyList<HabitItem> FilteredHabits => _filteredHabits;
+    private IReadOnlyList<DailyItem> FilteredDailies => _filteredDailies;
 
     private int DailiesDueOpenCount => _cachedDailiesDueOpenCount;
 
-    private List<TodoItem> FilteredTodos => _filteredTodos;
+    private IReadOnlyList<TodoItem> FilteredTodos => _filteredTodos;
 
     private int OpenTodoCount => _cachedOpenTodoCount;
 
@@ -214,9 +215,24 @@ public partial class MainBoard
 
     private void RecomputeFilters()
     {
-        _filteredHabits = FilterItems(Habits, BoardSection.Habit);
-        _filteredDailies = FilterItems(Dailies, BoardSection.Daily);
-        _filteredTodos = FilterItems(Todos, BoardSection.Todo);
+        if (_quickFilter == BoardQuickFilter.All
+            && _selectedFilterTags.Count == 0
+            && string.IsNullOrWhiteSpace(_searchText))
+        {
+            // No filter is active. Reuse the source lists so a mutation in one
+            // section keeps the other columns' item references and skips their
+            // cache rebuild.
+            _filteredHabits = Habits;
+            _filteredDailies = Dailies;
+            _filteredTodos = Todos;
+        }
+        else
+        {
+            _filteredHabits = FilterItems(Habits, BoardSection.Habit);
+            _filteredDailies = FilterItems(Dailies, BoardSection.Daily);
+            _filteredTodos = FilterItems(Todos, BoardSection.Todo);
+        }
+
         var today = UserDay.Today;
         _cachedDailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
         _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);

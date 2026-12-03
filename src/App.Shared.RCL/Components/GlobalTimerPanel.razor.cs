@@ -32,7 +32,6 @@ public partial class GlobalTimerPanel : IDisposable
     protected override async Task OnInitializedAsync()
     {
         _expanded = IsSessionActive;
-        TimerService.Ticked += OnTimerTicked;
         TimerService.StateChanged += OnTimerStateChanged;
 
         try
@@ -144,17 +143,6 @@ public partial class GlobalTimerPanel : IDisposable
         _lastSyncedFocusAlertAfter = parsed;
     }
 
-    private void OnTimerTicked()
-    {
-        _ = InvokeAsync(() =>
-        {
-            SyncTimerFieldsFromServiceIfNeeded();
-            if (TimerService.IsRunning)
-            {
-                StateHasChanged();
-            }
-        });
-    }
     private void OnTimerStateChanged()
     {
         _ = InvokeAsync(() =>
@@ -175,9 +163,24 @@ public partial class GlobalTimerPanel : IDisposable
     private int _lastHabitsCount = -1;
     private int _lastDailiesCount = -1;
     private int _lastTodosCount = -1;
+    private int _lastBoardListsVersion = int.MinValue;
 
     private bool HasSessionTargetInputsChanged()
     {
+        // The board bumps a version on every list replacement. Use it when present so a
+        // snapshot patch does not rebuild the option list on each tap. Without a version,
+        // tests and previews fall back to the reference and count check.
+        if (BoardListsVersion != 0)
+        {
+            if (BoardListsVersion == _lastBoardListsVersion)
+            {
+                return false;
+            }
+
+            _lastBoardListsVersion = BoardListsVersion;
+            return true;
+        }
+
         if (!ReferenceEquals(_lastHabitsRef, Habits) || (Habits?.Count ?? 0) != _lastHabitsCount
             || !ReferenceEquals(_lastDailiesRef, Dailies) || (Dailies?.Count ?? 0) != _lastDailiesCount
             || !ReferenceEquals(_lastTodosRef, Todos) || (Todos?.Count ?? 0) != _lastTodosCount)
@@ -389,8 +392,6 @@ public partial class GlobalTimerPanel : IDisposable
         _focusDurationText = FocusDurationInput.FormatForField(TimerService.FocusAlertAfter);
     }
 
-    private string GetDisplayTime() => TimerService.GetDisplayTime();
-
     private string GetNextPomodoroLabelAndDuration()
     {
         var nextState = TimerService.CurrentPomodoroState switch
@@ -475,7 +476,6 @@ public partial class GlobalTimerPanel : IDisposable
             return;
         }
 
-        TimerService.Ticked -= OnTimerTicked;
         TimerService.StateChanged -= OnTimerStateChanged;
         TimerService.StateChanged -= PersistTimerSession;
     }

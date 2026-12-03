@@ -58,6 +58,24 @@ public sealed class BoardColumnTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Inactive_column_skips_renders_until_reactivated()
+    {
+        var cut = _ctx.Render<BoardColumn>(parameters => parameters
+            .Add(p => p.Section, BoardSection.Todo)
+            .Add(p => p.Items, Array.Empty<BoardItem>())
+            .Add(p => p.IsActive, true));
+
+        _ = cut.Find(".board-column");
+        var renders = cut.RenderCount;
+
+        cut.Render(parameters => parameters.Add(p => p.IsActive, false));
+        cut.RenderCount.Should().Be(renders, "a hidden phone section must not re-render");
+
+        cut.Render(parameters => parameters.Add(p => p.IsActive, true));
+        cut.RenderCount.Should().BeGreaterThan(renders, "the column renders again when it is shown");
+    }
+
+    [Fact]
     public async Task Adding_a_todo_applies_the_inline_tag_and_due_date()
     {
         var created = new TodoItem

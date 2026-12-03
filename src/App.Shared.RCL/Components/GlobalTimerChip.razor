@@ -24,7 +24,7 @@
         string.IsNullOrWhiteSpace(TimerService.TargetId) ? null : TimerService.TargetId;
 
     /// <summary>The board renders the full timer panel, so the chip would duplicate it there.</summary>
-    private bool IsOnBoard => string.IsNullOrEmpty(Nav.ToBaseRelativePath(Nav.Uri).Trim('/'));
+    private bool IsOnBoard => _isOnBoard;
 
     /// <summary>Paused sessions stay visible so the user can find the timer again.</summary>
     private bool IsVisible => !IsOnBoard && (TimerService.IsRunning || TimerService.Elapsed > TimeSpan.Zero);
@@ -43,17 +43,35 @@
 
     private void OpenTimer() => Nav.NavigateTo("/");
 
+    private bool _isOnBoard;
+
     protected override void OnInitialized()
     {
+        _isOnBoard = ComputeIsOnBoard();
         TimerService.StateChanged += HandleTimerChanged;
         TimerService.Ticked += HandleTimerChanged;
         Nav.LocationChanged += HandleLocationChanged;
     }
 
-    private void HandleTimerChanged() => _ = InvokeAsync(StateHasChanged);
+    private bool ComputeIsOnBoard() => string.IsNullOrEmpty(Nav.ToBaseRelativePath(Nav.Uri).Trim('/'));
 
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e) =>
+    private void HandleTimerChanged()
+    {
+        // The board renders the full panel, so the hidden chip skips renders while a
+        // session runs.
+        if (_isOnBoard)
+        {
+            return;
+        }
+
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _isOnBoard = ComputeIsOnBoard();
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose()
     {

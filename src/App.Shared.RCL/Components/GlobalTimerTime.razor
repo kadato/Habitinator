@@ -1,0 +1,18 @@
+@inject GlobalTimerService TimerService
+@implements IDisposable
+
+@TimerService.GetDisplayTime()
+
+@code {
+    // Only this node subscribes to the tick, so the clock redraws without re-rendering
+    // the whole panel once a second.
+    protected override void OnInitialized() => TimerService.Ticked += HandleTick;
+
+    private void HandleTick() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        TimerService.Ticked -= HandleTick;
+        GC.SuppressFinalize(this);
+    }
+}

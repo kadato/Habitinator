@@ -92,8 +92,18 @@ public sealed class BoardItemCardSelectionTests : IAsyncDisposable
             .Add(p => p.Item, item)
             .Add(p => p.Section, BoardSection.Habit)
             .Add(p => p.SelectionMode, true)
-            .Add(p => p.OnToggleSelection, EventCallback.Factory.Create(this, () => toggles++))
-            .Add(p => p.OnOpenEditor, EventCallback.Factory.Create(this, () => edits++)));
+            .Add(p => p.OnAction, EventCallback.Factory.Create<BoardItemAction>(this, action =>
+            {
+                if (action == BoardItemAction.ToggleSelection)
+                {
+                    toggles++;
+                }
+
+                if (action == BoardItemAction.OpenEditor)
+                {
+                    edits++;
+                }
+            })));
 
         cut.Find(".board-card__title").Click();
 
@@ -115,8 +125,18 @@ public sealed class BoardItemCardSelectionTests : IAsyncDisposable
         var cut = _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
             .Add(p => p.Section, BoardSection.Habit)
-            .Add(p => p.OnToggleSelection, EventCallback.Factory.Create(this, () => toggles++))
-            .Add(p => p.OnOpenEditor, EventCallback.Factory.Create(this, () => edits++)));
+            .Add(p => p.OnAction, EventCallback.Factory.Create<BoardItemAction>(this, action =>
+            {
+                if (action == BoardItemAction.ToggleSelection)
+                {
+                    toggles++;
+                }
+
+                if (action == BoardItemAction.OpenEditor)
+                {
+                    edits++;
+                }
+            })));
 
         cut.Find(".board-card__title").Click();
 

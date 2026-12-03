@@ -37,7 +37,7 @@
                         }
                         else
                         {
-                            <span class="timer-mobile-header-time">@GetDisplayTime()</span>
+                            <span class="timer-mobile-header-time"><GlobalTimerTime /></span>
                             @if (!string.IsNullOrWhiteSpace(GetRunningTargetLabel()))
                             {
                                 <span class="timer-mobile-header-target" title="@GetRunningTargetLabel()">@GetRunningTargetLabel()</span>
@@ -71,7 +71,7 @@
                                      GutterBottom="false"
                                      Class="timer-value"
                                      role="timer">
-                                @GetDisplayTime()
+                                <GlobalTimerTime />
                             </MudText>
                         </div>
                         <div class="custom-timer-toggle" role="group" aria-label="Timer mode selection">
@@ -193,6 +193,13 @@
     [Parameter] public IReadOnlyList<BoardItem> Dailies { get; set; } = [];
 
     [Parameter] public IReadOnlyList<BoardItem> Todos { get; set; } = [];
+
+    /// <summary>
+    ///     Bumped by the board whenever <see cref="Habits" />, <see cref="Dailies" />, or
+    ///     <see cref="Todos" /> is replaced. The lists change on every snapshot patch, and
+    ///     comparing them would rebuild the target options on each tap.
+    /// </summary>
+    [Parameter] public int BoardListsVersion { get; set; }
 
     private string _sessionTargetText = string.Empty;
     private bool _sessionTargetFieldInitialized;

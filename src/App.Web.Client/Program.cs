@@ -47,7 +47,6 @@ var host = builder.Build();
 try
 {
     var js = host.Services.GetRequiredService<IJSRuntime>();
-    await js.InvokeVoidAsync("habUpdateProgress", "Starting application\u2026", 90);
     await js.InvokeVoidAsync("habitinatorSetWasmLoaded");
 }
 catch

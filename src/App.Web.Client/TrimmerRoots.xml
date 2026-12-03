@@ -25,9 +25,9 @@
     <type fullname="App.Web.Client.Layout.GuestLayout" preserve="all" />
   </assembly>
   <!-- Source-generated JSON covers the wire types, but prerender state
-       persistence serializes the board snapshot and the statistics overview
-       through the framework's reflection path. Root the shared context plus
-       those graphs explicitly. -->
+       persistence serializes the board snapshot and the statistics dashboard
+       state through the framework's reflection path. Root those graphs
+       explicitly. -->
   <assembly fullname="App.Shared.RCL">
     <type fullname="App.Shared.RCL.Services.SharedJsonSerializerContext" preserve="all" />
     <type fullname="App.Shared.RCL.Services.ExportJsonSerializerContext" preserve="all" />
@@ -35,7 +35,7 @@
     <type fullname="App.Shared.RCL.Models.BoardItem" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSyncDelta" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSyncItem" preserve="all" />
-    <type fullname="App.Shared.RCL.Services.ActivityOverviewDto" preserve="all" />
+    <type fullname="App.Shared.RCL.Services.StatisticsDashboardState" preserve="all" />
     <!-- MainLayout and GuestLayout inherit property injection from this base.
          The trimmer cannot see the setters through RouteView's typeof(...). -->
     <type fullname="App.Shared.RCL.Components.Layout.ThemeLayoutBase" preserve="all" />

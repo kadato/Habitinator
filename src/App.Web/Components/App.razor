@@ -13,7 +13,6 @@
     <meta name="color-scheme" content="light dark"/>
     <meta name="habitinator-lazy-assets" content="@LazyAssetUrls"/>
     <base href="/"/>
-    <ResourcePreloader />
     <SiteHead/>
     <script>
         (function () {
@@ -135,7 +134,7 @@
             }
         })();
     </script>
-    @if (HttpContext?.User?.Identity?.IsAuthenticated == true)
+    @if (RoutesAreInteractive)
     {
         <link rel="preload" href=@Assets["_framework/blazor.web.js"] as="script" crossorigin="anonymous"/>
         <link rel="preload" href=@Assets["_content/MudBlazor/MudBlazor.min.js"] as="script" crossorigin="anonymous"/>
@@ -173,14 +172,18 @@
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/tokens.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/typography.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/app.css"]/>
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"]/>
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"]/>
+    @* Dialog and assistant styles are only needed after the user opens a dialog or the
+       assistant. Load them off the render-blocking path so the first paint parses less CSS. *@
+    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] media="print" onload="this.media='all'"/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
     <link rel="stylesheet" href=@Assets["App.Web.styles.css"] media="print" onload="this.media='all'"/>
     <noscript><link rel="stylesheet" href=@Assets["App.Web.styles.css"]/></noscript>
     <link rel="stylesheet" href=@Assets["App.Web.Client.bundle.scp.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/App.Shared.RCL.bundle.scp.css"]/>
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/>
+    @* Settings, statistics, and upcoming live in the lazily loaded feature assembly.
+       Their styles ship with it instead of blocking the board. *@
+    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"] media="print" onload="this.media='all'"/>
     <ImportMap/>
     <link rel="icon" href="/favicon.ico" sizes="any"/>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
@@ -222,8 +225,11 @@
 </CascadingValue>
 <script src=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] defer></script>
 <script src=@Assets["_content/App.Shared.RCL/js/keyboardViewport.js"] defer></script>
-<script src=@Assets["_content/MudBlazor/MudBlazor.min.js"] defer crossorigin="anonymous"></script>
-<script src=@Assets["_framework/blazor.web.js"] defer crossorigin="anonymous"></script>
+@if (RoutesAreInteractive)
+{
+    <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"] defer crossorigin="anonymous"></script>
+    <script src=@Assets["_framework/blazor.web.js"] defer crossorigin="anonymous"></script>
+}
 <script>
     window.habitinatorSetWasmLoaded = function () {
         window.habitinatorWasmLoaded = true;
@@ -466,6 +472,12 @@
     /// </summary>
     private bool RegisterPublishedServiceWorker =>
         Configuration.GetValue<bool?>("Pwa:RegisterServiceWorker") ?? !HostEnvironment.IsDevelopment();
+
+    /// <summary>
+    ///     Static SSR pages have no interactive components. Loading the Blazor runtime
+    ///     there wastes a 58 KB download and the boot CPU before the user navigates.
+    /// </summary>
+    private bool RoutesAreInteractive => GetRoutesRenderMode() is not null;
 
     private IComponentRenderMode? GetRoutesRenderMode()
     {

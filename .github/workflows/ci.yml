@@ -189,8 +189,9 @@ jobs:
       - name: Install workloads
         run: |
           dotnet workload install wasm-tools
-          # The CI filter leaves out the MAUI project, so this stays a wasm-tools check.
-          dotnet workload restore Habitinator.CI.slnf
+          # dotnet workload restore does not read solution filters, so restore
+          # the web project. That restores wasm-tools and does not touch MAUI.
+          dotnet workload restore src/App.Web/App.Web.csproj
 
       - name: Build web app and E2E tests
         run: |
@@ -298,7 +299,7 @@ jobs:
       - name: Install workloads
         run: |
           dotnet workload install wasm-tools
-          dotnet workload restore Habitinator.CI.slnf
+          dotnet workload restore src/App.Web/App.Web.csproj
 
       - name: Build E2E tests
         run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false

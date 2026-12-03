@@ -5,16 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
     <title>Habitinator</title>
     <base href="/"/>
-    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css"/>
+    <!-- Deferred so the splash paints first. The sheet is about 600 KB, and parsing it before
+         first paint keeps the splash on a blank window. It still loads before Blazor renders
+         the board. -->
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" media="print" onload="this.media='all'"/>
     <link rel="stylesheet" href="_content/App.Shared.RCL/css/tokens.css"/>
     <link rel="stylesheet" href="_content/App.Shared.RCL/css/typography.css"/>
     <link rel="stylesheet" href="_content/App.Shared.RCL/css/app.css"/>
-    <link rel="stylesheet" href="_content/App.Shared.RCL/css/ai-assistant.css"/>
-    <link rel="stylesheet" href="_content/App.Shared.RCL/css/dialogs.css"/>
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/ai-assistant.css" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/dialogs.css" media="print" onload="this.media='all'"/>
     <link rel="stylesheet" href="app.css"/>
     <link rel="stylesheet" href="_content/App.Shared.RCL/css/auth-pages.css"/>
     <link rel="stylesheet" href="_content/App.Shared.RCL/App.Shared.RCL.bundle.scp.css"/>
-    <link rel="stylesheet" href="_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"/>
+    <link rel="stylesheet" href="_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css" media="print" onload="this.media='all'"/>
     <link rel="stylesheet" href="App.MAUI.styles.css"/>
     <link rel="icon" href="data:,">
 </head>

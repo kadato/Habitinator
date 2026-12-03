@@ -46,6 +46,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private readonly IUserTimeZoneService _timeZoneService;
     private readonly IUserPreferencesService _preferencesService;
     private readonly IApiSession _session;
+    private readonly IInitialBoardLoadGate _initialLoad;
     private readonly IClock _clock;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -64,6 +65,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         IUserTimeZoneService timeZoneService,
         IUserPreferencesService preferencesService,
         IApiSession session,
+        IInitialBoardLoadGate initialLoad,
         IClock clock,
         ILogger<MauiDailyReminderService> logger,
         RemoteBoardRefreshService? remoteRefresh = null)
@@ -74,6 +76,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         _timeZoneService = timeZoneService;
         _preferencesService = preferencesService;
         _session = session;
+        _initialLoad = initialLoad;
         _clock = clock;
         _logger = logger;
         _remoteRefresh = remoteRefresh;
@@ -239,6 +242,10 @@ public sealed partial class MauiDailyReminderService : IDisposable
                 return;
             }
 
+            // Rescheduling reads the whole board. Let the board's first read finish so the
+            // reminder does not queue a second full read ahead of first paint.
+            await _initialLoad.WaitForCompletionAsync(TimeSpan.FromSeconds(5), cancellationToken);
+
             var plan = await LoadReminderPlanAsync(cancellationToken);
             if (plan is null)
             {
@@ -247,9 +254,9 @@ public sealed partial class MauiDailyReminderService : IDisposable
             }
 
             var perm = new NotificationPermission { AskPermission = true };
-            if (!await center.AreNotificationsEnabled(perm)
-                && (!await center.RequestNotificationPermission(perm)
-                    || !await center.AreNotificationsEnabled(perm)))
+            if (!await RunOnMainThreadAsync(() => center.AreNotificationsEnabled(perm))
+                && (!await RunOnMainThreadAsync(() => center.RequestNotificationPermission(perm))
+                    || !await RunOnMainThreadAsync(() => center.AreNotificationsEnabled(perm))))
             {
                 _logger.LogDebug("Daily reminder not scheduled: notification permission denied.");
                 return;
@@ -292,6 +299,14 @@ public sealed partial class MauiDailyReminderService : IDisposable
             _syncGate.Release();
         }
     }
+
+    /// <summary>
+    ///     MAUI's permission APIs throw when called from a background thread. The sync loop and
+    ///     board mutation handlers call this service from background tasks, so the permission
+    ///     check must run on the main thread instead of failing every reschedule.
+    /// </summary>
+    private static Task<T> RunOnMainThreadAsync<T>(Func<Task<T>> action) =>
+        Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(action);
 
     /// <summary>
     ///     True when the digest alarm is already due but the plugin has not posted it yet. Android

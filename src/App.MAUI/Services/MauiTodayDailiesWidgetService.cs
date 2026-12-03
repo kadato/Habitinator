@@ -17,6 +17,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 {
     private readonly LocalFirstBoardDataService _board;
     private readonly IApiSession _session;
+    private readonly IInitialBoardLoadGate _initialLoad;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly ILogger<MauiTodayDailiesWidgetService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -25,14 +26,22 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
     private int _loopRunning;
     private bool _started;
 
+    /// <summary>
+    ///     Last payload written. A mutation that leaves the widget's dailies unchanged skips
+    ///     the disk write and refresh.
+    /// </summary>
+    private string? _lastWrittenJson;
+
     public MauiTodayDailiesWidgetService(
         LocalFirstBoardDataService board,
         IApiSession session,
+        IInitialBoardLoadGate initialLoad,
         ILogger<MauiTodayDailiesWidgetService> logger,
         RemoteBoardRefreshService? remoteRefresh = null)
     {
         _board = board;
         _session = session;
+        _initialLoad = initialLoad;
         _logger = logger;
         _remoteRefresh = remoteRefresh;
     }
@@ -102,6 +111,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 
     private async Task RefreshAsync()
     {
+        var changed = false;
         await _gate.WaitAsync();
         try
         {
@@ -115,12 +125,15 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
             IReadOnlyList<DailyItem> dailies = [];
             if (isSignedIn)
             {
+                // The board's first read owns the DB gate. A widget read before it adds about a
+                // second to first paint on a phone.
+                await _initialLoad.WaitForCompletionAsync(TimeSpan.FromSeconds(5));
                 var snapshot = await _board.GetSnapshotAsync();
                 dailies = snapshot.Dailies;
             }
 
             var payload = new TodayDailiesWidgetSnapshot(isSignedIn, dailies);
-            WriteSnapshot(payload);
+            changed = WriteSnapshot(payload);
         }
         finally
         {
@@ -128,17 +141,27 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
         }
 
 #if ANDROID
-        TodayDailiesWidgetRenderer.RefreshAll();
+        if (changed)
+        {
+            TodayDailiesWidgetRenderer.RefreshAll();
+        }
 #endif
     }
 
-    private static void WriteSnapshot(TodayDailiesWidgetSnapshot payload)
+    private bool WriteSnapshot(TodayDailiesWidgetSnapshot payload)
     {
-        var path = SnapshotPath;
         var json = SharedJson.Serialize(payload);
+        if (string.Equals(json, _lastWrittenJson, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var path = SnapshotPath;
         var temp = path + ".tmp";
         File.WriteAllText(temp, json);
         File.Move(temp, path, overwrite: true);
+        _lastWrittenJson = json;
+        return true;
     }
 
     public void Dispose()

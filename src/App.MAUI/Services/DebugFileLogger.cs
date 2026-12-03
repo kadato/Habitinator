@@ -1,4 +1,7 @@
 #if DEBUG
+using System.Text;
+using System.Threading.Channels;
+
 using Microsoft.Extensions.Logging;
 
 namespace App.MAUI.Services;
@@ -9,23 +12,33 @@ namespace App.MAUI.Services;
 ///     Debug logger does not reach logcat, so a device run otherwise has no evidence. Debug builds
 ///     only; the file grows with normal use, so it is for diagnostics, not production.
 /// </summary>
-internal sealed class DebugFileLoggerProvider(string path) : ILoggerProvider
+internal sealed class DebugFileLoggerProvider : ILoggerProvider
 {
-    public ILogger CreateLogger(string categoryName) => new DebugFileLogger(path, categoryName);
+    private readonly DebugLogWriter _writer;
 
-    public void Dispose()
+    public DebugFileLoggerProvider(string path)
     {
+        _writer = new DebugLogWriter(path);
     }
+
+    public ILogger CreateLogger(string categoryName) => new DebugFileLogger(_writer, categoryName);
+
+    public void Dispose() => _writer.Dispose();
 }
 
-internal sealed class DebugFileLogger(string path, string category) : ILogger
+internal sealed class DebugFileLogger(DebugLogWriter writer, string category) : ILogger
 {
-    private readonly Lock _gate = new();
-
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
 
-    public bool IsEnabled(LogLevel logLevel) => true;
+    // When you debug on a device, you read this file, so skip the noisy categories. EF
+    // command logs and HTTP retries stay at Warning.
+    public bool IsEnabled(LogLevel logLevel) =>
+        logLevel >= LogLevel.Information
+        && !(logLevel < LogLevel.Warning
+            && (category.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+                || category.StartsWith("System.Net.Http.HttpClient", StringComparison.Ordinal)
+                || category == "Polly"));
 
     public void Log<TState>(
         LogLevel logLevel,
@@ -40,20 +53,89 @@ internal sealed class DebugFileLogger(string path, string category) : ILogger
             line += Environment.NewLine + exception;
         }
 
-        lock (_gate)
+        writer.Enqueue(line);
+    }
+}
+
+/// <summary>
+///     Appends log lines from one background task. The file opens once per session, so logging
+///     stays off the caller's thread and does not reopen the file for every line.
+/// </summary>
+internal sealed class DebugLogWriter : IDisposable
+{
+    private const long MaxBytes = 4 * 1024 * 1024;
+
+    private readonly Channel<string> _lines = Channel.CreateBounded<string>(new BoundedChannelOptions(4096)
+    {
+        FullMode = BoundedChannelFullMode.DropOldest,
+        SingleReader = true
+    });
+
+    private readonly Task _pump;
+
+    public DebugLogWriter(string path)
+    {
+        _pump = Task.Run(() => PumpAsync(path));
+    }
+
+    public void Enqueue(string line) => _lines.Writer.TryWrite(line);
+
+    private async Task PumpAsync(string path)
+    {
+        try
         {
-            try
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
             {
-                File.AppendAllText(path, line + Environment.NewLine);
+                Directory.CreateDirectory(directory);
             }
-            catch (IOException)
+
+            // A debug build would grow the file forever. Debugging on a device only needs the
+            // recent sessions.
+            if (File.Exists(path) && new FileInfo(path).Length > MaxBytes)
             {
-                // Diagnostics must never break the notification path.
+                File.Delete(path);
             }
-            catch (UnauthorizedAccessException)
+
+            await using var stream = new FileStream(
+                path,
+                FileMode.Append,
+                FileAccess.Write,
+                FileShare.ReadWrite,
+                bufferSize: 4096,
+                useAsync: true);
+            await using var writer = new StreamWriter(stream);
+            var batch = new StringBuilder();
+
+            await foreach (var line in _lines.Reader.ReadAllAsync())
             {
-                // Diagnostics must never break the notification path.
+                batch.AppendLine(line);
+                while (_lines.Reader.TryRead(out var next))
+                {
+                    batch.AppendLine(next);
+                }
+
+                await writer.WriteAsync(batch.ToString());
+                await writer.FlushAsync();
+                batch.Clear();
             }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Diagnostics must never break the notification path.
+        }
+    }
+
+    public void Dispose()
+    {
+        _lines.Writer.TryComplete();
+        try
+        {
+            _pump.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // Shutdown is best effort.
         }
     }
 }

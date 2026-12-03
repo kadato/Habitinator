@@ -59,3 +59,7 @@ undefined:/
 # Local environment variables and secrets
 .env
 .env.*
+
+# Python bytecode from repo scripts
+__pycache__/
+*.pyc

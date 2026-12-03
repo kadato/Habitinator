@@ -61,4 +61,8 @@
     <InternalsVisibleTo Include="App.Web.IntegrationTests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="App.Shared.RCL.Localization" />
+  </ItemGroup>
+
 </Project>

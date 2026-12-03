@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="1 day overdue" xml:space="preserve">
+    <value>1 day overdue</value>
+  </data>
+  <data name="1 month left" xml:space="preserve">
+    <value>1 month left</value>
+  </data>
+  <data name="Account menu" xml:space="preserve">
+    <value>Account menu</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>AI assistant</value>
+  </data>
+  <data name="An unhandled error has occurred." xml:space="preserve">
+    <value>An unhandled error has occurred.</value>
+  </data>
+  <data name="Board" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="Command palette (Ctrl+K)" xml:space="preserve">
+    <value>Command palette (Ctrl+K)</value>
+  </data>
+  <data name="Create account" xml:space="preserve">
+    <value>Create account</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="day" xml:space="preserve">
+    <value>day</value>
+  </data>
+  <data name="days" xml:space="preserve">
+    <value>days</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Due today" xml:space="preserve">
+    <value>Due today</value>
+  </data>
+  <data name="Due tomorrow" xml:space="preserve">
+    <value>Due tomorrow</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="Every day" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="Every {0} days" xml:space="preserve">
+    <value>Every {0} days</value>
+  </data>
+  <data name="Every {0} months" xml:space="preserve">
+    <value>Every {0} months</value>
+  </data>
+  <data name="Every {0} weeks" xml:space="preserve">
+    <value>Every {0} weeks</value>
+  </data>
+  <data name="Every {0} years" xml:space="preserve">
+    <value>Every {0} years</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Full access</value>
+  </data>
+  <data name="Goal {0}/{1}" xml:space="preserve">
+    <value>Goal {0}/{1}</value>
+  </data>
+  <data name="High" xml:space="preserve">
+    <value>High</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Log out" xml:space="preserve">
+    <value>Log out</value>
+  </data>
+  <data name="Low" xml:space="preserve">
+    <value>Low</value>
+  </data>
+  <data name="Main navigation" xml:space="preserve">
+    <value>Main navigation</value>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="month" xml:space="preserve">
+    <value>month</value>
+  </data>
+  <data name="Monthly" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="months" xml:space="preserve">
+    <value>months</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Open command palette (Ctrl+K)" xml:space="preserve">
+    <value>Open command palette (Ctrl+K)</value>
+  </data>
+  <data name="or" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Skip to main content" xml:space="preserve">
+    <value>Skip to main content</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="this month" xml:space="preserve">
+    <value>this month</value>
+  </data>
+  <data name="this week" xml:space="preserve">
+    <value>this week</value>
+  </data>
+  <data name="today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Tracking only</value>
+  </data>
+  <data name="Upcoming" xml:space="preserve">
+    <value>Upcoming</value>
+  </data>
+  <data name="Urgent" xml:space="preserve">
+    <value>Urgent</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="View Habitinator source on GitHub" xml:space="preserve">
+    <value>View Habitinator source on GitHub</value>
+  </data>
+  <data name="View source on GitHub" xml:space="preserve">
+    <value>View source on GitHub</value>
+  </data>
+  <data name="week" xml:space="preserve">
+    <value>week</value>
+  </data>
+  <data name="Weekly" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="weeks" xml:space="preserve">
+    <value>weeks</value>
+  </data>
+  <data name="year" xml:space="preserve">
+    <value>year</value>
+  </data>
+  <data name="Yearly" xml:space="preserve">
+    <value>Yearly</value>
+  </data>
+  <data name="years" xml:space="preserve">
+    <value>years</value>
+  </data>
+  <data name="{0} days left" xml:space="preserve">
+    <value>{0} days left</value>
+  </data>
+  <data name="{0} days overdue" xml:space="preserve">
+    <value>{0} days overdue</value>
+  </data>
+  <data name="{0} months left" xml:space="preserve">
+    <value>{0} months left</value>
+  </data>
+  <data name="{0} positive logs per {1}" xml:space="preserve">
+    <value>{0} positive logs per {1}</value>
+  </data>
+  <data name="{0}, every {1} weeks" xml:space="preserve">
+    <value>{0}, every {1} weeks</value>
+  </data>
+</root>

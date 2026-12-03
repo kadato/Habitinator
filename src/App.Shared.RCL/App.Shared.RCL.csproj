@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="App.Shared.RCL.Localization" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="App.Shared.Tests" />
     <InternalsVisibleTo Include="App.Shared.RCL.Tests" />
   </ItemGroup>

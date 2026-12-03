@@ -1,0 +1,570 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="+ Add {0}: {1}" xml:space="preserve">
+    <value>+ {0} hozzáadása: {1}</value>
+  </data>
+  <data name="+{0} more" xml:space="preserve">
+    <value>+{0} további</value>
+  </data>
+  <data name="Added {0} '{1}' to your board." xml:space="preserve">
+    <value>{0} „{1}” hozzáadva a táblához.</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>MI-asszisztens</value>
+  </data>
+  <data name="AI is off" xml:space="preserve">
+    <value>Az MI ki van kapcsolva</value>
+  </data>
+  <data name="AI model" xml:space="preserve">
+    <value>MI-modell</value>
+  </data>
+  <data name="AI needs internet" xml:space="preserve">
+    <value>Az MI-hez internet kell</value>
+  </data>
+  <data name="AI preferences saved." xml:space="preserve">
+    <value>MI-beállítások elmentve.</value>
+  </data>
+  <data name="AI settings" xml:space="preserve">
+    <value>MI-beállítások</value>
+  </data>
+  <data name="AI settings unavailable" xml:space="preserve">
+    <value>Az MI-beállítások nem érhetők el</value>
+  </data>
+  <data name="Any OpenAI-compatible endpoint works." xml:space="preserve">
+    <value>Bármely OpenAI-kompatibilis végpont működik.</value>
+  </data>
+  <data name="API Endpoint URL" xml:space="preserve">
+    <value>API-végpont URL</value>
+  </data>
+  <data name="API Key" xml:space="preserve">
+    <value>API-kulcs</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archiválás</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>Archivált</value>
+  </data>
+  <data name="Archived item" xml:space="preserve">
+    <value>Archivált elem</value>
+  </data>
+  <data name="Archived items" xml:space="preserve">
+    <value>Archivált elemek</value>
+  </data>
+  <data name="Archived {0} items." xml:space="preserve">
+    <value>{0} elem archiválva.</value>
+  </data>
+  <data name="Archived {0} items: {1}." xml:space="preserve">
+    <value>{0} elem archiválva: {1}.</value>
+  </data>
+  <data name="Ask about your board" xml:space="preserve">
+    <value>Kérdés a tábláról</value>
+  </data>
+  <data name="Ask AI…" xml:space="preserve">
+    <value>Kérdezz az MI-től…</value>
+  </data>
+  <data name="Assistant reply ready." xml:space="preserve">
+    <value>Az asszisztens válasza kész.</value>
+  </data>
+  <data name="Assistant request failed." xml:space="preserve">
+    <value>Az asszisztens kérése sikertelen.</value>
+  </data>
+  <data name="Available board tools" xml:space="preserve">
+    <value>Elérhető táblaeszközök</value>
+  </data>
+  <data name="Backfill" xml:space="preserve">
+    <value>Utólagos rögzítés</value>
+  </data>
+  <data name="Batch create" xml:space="preserve">
+    <value>Kötegelt létrehozás</value>
+  </data>
+  <data name="Batch done" xml:space="preserve">
+    <value>Kötegelt teljesítés</value>
+  </data>
+  <data name="Board action finished: {0}." xml:space="preserve">
+    <value>Táblaművelet befejezve: {0}.</value>
+  </data>
+  <data name="Board actions ({0})" xml:space="preserve">
+    <value>Táblaműveletek ({0})</value>
+  </data>
+  <data name="Break down a goal into tasks" xml:space="preserve">
+    <value>Cél felbontása feladatokra</value>
+  </data>
+  <data name="Built-in list. Providers that don't list models still work. Enter a custom ID." xml:space="preserve">
+    <value>Beépített lista. A modelleket fel nem soroló szolgáltatók is működnek. Adj meg egyéni azonosítót.</value>
+  </data>
+  <data name="Built-in list. {0}" xml:space="preserve">
+    <value>Beépített lista. {0}</value>
+  </data>
+  <data name="Bulk archive" xml:space="preserve">
+    <value>Tömeges archiválás</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Mégse</value>
+  </data>
+  <data name="Catch up ({0} overdue)" xml:space="preserve">
+    <value>Pótlás ({0} lejárt elem)</value>
+  </data>
+  <data name="Chat history cleared. How can I help you today?" xml:space="preserve">
+    <value>A csevegési előzmények törölve. Miben segíthetek ma?</value>
+  </data>
+  <data name="Chat Threads ({0})" xml:space="preserve">
+    <value>Csevegésszálak ({0})</value>
+  </data>
+  <data name="Chats go to your provider." xml:space="preserve">
+    <value>A csevegések a szolgáltatóhoz kerülnek.</value>
+  </data>
+  <data name="Check my habits for today. Which positive habits haven't been completed yet, and what are my current streaks?" xml:space="preserve">
+    <value>Nézd meg a mai szokásaimat. Mely pozitív szokások nincsenek még teljesítve, és mik a jelenlegi sorozataim?</value>
+  </data>
+  <data name="Checked focus timer" xml:space="preserve">
+    <value>Fókuszidőzítő ellenőrizve</value>
+  </data>
+  <data name="Clear chat history" xml:space="preserve">
+    <value>Csevegési előzmények törlése</value>
+  </data>
+  <data name="Client setup lives in Integrations." xml:space="preserve">
+    <value>A kliens beállítása az Integrációkban található.</value>
+  </data>
+  <data name="Close assistant" xml:space="preserve">
+    <value>Asszisztens bezárása</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Megerősítés</value>
+  </data>
+  <data name="Confirm archive" xml:space="preserve">
+    <value>Archiválás megerősítése</value>
+  </data>
+  <data name="Confirm remove" xml:space="preserve">
+    <value>Eltávolítás megerősítése</value>
+  </data>
+  <data name="Connection test failed: {0}" xml:space="preserve">
+    <value>A kapcsolatteszt sikertelen: {0}</value>
+  </data>
+  <data name="Connection test succeeded." xml:space="preserve">
+    <value>A kapcsolatteszt sikeres.</value>
+  </data>
+  <data name="Copied to clipboard." xml:space="preserve">
+    <value>Vágólapra másolva.</value>
+  </data>
+  <data name="Copy failed." xml:space="preserve">
+    <value>A másolás sikertelen.</value>
+  </data>
+  <data name="Copy message" xml:space="preserve">
+    <value>Üzenet másolása</value>
+  </data>
+  <data name="Copy prompt" xml:space="preserve">
+    <value>Kérés másolása</value>
+  </data>
+  <data name="Copy response" xml:space="preserve">
+    <value>Válasz másolása</value>
+  </data>
+  <data name="Could not add item: {0}" xml:space="preserve">
+    <value>Nem sikerült hozzáadni az elemet: {0}</value>
+  </data>
+  <data name="Could not archive these items." xml:space="preserve">
+    <value>Nem sikerült archiválni ezeket az elemeket.</value>
+  </data>
+  <data name="Could not archive these items: {0}" xml:space="preserve">
+    <value>Nem sikerült archiválni ezeket az elemeket: {0}</value>
+  </data>
+  <data name="Couldn't load AI settings. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni az MI-beállításokat. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load AI settings: {0}" xml:space="preserve">
+    <value>Nem sikerült betölteni az MI-beállításokat: {0}</value>
+  </data>
+  <data name="Created item" xml:space="preserve">
+    <value>Elem létrehozva</value>
+  </data>
+  <data name="Created items" xml:space="preserve">
+    <value>Elemek létrehozva</value>
+  </data>
+  <data name="Custom (OpenAI compatible)" xml:space="preserve">
+    <value>Egyéni (OpenAI-kompatibilis)</value>
+  </data>
+  <data name="Custom instructions (optional)" xml:space="preserve">
+    <value>Egyéni utasítások (nem kötelező)</value>
+  </data>
+  <data name="Custom model ID" xml:space="preserve">
+    <value>Egyéni modellazonosító</value>
+  </data>
+  <data name="Custom model identifier" xml:space="preserve">
+    <value>Egyéni modellazonosító</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Napi teendő</value>
+  </data>
+  <data name="Delete chat {0}" xml:space="preserve">
+    <value>Csevegés törlése: {0}</value>
+  </data>
+  <data name="Delete current chat" xml:space="preserve">
+    <value>Jelenlegi csevegés törlése</value>
+  </data>
+  <data name="Delete thread" xml:space="preserve">
+    <value>Csevegésszál törlése</value>
+  </data>
+  <data name="Delete {0}" xml:space="preserve">
+    <value>{0} törlése</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Kész</value>
+  </data>
+  <data name="Due date and repeat" xml:space="preserve">
+    <value>Határidő és ismétlés</value>
+  </data>
+  <data name="e.g. Keep it short and actionable. Finish overdue todos first." xml:space="preserve">
+    <value>pl. Legyen rövid és gyakorlatias. Először a lejárt teendőket fejezd be.</value>
+  </data>
+  <data name="Edit and resend" xml:space="preserve">
+    <value>Szerkesztés és újraküldés</value>
+  </data>
+  <data name="Enable AI assistant" xml:space="preserve">
+    <value>MI-asszisztens engedélyezése</value>
+  </data>
+  <data name="Encrypted at rest. The key is never shown again." xml:space="preserve">
+    <value>Titkosított tárolás. A kulcs soha többé nem jelenik meg.</value>
+  </data>
+  <data name="Event log" xml:space="preserve">
+    <value>Eseménynapló</value>
+  </data>
+  <data name="External AI access (MCP)" xml:space="preserve">
+    <value>Külső MI-hozzáférés (MCP)</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Sikertelen</value>
+  </data>
+  <data name="Failed to receive response from AI provider." xml:space="preserve">
+    <value>Nem sikerült választ kapni az MI-szolgáltatótól.</value>
+  </data>
+  <data name="Failed to save preferences: {0}" xml:space="preserve">
+    <value>Nem sikerült menteni a beállításokat: {0}</value>
+  </data>
+  <data name="Focus stats" xml:space="preserve">
+    <value>Fókuszstatisztika</value>
+  </data>
+  <data name="Focus timer" xml:space="preserve">
+    <value>Fókuszidőzítő</value>
+  </data>
+  <data name="Groq" xml:space="preserve">
+    <value>Groq</value>
+  </data>
+  <data name="Habit" xml:space="preserve">
+    <value>Szokás</value>
+  </data>
+  <data name="Habit +1" xml:space="preserve">
+    <value>Szokás +1</value>
+  </data>
+  <data name="Habit -1" xml:space="preserve">
+    <value>Szokás -1</value>
+  </data>
+  <data name="Habit streak check-in" xml:space="preserve">
+    <value>Szokássorozat rögzítése</value>
+  </data>
+  <data name="Habit, Daily, To-do" xml:space="preserve">
+    <value>Szokás, napi teendő, teendő</value>
+  </data>
+  <data name="Help me break down my goal into 3 concrete, actionable todos for today with relevant tags, and add them to my board." xml:space="preserve">
+    <value>Segíts felbontani a célomat 3 konkrét, hasznos mai teendőre a megfelelő címkékkel, és add hozzá őket a táblámhoz.</value>
+  </data>
+  <data name="Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?" xml:space="preserve">
+    <value>Szia! Segíthetek tervezni, feladatokat felbontani és szokásokat kialakítani. Min dolgozzunk?</value>
+  </data>
+  <data name="Hide API key" xml:space="preserve">
+    <value>API-kulcs elrejtése</value>
+  </data>
+  <data name="Hide details" xml:space="preserve">
+    <value>Részletek elrejtése</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>Előzmények</value>
+  </data>
+  <data name="How AI data is handled" xml:space="preserve">
+    <value>Az MI-adatok kezelése</value>
+  </data>
+  <data name="Inspect" xml:space="preserve">
+    <value>Áttekintés</value>
+  </data>
+  <data name="Inspected board status" xml:space="preserve">
+    <value>Tábla állapota áttekintve</value>
+  </data>
+  <data name="Key saved. Enter a new key to replace it." xml:space="preserve">
+    <value>Kulcs elmentve. Új kulcs megadásával lecserélheted.</value>
+  </data>
+  <data name="Loading AI settings…" xml:space="preserve">
+    <value>MI-beállítások betöltése…</value>
+  </data>
+  <data name="Loading models from your provider…" xml:space="preserve">
+    <value>Modellek betöltése a szolgáltatótól…</value>
+  </data>
+  <data name="Logged past activity" xml:space="preserve">
+    <value>Korábbi tevékenység rögzítve</value>
+  </data>
+  <data name="Look at my completed items and timer sessions from this past week. Summarize my focus time, consistency, and where I can improve." xml:space="preserve">
+    <value>Nézd meg az elmúlt hét teljesített elemeit és időzítő-munkameneteit. Foglald össze a fókuszidőmet, a következetességemet és azt, hol javíthatok.</value>
+  </data>
+  <data name="Message actions" xml:space="preserve">
+    <value>Üzenetműveletek</value>
+  </data>
+  <data name="Message AI assistant" xml:space="preserve">
+    <value>Üzenet az MI-asszisztensnek</value>
+  </data>
+  <data name="Model ID from your provider." xml:space="preserve">
+    <value>Modellazonosító a szolgáltatótól.</value>
+  </data>
+  <data name="Model selection ({0})" xml:space="preserve">
+    <value>Modellválasztás ({0})</value>
+  </data>
+  <data name="More assistant actions" xml:space="preserve">
+    <value>További asszisztensműveletek</value>
+  </data>
+  <data name="Morning kickoff and planning" xml:space="preserve">
+    <value>Reggeli indítás és tervezés</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>Új</value>
+  </data>
+  <data name="New chat" xml:space="preserve">
+    <value>Új csevegés</value>
+  </data>
+  <data name="New chat started. How can I help you today?" xml:space="preserve">
+    <value>Új csevegés indult. Miben segíthetek ma?</value>
+  </data>
+  <data name="New chat thread" xml:space="preserve">
+    <value>Új csevegésszál</value>
+  </data>
+  <data name="No API key saved" xml:space="preserve">
+    <value>Nincs mentett API-kulcs</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Jegyzetek</value>
+  </data>
+  <data name="Offline. AI needs internet." xml:space="preserve">
+    <value>Offline. Az MI-hez internet kell.</value>
+  </data>
+  <data name="Ollama on server localhost" xml:space="preserve">
+    <value>Ollama a szerver localhostján</value>
+  </data>
+  <data name="Open Integrations" xml:space="preserve">
+    <value>Integrációk megnyitása</value>
+  </data>
+  <data name="OpenAI" xml:space="preserve">
+    <value>OpenAI</value>
+  </data>
+  <data name="OpenCode Console (pay-per-token)" xml:space="preserve">
+    <value>OpenCode Console (tokenenkénti fizetés)</value>
+  </data>
+  <data name="OpenCode Go (recommended)" xml:space="preserve">
+    <value>OpenCode Go (ajánlott)</value>
+  </data>
+  <data name="OpenRouter" xml:space="preserve">
+    <value>OpenRouter</value>
+  </data>
+  <data name="Plan my day" xml:space="preserve">
+    <value>Tervezd meg a napomat</value>
+  </data>
+  <data name="Prompt copied to clipboard." xml:space="preserve">
+    <value>Kérés a vágólapra másolva.</value>
+  </data>
+  <data name="Provider" xml:space="preserve">
+    <value>Szolgáltató</value>
+  </data>
+  <data name="Provider preset" xml:space="preserve">
+    <value>Szolgáltatói előbeállítás</value>
+  </data>
+  <data name="Provider: {0}" xml:space="preserve">
+    <value>Szolgáltató: {0}</value>
+  </data>
+  <data name="Read activity events" xml:space="preserve">
+    <value>Tevékenységi események olvasása</value>
+  </data>
+  <data name="Read activity history" xml:space="preserve">
+    <value>Tevékenységi előzmények olvasása</value>
+  </data>
+  <data name="Read archived items" xml:space="preserve">
+    <value>Archivált elemek olvasása</value>
+  </data>
+  <data name="Read board snapshot" xml:space="preserve">
+    <value>Tábla pillanatképének olvasása</value>
+  </data>
+  <data name="Reads your board and edits only what you ask. Never deletes." xml:space="preserve">
+    <value>Olvassa a tábládat, és csak azt módosítja, amit kérsz. Soha nem töröl.</value>
+  </data>
+  <data name="Refresh model list" xml:space="preserve">
+    <value>Modellista frissítése</value>
+  </data>
+  <data name="Regenerate response" xml:space="preserve">
+    <value>Válasz újragenerálása</value>
+  </data>
+  <data name="Remove saved key" xml:space="preserve">
+    <value>Mentett kulcs eltávolítása</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Átnevezés</value>
+  </data>
+  <data name="Rename tag" xml:space="preserve">
+    <value>Címke átnevezése</value>
+  </data>
+  <data name="Renamed item" xml:space="preserve">
+    <value>Elem átnevezve</value>
+  </data>
+  <data name="Renamed tag" xml:space="preserve">
+    <value>Címke átnevezve</value>
+  </data>
+  <data name="Reorder" xml:space="preserve">
+    <value>Átrendezés</value>
+  </data>
+  <data name="Reordered item" xml:space="preserve">
+    <value>Elem átrendezve</value>
+  </data>
+  <data name="Request exception: {0}" xml:space="preserve">
+    <value>Kérés hibája: {0}</value>
+  </data>
+  <data name="Restored item" xml:space="preserve">
+    <value>Elem visszaállítva</value>
+  </data>
+  <data name="Restored items" xml:space="preserve">
+    <value>Elemek visszaállítva</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Újrapróbálás</value>
+  </data>
+  <data name="Retry request" xml:space="preserve">
+    <value>Kérés újrapróbálása</value>
+  </data>
+  <data name="Review my Habitinator board for today. What dailies and overdue todos should I prioritize this morning?" xml:space="preserve">
+    <value>Nézd át a mai Habitinator-táblámat. Mely napi teendőket és lejárt feladatokat érdemes ma reggel előnyben részesítenem?</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Mentés</value>
+  </data>
+  <data name="Schedule" xml:space="preserve">
+    <value>Ütemezés</value>
+  </data>
+  <data name="Select AI model:" xml:space="preserve">
+    <value>MI-modell kiválasztása:</value>
+  </data>
+  <data name="send" xml:space="preserve">
+    <value>küldés</value>
+  </data>
+  <data name="Send message" xml:space="preserve">
+    <value>Üzenet küldése</value>
+  </data>
+  <data name="Sending message…" xml:space="preserve">
+    <value>Üzenet küldése…</value>
+  </data>
+  <data name="Server key is used when set." xml:space="preserve">
+    <value>Beállítás esetén a szerverkulcsot használja.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Beállítások</value>
+  </data>
+  <data name="Show API key" xml:space="preserve">
+    <value>API-kulcs megjelenítése</value>
+  </data>
+  <data name="Show details" xml:space="preserve">
+    <value>Részletek megjelenítése</value>
+  </data>
+  <data name="Stop streaming" xml:space="preserve">
+    <value>Adatfolyam leállítása</value>
+  </data>
+  <data name="Stopped. The board was not changed." xml:space="preserve">
+    <value>Leállítva. A tábla nem változott.</value>
+  </data>
+  <data name="Streaks" xml:space="preserve">
+    <value>Sorozatok</value>
+  </data>
+  <data name="Success" xml:space="preserve">
+    <value>Siker</value>
+  </data>
+  <data name="Suggest habits" xml:space="preserve">
+    <value>Szokások javaslása</value>
+  </data>
+  <data name="Switch AI model: {0}" xml:space="preserve">
+    <value>MI-modell váltása: {0}</value>
+  </data>
+  <data name="Switched model to {0}" xml:space="preserve">
+    <value>Modell váltva erre: {0}</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Címkék</value>
+  </data>
+  <data name="Test connection" xml:space="preserve">
+    <value>Kapcsolat tesztelése</value>
+  </data>
+  <data name="Testing connection…" xml:space="preserve">
+    <value>Kapcsolat tesztelése…</value>
+  </data>
+  <data name="The assistant reads your board and changes items you mention. It has no delete tool." xml:space="preserve">
+    <value>Az asszisztens olvassa a tábládat, és módosítja a megemlített elemeket. Nincs törlőeszköze.</value>
+  </data>
+  <data name="The model list was unavailable." xml:space="preserve">
+    <value>A modellista nem volt elérhető.</value>
+  </data>
+  <data name="This action needs your confirmation." xml:space="preserve">
+    <value>Ez a művelet megerősítést igényel.</value>
+  </data>
+  <data name="To-do" xml:space="preserve">
+    <value>Teendő</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Ma</value>
+  </data>
+  <data name="Toggled items" xml:space="preserve">
+    <value>Elemek állapota váltva</value>
+  </data>
+  <data name="Toggled status" xml:space="preserve">
+    <value>Állapot váltva</value>
+  </data>
+  <data name="Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title." xml:space="preserve">
+    <value>Próbáld ki a /plan, /review, /suggest, /retro, /week vagy /timer parancsot. A @ jellel említhetsz meg egy táblaelemet a címe alapján.</value>
+  </data>
+  <data name="Turn on AI in Settings" xml:space="preserve">
+    <value>Kapcsold be az MI-t a Beállításokban</value>
+  </data>
+  <data name="Updated due date or repeat" xml:space="preserve">
+    <value>Határidő vagy ismétlés frissítve</value>
+  </data>
+  <data name="Updated notes" xml:space="preserve">
+    <value>Jegyzetek frissítve</value>
+  </data>
+  <data name="Updated schedule" xml:space="preserve">
+    <value>Ütemezés frissítve</value>
+  </data>
+  <data name="Updated tags" xml:space="preserve">
+    <value>Címkék frissítve</value>
+  </data>
+  <data name="View all chat threads" xml:space="preserve">
+    <value>Összes csevegésszál megtekintése</value>
+  </data>
+  <data name="Weekly retrospective" xml:space="preserve">
+    <value>Heti visszatekintés</value>
+  </data>
+  <data name="What is pending?" xml:space="preserve">
+    <value>Mi van függőben?</value>
+  </data>
+  <data name="What you can ask your AI" xml:space="preserve">
+    <value>Mit kérdezhetsz az MI-től</value>
+  </data>
+  <data name="Working on your request…" xml:space="preserve">
+    <value>A kéréseden dolgozom…</value>
+  </data>
+  <data name="{0} models from {1}." xml:space="preserve">
+    <value>{0} modell: {1}</value>
+  </data>
+  <data name="⚠️ Request failed: {0}" xml:space="preserve">
+    <value>⚠️ A kérés sikertelen: {0}</value>
+  </data>
+</root>

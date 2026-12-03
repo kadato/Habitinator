@@ -1,0 +1,570 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="+ Add {0}: {1}" xml:space="preserve">
+    <value>+ Add {0}: {1}</value>
+  </data>
+  <data name="+{0} more" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="Added {0} '{1}' to your board." xml:space="preserve">
+    <value>Added {0} '{1}' to your board.</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>AI assistant</value>
+  </data>
+  <data name="AI is off" xml:space="preserve">
+    <value>AI is off</value>
+  </data>
+  <data name="AI model" xml:space="preserve">
+    <value>AI model</value>
+  </data>
+  <data name="AI needs internet" xml:space="preserve">
+    <value>AI needs internet</value>
+  </data>
+  <data name="AI preferences saved." xml:space="preserve">
+    <value>AI preferences saved.</value>
+  </data>
+  <data name="AI settings" xml:space="preserve">
+    <value>AI settings</value>
+  </data>
+  <data name="AI settings unavailable" xml:space="preserve">
+    <value>AI settings unavailable</value>
+  </data>
+  <data name="Any OpenAI-compatible endpoint works." xml:space="preserve">
+    <value>Any OpenAI-compatible endpoint works.</value>
+  </data>
+  <data name="API Endpoint URL" xml:space="preserve">
+    <value>API Endpoint URL</value>
+  </data>
+  <data name="API Key" xml:space="preserve">
+    <value>API Key</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>Archived</value>
+  </data>
+  <data name="Archived item" xml:space="preserve">
+    <value>Archived item</value>
+  </data>
+  <data name="Archived items" xml:space="preserve">
+    <value>Archived items</value>
+  </data>
+  <data name="Archived {0} items." xml:space="preserve">
+    <value>Archived {0} items.</value>
+  </data>
+  <data name="Archived {0} items: {1}." xml:space="preserve">
+    <value>Archived {0} items: {1}.</value>
+  </data>
+  <data name="Ask about your board" xml:space="preserve">
+    <value>Ask about your board</value>
+  </data>
+  <data name="Ask AI…" xml:space="preserve">
+    <value>Ask AI…</value>
+  </data>
+  <data name="Assistant reply ready." xml:space="preserve">
+    <value>Assistant reply ready.</value>
+  </data>
+  <data name="Assistant request failed." xml:space="preserve">
+    <value>Assistant request failed.</value>
+  </data>
+  <data name="Available board tools" xml:space="preserve">
+    <value>Available board tools</value>
+  </data>
+  <data name="Backfill" xml:space="preserve">
+    <value>Backfill</value>
+  </data>
+  <data name="Batch create" xml:space="preserve">
+    <value>Batch create</value>
+  </data>
+  <data name="Batch done" xml:space="preserve">
+    <value>Batch done</value>
+  </data>
+  <data name="Board action finished: {0}." xml:space="preserve">
+    <value>Board action finished: {0}.</value>
+  </data>
+  <data name="Board actions ({0})" xml:space="preserve">
+    <value>Board actions ({0})</value>
+  </data>
+  <data name="Break down a goal into tasks" xml:space="preserve">
+    <value>Break down a goal into tasks</value>
+  </data>
+  <data name="Built-in list. Providers that don't list models still work. Enter a custom ID." xml:space="preserve">
+    <value>Built-in list. Providers that don't list models still work. Enter a custom ID.</value>
+  </data>
+  <data name="Built-in list. {0}" xml:space="preserve">
+    <value>Built-in list. {0}</value>
+  </data>
+  <data name="Bulk archive" xml:space="preserve">
+    <value>Bulk archive</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Catch up ({0} overdue)" xml:space="preserve">
+    <value>Catch up ({0} overdue)</value>
+  </data>
+  <data name="Chat history cleared. How can I help you today?" xml:space="preserve">
+    <value>Chat history cleared. How can I help you today?</value>
+  </data>
+  <data name="Chat Threads ({0})" xml:space="preserve">
+    <value>Chat Threads ({0})</value>
+  </data>
+  <data name="Chats go to your provider." xml:space="preserve">
+    <value>Chats go to your provider.</value>
+  </data>
+  <data name="Check my habits for today. Which positive habits haven't been completed yet, and what are my current streaks?" xml:space="preserve">
+    <value>Check my habits for today. Which positive habits haven't been completed yet, and what are my current streaks?</value>
+  </data>
+  <data name="Checked focus timer" xml:space="preserve">
+    <value>Checked focus timer</value>
+  </data>
+  <data name="Clear chat history" xml:space="preserve">
+    <value>Clear chat history</value>
+  </data>
+  <data name="Client setup lives in Integrations." xml:space="preserve">
+    <value>Client setup lives in Integrations.</value>
+  </data>
+  <data name="Close assistant" xml:space="preserve">
+    <value>Close assistant</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Confirm archive" xml:space="preserve">
+    <value>Confirm archive</value>
+  </data>
+  <data name="Confirm remove" xml:space="preserve">
+    <value>Confirm remove</value>
+  </data>
+  <data name="Connection test failed: {0}" xml:space="preserve">
+    <value>Connection test failed: {0}</value>
+  </data>
+  <data name="Connection test succeeded." xml:space="preserve">
+    <value>Connection test succeeded.</value>
+  </data>
+  <data name="Copied to clipboard." xml:space="preserve">
+    <value>Copied to clipboard.</value>
+  </data>
+  <data name="Copy failed." xml:space="preserve">
+    <value>Copy failed.</value>
+  </data>
+  <data name="Copy message" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="Copy prompt" xml:space="preserve">
+    <value>Copy prompt</value>
+  </data>
+  <data name="Copy response" xml:space="preserve">
+    <value>Copy response</value>
+  </data>
+  <data name="Could not add item: {0}" xml:space="preserve">
+    <value>Could not add item: {0}</value>
+  </data>
+  <data name="Could not archive these items." xml:space="preserve">
+    <value>Could not archive these items.</value>
+  </data>
+  <data name="Could not archive these items: {0}" xml:space="preserve">
+    <value>Could not archive these items: {0}</value>
+  </data>
+  <data name="Couldn't load AI settings. Try again." xml:space="preserve">
+    <value>Couldn't load AI settings. Try again.</value>
+  </data>
+  <data name="Couldn't load AI settings: {0}" xml:space="preserve">
+    <value>Couldn't load AI settings: {0}</value>
+  </data>
+  <data name="Created item" xml:space="preserve">
+    <value>Created item</value>
+  </data>
+  <data name="Created items" xml:space="preserve">
+    <value>Created items</value>
+  </data>
+  <data name="Custom (OpenAI compatible)" xml:space="preserve">
+    <value>Custom (OpenAI compatible)</value>
+  </data>
+  <data name="Custom instructions (optional)" xml:space="preserve">
+    <value>Custom instructions (optional)</value>
+  </data>
+  <data name="Custom model ID" xml:space="preserve">
+    <value>Custom model ID</value>
+  </data>
+  <data name="Custom model identifier" xml:space="preserve">
+    <value>Custom model identifier</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Delete chat {0}" xml:space="preserve">
+    <value>Delete chat {0}</value>
+  </data>
+  <data name="Delete current chat" xml:space="preserve">
+    <value>Delete current chat</value>
+  </data>
+  <data name="Delete thread" xml:space="preserve">
+    <value>Delete thread</value>
+  </data>
+  <data name="Delete {0}" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Due date and repeat" xml:space="preserve">
+    <value>Due date and repeat</value>
+  </data>
+  <data name="e.g. Keep it short and actionable. Finish overdue todos first." xml:space="preserve">
+    <value>e.g. Keep it short and actionable. Finish overdue todos first.</value>
+  </data>
+  <data name="Edit and resend" xml:space="preserve">
+    <value>Edit and resend</value>
+  </data>
+  <data name="Enable AI assistant" xml:space="preserve">
+    <value>Enable AI assistant</value>
+  </data>
+  <data name="Encrypted at rest. The key is never shown again." xml:space="preserve">
+    <value>Encrypted at rest. The key is never shown again.</value>
+  </data>
+  <data name="Event log" xml:space="preserve">
+    <value>Event log</value>
+  </data>
+  <data name="External AI access (MCP)" xml:space="preserve">
+    <value>External AI access (MCP)</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Failed to receive response from AI provider." xml:space="preserve">
+    <value>Failed to receive response from AI provider.</value>
+  </data>
+  <data name="Failed to save preferences: {0}" xml:space="preserve">
+    <value>Failed to save preferences: {0}</value>
+  </data>
+  <data name="Focus stats" xml:space="preserve">
+    <value>Focus stats</value>
+  </data>
+  <data name="Focus timer" xml:space="preserve">
+    <value>Focus timer</value>
+  </data>
+  <data name="Groq" xml:space="preserve">
+    <value>Groq</value>
+  </data>
+  <data name="Habit" xml:space="preserve">
+    <value>Habit</value>
+  </data>
+  <data name="Habit +1" xml:space="preserve">
+    <value>Habit +1</value>
+  </data>
+  <data name="Habit -1" xml:space="preserve">
+    <value>Habit -1</value>
+  </data>
+  <data name="Habit streak check-in" xml:space="preserve">
+    <value>Habit streak check-in</value>
+  </data>
+  <data name="Habit, Daily, To-do" xml:space="preserve">
+    <value>Habit, Daily, To-do</value>
+  </data>
+  <data name="Help me break down my goal into 3 concrete, actionable todos for today with relevant tags, and add them to my board." xml:space="preserve">
+    <value>Help me break down my goal into 3 concrete, actionable todos for today with relevant tags, and add them to my board.</value>
+  </data>
+  <data name="Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?" xml:space="preserve">
+    <value>Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?</value>
+  </data>
+  <data name="Hide API key" xml:space="preserve">
+    <value>Hide API key</value>
+  </data>
+  <data name="Hide details" xml:space="preserve">
+    <value>Hide details</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="How AI data is handled" xml:space="preserve">
+    <value>How AI data is handled</value>
+  </data>
+  <data name="Inspect" xml:space="preserve">
+    <value>Inspect</value>
+  </data>
+  <data name="Inspected board status" xml:space="preserve">
+    <value>Inspected board status</value>
+  </data>
+  <data name="Key saved. Enter a new key to replace it." xml:space="preserve">
+    <value>Key saved. Enter a new key to replace it.</value>
+  </data>
+  <data name="Loading AI settings…" xml:space="preserve">
+    <value>Loading AI settings…</value>
+  </data>
+  <data name="Loading models from your provider…" xml:space="preserve">
+    <value>Loading models from your provider…</value>
+  </data>
+  <data name="Logged past activity" xml:space="preserve">
+    <value>Logged past activity</value>
+  </data>
+  <data name="Look at my completed items and timer sessions from this past week. Summarize my focus time, consistency, and where I can improve." xml:space="preserve">
+    <value>Look at my completed items and timer sessions from this past week. Summarize my focus time, consistency, and where I can improve.</value>
+  </data>
+  <data name="Message actions" xml:space="preserve">
+    <value>Message actions</value>
+  </data>
+  <data name="Message AI assistant" xml:space="preserve">
+    <value>Message AI assistant</value>
+  </data>
+  <data name="Model ID from your provider." xml:space="preserve">
+    <value>Model ID from your provider.</value>
+  </data>
+  <data name="Model selection ({0})" xml:space="preserve">
+    <value>Model selection ({0})</value>
+  </data>
+  <data name="More assistant actions" xml:space="preserve">
+    <value>More assistant actions</value>
+  </data>
+  <data name="Morning kickoff and planning" xml:space="preserve">
+    <value>Morning kickoff and planning</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="New chat" xml:space="preserve">
+    <value>New chat</value>
+  </data>
+  <data name="New chat started. How can I help you today?" xml:space="preserve">
+    <value>New chat started. How can I help you today?</value>
+  </data>
+  <data name="New chat thread" xml:space="preserve">
+    <value>New chat thread</value>
+  </data>
+  <data name="No API key saved" xml:space="preserve">
+    <value>No API key saved</value>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="Offline. AI needs internet." xml:space="preserve">
+    <value>Offline. AI needs internet.</value>
+  </data>
+  <data name="Ollama on server localhost" xml:space="preserve">
+    <value>Ollama on server localhost</value>
+  </data>
+  <data name="Open Integrations" xml:space="preserve">
+    <value>Open Integrations</value>
+  </data>
+  <data name="OpenAI" xml:space="preserve">
+    <value>OpenAI</value>
+  </data>
+  <data name="OpenCode Console (pay-per-token)" xml:space="preserve">
+    <value>OpenCode Console (pay-per-token)</value>
+  </data>
+  <data name="OpenCode Go (recommended)" xml:space="preserve">
+    <value>OpenCode Go (recommended)</value>
+  </data>
+  <data name="OpenRouter" xml:space="preserve">
+    <value>OpenRouter</value>
+  </data>
+  <data name="Plan my day" xml:space="preserve">
+    <value>Plan my day</value>
+  </data>
+  <data name="Prompt copied to clipboard." xml:space="preserve">
+    <value>Prompt copied to clipboard.</value>
+  </data>
+  <data name="Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Provider preset" xml:space="preserve">
+    <value>Provider preset</value>
+  </data>
+  <data name="Provider: {0}" xml:space="preserve">
+    <value>Provider: {0}</value>
+  </data>
+  <data name="Read activity events" xml:space="preserve">
+    <value>Read activity events</value>
+  </data>
+  <data name="Read activity history" xml:space="preserve">
+    <value>Read activity history</value>
+  </data>
+  <data name="Read archived items" xml:space="preserve">
+    <value>Read archived items</value>
+  </data>
+  <data name="Read board snapshot" xml:space="preserve">
+    <value>Read board snapshot</value>
+  </data>
+  <data name="Reads your board and edits only what you ask. Never deletes." xml:space="preserve">
+    <value>Reads your board and edits only what you ask. Never deletes.</value>
+  </data>
+  <data name="Refresh model list" xml:space="preserve">
+    <value>Refresh model list</value>
+  </data>
+  <data name="Regenerate response" xml:space="preserve">
+    <value>Regenerate response</value>
+  </data>
+  <data name="Remove saved key" xml:space="preserve">
+    <value>Remove saved key</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Rename tag" xml:space="preserve">
+    <value>Rename tag</value>
+  </data>
+  <data name="Renamed item" xml:space="preserve">
+    <value>Renamed item</value>
+  </data>
+  <data name="Renamed tag" xml:space="preserve">
+    <value>Renamed tag</value>
+  </data>
+  <data name="Reorder" xml:space="preserve">
+    <value>Reorder</value>
+  </data>
+  <data name="Reordered item" xml:space="preserve">
+    <value>Reordered item</value>
+  </data>
+  <data name="Request exception: {0}" xml:space="preserve">
+    <value>Request exception: {0}</value>
+  </data>
+  <data name="Restored item" xml:space="preserve">
+    <value>Restored item</value>
+  </data>
+  <data name="Restored items" xml:space="preserve">
+    <value>Restored items</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Retry request" xml:space="preserve">
+    <value>Retry request</value>
+  </data>
+  <data name="Review my Habitinator board for today. What dailies and overdue todos should I prioritize this morning?" xml:space="preserve">
+    <value>Review my Habitinator board for today. What dailies and overdue todos should I prioritize this morning?</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Schedule" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="Select AI model:" xml:space="preserve">
+    <value>Select AI model:</value>
+  </data>
+  <data name="send" xml:space="preserve">
+    <value>send</value>
+  </data>
+  <data name="Send message" xml:space="preserve">
+    <value>Send message</value>
+  </data>
+  <data name="Sending message…" xml:space="preserve">
+    <value>Sending message…</value>
+  </data>
+  <data name="Server key is used when set." xml:space="preserve">
+    <value>Server key is used when set.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Show API key" xml:space="preserve">
+    <value>Show API key</value>
+  </data>
+  <data name="Show details" xml:space="preserve">
+    <value>Show details</value>
+  </data>
+  <data name="Stop streaming" xml:space="preserve">
+    <value>Stop streaming</value>
+  </data>
+  <data name="Stopped. The board was not changed." xml:space="preserve">
+    <value>Stopped. The board was not changed.</value>
+  </data>
+  <data name="Streaks" xml:space="preserve">
+    <value>Streaks</value>
+  </data>
+  <data name="Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="Suggest habits" xml:space="preserve">
+    <value>Suggest habits</value>
+  </data>
+  <data name="Switch AI model: {0}" xml:space="preserve">
+    <value>Switch AI model: {0}</value>
+  </data>
+  <data name="Switched model to {0}" xml:space="preserve">
+    <value>Switched model to {0}</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Test connection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Testing connection…" xml:space="preserve">
+    <value>Testing connection…</value>
+  </data>
+  <data name="The assistant reads your board and changes items you mention. It has no delete tool." xml:space="preserve">
+    <value>The assistant reads your board and changes items you mention. It has no delete tool.</value>
+  </data>
+  <data name="The model list was unavailable." xml:space="preserve">
+    <value>The model list was unavailable.</value>
+  </data>
+  <data name="This action needs your confirmation." xml:space="preserve">
+    <value>This action needs your confirmation.</value>
+  </data>
+  <data name="To-do" xml:space="preserve">
+    <value>To-do</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Toggled items" xml:space="preserve">
+    <value>Toggled items</value>
+  </data>
+  <data name="Toggled status" xml:space="preserve">
+    <value>Toggled status</value>
+  </data>
+  <data name="Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title." xml:space="preserve">
+    <value>Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title.</value>
+  </data>
+  <data name="Turn on AI in Settings" xml:space="preserve">
+    <value>Turn on AI in Settings</value>
+  </data>
+  <data name="Updated due date or repeat" xml:space="preserve">
+    <value>Updated due date or repeat</value>
+  </data>
+  <data name="Updated notes" xml:space="preserve">
+    <value>Updated notes</value>
+  </data>
+  <data name="Updated schedule" xml:space="preserve">
+    <value>Updated schedule</value>
+  </data>
+  <data name="Updated tags" xml:space="preserve">
+    <value>Updated tags</value>
+  </data>
+  <data name="View all chat threads" xml:space="preserve">
+    <value>View all chat threads</value>
+  </data>
+  <data name="Weekly retrospective" xml:space="preserve">
+    <value>Weekly retrospective</value>
+  </data>
+  <data name="What is pending?" xml:space="preserve">
+    <value>What is pending?</value>
+  </data>
+  <data name="What you can ask your AI" xml:space="preserve">
+    <value>What you can ask your AI</value>
+  </data>
+  <data name="Working on your request…" xml:space="preserve">
+    <value>Working on your request…</value>
+  </data>
+  <data name="{0} models from {1}." xml:space="preserve">
+    <value>{0} models from {1}.</value>
+  </data>
+  <data name="⚠️ Request failed: {0}" xml:space="preserve">
+    <value>⚠️ Request failed: {0}</value>
+  </data>
+</root>

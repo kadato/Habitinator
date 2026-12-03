@@ -1,0 +1,840 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=", Linux at" xml:space="preserve">
+    <value>, Linux at</value>
+  </data>
+  <data name=", Windows at" xml:space="preserve">
+    <value>, Windows at</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Account actions" xml:space="preserve">
+    <value>Account actions</value>
+  </data>
+  <data name="Account deleted." xml:space="preserve">
+    <value>Account deleted.</value>
+  </data>
+  <data name="Account deletion failed. Try again." xml:space="preserve">
+    <value>Account deletion failed. Try again.</value>
+  </data>
+  <data name="Active since {0}. {1}" xml:space="preserve">
+    <value>Active since {0}. {1}</value>
+  </data>
+  <data name="Add to OpenCode with the CLI:" xml:space="preserve">
+    <value>Add to OpenCode with the CLI:</value>
+  </data>
+  <data name="Add your dailies and dated to-dos to a calendar app." xml:space="preserve">
+    <value>Add your dailies and dated to-dos to a calendar app.</value>
+  </data>
+  <data name="AI" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>AI assistant</value>
+  </data>
+  <data name="Alerts" xml:space="preserve">
+    <value>Alerts</value>
+  </data>
+  <data name="All messages" xml:space="preserve">
+    <value>All messages</value>
+  </data>
+  <data name="All tokens revoked." xml:space="preserve">
+    <value>All tokens revoked.</value>
+  </data>
+  <data name="an unknown date" xml:space="preserve">
+    <value>an unknown date</value>
+  </data>
+  <data name="App settings." xml:space="preserve">
+    <value>App settings.</value>
+  </data>
+  <data name="App Updates" xml:space="preserve">
+    <value>App Updates</value>
+  </data>
+  <data name="Append to" xml:space="preserve">
+    <value>Append to</value>
+  </data>
+  <data name="Apps" xml:space="preserve">
+    <value>Apps</value>
+  </data>
+  <data name="Auto ({0})" xml:space="preserve">
+    <value>Auto ({0})</value>
+  </data>
+  <data name="Auto-sync off. Changes stay here until Sync now." xml:space="preserve">
+    <value>Auto-sync off. Changes stay here until Sync now.</value>
+  </data>
+  <data name="Basic" xml:space="preserve">
+    <value>Basic</value>
+  </data>
+  <data name="Bearer token copied." xml:space="preserve">
+    <value>Bearer token copied.</value>
+  </data>
+  <data name="Bearer Token:" xml:space="preserve">
+    <value>Bearer Token:</value>
+  </data>
+  <data name="Browser notifications are blocked. Allow them in your browser site settings." xml:space="preserve">
+    <value>Browser notifications are blocked. Allow them in your browser site settings.</value>
+  </data>
+  <data name="Browser notifications are on." xml:space="preserve">
+    <value>Browser notifications are on.</value>
+  </data>
+  <data name="Calendar" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Calendar downloaded." xml:space="preserve">
+    <value>Calendar downloaded.</value>
+  </data>
+  <data name="Calendar feed" xml:space="preserve">
+    <value>Calendar feed</value>
+  </data>
+  <data name="Calendar feed ready. Copy the URL now." xml:space="preserve">
+    <value>Calendar feed ready. Copy the URL now.</value>
+  </data>
+  <data name="Calendar feed revoked." xml:space="preserve">
+    <value>Calendar feed revoked.</value>
+  </data>
+  <data name="Calendar feed URL" xml:space="preserve">
+    <value>Calendar feed URL</value>
+  </data>
+  <data name="Calendar feed URL copied." xml:space="preserve">
+    <value>Calendar feed URL copied.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Change password" xml:space="preserve">
+    <value>Change password</value>
+  </data>
+  <data name="Changes save as you edit." xml:space="preserve">
+    <value>Changes save as you edit.</value>
+  </data>
+  <data name="Check for updates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Checking…" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="Claude" xml:space="preserve">
+    <value>Claude</value>
+  </data>
+  <data name="Claude Code CLI command copied." xml:space="preserve">
+    <value>Claude Code CLI command copied.</value>
+  </data>
+  <data name="Claude Code CLI:" xml:space="preserve">
+    <value>Claude Code CLI:</value>
+  </data>
+  <data name="Claude Code command copied." xml:space="preserve">
+    <value>Claude Code command copied.</value>
+  </data>
+  <data name="Claude configuration copied." xml:space="preserve">
+    <value>Claude configuration copied.</value>
+  </data>
+  <data name="Claude Desktop, Cursor, or VS Code:" xml:space="preserve">
+    <value>Claude Desktop, Cursor, or VS Code:</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Confirm account deletion" xml:space="preserve">
+    <value>Confirm account deletion</value>
+  </data>
+  <data name="Confirm new password" xml:space="preserve">
+    <value>Confirm new password</value>
+  </data>
+  <data name="Confirm revoke all" xml:space="preserve">
+    <value>Confirm revoke all</value>
+  </data>
+  <data name="Copy append command" xml:space="preserve">
+    <value>Copy append command</value>
+  </data>
+  <data name="Copy CLI command" xml:space="preserve">
+    <value>Copy CLI command</value>
+  </data>
+  <data name="Copy command" xml:space="preserve">
+    <value>Copy command</value>
+  </data>
+  <data name="Copy config" xml:space="preserve">
+    <value>Copy config</value>
+  </data>
+  <data name="Copy curl" xml:space="preserve">
+    <value>Copy curl</value>
+  </data>
+  <data name="Copy Desktop config" xml:space="preserve">
+    <value>Copy Desktop config</value>
+  </data>
+  <data name="Copy export command" xml:space="preserve">
+    <value>Copy export command</value>
+  </data>
+  <data name="Copy health check" xml:space="preserve">
+    <value>Copy health check</value>
+  </data>
+  <data name="Copy Hermes config" xml:space="preserve">
+    <value>Copy Hermes config</value>
+  </data>
+  <data name="Copy it now. The URL is not shown again." xml:space="preserve">
+    <value>Copy it now. The URL is not shown again.</value>
+  </data>
+  <data name="Copy MCP endpoint" xml:space="preserve">
+    <value>Copy MCP endpoint</value>
+  </data>
+  <data name="Copy MCP token" xml:space="preserve">
+    <value>Copy MCP token</value>
+  </data>
+  <data name="Copy URL" xml:space="preserve">
+    <value>Copy URL</value>
+  </data>
+  <data name="Could not load notification settings. Please try again." xml:space="preserve">
+    <value>Could not load notification settings. Please try again.</value>
+  </data>
+  <data name="Could not refresh notification settings." xml:space="preserve">
+    <value>Could not refresh notification settings.</value>
+  </data>
+  <data name="Couldn't create token: {0}" xml:space="preserve">
+    <value>Couldn't create token: {0}</value>
+  </data>
+  <data name="Couldn't download the calendar. Try again." xml:space="preserve">
+    <value>Couldn't download the calendar. Try again.</value>
+  </data>
+  <data name="Couldn't load notifications. Try again." xml:space="preserve">
+    <value>Couldn't load notifications. Try again.</value>
+  </data>
+  <data name="Couldn't load preferences. Try again." xml:space="preserve">
+    <value>Couldn't load preferences. Try again.</value>
+  </data>
+  <data name="Couldn't load tokens: {0}" xml:space="preserve">
+    <value>Couldn't load tokens: {0}</value>
+  </data>
+  <data name="Couldn't request browser notifications." xml:space="preserve">
+    <value>Couldn't request browser notifications.</value>
+  </data>
+  <data name="Couldn't revoke the calendar feed. Try again." xml:space="preserve">
+    <value>Couldn't revoke the calendar feed. Try again.</value>
+  </data>
+  <data name="Couldn't revoke: {0}" xml:space="preserve">
+    <value>Couldn't revoke: {0}</value>
+  </data>
+  <data name="Couldn't save settings: {0}" xml:space="preserve">
+    <value>Couldn't save settings: {0}</value>
+  </data>
+  <data name="Couldn't sync: {0}" xml:space="preserve">
+    <value>Couldn't sync: {0}</value>
+  </data>
+  <data name="Couldn't update the calendar feed. Try again." xml:space="preserve">
+    <value>Couldn't update the calendar feed. Try again.</value>
+  </data>
+  <data name="Create feed URL" xml:space="preserve">
+    <value>Create feed URL</value>
+  </data>
+  <data name="curl command copied." xml:space="preserve">
+    <value>curl command copied.</value>
+  </data>
+  <data name="Current password" xml:space="preserve">
+    <value>Current password</value>
+  </data>
+  <data name="Current version" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="Cursor or VS Code" xml:space="preserve">
+    <value>Cursor or VS Code</value>
+  </data>
+  <data name="Cursor or VS Code config copied." xml:space="preserve">
+    <value>Cursor or VS Code config copied.</value>
+  </data>
+  <data name="Daily reminder" xml:space="preserve">
+    <value>Daily reminder</value>
+  </data>
+  <data name="Daily reminder time" xml:space="preserve">
+    <value>Daily reminder time</value>
+  </data>
+  <data name="Daily reminders need the Android or Windows app." xml:space="preserve">
+    <value>Daily reminders need the Android or Windows app.</value>
+  </data>
+  <data name="Dark mode" xml:space="preserve">
+    <value>Dark mode</value>
+  </data>
+  <data name="Dark theme, pinned" xml:space="preserve">
+    <value>Dark theme, pinned</value>
+  </data>
+  <data name="Date and time" xml:space="preserve">
+    <value>Date and time</value>
+  </data>
+  <data name="Date format" xml:space="preserve">
+    <value>Date format</value>
+  </data>
+  <data name="Date format is not valid." xml:space="preserve">
+    <value>Date format is not valid.</value>
+  </data>
+  <data name="Day starts at" xml:space="preserve">
+    <value>Day starts at</value>
+  </data>
+  <data name="Decrease long break" xml:space="preserve">
+    <value>Decrease long break</value>
+  </data>
+  <data name="Decrease sessions before long break" xml:space="preserve">
+    <value>Decrease sessions before long break</value>
+  </data>
+  <data name="Decrease short break" xml:space="preserve">
+    <value>Decrease short break</value>
+  </data>
+  <data name="Decrease work duration" xml:space="preserve">
+    <value>Decrease work duration</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="Delete account" xml:space="preserve">
+    <value>Delete account</value>
+  </data>
+  <data name="Delete account and all data. Cannot be undone." xml:space="preserve">
+    <value>Delete account and all data. Cannot be undone.</value>
+  </data>
+  <data name="Desktop config locations: macOS at" xml:space="preserve">
+    <value>Desktop config locations: macOS at</value>
+  </data>
+  <data name="directly:" xml:space="preserve">
+    <value>directly:</value>
+  </data>
+  <data name="Display name" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="Display name must be 40 characters or fewer." xml:space="preserve">
+    <value>Display name must be 40 characters or fewer.</value>
+  </data>
+  <data name="Download calendar" xml:space="preserve">
+    <value>Download calendar</value>
+  </data>
+  <data name="Download open dated to-dos and the next 90 days of dailies as an .ics file." xml:space="preserve">
+    <value>Download open dated to-dos and the next 90 days of dailies as an .ics file.</value>
+  </data>
+  <data name="Download your data as JSON. Max 50,000 rows." xml:space="preserve">
+    <value>Download your data as JSON. Max 50,000 rows.</value>
+  </data>
+  <data name="e.g. laptop" xml:space="preserve">
+    <value>e.g. laptop</value>
+  </data>
+  <data name="Enable browser notifications" xml:space="preserve">
+    <value>Enable browser notifications</value>
+  </data>
+  <data name="Enable keyboard shortcuts" xml:space="preserve">
+    <value>Enable keyboard shortcuts</value>
+  </data>
+  <data name="Endpoint URL copied." xml:space="preserve">
+    <value>Endpoint URL copied.</value>
+  </data>
+  <data name="Endpoint URL:" xml:space="preserve">
+    <value>Endpoint URL:</value>
+  </data>
+  <data name="Enter a new password." xml:space="preserve">
+    <value>Enter a new password.</value>
+  </data>
+  <data name="Enter your current password." xml:space="preserve">
+    <value>Enter your current password.</value>
+  </data>
+  <data name="Enter your password to confirm." xml:space="preserve">
+    <value>Enter your password to confirm.</value>
+  </data>
+  <data name="Expired {0}." xml:space="preserve">
+    <value>Expired {0}.</value>
+  </data>
+  <data name="Expires {0} ({1})." xml:space="preserve">
+    <value>Expires {0} ({1}).</value>
+  </data>
+  <data name="Expiry" xml:space="preserve">
+    <value>Expiry</value>
+  </data>
+  <data name="Export command copied." xml:space="preserve">
+    <value>Export command copied.</value>
+  </data>
+  <data name="Export data" xml:space="preserve">
+    <value>Export data</value>
+  </data>
+  <data name="Export downloaded." xml:space="preserve">
+    <value>Export downloaded.</value>
+  </data>
+  <data name="Export your data" xml:space="preserve">
+    <value>Export your data</value>
+  </data>
+  <data name="External AI access" xml:space="preserve">
+    <value>External AI access</value>
+  </data>
+  <data name="External AI access (MCP)" xml:space="preserve">
+    <value>External AI access (MCP)</value>
+  </data>
+  <data name="Failed to revoke tokens: {0}" xml:space="preserve">
+    <value>Failed to revoke tokens: {0}</value>
+  </data>
+  <data name="Focus timer alerts" xml:space="preserve">
+    <value>Focus timer alerts</value>
+  </data>
+  <data name="Following system preference" xml:space="preserve">
+    <value>Following system preference</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Full access</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Generated MCP token." xml:space="preserve">
+    <value>Generated MCP token.</value>
+  </data>
+  <data name="Generating…" xml:space="preserve">
+    <value>Generating…</value>
+  </data>
+  <data name="Give an AI client its own token." xml:space="preserve">
+    <value>Give an AI client its own token.</value>
+  </data>
+  <data name="Health check command copied." xml:space="preserve">
+    <value>Health check command copied.</value>
+  </data>
+  <data name="Health check:" xml:space="preserve">
+    <value>Health check:</value>
+  </data>
+  <data name="Hermes" xml:space="preserve">
+    <value>Hermes</value>
+  </data>
+  <data name="Hermes append command copied." xml:space="preserve">
+    <value>Hermes append command copied.</value>
+  </data>
+  <data name="Hermes configuration copied." xml:space="preserve">
+    <value>Hermes configuration copied.</value>
+  </data>
+  <data name="How long messages show" xml:space="preserve">
+    <value>How long messages show</value>
+  </data>
+  <data name="Import data" xml:space="preserve">
+    <value>Import data</value>
+  </data>
+  <data name="Import your data" xml:space="preserve">
+    <value>Import your data</value>
+  </data>
+  <data name="in" xml:space="preserve">
+    <value>in</value>
+  </data>
+  <data name="in {0} days" xml:space="preserve">
+    <value>in {0} days</value>
+  </data>
+  <data name="In-app messages" xml:space="preserve">
+    <value>In-app messages</value>
+  </data>
+  <data name="Increase long break" xml:space="preserve">
+    <value>Increase long break</value>
+  </data>
+  <data name="Increase sessions before long break" xml:space="preserve">
+    <value>Increase sessions before long break</value>
+  </data>
+  <data name="Increase short break" xml:space="preserve">
+    <value>Increase short break</value>
+  </data>
+  <data name="Increase work duration" xml:space="preserve">
+    <value>Increase work duration</value>
+  </data>
+  <data name="Integrations" xml:space="preserve">
+    <value>Integrations</value>
+  </data>
+  <data name="Invalid format" xml:space="preserve">
+    <value>Invalid format</value>
+  </data>
+  <data name="Issued tokens ({0} active)" xml:space="preserve">
+    <value>Issued tokens ({0} active)</value>
+  </data>
+  <data name="just now" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="Keyboard Shortcuts" xml:space="preserve">
+    <value>Keyboard Shortcuts</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Last export saved {0}." xml:space="preserve">
+    <value>Last export saved {0}.</value>
+  </data>
+  <data name="Last used {0}." xml:space="preserve">
+    <value>Last used {0}.</value>
+  </data>
+  <data name="Light mode" xml:space="preserve">
+    <value>Light mode</value>
+  </data>
+  <data name="Light theme, pinned" xml:space="preserve">
+    <value>Light theme, pinned</value>
+  </data>
+  <data name="List tools:" xml:space="preserve">
+    <value>List tools:</value>
+  </data>
+  <data name="Loading calendar feed" xml:space="preserve">
+    <value>Loading calendar feed</value>
+  </data>
+  <data name="Loading notifications…" xml:space="preserve">
+    <value>Loading notifications…</value>
+  </data>
+  <data name="Loading preferences…" xml:space="preserve">
+    <value>Loading preferences…</value>
+  </data>
+  <data name="Loading timer settings…" xml:space="preserve">
+    <value>Loading timer settings…</value>
+  </data>
+  <data name="Loading…" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Long" xml:space="preserve">
+    <value>Long</value>
+  </data>
+  <data name="Long break" xml:space="preserve">
+    <value>Long break</value>
+  </data>
+  <data name="Long break in minutes" xml:space="preserve">
+    <value>Long break in minutes</value>
+  </data>
+  <data name="Managed by platform" xml:space="preserve">
+    <value>Managed by platform</value>
+  </data>
+  <data name="MCP connected." xml:space="preserve">
+    <value>MCP connected.</value>
+  </data>
+  <data name="MCP connected. {0} tools available." xml:space="preserve">
+    <value>MCP connected. {0} tools available.</value>
+  </data>
+  <data name="MCP test failed: {0}" xml:space="preserve">
+    <value>MCP test failed: {0}</value>
+  </data>
+  <data name="MCP test failed: {0}. Check the token and try again." xml:space="preserve">
+    <value>MCP test failed: {0}. Check the token and try again.</value>
+  </data>
+  <data name="minutes" xml:space="preserve">
+    <value>minutes</value>
+  </data>
+  <data name="Monday" xml:space="preserve">
+    <value>Monday</value>
+  </data>
+  <data name="Never used." xml:space="preserve">
+    <value>Never used.</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>New token</value>
+  </data>
+  <data name="No key needed. Approve in browser." xml:space="preserve">
+    <value>No key needed. Approve in browser.</value>
+  </data>
+  <data name="No tokens yet." xml:space="preserve">
+    <value>No tokens yet.</value>
+  </data>
+  <data name="Notification sound" xml:space="preserve">
+    <value>Notification sound</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications unavailable" xml:space="preserve">
+    <value>Notifications unavailable</value>
+  </data>
+  <data name="OAuth" xml:space="preserve">
+    <value>OAuth</value>
+  </data>
+  <data name="OAuth configuration copied." xml:space="preserve">
+    <value>OAuth configuration copied.</value>
+  </data>
+  <data name="Offline. Saved export." xml:space="preserve">
+    <value>Offline. Saved export.</value>
+  </data>
+  <data name="Offline. Showing the last synced data." xml:space="preserve">
+    <value>Offline. Showing the last synced data.</value>
+  </data>
+  <data name="Only when dailies are still open." xml:space="preserve">
+    <value>Only when dailies are still open.</value>
+  </data>
+  <data name="OpenCode" xml:space="preserve">
+    <value>OpenCode</value>
+  </data>
+  <data name="OpenCode CLI command copied." xml:space="preserve">
+    <value>OpenCode CLI command copied.</value>
+  </data>
+  <data name="OpenCode CLI:" xml:space="preserve">
+    <value>OpenCode CLI:</value>
+  </data>
+  <data name="OpenCode command copied." xml:space="preserve">
+    <value>OpenCode command copied.</value>
+  </data>
+  <data name="OpenCode configuration copied." xml:space="preserve">
+    <value>OpenCode configuration copied.</value>
+  </data>
+  <data name="OpenCode OAuth config copied." xml:space="preserve">
+    <value>OpenCode OAuth config copied.</value>
+  </data>
+  <data name="OpenCode:" xml:space="preserve">
+    <value>OpenCode:</value>
+  </data>
+  <data name="Or add to Claude Code CLI:" xml:space="preserve">
+    <value>Or add to Claude Code CLI:</value>
+  </data>
+  <data name="or Cursor MCP settings." xml:space="preserve">
+    <value>or Cursor MCP settings.</value>
+  </data>
+  <data name="Or paste into" xml:space="preserve">
+    <value>Or paste into</value>
+  </data>
+  <data name="Or paste this block under" xml:space="preserve">
+    <value>Or paste this block under</value>
+  </data>
+  <data name="Password updated." xml:space="preserve">
+    <value>Password updated.</value>
+  </data>
+  <data name="Passwords do not match." xml:space="preserve">
+    <value>Passwords do not match.</value>
+  </data>
+  <data name="Paste into" xml:space="preserve">
+    <value>Paste into</value>
+  </data>
+  <data name="Paste into Claude Desktop config, then restart Claude." xml:space="preserve">
+    <value>Paste into Claude Desktop config, then restart Claude.</value>
+  </data>
+  <data name="Pause automatic sync" xml:space="preserve">
+    <value>Pause automatic sync</value>
+  </data>
+  <data name="Pomodoro timer" xml:space="preserve">
+    <value>Pomodoro timer</value>
+  </data>
+  <data name="Preferences unavailable" xml:space="preserve">
+    <value>Preferences unavailable</value>
+  </data>
+  <data name="Preview: {0}" xml:space="preserve">
+    <value>Preview: {0}</value>
+  </data>
+  <data name="Profile and preferences" xml:space="preserve">
+    <value>Profile and preferences</value>
+  </data>
+  <data name="Quiet end" xml:space="preserve">
+    <value>Quiet end</value>
+  </data>
+  <data name="Quiet hours" xml:space="preserve">
+    <value>Quiet hours</value>
+  </data>
+  <data name="Quiet start" xml:space="preserve">
+    <value>Quiet start</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
+    <value>Restore is queued. It runs when you reconnect.</value>
+  </data>
+  <data name="Restore replaces everything." xml:space="preserve">
+    <value>Restore replaces everything.</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revoke</value>
+  </data>
+  <data name="Revoke all" xml:space="preserve">
+    <value>Revoke all</value>
+  </data>
+  <data name="Revoke the calendar feed?" xml:space="preserve">
+    <value>Revoke the calendar feed?</value>
+  </data>
+  <data name="Revoke to disable the feed." xml:space="preserve">
+    <value>Revoke to disable the feed.</value>
+  </data>
+  <data name="Revoke token {0}" xml:space="preserve">
+    <value>Revoke token {0}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revoked</value>
+  </data>
+  <data name="Revoked {0}." xml:space="preserve">
+    <value>Revoked {0}.</value>
+  </data>
+  <data name="Revoking…" xml:space="preserve">
+    <value>Revoking…</value>
+  </data>
+  <data name="Rotate" xml:space="preserve">
+    <value>Rotate</value>
+  </data>
+  <data name="Rotate the calendar feed URL?" xml:space="preserve">
+    <value>Rotate the calendar feed URL?</value>
+  </data>
+  <data name="Rotate URL" xml:space="preserve">
+    <value>Rotate URL</value>
+  </data>
+  <data name="Saturday" xml:space="preserve">
+    <value>Saturday</value>
+  </data>
+  <data name="Save the token as an environment variable:" xml:space="preserve">
+    <value>Save the token as an environment variable:</value>
+  </data>
+  <data name="Scheduled and device alerts" xml:space="preserve">
+    <value>Scheduled and device alerts</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Scope</value>
+  </data>
+  <data name="Session" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="Sessions before long break" xml:space="preserve">
+    <value>Sessions before long break</value>
+  </data>
+  <data name="Settings sections" xml:space="preserve">
+    <value>Settings sections</value>
+  </data>
+  <data name="Short" xml:space="preserve">
+    <value>Short</value>
+  </data>
+  <data name="Short break" xml:space="preserve">
+    <value>Short break</value>
+  </data>
+  <data name="Short break in minutes" xml:space="preserve">
+    <value>Short break in minutes</value>
+  </data>
+  <data name="Show errors" xml:space="preserve">
+    <value>Show errors</value>
+  </data>
+  <data name="Show success messages" xml:space="preserve">
+    <value>Show success messages</value>
+  </data>
+  <data name="Show warnings" xml:space="preserve">
+    <value>Show warnings</value>
+  </data>
+  <data name="Sign in for settings." xml:space="preserve">
+    <value>Sign in for settings.</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;" xml:space="preserve">
+    <value>Signed in as &lt;strong&gt;{0}&lt;/strong&gt;</value>
+  </data>
+  <data name="Success and warning toasts are muted here. Errors still show. Times use {0}." xml:space="preserve">
+    <value>Success and warning toasts are muted here. Errors still show. Times use {0}.</value>
+  </data>
+  <data name="Sunday" xml:space="preserve">
+    <value>Sunday</value>
+  </data>
+  <data name="Switch theme" xml:space="preserve">
+    <value>Switch theme</value>
+  </data>
+  <data name="Sync" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="Sync issue alerts" xml:space="preserve">
+    <value>Sync issue alerts</value>
+  </data>
+  <data name="Sync now" xml:space="preserve">
+    <value>Sync now</value>
+  </data>
+  <data name="Sync with system" xml:space="preserve">
+    <value>Sync with system</value>
+  </data>
+  <data name="Synced." xml:space="preserve">
+    <value>Synced.</value>
+  </data>
+  <data name="Terminal or curl" xml:space="preserve">
+    <value>Terminal or curl</value>
+  </data>
+  <data name="Test connection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Testing…" xml:space="preserve">
+    <value>Testing…</value>
+  </data>
+  <data name="The current URL stops working. Calendar apps that use it need the new URL." xml:space="preserve">
+    <value>The current URL stops working. Calendar apps that use it need the new URL.</value>
+  </data>
+  <data name="The current URL stops working. You can create a new one." xml:space="preserve">
+    <value>The current URL stops working. You can create a new one.</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Timer" xml:space="preserve">
+    <value>Timer</value>
+  </data>
+  <data name="Timer settings unavailable" xml:space="preserve">
+    <value>Timer settings unavailable</value>
+  </data>
+  <data name="Timezone" xml:space="preserve">
+    <value>Timezone</value>
+  </data>
+  <data name="today" xml:space="preserve">
+    <value>today</value>
+  </data>
+  <data name="Token '{0}' expires {1}. Generate a replacement." xml:space="preserve">
+    <value>Token '{0}' expires {1}. Generate a replacement.</value>
+  </data>
+  <data name="Token label" xml:space="preserve">
+    <value>Token label</value>
+  </data>
+  <data name="Token revoked." xml:space="preserve">
+    <value>Token revoked.</value>
+  </data>
+  <data name="tomorrow" xml:space="preserve">
+    <value>tomorrow</value>
+  </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Tracking only</value>
+  </data>
+  <data name="Try again" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Valid until {0} ({1} days)" xml:space="preserve">
+    <value>Valid until {0} ({1} days)</value>
+  </data>
+  <data name="View all shortcuts and quick-add syntax" xml:space="preserve">
+    <value>View all shortcuts and quick-add syntax</value>
+  </data>
+  <data name="Week starts on" xml:space="preserve">
+    <value>Week starts on</value>
+  </data>
+  <data name="Work duration" xml:space="preserve">
+    <value>Work duration</value>
+  </data>
+  <data name="Work duration in minutes" xml:space="preserve">
+    <value>Work duration in minutes</value>
+  </data>
+  <data name="You stay signed in." xml:space="preserve">
+    <value>You stay signed in.</value>
+  </data>
+  <data name="Your data export" xml:space="preserve">
+    <value>Your data export</value>
+  </data>
+  <data name="Your profile" xml:space="preserve">
+    <value>Your profile</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="{0} Last active {1}." xml:space="preserve">
+    <value>{0} Last active {1}.</value>
+  </data>
+  <data name="{0} Never used." xml:space="preserve">
+    <value>{0} Never used.</value>
+  </data>
+  <data name="{0} waiting." xml:space="preserve">
+    <value>{0} waiting.</value>
+  </data>
+  <data name="{0}d ago" xml:space="preserve">
+    <value>{0}d ago</value>
+  </data>
+  <data name="{0}h ago" xml:space="preserve">
+    <value>{0}h ago</value>
+  </data>
+  <data name="{0}m ago" xml:space="preserve">
+    <value>{0}m ago</value>
+  </data>
+</root>

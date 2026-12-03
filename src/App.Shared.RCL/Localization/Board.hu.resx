@@ -1,0 +1,1932 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" (current filter)" xml:space="preserve">
+    <value> (jelenlegi szűrő)</value>
+  </data>
+  <data name=" (Due: {0})" xml:space="preserve">
+    <value> (Határidő: {0})</value>
+  </data>
+  <data name=" ({0} priority)" xml:space="preserve">
+    <value> ({0} prioritás)</value>
+  </data>
+  <data name=" - {0}" xml:space="preserve">
+    <value> - {0}</value>
+  </data>
+  <data name=" Actions" xml:space="preserve">
+    <value> Műveletek</value>
+  </data>
+  <data name=" Back" xml:space="preserve">
+    <value> Vissza</value>
+  </data>
+  <data name=" Close" xml:space="preserve">
+    <value> Bezárás</value>
+  </data>
+  <data name=" Go to" xml:space="preserve">
+    <value> Ugrás</value>
+  </data>
+  <data name=" items" xml:space="preserve">
+    <value> elem</value>
+  </data>
+  <data name=" Navigate" xml:space="preserve">
+    <value> Navigáció</value>
+  </data>
+  <data name=" Select" xml:space="preserve">
+    <value> Kiválasztás</value>
+  </data>
+  <data name=" Target: {0}." xml:space="preserve">
+    <value> Cél: {0}.</value>
+  </data>
+  <data name=" then " xml:space="preserve">
+    <value> majd </value>
+  </data>
+  <data name="&quot;{0}&quot; hides {1}." xml:space="preserve">
+    <value>„{0}” elrejti: {1}.</value>
+  </data>
+  <data name="+1 Increment count" xml:space="preserve">
+    <value>+1 Számláló növelése</value>
+  </data>
+  <data name="-1 Decrement count" xml:space="preserve">
+    <value>-1 Számláló csökkentése</value>
+  </data>
+  <data name="1-2 logs" xml:space="preserve">
+    <value>1-2 bejegyzés</value>
+  </data>
+  <data name="1-2 logs: habits with fewer than 3 logs in this period" xml:space="preserve">
+    <value>1-2 bejegyzés: olyan szokások, amelyeknél kevesebb mint 3 bejegyzés van ebben az időszakban</value>
+  </data>
+  <data name="15 minutes" xml:space="preserve">
+    <value>15 perc</value>
+  </data>
+  <data name="25 minutes" xml:space="preserve">
+    <value>25 perc</value>
+  </data>
+  <data name="3 or more logs in this period." xml:space="preserve">
+    <value>3 vagy több bejegyzés ebben az időszakban.</value>
+  </data>
+  <data name="3+ logs" xml:space="preserve">
+    <value>3+ bejegyzés</value>
+  </data>
+  <data name="3+ logs: habits with 3 or more logs in this period" xml:space="preserve">
+    <value>3+ bejegyzés: olyan szokások, amelyeknél 3 vagy több bejegyzés van ebben az időszakban</value>
+  </data>
+  <data name="30 minutes" xml:space="preserve">
+    <value>30 perc</value>
+  </data>
+  <data name="45 minutes" xml:space="preserve">
+    <value>45 perc</value>
+  </data>
+  <data name="60 minutes, 1 hour" xml:space="preserve">
+    <value>60 perc, 1 óra</value>
+  </data>
+  <data name="90 minutes, 1.5 hours" xml:space="preserve">
+    <value>90 perc, 1,5 óra</value>
+  </data>
+  <data name="A focus session is already running." xml:space="preserve">
+    <value>Már fut egy fókuszmunkamenet.</value>
+  </data>
+  <data name="About alert timing" xml:space="preserve">
+    <value>A riasztás időzítéséről</value>
+  </data>
+  <data name="About {0}" xml:space="preserve">
+    <value>{0} ismertetése</value>
+  </data>
+  <data name="Account and data settings" xml:space="preserve">
+    <value>Fiók- és adatbeállítások</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Műveletek</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Aktív</value>
+  </data>
+  <data name="Active target: {0}" xml:space="preserve">
+    <value>Aktív cél: {0}</value>
+  </data>
+  <data name="Active: open to-dos" xml:space="preserve">
+    <value>Aktív: nyitott teendők</value>
+  </data>
+  <data name="Activity heatmap, history, and completions" xml:space="preserve">
+    <value>Aktivitási hőtérkép, előzmények és teljesítések</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Hozzáadás</value>
+  </data>
+  <data name="Add a countable positive or negative habit" xml:space="preserve">
+    <value>Számlálható pozitív vagy negatív szokás hozzáadása</value>
+  </data>
+  <data name="Add a recurring daily habit" xml:space="preserve">
+    <value>Ismétlődő napi szokás hozzáadása</value>
+  </data>
+  <data name="Add a single task to your board" xml:space="preserve">
+    <value>Egyetlen feladat hozzáadása a táblához</value>
+  </data>
+  <data name="Add a title." xml:space="preserve">
+    <value>Adj meg egy címet.</value>
+  </data>
+  <data name="Add anyway" xml:space="preserve">
+    <value>Hozzáadás így is</value>
+  </data>
+  <data name="Add daily" xml:space="preserve">
+    <value>Napi teendő hozzáadása</value>
+  </data>
+  <data name="Add habit" xml:space="preserve">
+    <value>Szokás hozzáadása</value>
+  </data>
+  <data name="Add or remove tags" xml:space="preserve">
+    <value>Címkék hozzáadása vagy eltávolítása</value>
+  </data>
+  <data name="Add tags to {0} {1}" xml:space="preserve">
+    <value>Címkék hozzáadása: {0} {1}</value>
+  </data>
+  <data name="Add todo" xml:space="preserve">
+    <value>Teendő hozzáadása</value>
+  </data>
+  <data name="Add {0}: {1}" xml:space="preserve">
+    <value>{0} hozzáadása: {1}</value>
+  </data>
+  <data name="Added &quot;{0}&quot;" xml:space="preserve">
+    <value>„{0}” hozzáadva</value>
+  </data>
+  <data name="Added the {0} starter board." xml:space="preserve">
+    <value>{0} kezdőtábla hozzáadva.</value>
+  </data>
+  <data name="Added {0} template" xml:space="preserve">
+    <value>{0} sablon hozzáadva</value>
+  </data>
+  <data name="Added {0}: '{1}'{2}{3}." xml:space="preserve">
+    <value>{0} hozzáadva: „{1}”{2}{3}.</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>MI-asszisztens</value>
+  </data>
+  <data name="Alert (optional)" xml:space="preserve">
+    <value>Riasztás (nem kötelező)</value>
+  </data>
+  <data name="Alert at {0}" xml:space="preserve">
+    <value>Riasztás ekkor: {0}</value>
+  </data>
+  <data name="Alert timing" xml:space="preserve">
+    <value>Riasztás időzítése</value>
+  </data>
+  <data name="Alert timing help" xml:space="preserve">
+    <value>Súgó a riasztás időzítéséhez</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>Mind</value>
+  </data>
+  <data name="All dailies" xml:space="preserve">
+    <value>Minden napi teendő</value>
+  </data>
+  <data name="All habits" xml:space="preserve">
+    <value>Minden szokás</value>
+  </data>
+  <data name="Already exists: '{0}'." xml:space="preserve">
+    <value>Már létezik: „{0}”.</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Megjelenés</value>
+  </data>
+  <data name="Archive" xml:space="preserve">
+    <value>Archiválás</value>
+  </data>
+  <data name="Archive completed to-dos" xml:space="preserve">
+    <value>Kész teendők archiválása</value>
+  </data>
+  <data name="Archive daily" xml:space="preserve">
+    <value>Napi teendő archiválása</value>
+  </data>
+  <data name="Archive habit" xml:space="preserve">
+    <value>Szokás archiválása</value>
+  </data>
+  <data name="Archive selected items" xml:space="preserve">
+    <value>Kijelölt elemek archiválása</value>
+  </data>
+  <data name="Archive selected items. Restore them from the archive." xml:space="preserve">
+    <value>Kijelölt elemek archiválása. Az archívumból visszaállíthatók.</value>
+  </data>
+  <data name="Archive to-do" xml:space="preserve">
+    <value>Teendő archiválása</value>
+  </data>
+  <data name="Archive {0} done to-dos" xml:space="preserve">
+    <value>{0} kész teendő archiválása</value>
+  </data>
+  <data name="Archive {0} {1}" xml:space="preserve">
+    <value>{0} {1} archiválása</value>
+  </data>
+  <data name="Archived {0} completed {1}." xml:space="preserve">
+    <value>{0} kész {1} archiválva.</value>
+  </data>
+  <data name="Archived {0} of {1} {2}. Some could not be archived." xml:space="preserve">
+    <value>{0} / {1} {2} archiválva. Néhányat nem sikerült archiválni.</value>
+  </data>
+  <data name="Archived {0} of {1} {2}. The rest could not be archived." xml:space="preserve">
+    <value>{0} / {1} {2} archiválva. A többit nem sikerült archiválni.</value>
+  </data>
+  <data name="Archived {0} {1}." xml:space="preserve">
+    <value>{0} {1} archiválva.</value>
+  </data>
+  <data name="Ask AI about &quot;{0}&quot;" xml:space="preserve">
+    <value>Kérdezd az MI-t erről: „{0}”</value>
+  </data>
+  <data name="Ask AI assistant anything…" xml:space="preserve">
+    <value>Kérdezz bármit az MI-asszisztenstől…</value>
+  </data>
+  <data name="Ask AI for overdue review" xml:space="preserve">
+    <value>Kérj MI-áttekintést a lejárt elemekről</value>
+  </data>
+  <data name="Ask AI to plan my day" xml:space="preserve">
+    <value>Napom megtervezése MI-vel</value>
+  </data>
+  <data name="Auto-sync is off." xml:space="preserve">
+    <value>Az automatikus szinkronizálás ki van kapcsolva.</value>
+  </data>
+  <data name="Back to all commands." xml:space="preserve">
+    <value>Vissza az összes parancshoz.</value>
+  </data>
+  <data name="Back to {0}." xml:space="preserve">
+    <value>Vissza ide: {0}.</value>
+  </data>
+  <data name="Backdate completion to yesterday" xml:space="preserve">
+    <value>Teljesítés visszamenőleges jelölése tegnapra</value>
+  </data>
+  <data name="Begin {0}, {1}" xml:space="preserve">
+    <value>{0} indítása, {1}</value>
+  </data>
+  <data name="Board" xml:space="preserve">
+    <value>Tábla</value>
+  </data>
+  <data name="Board sections" xml:space="preserve">
+    <value>Tábla szakaszai</value>
+  </data>
+  <data name="Break" xml:space="preserve">
+    <value>Szünet</value>
+  </data>
+  <data name="Break Complete" xml:space="preserve">
+    <value>Szünet kész</value>
+  </data>
+  <data name="Break complete" xml:space="preserve">
+    <value>Szünet kész</value>
+  </data>
+  <data name="Break complete." xml:space="preserve">
+    <value>Szünet kész.</value>
+  </data>
+  <data name="Break skipped. Work started for '{0}'." xml:space="preserve">
+    <value>Szünet kihagyva. A munka elindult: „{0}”.</value>
+  </data>
+  <data name="Browse active items to quickly delete, archive, or edit" xml:space="preserve">
+    <value>Aktív elemek böngészése gyors törléshez, archiváláshoz vagy szerkesztéshez</value>
+  </data>
+  <data name="Browse and restore archived board items" xml:space="preserve">
+    <value>Archivált táblaelemek böngészése és visszaállítása</value>
+  </data>
+  <data name="Browse recent changes and undo or redo any of them" xml:space="preserve">
+    <value>Legutóbbi módosítások böngészése, visszavonása vagy újraalkalmazása</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Mégse</value>
+  </data>
+  <data name="Chat with your board helper and habit coach" xml:space="preserve">
+    <value>Beszélgetés a tábla asszisztensével és szokásedzővel</value>
+  </data>
+  <data name="Check connection and try again." xml:space="preserve">
+    <value>Ellenőrizd a kapcsolatot, és próbáld újra.</value>
+  </data>
+  <data name="Choose Stopwatch or Pomodoro mode, then select target and duration" xml:space="preserve">
+    <value>Válassz stopper vagy Pomodoro módot, majd add meg a célt és az időtartamot</value>
+  </data>
+  <data name="Clear active target" xml:space="preserve">
+    <value>Aktív cél törlése</value>
+  </data>
+  <data name="Clear all filters" xml:space="preserve">
+    <value>Minden szűrő törlése</value>
+  </data>
+  <data name="Clear due date" xml:space="preserve">
+    <value>Határidő törlése</value>
+  </data>
+  <data name="Clear filters" xml:space="preserve">
+    <value>Szűrők törlése</value>
+  </data>
+  <data name="Clear timer target" xml:space="preserve">
+    <value>Időzítő céljának törlése</value>
+  </data>
+  <data name="Cleared due date for '{0}'." xml:space="preserve">
+    <value>„{0}” határideje törölve.</value>
+  </data>
+  <data name="Cleared session target." xml:space="preserve">
+    <value>Munkamenetcél törölve.</value>
+  </data>
+  <data name="Cleared the due date {0}." xml:space="preserve">
+    <value>Határidő törölve: {0}.</value>
+  </data>
+  <data name="Close command palette" xml:space="preserve">
+    <value>Parancspaletta bezárása</value>
+  </data>
+  <data name="Close help" xml:space="preserve">
+    <value>Súgó bezárása</value>
+  </data>
+  <data name="Command palette" xml:space="preserve">
+    <value>Parancspaletta</value>
+  </data>
+  <data name="Command palette (Ctrl+K)" xml:space="preserve">
+    <value>Parancspaletta (Ctrl+K)</value>
+  </data>
+  <data name="Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close." xml:space="preserve">
+    <value>Parancspaletta. Mozgatás: Fel és Le. Kiválasztás: Enter. Alparancsok: Jobbra. Keresés törlése, visszalépés vagy bezárás: Escape.</value>
+  </data>
+  <data name="Commands and search results" xml:space="preserve">
+    <value>Parancsok és keresési találatok</value>
+  </data>
+  <data name="Commands mode (e.g. navigation, export, appearance)…" xml:space="preserve">
+    <value>Parancsok mód (pl. navigáció, exportálás, megjelenés)…</value>
+  </data>
+  <data name="Complete task" xml:space="preserve">
+    <value>Feladat befejezése</value>
+  </data>
+  <data name="Completed" xml:space="preserve">
+    <value>Kész</value>
+  </data>
+  <data name="Completed '{0}'." xml:space="preserve">
+    <value>„{0}” kész.</value>
+  </data>
+  <data name="Completed to-dos" xml:space="preserve">
+    <value>Kész teendők</value>
+  </data>
+  <data name="Completed: {0} total, {1} of {2} in current cycle" xml:space="preserve">
+    <value>Kész: összesen {0}, a jelenlegi ciklusban {1} / {2}</value>
+  </data>
+  <data name="Configure time's up alert milestone without starting timer" xml:space="preserve">
+    <value>A lejárati riasztás mérföldkövének beállítása az időzítő indítása nélkül</value>
+  </data>
+  <data name="Configured in Settings. Setting a custom duration above switches to Stopwatch mode." xml:space="preserve">
+    <value>A Beállításokban adható meg. Ha egyéni időtartamot adsz meg, a fenti mód stopperre vált.</value>
+  </data>
+  <data name="Connect external AI (MCP)" xml:space="preserve">
+    <value>Külső MI csatlakoztatása (MCP)</value>
+  </data>
+  <data name="Connect once to load." xml:space="preserve">
+    <value>Csatlakozz egyszer a betöltéshez.</value>
+  </data>
+  <data name="Continuous count-up without alert" xml:space="preserve">
+    <value>Folyamatos számlálás riasztás nélkül</value>
+  </data>
+  <data name="Continuous count-up without limit" xml:space="preserve">
+    <value>Folyamatos számlálás korlát nélkül</value>
+  </data>
+  <data name="Couldn't add item. Try again." xml:space="preserve">
+    <value>Nem sikerült hozzáadni az elemet. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't add the starter board. Try again." xml:space="preserve">
+    <value>Nem sikerült hozzáadni a kezdőtáblát. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't archive the selected items. Try again." xml:space="preserve">
+    <value>Nem sikerült archiválni a kijelölt elemeket. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't archive." xml:space="preserve">
+    <value>Nem sikerült archiválni.</value>
+  </data>
+  <data name="Couldn't create item." xml:space="preserve">
+    <value>Nem sikerült létrehozni az elemet.</value>
+  </data>
+  <data name="Couldn't delete item." xml:space="preserve">
+    <value>Nem sikerült törölni az elemet.</value>
+  </data>
+  <data name="Couldn't delete the selected items. Try again." xml:space="preserve">
+    <value>Nem sikerült törölni a kijelölt elemeket. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't delete to-dos." xml:space="preserve">
+    <value>Nem sikerült törölni a teendőket.</value>
+  </data>
+  <data name="Couldn't delete. Try again." xml:space="preserve">
+    <value>Nem sikerült törölni. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load board" xml:space="preserve">
+    <value>Nem sikerült betölteni a táblát</value>
+  </data>
+  <data name="Couldn't load board. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni a táblát. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load demo. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni a demót. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't move the selected items. Try again." xml:space="preserve">
+    <value>Nem sikerült áthelyezni a kijelölt elemeket. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't open yesterday's dailies check-in." xml:space="preserve">
+    <value>Nem sikerült megnyitni a tegnapi napi teendők ellenőrzését.</value>
+  </data>
+  <data name="Couldn't reschedule the selected to-dos. Try again." xml:space="preserve">
+    <value>Nem sikerült átütemezni a kijelölt teendőket. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't skip this daily. Try again." xml:space="preserve">
+    <value>Nem sikerült kihagyni ezt a napi teendőt. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't sync" xml:space="preserve">
+    <value>Nem sikerült a szinkronizálás</value>
+  </data>
+  <data name="Couldn't sync." xml:space="preserve">
+    <value>Nem sikerült a szinkronizálás.</value>
+  </data>
+  <data name="Couldn't sync. Try again." xml:space="preserve">
+    <value>Nem sikerült a szinkronizálás. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't update the tags. Try again." xml:space="preserve">
+    <value>Nem sikerült frissíteni a címkéket. Próbáld újra.</value>
+  </data>
+  <data name="Counters" xml:space="preserve">
+    <value>Számlálók</value>
+  </data>
+  <data name="Counters for '{0}' reset to 0." xml:space="preserve">
+    <value>„{0}” számlálói 0-ra állítva.</value>
+  </data>
+  <data name="Ctrl+K to open command palette" xml:space="preserve">
+    <value>Ctrl+K a parancspaletta megnyitásához</value>
+  </data>
+  <data name="Current alert: {0}" xml:space="preserve">
+    <value>Jelenlegi riasztás: {0}</value>
+  </data>
+  <data name="Current path" xml:space="preserve">
+    <value>Jelenlegi útvonal</value>
+  </data>
+  <data name="Currently active mode. Interval focus with scheduled work and break periods" xml:space="preserve">
+    <value>Jelenleg aktív mód. Intervallumos fókusz ütemezett munka- és szünetidőkkel</value>
+  </data>
+  <data name="Currently active mode. Open count-up focus with optional duration milestone" xml:space="preserve">
+    <value>Jelenleg aktív mód. Nyitott, felfelé számláló fókusz opcionális időtartam-mérföldkővel</value>
+  </data>
+  <data name="Currently configured. Start standard {0} work session" xml:space="preserve">
+    <value>Jelenleg beállítva. Normál {0} munkamenet indítása</value>
+  </data>
+  <data name="Currently configured. Start {0}-minute Pomodoro work session" xml:space="preserve">
+    <value>Jelenleg beállítva. {0} perces Pomodoro munkamenet indítása</value>
+  </data>
+  <data name="Currently selected. Run stopwatch with no time alert" xml:space="preserve">
+    <value>Jelenleg kiválasztva. Stopper indítása időriasztás nélkül</value>
+  </data>
+  <data name="Currently selected. Set time's up alert milestone to {0} minutes" xml:space="preserve">
+    <value>Jelenleg kiválasztva. Az idő lejárt riasztás mérföldköve {0} perc</value>
+  </data>
+  <data name="Currently selected. Start stopwatch with alert after {0} minutes" xml:space="preserve">
+    <value>Jelenleg kiválasztva. Stopper indítása riasztással {0} perc után</value>
+  </data>
+  <data name="Currently selected. Stopwatch will run until manually paused or stopped" xml:space="preserve">
+    <value>Jelenleg kiválasztva. A stopper manuális szüneteltetésig vagy leállításig fut</value>
+  </data>
+  <data name="Custom duration and start…" xml:space="preserve">
+    <value>Egyéni időtartam és indítás…</value>
+  </data>
+  <data name="Custom target label…" xml:space="preserve">
+    <value>Egyéni célcímke…</value>
+  </data>
+  <data name="Custom work duration and start…" xml:space="preserve">
+    <value>Egyéni munkaidő és indítás…</value>
+  </data>
+  <data name="Dailies" xml:space="preserve">
+    <value>Napi teendők</value>
+  </data>
+  <data name="dailies" xml:space="preserve">
+    <value>napi teendő</value>
+  </data>
+  <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
+    <value>A következő 7 napban esedékes napi teendők és teendők</value>
+  </data>
+  <data name="Dailies today: {0} of {1} done" xml:space="preserve">
+    <value>Napi teendők ma: {0} / {1} kész</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Napi teendő</value>
+  </data>
+  <data name="Daily streak {0} days: " xml:space="preserve">
+    <value>Napi sorozat {0} nap: </value>
+  </data>
+  <data name="Daily, completed today, streak: {0}" xml:space="preserve">
+    <value>Napi teendő, ma kész, sorozat: {0}</value>
+  </data>
+  <data name="Daily, streak: {0}" xml:space="preserve">
+    <value>Napi teendő, sorozat: {0}</value>
+  </data>
+  <data name="Dark theme" xml:space="preserve">
+    <value>Sötét téma</value>
+  </data>
+  <data name="Default interval, {0}m work" xml:space="preserve">
+    <value>Alapértelmezett intervallum, {0} perc munka</value>
+  </data>
+  <data name="Delay to tomorrow" xml:space="preserve">
+    <value>Elhalasztás holnapra</value>
+  </data>
+  <data name="Delayed '{0}' to tomorrow." xml:space="preserve">
+    <value>„{0}” elhalasztva holnapra.</value>
+  </data>
+  <data name="Delayed to {0}" xml:space="preserve">
+    <value>Elhalasztva: {0}</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Törlés</value>
+  </data>
+  <data name="Delete all" xml:space="preserve">
+    <value>Összes törlése</value>
+  </data>
+  <data name="Delete all done" xml:space="preserve">
+    <value>Minden kész törlése</value>
+  </data>
+  <data name="Delete all done to-dos?" xml:space="preserve">
+    <value>Minden kész teendő törlése?</value>
+  </data>
+  <data name="Delete completed to-dos" xml:space="preserve">
+    <value>Kész teendők törlése</value>
+  </data>
+  <data name="Delete daily" xml:space="preserve">
+    <value>Napi teendő törlése</value>
+  </data>
+  <data name="Delete daily: {0}" xml:space="preserve">
+    <value>Napi teendő törlése: {0}</value>
+  </data>
+  <data name="Delete habit" xml:space="preserve">
+    <value>Szokás törlése</value>
+  </data>
+  <data name="Delete habit: {0}" xml:space="preserve">
+    <value>Szokás törlése: {0}</value>
+  </data>
+  <data name="Delete Items" xml:space="preserve">
+    <value>Elemek törlése</value>
+  </data>
+  <data name="Delete selected items" xml:space="preserve">
+    <value>Kijelölt elemek törlése</value>
+  </data>
+  <data name="Delete selected items. You can undo this." xml:space="preserve">
+    <value>Kijelölt elemek törlése. Ez visszavonható.</value>
+  </data>
+  <data name="Delete to-do" xml:space="preserve">
+    <value>Teendő törlése</value>
+  </data>
+  <data name="Delete to-do: {0}" xml:space="preserve">
+    <value>Teendő törlése: {0}</value>
+  </data>
+  <data name="Delete {0} done to-dos" xml:space="preserve">
+    <value>{0} kész teendő törlése</value>
+  </data>
+  <data name="Delete {0} {1}" xml:space="preserve">
+    <value>{0} {1} törlése</value>
+  </data>
+  <data name="Delete {0} {1}?" xml:space="preserve">
+    <value>{0} {1} törlése?</value>
+  </data>
+  <data name="Deleted {0} completed {1}." xml:space="preserve">
+    <value>{0} kész {1} törölve.</value>
+  </data>
+  <data name="Deleted {0} of {1} {2}. The rest could not be deleted." xml:space="preserve">
+    <value>{0} / {1} {2} törölve. A többit nem sikerült törölni.</value>
+  </data>
+  <data name="Deleted {0} {1}." xml:space="preserve">
+    <value>{0} {1} törölve.</value>
+  </data>
+  <data name="Deselect {0}" xml:space="preserve">
+    <value>{0} kijelölésének megszüntetése</value>
+  </data>
+  <data name="Disable Pomodoro mode" xml:space="preserve">
+    <value>Pomodoro mód kikapcsolása</value>
+  </data>
+  <data name="Don't log" xml:space="preserve">
+    <value>Naplózás kihagyása</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Kész</value>
+  </data>
+  <data name="done to-do" xml:space="preserve">
+    <value>kész teendő</value>
+  </data>
+  <data name="done to-dos" xml:space="preserve">
+    <value>kész teendők</value>
+  </data>
+  <data name="Done." xml:space="preserve">
+    <value>Kész.</value>
+  </data>
+  <data name="Done: completed to-dos" xml:space="preserve">
+    <value>Kész: befejezett teendők</value>
+  </data>
+  <data name="Download a backup of your board and activity data" xml:space="preserve">
+    <value>A tábla és a tevékenységi adatok biztonsági mentésének letöltése</value>
+  </data>
+  <data name="Due date" xml:space="preserve">
+    <value>Határidő</value>
+  </data>
+  <data name="Due date for '{0}' set to today." xml:space="preserve">
+    <value>„{0}” határideje mára állítva.</value>
+  </data>
+  <data name="Due date for '{0}' set to tomorrow." xml:space="preserve">
+    <value>„{0}” határideje holnapra állítva.</value>
+  </data>
+  <data name="Due now" xml:space="preserve">
+    <value>Most esedékes</value>
+  </data>
+  <data name="Due now: dailies due today or overdue, except delayed dailies" xml:space="preserve">
+    <value>Most esedékes: a ma esedékes vagy lejárt napi teendők, a halasztottak kivételével</value>
+  </data>
+  <data name="Due today" xml:space="preserve">
+    <value>Ma esedékes</value>
+  </data>
+  <data name="Due today or overdue, except delayed dailies" xml:space="preserve">
+    <value>Ma esedékes vagy lejárt, a halasztott napi teendők kivételével</value>
+  </data>
+  <data name="Due {0}" xml:space="preserve">
+    <value>Esedékes: {0}</value>
+  </data>
+  <data name="due {0}" xml:space="preserve">
+    <value>esedékes: {0}</value>
+  </data>
+  <data name="Due: {0}" xml:space="preserve">
+    <value>Határidő: {0}</value>
+  </data>
+  <data name="Duration" xml:space="preserve">
+    <value>Időtartam</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Szerkesztés</value>
+  </data>
+  <data name="Edit daily details" xml:space="preserve">
+    <value>Napi teendő adatainak szerkesztése</value>
+  </data>
+  <data name="Edit habit details" xml:space="preserve">
+    <value>Szokás adatainak szerkesztése</value>
+  </data>
+  <data name="Edit to-do details" xml:space="preserve">
+    <value>Teendő adatainak szerkesztése</value>
+  </data>
+  <data name="Empty = open session." xml:space="preserve">
+    <value>Üres = nyitott munkamenet.</value>
+  </data>
+  <data name="empty session" xml:space="preserve">
+    <value>üres munkamenet</value>
+  </data>
+  <data name="Enable or disable global hotkeys across the app" xml:space="preserve">
+    <value>Globális gyorsbillentyűk be- vagy kikapcsolása az alkalmazásban</value>
+  </data>
+  <data name="Enable Pomodoro mode" xml:space="preserve">
+    <value>Pomodoro mód bekapcsolása</value>
+  </data>
+  <data name="End break early and start next Pomodoro work interval" xml:space="preserve">
+    <value>Szünet korai befejezése és a következő Pomodoro munkaintervallum indítása</value>
+  </data>
+  <data name="Enter custom duration and immediately start session for '{0}'" xml:space="preserve">
+    <value>Adj meg egyéni időtartamot, és azonnal indíts munkamenetet: „{0}”</value>
+  </data>
+  <data name="Enter custom minutes like 35m and start immediately" xml:space="preserve">
+    <value>Adj meg egyéni percet, például 35m, és azonnal indíts</value>
+  </data>
+  <data name="Enter custom minutes or mm:ss and start immediately" xml:space="preserve">
+    <value>Adj meg egyéni percet vagy mm:ss értéket, és azonnal indíts</value>
+  </data>
+  <data name="Export data" xml:space="preserve">
+    <value>Adatok exportálása</value>
+  </data>
+  <data name="Export downloaded." xml:space="preserve">
+    <value>Az exportálás letöltve.</value>
+  </data>
+  <data name="Export failed: {0}" xml:space="preserve">
+    <value>Az exportálás nem sikerült: {0}</value>
+  </data>
+  <data name="Fewer than 3 logs in this period." xml:space="preserve">
+    <value>Kevesebb mint 3 bejegyzés ebben az időszakban.</value>
+  </data>
+  <data name="Filter by section (@habits, @dailies, @todos)…" xml:space="preserve">
+    <value>Szűrés szakasz szerint (@habits, @dailies, @todos)…</value>
+  </data>
+  <data name="Filter by tags" xml:space="preserve">
+    <value>Szűrés címkék szerint</value>
+  </data>
+  <data name="Filter {0}: {1}" xml:space="preserve">
+    <value>Szűrő {0}: {1}</value>
+  </data>
+  <data name="Filter: {0}" xml:space="preserve">
+    <value>Szűrő: {0}</value>
+  </data>
+  <data name="Filtering by tag (e.g. #work, #health)…" xml:space="preserve">
+    <value>Szűrés címke szerint (pl. #work, #health)…</value>
+  </data>
+  <data name="Focus" xml:space="preserve">
+    <value>Fókusz</value>
+  </data>
+  <data name="Focus Complete" xml:space="preserve">
+    <value>Fókusz kész</value>
+  </data>
+  <data name="Focus complete" xml:space="preserve">
+    <value>Fókusz kész</value>
+  </data>
+  <data name="Focus complete. Open the board to log it." xml:space="preserve">
+    <value>A fókusz befejeződött. Nyisd meg a táblát a naplózáshoz.</value>
+  </data>
+  <data name="Focus duration cleared for continuous session." xml:space="preserve">
+    <value>A fókusz időtartama törölve a folyamatos munkamenethez.</value>
+  </data>
+  <data name="Focus duration milestone set to {0}." xml:space="preserve">
+    <value>A fókusz időtartam-mérföldköve beállítva: {0}.</value>
+  </data>
+  <data name="Focus duration set to {0} minutes." xml:space="preserve">
+    <value>A fókusz időtartama {0} percre állítva.</value>
+  </data>
+  <data name="Focus Session" xml:space="preserve">
+    <value>Fókuszmunkamenet</value>
+  </data>
+  <data name="Focus session complete - {0}: {1}" xml:space="preserve">
+    <value>Fókuszmunkamenet kész - {0}: {1}</value>
+  </data>
+  <data name="Focus session complete for &quot;{0}&quot;." xml:space="preserve">
+    <value>Fókuszmunkamenet teljesítve: „{0}”.</value>
+  </data>
+  <data name="Focus session stopped." xml:space="preserve">
+    <value>Fókuszmunkamenet leállítva.</value>
+  </data>
+  <data name="Focus session stopped. Logged {0}." xml:space="preserve">
+    <value>Fókuszmunkamenet leállítva. Naplózva: {0}.</value>
+  </data>
+  <data name="Focus stats" xml:space="preserve">
+    <value>Fókuszstatisztikák</value>
+  </data>
+  <data name="Focus timer is running on this item" xml:space="preserve">
+    <value>Fókuszidőzítő fut ezen az elemen</value>
+  </data>
+  <data name="Focus timer {0}. {1}.{2}" xml:space="preserve">
+    <value>Fókuszidőzítő {0}. {1}.{2}</value>
+  </data>
+  <data name="Focusing on '{0}'." xml:space="preserve">
+    <value>Fókusz: „{0}”.</value>
+  </data>
+  <data name="G pressed. Press B, S, U, or P…" xml:space="preserve">
+    <value>G lenyomva. Nyomd meg a B, S, U vagy P billentyűt…</value>
+  </data>
+  <data name="General Session" xml:space="preserve">
+    <value>Általános munkamenet</value>
+  </data>
+  <data name="Get a token and configs for Claude, OpenCode, Hermes" xml:space="preserve">
+    <value>Token és konfigurációk lekérése a Claude, OpenCode és Hermes számára</value>
+  </data>
+  <data name="Habit" xml:space="preserve">
+    <value>Szokás</value>
+  </data>
+  <data name="Habit, +{0}, -{1}" xml:space="preserve">
+    <value>Szokás, +{0}, -{1}</value>
+  </data>
+  <data name="Habits" xml:space="preserve">
+    <value>Szokások</value>
+  </data>
+  <data name="habits" xml:space="preserve">
+    <value>szokás</value>
+  </data>
+  <data name="Habits with 3 or more logs in this period" xml:space="preserve">
+    <value>Szokások 3 vagy több bejegyzéssel ebben az időszakban</value>
+  </data>
+  <data name="Habits with fewer than 3 logs in this period" xml:space="preserve">
+    <value>Szokások 3-nál kevesebb bejegyzéssel ebben az időszakban</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>Súgó</value>
+  </data>
+  <data name="Help me plan today" xml:space="preserve">
+    <value>A mai nap megtervezése</value>
+  </data>
+  <data name="Interval focus with scheduled work and break periods" xml:space="preserve">
+    <value>Intervallumos fókusz ütemezett munka- és szünetidőkkel</value>
+  </data>
+  <data name="item" xml:space="preserve">
+    <value>elem</value>
+  </data>
+  <data name="items" xml:space="preserve">
+    <value>elem</value>
+  </data>
+  <data name="Keyboard shortcuts and quick add" xml:space="preserve">
+    <value>Gyorsbillentyűk és gyorshozzáadás</value>
+  </data>
+  <data name="Keyboard shortcuts disabled." xml:space="preserve">
+    <value>A gyorsbillentyűk kikapcsolva.</value>
+  </data>
+  <data name="Keyboard shortcuts enabled." xml:space="preserve">
+    <value>A gyorsbillentyűk bekapcsolva.</value>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Később</value>
+  </data>
+  <data name="Later: dailies neither due nor overdue" xml:space="preserve">
+    <value>Később: sem nem esedékes, sem nem lejárt napi teendők</value>
+  </data>
+  <data name="Light theme" xml:space="preserve">
+    <value>Világos téma</value>
+  </data>
+  <data name="Load demo data" xml:space="preserve">
+    <value>Demóadatok betöltése</value>
+  </data>
+  <data name="Loading board sections" xml:space="preserve">
+    <value>Táblaszakaszok betöltése</value>
+  </data>
+  <data name="Loading board…" xml:space="preserve">
+    <value>Tábla betöltése…</value>
+  </data>
+  <data name="Loading demo data…" xml:space="preserve">
+    <value>Demóadatok betöltése…</value>
+  </data>
+  <data name="Loading demo…" xml:space="preserve">
+    <value>Demó betöltése…</value>
+  </data>
+  <data name="Log negative" xml:space="preserve">
+    <value>Negatív naplózása</value>
+  </data>
+  <data name="Log negative for {0}" xml:space="preserve">
+    <value>Negatív naplózása: {0}</value>
+  </data>
+  <data name="Log negative for {0}, saving" xml:space="preserve">
+    <value>Negatív naplózása: {0}, mentés</value>
+  </data>
+  <data name="Log positive" xml:space="preserve">
+    <value>Pozitív naplózása</value>
+  </data>
+  <data name="Log positive completion" xml:space="preserve">
+    <value>Pozitív teljesítés naplózása</value>
+  </data>
+  <data name="Log positive for {0}" xml:space="preserve">
+    <value>Pozitív naplózása: {0}</value>
+  </data>
+  <data name="Log positive for {0}, saving" xml:space="preserve">
+    <value>Pozitív naplózása: {0}, mentés</value>
+  </data>
+  <data name="Log setback count" xml:space="preserve">
+    <value>Visszaesés naplózása</value>
+  </data>
+  <data name="Log this session to the board?" xml:space="preserve">
+    <value>Naplózzuk ezt a munkamenetet a táblán?</value>
+  </data>
+  <data name="Logged '{0}'." xml:space="preserve">
+    <value>„{0}” naplózva.</value>
+  </data>
+  <data name="Long Break" xml:space="preserve">
+    <value>Hosszú szünet</value>
+  </data>
+  <data name="Long-term goals. Log with + or -." xml:space="preserve">
+    <value>Hosszú távú célok. Naplózás + vagy - jellel.</value>
+  </data>
+  <data name="Manage and delete items" xml:space="preserve">
+    <value>Elemek kezelése és törlése</value>
+  </data>
+  <data name="Manage tags" xml:space="preserve">
+    <value>Címkék kezelése</value>
+  </data>
+  <data name="Mark as done" xml:space="preserve">
+    <value>Megjelölés késznek</value>
+  </data>
+  <data name="Mark as incomplete" xml:space="preserve">
+    <value>Megjelölés befejezetlennek</value>
+  </data>
+  <data name="Mark completed for yesterday" xml:space="preserve">
+    <value>Megjelölés késznek tegnapra</value>
+  </data>
+  <data name="Mark completed today" xml:space="preserve">
+    <value>Megjelölés késznek mára</value>
+  </data>
+  <data name="Marked '{0}' completed for yesterday." xml:space="preserve">
+    <value>„{0}” késznek megjelölve tegnapra.</value>
+  </data>
+  <data name="Match all" xml:space="preserve">
+    <value>Mind egyezzen</value>
+  </data>
+  <data name="Match any" xml:space="preserve">
+    <value>Bármelyik egyezzen</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Mód</value>
+  </data>
+  <data name="Monthly" xml:space="preserve">
+    <value>Havonta</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Áthelyezés</value>
+  </data>
+  <data name="Move all completed to-do tasks to archive" xml:space="preserve">
+    <value>Minden kész teendő áthelyezése az archívumba</value>
+  </data>
+  <data name="Move down" xml:space="preserve">
+    <value>Mozgatás lefelé</value>
+  </data>
+  <data name="Move item to archive" xml:space="preserve">
+    <value>Elem áthelyezése az archívumba</value>
+  </data>
+  <data name="Move selected items to another section" xml:space="preserve">
+    <value>Kijelölt elemek áthelyezése másik szakaszba</value>
+  </data>
+  <data name="Move to bottom" xml:space="preserve">
+    <value>Mozgatás a legaljára</value>
+  </data>
+  <data name="Move to habits, dailies, or to-dos" xml:space="preserve">
+    <value>Áthelyezés szokások, napi teendők vagy teendők közé</value>
+  </data>
+  <data name="Move to tomorrow" xml:space="preserve">
+    <value>Áthelyezés holnapra</value>
+  </data>
+  <data name="Move to top" xml:space="preserve">
+    <value>Mozgatás a legtetejére</value>
+  </data>
+  <data name="Move today's occurrence to tomorrow" xml:space="preserve">
+    <value>A mai előfordulás áthelyezése holnapra</value>
+  </data>
+  <data name="Move up" xml:space="preserve">
+    <value>Mozgatás felfelé</value>
+  </data>
+  <data name="Move {0} {1} to {2}" xml:space="preserve">
+    <value>{0} {1} áthelyezése ide: {2}</value>
+  </data>
+  <data name="Moved {0} of {1} {2} to {3}. The rest could not be moved." xml:space="preserve">
+    <value>{0} / {1} {2} áthelyezve ide: {3}. A többit nem sikerült áthelyezni.</value>
+  </data>
+  <data name="Moved {0} {1} to {2}." xml:space="preserve">
+    <value>{0} {1} áthelyezve ide: {2}.</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>Navigáció</value>
+  </data>
+  <data name="Negative logs {0}" xml:space="preserve">
+    <value>Negatív bejegyzések: {0}</value>
+  </data>
+  <data name="Neither due nor overdue" xml:space="preserve">
+    <value>Nem esedékes és nem lejárt</value>
+  </data>
+  <data name="New daily" xml:space="preserve">
+    <value>Új napi teendő</value>
+  </data>
+  <data name="New habit" xml:space="preserve">
+    <value>Új szokás</value>
+  </data>
+  <data name="New to-do" xml:space="preserve">
+    <value>Új teendő</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>Nem</value>
+  </data>
+  <data name="No completed to-dos to archive." xml:space="preserve">
+    <value>Nincs archiválható kész teendő.</value>
+  </data>
+  <data name="No completed to-dos to delete." xml:space="preserve">
+    <value>Nincs törölhető kész teendő.</value>
+  </data>
+  <data name="No dailies or to-dos today" xml:space="preserve">
+    <value>Ma nincs sem napi teendő, sem teendő</value>
+  </data>
+  <data name="No dailies yet" xml:space="preserve">
+    <value>Még nincs napi teendő</value>
+  </data>
+  <data name="No habits yet" xml:space="preserve">
+    <value>Még nincs szokás</value>
+  </data>
+  <data name="No items here yet" xml:space="preserve">
+    <value>Itt még nincs elem</value>
+  </data>
+  <data name="No matches" xml:space="preserve">
+    <value>Nincs találat</value>
+  </data>
+  <data name="No matches for this filter" xml:space="preserve">
+    <value>Nincs találat erre a szűrőre</value>
+  </data>
+  <data name="No matches found" xml:space="preserve">
+    <value>Nincs találat</value>
+  </data>
+  <data name="No tags changed." xml:space="preserve">
+    <value>Egy címke sem változott.</value>
+  </data>
+  <data name="No tags changed. The selected items already match, or the tags are too long." xml:space="preserve">
+    <value>Egy címke sem változott. A kijelölt elemek már megfelelnek, vagy a címkék túl hosszúak.</value>
+  </data>
+  <data name="No tags yet." xml:space="preserve">
+    <value>Még nincsenek címkék.</value>
+  </data>
+  <data name="No to-dos yet" xml:space="preserve">
+    <value>Még nincs teendő</value>
+  </data>
+  <data name="No uncompleted dailies found for yesterday." xml:space="preserve">
+    <value>Nem található befejezetlen napi teendő tegnapról.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Nincs</value>
+  </data>
+  <data name="Not due today" xml:space="preserve">
+    <value>Ma nem esedékes</value>
+  </data>
+  <data name="Not due today." xml:space="preserve">
+    <value>Ma nem esedékes.</value>
+  </data>
+  <data name="Nothing to redo." xml:space="preserve">
+    <value>Nincs mit újraalkalmazni.</value>
+  </data>
+  <data name="Nothing to undo." xml:space="preserve">
+    <value>Nincs mit visszavonni.</value>
+  </data>
+  <data name="Notification settings" xml:space="preserve">
+    <value>Értesítési beállítások</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="on {0} of {1} {2}" xml:space="preserve">
+    <value>{0} / {1} {2}</value>
+  </data>
+  <data name="on {0} {1}" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="One-time tasks with due dates." xml:space="preserve">
+    <value>Egyszeri feladatok határidővel.</value>
+  </data>
+  <data name="Open" xml:space="preserve">
+    <value>Nyitott</value>
+  </data>
+  <data name="Open AI assistant" xml:space="preserve">
+    <value>MI-asszisztens megnyitása</value>
+  </data>
+  <data name="Open archive" xml:space="preserve">
+    <value>Archívum megnyitása</value>
+  </data>
+  <data name="Open command palette (Ctrl+K)" xml:space="preserve">
+    <value>Parancspaletta megnyitása (Ctrl+K)</value>
+  </data>
+  <data name="Open count-up focus with optional duration milestone" xml:space="preserve">
+    <value>Nyitott, felfelé számláló fókusz opcionális időtartam-mérföldkővel</value>
+  </data>
+  <data name="Open details for {0}" xml:space="preserve">
+    <value>{0} részleteinek megnyitása</value>
+  </data>
+  <data name="Open details for {0}. Press minus to log negative." xml:space="preserve">
+    <value>{0} részleteinek megnyitása. Negatív naplózásához nyomd meg a mínuszt.</value>
+  </data>
+  <data name="Open details for {0}. Press plus to log positive." xml:space="preserve">
+    <value>{0} részleteinek megnyitása. Pozitív naplózásához nyomd meg a pluszt.</value>
+  </data>
+  <data name="Open details for {0}. Press plus to log positive. Press minus to log negative." xml:space="preserve">
+    <value>{0} részleteinek megnyitása. Pozitív naplózásához nyomd meg a pluszt. Negatív naplózásához nyomd meg a mínuszt.</value>
+  </data>
+  <data name="Open editor for schedule, checklist, and repeat settings" xml:space="preserve">
+    <value>Szerkesztő megnyitása az ütemezés, ellenőrzőlista és ismétlés beállításaihoz</value>
+  </data>
+  <data name="Open editor for title, notes, and checklist" xml:space="preserve">
+    <value>Szerkesztő megnyitása a cím, jegyzetek és ellenőrzőlista szerkesztéséhez</value>
+  </data>
+  <data name="Open session" xml:space="preserve">
+    <value>Nyitott munkamenet</value>
+  </data>
+  <data name="Open the assistant with a day-planning prompt" xml:space="preserve">
+    <value>Az asszisztens megnyitása naptervező kéréssel</value>
+  </data>
+  <data name="Open the assistant with overdue and pending review" xml:space="preserve">
+    <value>Az asszisztens megnyitása a lejárt és függő elemek áttekintésével</value>
+  </data>
+  <data name="Open the assistant with this item in context" xml:space="preserve">
+    <value>Az asszisztens megnyitása ezzel az elemmel összefüggésben</value>
+  </data>
+  <data name="Open the assistant with this question" xml:space="preserve">
+    <value>Az asszisztens megnyitása ezzel a kérdéssel</value>
+  </data>
+  <data name="Open this date in Upcoming." xml:space="preserve">
+    <value>Dátum megnyitása a Közelgő nézetben.</value>
+  </data>
+  <data name="Open to-dos" xml:space="preserve">
+    <value>Nyitott teendők</value>
+  </data>
+  <data name="Open to-dos with a due date" xml:space="preserve">
+    <value>Nyitott teendők határidővel</value>
+  </data>
+  <data name="Open Upcoming on today's agenda" xml:space="preserve">
+    <value>Közelgő megnyitása a mai napirendhez</value>
+  </data>
+  <data name="Open Upcoming to catch up on overdue to-dos" xml:space="preserve">
+    <value>Közelgő megnyitása a lejárt teendők behozásához</value>
+  </data>
+  <data name="Open {0}, {1}, in Upcoming." xml:space="preserve">
+    <value>{0}, {1} megnyitása a Közelgő nézetben.</value>
+  </data>
+  <data name="Options for {0}" xml:space="preserve">
+    <value>{0} beállításai</value>
+  </data>
+  <data name="Overdue" xml:space="preserve">
+    <value>Lejárt</value>
+  </data>
+  <data name="Overdue since {0}" xml:space="preserve">
+    <value>Lejárt {0} óta</value>
+  </data>
+  <data name="Overview of habits, dailies, and to-dos" xml:space="preserve">
+    <value>A szokások, napi teendők és teendők áttekintése</value>
+  </data>
+  <data name="Pause" xml:space="preserve">
+    <value>Szüneteltetés</value>
+  </data>
+  <data name="Pause active {0}" xml:space="preserve">
+    <value>Aktív {0} szüneteltetése</value>
+  </data>
+  <data name="Pause focus timer" xml:space="preserve">
+    <value>Fókuszidőzítő szüneteltetése</value>
+  </data>
+  <data name="Pause timer" xml:space="preserve">
+    <value>Időzítő szüneteltetése</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Szüneteltetve</value>
+  </data>
+  <data name="Permanently delete this daily" xml:space="preserve">
+    <value>Napi teendő végleges törlése</value>
+  </data>
+  <data name="Permanently delete this habit" xml:space="preserve">
+    <value>Szokás végleges törlése</value>
+  </data>
+  <data name="Permanently delete this to-do" xml:space="preserve">
+    <value>Teendő végleges törlése</value>
+  </data>
+  <data name="Permanently remove all completed to-do items" xml:space="preserve">
+    <value>Minden kész teendő végleges eltávolítása</value>
+  </data>
+  <data name="Plan my day" xml:space="preserve">
+    <value>Napom megtervezése</value>
+  </data>
+  <data name="Plan my day based on today dailies and active todos" xml:space="preserve">
+    <value>A napom megtervezése a mai napi teendők és aktív teendők alapján</value>
+  </data>
+  <data name="Pomodoro" xml:space="preserve">
+    <value>Pomodoro</value>
+  </data>
+  <data name="Pomodoro interval: {0} work and {1} break" xml:space="preserve">
+    <value>Pomodoro intervallum: {0} munka, {1} szünet</value>
+  </data>
+  <data name="Pomodoro mode" xml:space="preserve">
+    <value>Pomodoro mód</value>
+  </data>
+  <data name="Pomodoro mode active with {0} interval. Select to configure." xml:space="preserve">
+    <value>Pomodoro mód aktív, intervallum: {0}. Beállításhoz válaszd ki.</value>
+  </data>
+  <data name="Pomodoro mode disabled. Stopwatch mode enabled." xml:space="preserve">
+    <value>Pomodoro mód kikapcsolva. Stopper mód bekapcsolva.</value>
+  </data>
+  <data name="Pomodoro mode enabled." xml:space="preserve">
+    <value>Pomodoro mód bekapcsolva.</value>
+  </data>
+  <data name="Pomodoro session" xml:space="preserve">
+    <value>Pomodoro munkamenet</value>
+  </data>
+  <data name="Pomodoro session of {0} work started for '{1}'." xml:space="preserve">
+    <value>{0} munkából álló Pomodoro munkamenet elindult: „{1}”.</value>
+  </data>
+  <data name="Pomodoro session reset to idle." xml:space="preserve">
+    <value>Pomodoro munkamenet visszaállítva tétlen állapotba.</value>
+  </data>
+  <data name="Pomodoro session started for '{0}'." xml:space="preserve">
+    <value>Pomodoro munkamenet elindult: „{0}”.</value>
+  </data>
+  <data name="Pomodoro session, active mode" xml:space="preserve">
+    <value>Pomodoro munkamenet, aktív mód</value>
+  </data>
+  <data name="Pomodoro work session of {0} started for '{1}'." xml:space="preserve">
+    <value>{0} időtartamú Pomodoro munkamenet elindult: „{1}”.</value>
+  </data>
+  <data name="Positive logs {0}" xml:space="preserve">
+    <value>Pozitív bejegyzések: {0}</value>
+  </data>
+  <data name="Positive logs {0} and negative logs {1}" xml:space="preserve">
+    <value>Pozitív bejegyzések: {0}, negatív bejegyzések: {1}</value>
+  </data>
+  <data name="Preferences, appearance, notifications" xml:space="preserve">
+    <value>Beállítások, megjelenés, értesítések</value>
+  </data>
+  <data name="Press Ctrl+K or Cmd+K to open command palette" xml:space="preserve">
+    <value>Nyomd meg a Ctrl+K vagy Cmd+K kombinációt a parancspaletta megnyitásához</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Prioritás</value>
+  </data>
+  <data name="Quick add" xml:space="preserve">
+    <value>Gyorshozzáadás</value>
+  </data>
+  <data name="Quick add ({0})" xml:space="preserve">
+    <value>Gyorshozzáadás ({0})</value>
+  </data>
+  <data name="Quick add without opening the editor" xml:space="preserve">
+    <value>Gyorshozzáadás a szerkesztő megnyitása nélkül</value>
+  </data>
+  <data name="Quick filters" xml:space="preserve">
+    <value>Gyorsszűrők</value>
+  </data>
+  <data name="Quick start Pomodoro" xml:space="preserve">
+    <value>Pomodoro gyorsindítása</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>Készen áll</value>
+  </data>
+  <data name="Reapply the change you just undid" xml:space="preserve">
+    <value>Az imént visszavont módosítás újraalkalmazása</value>
+  </data>
+  <data name="Recent" xml:space="preserve">
+    <value>Legutóbbi</value>
+  </data>
+  <data name="Record daily streak progression" xml:space="preserve">
+    <value>Napi sorozat előrehaladásának naplózása</value>
+  </data>
+  <data name="Redo last action" xml:space="preserve">
+    <value>Utolsó művelet újraalkalmazása</value>
+  </data>
+  <data name="Reminders, alerts, and quiet hours" xml:space="preserve">
+    <value>Emlékeztetők, riasztások és csendes órák</value>
+  </data>
+  <data name="Remove current target '{0}'" xml:space="preserve">
+    <value>Jelenlegi cél eltávolítása: „{0}”</value>
+  </data>
+  <data name="Remove deadline, currently {0}" xml:space="preserve">
+    <value>Határidő eltávolítása, jelenleg: {0}</value>
+  </data>
+  <data name="Remove tags from {0} {1}" xml:space="preserve">
+    <value>Címkék eltávolítása: {0} {1}</value>
+  </data>
+  <data name="Removed tags from {0} {1}." xml:space="preserve">
+    <value>Címkék eltávolítva: {0} {1}.</value>
+  </data>
+  <data name="Removed {0} of {1} to-dos. Some to-dos stayed. Try again." xml:space="preserve">
+    <value>{0} / {1} teendő eltávolítva. Néhány teendő megmaradt. Próbáld újra.</value>
+  </data>
+  <data name="Removed {0} of {1} {2}. Some could not be deleted." xml:space="preserve">
+    <value>{0} / {1} {2} eltávolítva. Néhányat nem sikerült törölni.</value>
+  </data>
+  <data name="Rename, merge, or delete tags across the board" xml:space="preserve">
+    <value>Címkék átnevezése, összevonása vagy törlése a táblán</value>
+  </data>
+  <data name="Reopen this daily for today" xml:space="preserve">
+    <value>Napi teendő újranyitása a mai napra</value>
+  </data>
+  <data name="Reopen this to-do" xml:space="preserve">
+    <value>Teendő újranyitása</value>
+  </data>
+  <data name="Reopened '{0}'." xml:space="preserve">
+    <value>„{0}” újranyitva.</value>
+  </data>
+  <data name="Repeats on schedule. Check off each period." xml:space="preserve">
+    <value>Ütemezés szerint ismétlődik. Jelöld késznek minden időszakot.</value>
+  </data>
+  <data name="Repeats {0}" xml:space="preserve">
+    <value>Ismétlődés: {0}</value>
+  </data>
+  <data name="Repeats {0} until {1}." xml:space="preserve">
+    <value>Ismétlődés: {0}, eddig: {1}.</value>
+  </data>
+  <data name="Repeats {0}." xml:space="preserve">
+    <value>Ismétlődés: {0}.</value>
+  </data>
+  <data name="Reschedule {0} {1}" xml:space="preserve">
+    <value>{0} {1} átütemezése</value>
+  </data>
+  <data name="Reset and end the active Pomodoro cycle" xml:space="preserve">
+    <value>Az aktív Pomodoro ciklus visszaállítása és befejezése</value>
+  </data>
+  <data name="Reset counters" xml:space="preserve">
+    <value>Számlálók visszaállítása</value>
+  </data>
+  <data name="Reset focus timer" xml:space="preserve">
+    <value>Fókuszidőzítő visszaállítása</value>
+  </data>
+  <data name="Reset Pomodoro intervals and return to idle" xml:space="preserve">
+    <value>Pomodoro intervallumok visszaállítása és visszatérés tétlen állapotba</value>
+  </data>
+  <data name="Reset session timer to zero" xml:space="preserve">
+    <value>Munkamenet-időzítő nullázása</value>
+  </data>
+  <data name="Reset timer" xml:space="preserve">
+    <value>Időzítő visszaállítása</value>
+  </data>
+  <data name="Resume" xml:space="preserve">
+    <value>Folytatás</value>
+  </data>
+  <data name="Resume focus session" xml:space="preserve">
+    <value>Fókuszmunkamenet folytatása</value>
+  </data>
+  <data name="Resume focus session, {0} elapsed" xml:space="preserve">
+    <value>Fókuszmunkamenet folytatása, eltelt: {0}</value>
+  </data>
+  <data name="Resume Pomodoro, {0} remaining" xml:space="preserve">
+    <value>Pomodoro folytatása, hátralévő: {0}</value>
+  </data>
+  <data name="Resume timer" xml:space="preserve">
+    <value>Időzítő folytatása</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Újrapróbálás</value>
+  </data>
+  <data name="Revert the most recent change" xml:space="preserve">
+    <value>A legutóbbi módosítás visszavonása</value>
+  </data>
+  <data name="Review and backdate unfinished dailies from yesterday" xml:space="preserve">
+    <value>A tegnapi befejezetlen napi teendők áttekintése és visszamenőleges jelölése</value>
+  </data>
+  <data name="Run stopwatch with no time alert" xml:space="preserve">
+    <value>Stopper indítása időriasztás nélkül</value>
+  </data>
+  <data name="Scheduled" xml:space="preserve">
+    <value>Ütemezett</value>
+  </data>
+  <data name="Scheduled: open to-dos with a due date" xml:space="preserve">
+    <value>Ütemezett: nyitott teendők határidővel</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Keresés</value>
+  </data>
+  <data name="Search actions for {0}…" xml:space="preserve">
+    <value>Műveletek keresése: {0}…</value>
+  </data>
+  <data name="Search board items" xml:space="preserve">
+    <value>Táblaelemek keresése</value>
+  </data>
+  <data name="Search board or custom label" xml:space="preserve">
+    <value>Keresés a táblán vagy egyéni címkében</value>
+  </data>
+  <data name="Search cleared." xml:space="preserve">
+    <value>Keresés törölve.</value>
+  </data>
+  <data name="Search commands and board items" xml:space="preserve">
+    <value>Parancsok és táblaelemek keresése</value>
+  </data>
+  <data name="Search…" xml:space="preserve">
+    <value>Keresés…</value>
+  </data>
+  <data name="See every shortcut and the inline add syntax" xml:space="preserve">
+    <value>Az összes gyorsbillentyű és a beírásos hozzáadás szintaxisának megtekintése</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Kiválasztás</value>
+  </data>
+  <data name="Select all" xml:space="preserve">
+    <value>Összes kijelölése</value>
+  </data>
+  <data name="Select all visible items" xml:space="preserve">
+    <value>Minden látható elem kijelölése</value>
+  </data>
+  <data name="Select items" xml:space="preserve">
+    <value>Elemek kijelölése</value>
+  </data>
+  <data name="Select items to archive, tag, reschedule, or delete" xml:space="preserve">
+    <value>Elemek kijelölése archiváláshoz, címkézéshez, átütemezéshez vagy törléshez</value>
+  </data>
+  <data name="Select {0}" xml:space="preserve">
+    <value>{0} kijelölése</value>
+  </data>
+  <data name="Selected items" xml:space="preserve">
+    <value>Kijelölt elemek</value>
+  </data>
+  <data name="Session Target" xml:space="preserve">
+    <value>Munkamenetcél</value>
+  </data>
+  <data name="Session target" xml:space="preserve">
+    <value>Munkamenetcél</value>
+  </data>
+  <data name="Session target set to '{0}'." xml:space="preserve">
+    <value>Munkamenetcél beállítva: „{0}”.</value>
+  </data>
+  <data name="Session target set to daily '{0}'." xml:space="preserve">
+    <value>Munkamenetcél beállítva erre a napi teendőre: „{0}”.</value>
+  </data>
+  <data name="Session target set to habit '{0}'." xml:space="preserve">
+    <value>Munkamenetcél beállítva erre a szokásra: „{0}”.</value>
+  </data>
+  <data name="Session target set to to-do '{0}'." xml:space="preserve">
+    <value>Munkamenetcél beállítva erre a teendőre: „{0}”.</value>
+  </data>
+  <data name="Session, password, export, import, and account deletion" xml:space="preserve">
+    <value>Munkamenet, jelszó, exportálás, importálás és fióktörlés</value>
+  </data>
+  <data name="Set alert milestone to {0} minutes" xml:space="preserve">
+    <value>A riasztás mérföldkövének beállítása {0} percre</value>
+  </data>
+  <data name="Set custom duration milestone…" xml:space="preserve">
+    <value>Egyéni időtartam-mérföldkő beállítása…</value>
+  </data>
+  <data name="Set deadline to today" xml:space="preserve">
+    <value>Határidő beállítása mára</value>
+  </data>
+  <data name="Set deadline to tomorrow" xml:space="preserve">
+    <value>Határidő beállítása holnapra</value>
+  </data>
+  <data name="Set due date to today" xml:space="preserve">
+    <value>Határidő beállítása mára</value>
+  </data>
+  <data name="Set due date to tomorrow" xml:space="preserve">
+    <value>Határidő beállítása holnapra</value>
+  </data>
+  <data name="Set focus duration…" xml:space="preserve">
+    <value>Fókusz időtartamának beállítása…</value>
+  </data>
+  <data name="Set or clear the due date" xml:space="preserve">
+    <value>Határidő beállítása vagy törlése</value>
+  </data>
+  <data name="Set positive and negative counters back to 0" xml:space="preserve">
+    <value>Pozitív és negatív számlálók visszaállítása 0-ra</value>
+  </data>
+  <data name="Set session target…" xml:space="preserve">
+    <value>Munkamenetcél beállítása…</value>
+  </data>
+  <data name="Set the due date for the selected to-dos" xml:space="preserve">
+    <value>A kijelölt teendők határidejének beállítása</value>
+  </data>
+  <data name="Set the due date to {0} {1}." xml:space="preserve">
+    <value>Határidő beállítva: {0}, érintett: {1}.</value>
+  </data>
+  <data name="Set time's up alert milestone to {0} minutes" xml:space="preserve">
+    <value>A lejárati riasztás mérföldkövének beállítása {0} percre</value>
+  </data>
+  <data name="Set time's up alert milestone without starting timer" xml:space="preserve">
+    <value>A lejárati riasztás mérföldkövének beállítása az időzítő indítása nélkül</value>
+  </data>
+  <data name="Set timer target and start stopwatch" xml:space="preserve">
+    <value>Időzítő céljának beállítása és a stopper indítása</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Beállítások</value>
+  </data>
+  <data name="Short Break" xml:space="preserve">
+    <value>Rövid szünet</value>
+  </data>
+  <data name="Show all dailies" xml:space="preserve">
+    <value>Minden napi teendő megjelenítése</value>
+  </data>
+  <data name="Show all habits" xml:space="preserve">
+    <value>Minden szokás megjelenítése</value>
+  </data>
+  <data name="Show all to-dos" xml:space="preserve">
+    <value>Minden teendő megjelenítése</value>
+  </data>
+  <data name="Show all {0} tags, +{1} more: {2}" xml:space="preserve">
+    <value>Összes {0} címke megjelenítése, további {1}: {2}</value>
+  </data>
+  <data name="Show historical completions and streak calendar" xml:space="preserve">
+    <value>Korábbi teljesítések és sorozatnaptár megjelenítése</value>
+  </data>
+  <data name="Show less" xml:space="preserve">
+    <value>Kevesebb megjelenítése</value>
+  </data>
+  <data name="Show less, {0} tags" xml:space="preserve">
+    <value>Kevesebb megjelenítése, {0} címke</value>
+  </data>
+  <data name="Show my timer summary and focus minutes" xml:space="preserve">
+    <value>Az időzítő-összegzés és a fókuszpercek megjelenítése</value>
+  </data>
+  <data name="Show only high and urgent items" xml:space="preserve">
+    <value>Csak magas és sürgős elemek megjelenítése</value>
+  </data>
+  <data name="Show undo history" xml:space="preserve">
+    <value>Visszavonási előzmények megjelenítése</value>
+  </data>
+  <data name="Show {0} overdue item" xml:space="preserve">
+    <value>{0} lejárt elem megjelenítése</value>
+  </data>
+  <data name="Show {0} overdue items" xml:space="preserve">
+    <value>{0} lejárt elem megjelenítése</value>
+  </data>
+  <data name="Showing urgent and overdue items…" xml:space="preserve">
+    <value>Sürgős és lejárt elemek megjelenítve…</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Bejelentkezés</value>
+  </data>
+  <data name="Signed out. Showing saved board data. Reconnect to sign in." xml:space="preserve">
+    <value>Kijelentkezve. A mentett táblaadatok láthatók. Csatlakozz újra a bejelentkezéshez.</value>
+  </data>
+  <data name="Skip break" xml:space="preserve">
+    <value>Szünet kihagyása</value>
+  </data>
+  <data name="Skip break and resume work" xml:space="preserve">
+    <value>Szünet kihagyása és a munka folytatása</value>
+  </data>
+  <data name="Skip break and start next Pomodoro work interval immediately" xml:space="preserve">
+    <value>Szünet kihagyása és a következő Pomodoro munkaintervallum azonnali indítása</value>
+  </data>
+  <data name="Skip break and start work" xml:space="preserve">
+    <value>Szünet kihagyása és a munka indítása</value>
+  </data>
+  <data name="Skip today" xml:space="preserve">
+    <value>Mai nap kihagyása</value>
+  </data>
+  <data name="Skipped '{0}'. The streak is safe." xml:space="preserve">
+    <value>„{0}” kihagyva. A sorozat sértetlen.</value>
+  </data>
+  <data name="Skipped today" xml:space="preserve">
+    <value>Ma kihagyva</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Indítás</value>
+  </data>
+  <data name="Start blank" xml:space="preserve">
+    <value>Indítás üresen</value>
+  </data>
+  <data name="Start break countdown" xml:space="preserve">
+    <value>Szünet visszaszámlálásának indítása</value>
+  </data>
+  <data name="Start focus" xml:space="preserve">
+    <value>Fókusz indítása</value>
+  </data>
+  <data name="Start focus session…" xml:space="preserve">
+    <value>Fókuszmunkamenet indítása…</value>
+  </data>
+  <data name="Start focus timer immediately with alert after {0} minutes for '{1}'" xml:space="preserve">
+    <value>Fókuszidőzítő azonnali indítása riasztással {0} perc után: „{1}”</value>
+  </data>
+  <data name="Start focus timer on this daily" xml:space="preserve">
+    <value>Fókuszidőzítő indítása ezen a napi teendőn</value>
+  </data>
+  <data name="Start focus timer on this habit" xml:space="preserve">
+    <value>Fókuszidőzítő indítása ezen a szokáson</value>
+  </data>
+  <data name="Start focus timer on this to-do" xml:space="preserve">
+    <value>Fókuszidőzítő indítása ezen a teendőn</value>
+  </data>
+  <data name="Start from a goal" xml:space="preserve">
+    <value>Indítás cél alapján</value>
+  </data>
+  <data name="Start new focus session…" xml:space="preserve">
+    <value>Új fókuszmunkamenet indítása…</value>
+  </data>
+  <data name="Start open stopwatch focus session, {0}" xml:space="preserve">
+    <value>Nyitott fókuszmunkamenet indítása stopperrel, {0}</value>
+  </data>
+  <data name="Start Pomodoro session" xml:space="preserve">
+    <value>Pomodoro munkamenet indítása</value>
+  </data>
+  <data name="Start Stopwatch session" xml:space="preserve">
+    <value>Stopper munkamenet indítása</value>
+  </data>
+  <data name="Start stopwatch with alert after {0} minutes" xml:space="preserve">
+    <value>Stopper indítása riasztással {0} perc után</value>
+  </data>
+  <data name="Start timer" xml:space="preserve">
+    <value>Időzítő indítása</value>
+  </data>
+  <data name="Start your board" xml:space="preserve">
+    <value>Tábla létrehozása</value>
+  </data>
+  <data name="Start {0} session without an item target" xml:space="preserve">
+    <value>{0} munkamenet indítása elem célja nélkül</value>
+  </data>
+  <data name="Start {0}-minute focus session" xml:space="preserve">
+    <value>{0} perces fókuszmunkamenet indítása</value>
+  </data>
+  <data name="Start {0}-minute Pomodoro work session" xml:space="preserve">
+    <value>{0} perces Pomodoro munkamenet indítása</value>
+  </data>
+  <data name="Start {0}m Pomodoro work interval, {1}" xml:space="preserve">
+    <value>{0} perces Pomodoro munkaintervallum indítása, {1}</value>
+  </data>
+  <data name="Start {0}m work interval for {1}" xml:space="preserve">
+    <value>{0} perces munkaintervallum indítása: {1}</value>
+  </data>
+  <data name="Started open stopwatch session for '{0}'." xml:space="preserve">
+    <value>Nyitott stoppermunkamenet elindult: „{0}”.</value>
+  </data>
+  <data name="Started {0} focus session for '{1}'." xml:space="preserve">
+    <value>{0} fókuszmunkamenet elindult: „{1}”.</value>
+  </data>
+  <data name="Started {0}-minute focus session for '{1}'." xml:space="preserve">
+    <value>{0} perces fókuszmunkamenet elindult: „{1}”.</value>
+  </data>
+  <data name="Starter templates" xml:space="preserve">
+    <value>Kezdő sablonok</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Statisztikák</value>
+  </data>
+  <data name="Stop" xml:space="preserve">
+    <value>Leállítás</value>
+  </data>
+  <data name="Stop and log focus session" xml:space="preserve">
+    <value>Leállítás és a fókuszmunkamenet naplózása</value>
+  </data>
+  <data name="Stop and log session" xml:space="preserve">
+    <value>Leállítás és a munkamenet naplózása</value>
+  </data>
+  <data name="Stop and log session of {0}" xml:space="preserve">
+    <value>Leállítás és a munkamenet naplózása: {0}</value>
+  </data>
+  <data name="Stop selecting" xml:space="preserve">
+    <value>Kijelölés befejezése</value>
+  </data>
+  <data name="Stopwatch" xml:space="preserve">
+    <value>Stopper</value>
+  </data>
+  <data name="Stopwatch mode" xml:space="preserve">
+    <value>Stopper mód</value>
+  </data>
+  <data name="Stopwatch session" xml:space="preserve">
+    <value>Stopper munkamenet</value>
+  </data>
+  <data name="Stopwatch session started for '{0}'." xml:space="preserve">
+    <value>Stopper munkamenet elindult: „{0}”.</value>
+  </data>
+  <data name="Stopwatch session, active mode" xml:space="preserve">
+    <value>Stopper munkamenet, aktív mód</value>
+  </data>
+  <data name="Stopwatch timer reset to zero." xml:space="preserve">
+    <value>Stopper időzítője nullázva.</value>
+  </data>
+  <data name="Stopwatch will run until manually paused or stopped" xml:space="preserve">
+    <value>A stopper manuális szüneteltetésig vagy leállításig fut</value>
+  </data>
+  <data name="streak {0}" xml:space="preserve">
+    <value>sorozat: {0}</value>
+  </data>
+  <data name="Suggest 3 positive daily habits for better focus and health" xml:space="preserve">
+    <value>3 pozitív napi szokás javaslása a jobb fókusz és egészség érdekében</value>
+  </data>
+  <data name="Suggest habits" xml:space="preserve">
+    <value>Szokások javasolása</value>
+  </data>
+  <data name="Suggested" xml:space="preserve">
+    <value>Javasolt</value>
+  </data>
+  <data name="Switch app appearance to dark mode" xml:space="preserve">
+    <value>Az alkalmazás megjelenésének váltása sötét módra</value>
+  </data>
+  <data name="Switch app appearance to light mode" xml:space="preserve">
+    <value>Az alkalmazás megjelenésének váltása világos módra</value>
+  </data>
+  <data name="Switch to interval focus sessions with scheduled breaks" xml:space="preserve">
+    <value>Váltás intervallumos fókuszmunkamenetekre ütemezett szünetekkel</value>
+  </data>
+  <data name="Switch to open Stopwatch focus mode" xml:space="preserve">
+    <value>Váltás nyitott stopper fókuszmódra</value>
+  </data>
+  <data name="Sync app appearance with operating system" xml:space="preserve">
+    <value>Az alkalmazás megjelenésének szinkronizálása az operációs rendszerrel</value>
+  </data>
+  <data name="Sync now" xml:space="preserve">
+    <value>Szinkronizálás most</value>
+  </data>
+  <data name="Syncing" xml:space="preserve">
+    <value>Szinkronizálás</value>
+  </data>
+  <data name="Syncing…" xml:space="preserve">
+    <value>Szinkronizálás…</value>
+  </data>
+  <data name="System theme" xml:space="preserve">
+    <value>Rendszertéma</value>
+  </data>
+  <data name="Tag" xml:space="preserve">
+    <value>Címke</value>
+  </data>
+  <data name="Tag matching" xml:space="preserve">
+    <value>Címkeegyezés</value>
+  </data>
+  <data name="Tag selected items" xml:space="preserve">
+    <value>Kijelölt elemek címkézése</value>
+  </data>
+  <data name="Tagged {0} {1}." xml:space="preserve">
+    <value>{0} {1} címkézve.</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Címkék</value>
+  </data>
+  <data name="Tags ({0})" xml:space="preserve">
+    <value>Címkék ({0})</value>
+  </data>
+  <data name="Tags: {0}" xml:space="preserve">
+    <value>Címkék: {0}</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Cél</value>
+  </data>
+  <data name="target: {0}" xml:space="preserve">
+    <value>cél: {0}</value>
+  </data>
+  <data name="Target: {0} - Assign habit, daily, to-do, or custom label" xml:space="preserve">
+    <value>Cél: {0} - Szokás, napi teendő, teendő vagy egyéni címke hozzárendelése</value>
+  </data>
+  <data name="Temporarily pause the running session" xml:space="preserve">
+    <value>A futó munkamenet ideiglenes szüneteltetése</value>
+  </data>
+  <data name="Theme set to {0}." xml:space="preserve">
+    <value>Téma beállítva: {0}.</value>
+  </data>
+  <data name="This daily can't be skipped." xml:space="preserve">
+    <value>Ez a napi teendő nem hagyható ki.</value>
+  </data>
+  <data name="This removes {0} {1} from the board. You can undo this." xml:space="preserve">
+    <value>Ezzel eltávolítod a tábláról: {0} {1}. Ez visszavonható.</value>
+  </data>
+  <data name="This week" xml:space="preserve">
+    <value>Ezen a héten</value>
+  </data>
+  <data name="This will remove {0}. You can undo this." xml:space="preserve">
+    <value>Ezzel eltávolítod: {0}. Ez visszavonható.</value>
+  </data>
+  <data name="Time's up" xml:space="preserve">
+    <value>Lejárt az idő</value>
+  </data>
+  <data name="Time's up - {0}: {1}" xml:space="preserve">
+    <value>Lejárt az idő - {0}: {1}</value>
+  </data>
+  <data name="Time's up. Open the board to log it." xml:space="preserve">
+    <value>Lejárt az idő. Nyisd meg a táblát a naplózáshoz.</value>
+  </data>
+  <data name="Timer" xml:space="preserve">
+    <value>Időzítő</value>
+  </data>
+  <data name="Timer mode selection" xml:space="preserve">
+    <value>Időzítőmód kiválasztása</value>
+  </data>
+  <data name="Timer settings" xml:space="preserve">
+    <value>Időzítő beállításai</value>
+  </data>
+  <data name="Timer target cleared." xml:space="preserve">
+    <value>Időzítő célja törölve.</value>
+  </data>
+  <data name="To-do" xml:space="preserve">
+    <value>Teendő</value>
+  </data>
+  <data name="to-do" xml:space="preserve">
+    <value>teendő</value>
+  </data>
+  <data name="To-do, {0}" xml:space="preserve">
+    <value>Teendő, {0}</value>
+  </data>
+  <data name="To-dos" xml:space="preserve">
+    <value>Teendők</value>
+  </data>
+  <data name="to-dos" xml:space="preserve">
+    <value>teendő</value>
+  </data>
+  <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
+    <value>Mai esedékes teendők: {0} / {1} kész</value>
+  </data>
+  <data name="Toggle complete for {0}" xml:space="preserve">
+    <value>{0} kész állapotának átváltása</value>
+  </data>
+  <data name="Toggle keyboard shortcuts" xml:space="preserve">
+    <value>Gyorsbillentyűk be- és kikapcsolása</value>
+  </data>
+  <data name="Toggle timer panel" xml:space="preserve">
+    <value>Időzítőpanel be- és kikapcsolása</value>
+  </data>
+  <data name="tomorrow" xml:space="preserve">
+    <value>holnap</value>
+  </data>
+  <data name="Type a custom free-text label for this session" xml:space="preserve">
+    <value>Adj meg egyéni szöveges címkét ehhez a munkamenethez</value>
+  </data>
+  <data name="Type a custom session label and choose duration for {0}" xml:space="preserve">
+    <value>Adj meg egyéni munkamenet-címkét, és válassz időtartamot: {0}</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Visszavonás</value>
+  </data>
+  <data name="Undo last action" xml:space="preserve">
+    <value>Utolsó művelet visszavonása</value>
+  </data>
+  <data name="Unmark completed" xml:space="preserve">
+    <value>Kész megjelölésének visszavonása</value>
+  </data>
+  <data name="Untargeted session" xml:space="preserve">
+    <value>Cél nélküli munkamenet</value>
+  </data>
+  <data name="Up to date" xml:space="preserve">
+    <value>Naprakész</value>
+  </data>
+  <data name="Up to date." xml:space="preserve">
+    <value>Naprakész.</value>
+  </data>
+  <data name="Upcoming" xml:space="preserve">
+    <value>Közelgő</value>
+  </data>
+  <data name="Upcoming overdue" xml:space="preserve">
+    <value>Közelgő: lejárt elemek</value>
+  </data>
+  <data name="Upcoming today" xml:space="preserve">
+    <value>Közelgő: ma</value>
+  </data>
+  <data name="Use #health for a tag and due:tomorrow for a date." xml:space="preserve">
+    <value>Használj #health címkét, és a due:tomorrow kifejezést a dátum megadásához.</value>
+  </data>
+  <data name="Use #health for a tag." xml:space="preserve">
+    <value>Használj #health címkét.</value>
+  </data>
+  <data name="View completion heatmap" xml:space="preserve">
+    <value>Teljesítési hőtérkép megtekintése</value>
+  </data>
+  <data name="View sub-actions" xml:space="preserve">
+    <value>Alműveletek megtekintése</value>
+  </data>
+  <data name="View sub-actions (Right arrow)" xml:space="preserve">
+    <value>Alműveletek megtekintése (jobbra nyíl)</value>
+  </data>
+  <data name="Weekly" xml:space="preserve">
+    <value>Hetente</value>
+  </data>
+  <data name="What dailies and todos do I have left for today?" xml:space="preserve">
+    <value>Milyen napi teendő és teendő maradt mára?</value>
+  </data>
+  <data name="What is pending?" xml:space="preserve">
+    <value>Mi van függőben?</value>
+  </data>
+  <data name="With a due date." xml:space="preserve">
+    <value>Határidővel.</value>
+  </data>
+  <data name="Work" xml:space="preserve">
+    <value>Munka</value>
+  </data>
+  <data name="Work and break lengths for the focus timer" xml:space="preserve">
+    <value>A fókuszidőzítő munka- és szünetidőtartamai</value>
+  </data>
+  <data name="Work lasts {0}. Short break lasts {1}. Long break lasts {2} every {3}. If you stop a work session, the timer logs the session to the board target." xml:space="preserve">
+    <value>A munka időtartama {0}. A rövid szünet {1}. A hosszú szünet {2}, minden {3}. után. Ha leállítasz egy munkamenetet, az időzítő a tábla céljához naplózza.</value>
+  </data>
+  <data name="Yes, log session" xml:space="preserve">
+    <value>Igen, munkamenet naplózása</value>
+  </data>
+  <data name="Yesterday's dailies check-in" xml:space="preserve">
+    <value>Tegnapi napi teendők ellenőrzése</value>
+  </data>
+  <data name="You're offline" xml:space="preserve">
+    <value>Nincs kapcsolat</value>
+  </data>
+  <data name="You're offline." xml:space="preserve">
+    <value>Nincs kapcsolat.</value>
+  </data>
+  <data name="Your data export" xml:space="preserve">
+    <value>Adatexportod</value>
+  </data>
+  <data name="Your habits, dailies, and to-dos board. Sign-in required." xml:space="preserve">
+    <value>Szokások, napi teendők és teendők táblája. Bejelentkezés szükséges.</value>
+  </data>
+  <data name="{0} ({1} of {2})" xml:space="preserve">
+    <value>{0} ({1} / {2})</value>
+  </data>
+  <data name="{0} ({1})" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="{0} / {1} subtasks completed" xml:space="preserve">
+    <value>{0} / {1} részfeladat kész</value>
+  </data>
+  <data name="{0} commands and items found" xml:space="preserve">
+    <value>{0} parancs és elem található</value>
+  </data>
+  <data name="{0} complete for &quot;{1}&quot;." xml:space="preserve">
+    <value>{0} teljesítve: „{1}”.</value>
+  </data>
+  <data name="{0} filters" xml:space="preserve">
+    <value>{0} szűrő</value>
+  </data>
+  <data name="{0} items" xml:space="preserve">
+    <value>{0} elem</value>
+  </data>
+  <data name="{0} items. Drag to reorder, or use Options menu Move commands for keyboard reorder." xml:space="preserve">
+    <value>{0} elem. Húzd át az átrendezéshez, vagy használd az Opciók menü Mozgatás parancsait a billentyűs átrendezéshez.</value>
+  </data>
+  <data name="{0} minutes" xml:space="preserve">
+    <value>{0} perc</value>
+  </data>
+  <data name="{0} of {1} positive logs {2}" xml:space="preserve">
+    <value>{0} / {1} pozitív bejegyzés {2}</value>
+  </data>
+  <data name="{0} overdue" xml:space="preserve">
+    <value>{0} lejárt</value>
+  </data>
+  <data name="{0} priority" xml:space="preserve">
+    <value>{0} prioritás</value>
+  </data>
+  <data name="{0} selected" xml:space="preserve">
+    <value>{0} kijelölve</value>
+  </data>
+  <data name="{0} stayed the same or could not be updated." xml:space="preserve">
+    <value>{0} változatlan maradt, vagy nem sikerült frissíteni.</value>
+  </data>
+  <data name="{0} work, {1} short, long every {2}" xml:space="preserve">
+    <value>{0} munka, {1} rövid, hosszú minden {2}. kör után</value>
+  </data>
+  <data name="{0} {1}" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="{0} {1} - Habitinator" xml:space="preserve">
+    <value>{0} {1} - Habitinator</value>
+  </data>
+  <data name="{0}, Pomodoro" xml:space="preserve">
+    <value>{0}, Pomodoro</value>
+  </data>
+  <data name="{0}-minute work interval" xml:space="preserve">
+    <value>{0} perces munkaintervallum</value>
+  </data>
+  <data name="{0}. Show sync details." xml:space="preserve">
+    <value>{0}. Szinkronizálási részletek megjelenítése.</value>
+  </data>
+  <data name="{0}. {1}" xml:space="preserve">
+    <value>{0}. {1}</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="{0}: {1}{2}." xml:space="preserve">
+    <value>{0}: {1}{2}.</value>
+  </data>
+</root>

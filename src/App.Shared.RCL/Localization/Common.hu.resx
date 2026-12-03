@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="1 day overdue" xml:space="preserve">
+    <value>1 napja lejárt</value>
+  </data>
+  <data name="1 month left" xml:space="preserve">
+    <value>1 hónap van hátra</value>
+  </data>
+  <data name="Account menu" xml:space="preserve">
+    <value>Fiókmenü</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>MI-asszisztens</value>
+  </data>
+  <data name="An unhandled error has occurred." xml:space="preserve">
+    <value>Kezeletlen hiba történt.</value>
+  </data>
+  <data name="Board" xml:space="preserve">
+    <value>Tábla</value>
+  </data>
+  <data name="Command palette (Ctrl+K)" xml:space="preserve">
+    <value>Parancspaletta (Ctrl+K)</value>
+  </data>
+  <data name="Create account" xml:space="preserve">
+    <value>Fiók létrehozása</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Napi teendő</value>
+  </data>
+  <data name="day" xml:space="preserve">
+    <value>nap</value>
+  </data>
+  <data name="days" xml:space="preserve">
+    <value>nap</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Bezárás</value>
+  </data>
+  <data name="Due today" xml:space="preserve">
+    <value>Ma esedékes</value>
+  </data>
+  <data name="Due tomorrow" xml:space="preserve">
+    <value>Holnap esedékes</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="Every day" xml:space="preserve">
+    <value>Minden nap</value>
+  </data>
+  <data name="Every {0} days" xml:space="preserve">
+    <value>Minden {0} nap</value>
+  </data>
+  <data name="Every {0} months" xml:space="preserve">
+    <value>Minden {0} hónap</value>
+  </data>
+  <data name="Every {0} weeks" xml:space="preserve">
+    <value>Minden {0} hét</value>
+  </data>
+  <data name="Every {0} years" xml:space="preserve">
+    <value>Minden {0} év</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Teljes hozzáférés</value>
+  </data>
+  <data name="Goal {0}/{1}" xml:space="preserve">
+    <value>Cél {0}/{1}</value>
+  </data>
+  <data name="High" xml:space="preserve">
+    <value>Magas</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>Kezdőlap</value>
+  </data>
+  <data name="Log out" xml:space="preserve">
+    <value>Kijelentkezés</value>
+  </data>
+  <data name="Low" xml:space="preserve">
+    <value>Alacsony</value>
+  </data>
+  <data name="Main navigation" xml:space="preserve">
+    <value>Fő navigáció</value>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>Közepes</value>
+  </data>
+  <data name="month" xml:space="preserve">
+    <value>hónap</value>
+  </data>
+  <data name="Monthly" xml:space="preserve">
+    <value>Havi</value>
+  </data>
+  <data name="months" xml:space="preserve">
+    <value>hónap</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Nincs</value>
+  </data>
+  <data name="Open command palette (Ctrl+K)" xml:space="preserve">
+    <value>Parancspaletta megnyitása (Ctrl+K)</value>
+  </data>
+  <data name="or" xml:space="preserve">
+    <value>vagy</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Jelszó</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Adatvédelem</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Csak olvasható</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Regisztráció</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Újratöltés</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Beállítások</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Bejelentkezés</value>
+  </data>
+  <data name="Skip to main content" xml:space="preserve">
+    <value>Ugrás a fő tartalomra</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Statisztikák</value>
+  </data>
+  <data name="this month" xml:space="preserve">
+    <value>ebben a hónapban</value>
+  </data>
+  <data name="this week" xml:space="preserve">
+    <value>ezen a héten</value>
+  </data>
+  <data name="today" xml:space="preserve">
+    <value>ma</value>
+  </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Csak követés</value>
+  </data>
+  <data name="Upcoming" xml:space="preserve">
+    <value>Közelgő</value>
+  </data>
+  <data name="Urgent" xml:space="preserve">
+    <value>Sürgős</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Felhasználó</value>
+  </data>
+  <data name="View Habitinator source on GitHub" xml:space="preserve">
+    <value>Habitinator forráskódjának megtekintése a GitHubon</value>
+  </data>
+  <data name="View source on GitHub" xml:space="preserve">
+    <value>Forráskód megtekintése a GitHubon</value>
+  </data>
+  <data name="week" xml:space="preserve">
+    <value>hét</value>
+  </data>
+  <data name="Weekly" xml:space="preserve">
+    <value>Heti</value>
+  </data>
+  <data name="weeks" xml:space="preserve">
+    <value>hét</value>
+  </data>
+  <data name="year" xml:space="preserve">
+    <value>év</value>
+  </data>
+  <data name="Yearly" xml:space="preserve">
+    <value>Éves</value>
+  </data>
+  <data name="years" xml:space="preserve">
+    <value>év</value>
+  </data>
+  <data name="{0} days left" xml:space="preserve">
+    <value>{0} nap van hátra</value>
+  </data>
+  <data name="{0} days overdue" xml:space="preserve">
+    <value>{0} napja lejárt</value>
+  </data>
+  <data name="{0} months left" xml:space="preserve">
+    <value>{0} hónap van hátra</value>
+  </data>
+  <data name="{0} positive logs per {1}" xml:space="preserve">
+    <value>{0} pozitív bejegyzés / {1}</value>
+  </data>
+  <data name="{0}, every {1} weeks" xml:space="preserve">
+    <value>{0}, minden {1} hét</value>
+  </data>
+</root>

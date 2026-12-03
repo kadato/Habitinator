@@ -25,4 +25,8 @@
     <ProjectReference Include="..\..\src\App.Shared.RCL\App.Shared.RCL.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="App.Shared.RCL.Localization" />
+  </ItemGroup>
+
 </Project>

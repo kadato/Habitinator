@@ -8,11 +8,13 @@
     <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
-    <!-- The UI is English-only and formats dates with explicit invariant patterns.
-         Invariant globalization drops the ICU data files and the ICU code in the
-         native runtime. That saves about 0.7 MB of first-load transfer and 1.1 MB
-         in the size gate. -->
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The UI ships English and Hungarian, so the browser needs ICU data,
+         culture-aware formatting, and satellite resource assemblies. ICU costs
+         about 0.7 MB of first-load transfer; the size budget accounts for it. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The client applies the server's resolved language before the first render.
+         Blazor rejects a culture change unless the full ICU data is present. -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
     <!-- Fast WASM load: disable full AOT to reduce initial download payload by ~50-65%, relying on .NET tiered Jiterpreter -->
     <RunAOTCompilation>false</RunAOTCompilation>
     <!-- Webcil: repackage DLLs as .wasm for better CDN and proxy compatibility -->
@@ -65,6 +67,10 @@
        those pages, so the board boot does not parse it. -->
   <ItemGroup>
     <BlazorWebAssemblyLazyLoad Include="App.Shared.RCL.Features.wasm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="App.Shared.RCL.Localization" />
   </ItemGroup>
 
 </Project>

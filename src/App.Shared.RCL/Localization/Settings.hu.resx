@@ -1,0 +1,840 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=", Linux at" xml:space="preserve">
+    <value>, Linux:</value>
+  </data>
+  <data name=", Windows at" xml:space="preserve">
+    <value>, Windows:</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Fiók</value>
+  </data>
+  <data name="Account actions" xml:space="preserve">
+    <value>Fiókműveletek</value>
+  </data>
+  <data name="Account deleted." xml:space="preserve">
+    <value>A fiókot töröltük.</value>
+  </data>
+  <data name="Account deletion failed. Try again." xml:space="preserve">
+    <value>A fiók törlése nem sikerült. Próbáld újra.</value>
+  </data>
+  <data name="Active since {0}. {1}" xml:space="preserve">
+    <value>Aktív {0} óta. {1}</value>
+  </data>
+  <data name="Add to OpenCode with the CLI:" xml:space="preserve">
+    <value>Hozzáadás az OpenCode-hoz a CLI-vel:</value>
+  </data>
+  <data name="Add your dailies and dated to-dos to a calendar app." xml:space="preserve">
+    <value>Add hozzá a napi teendőidet és a dátumozott teendőidet egy naptáralkalmazáshoz.</value>
+  </data>
+  <data name="AI" xml:space="preserve">
+    <value>MI</value>
+  </data>
+  <data name="AI assistant" xml:space="preserve">
+    <value>MI-asszisztens</value>
+  </data>
+  <data name="Alerts" xml:space="preserve">
+    <value>Riasztások</value>
+  </data>
+  <data name="All messages" xml:space="preserve">
+    <value>Minden üzenet</value>
+  </data>
+  <data name="All tokens revoked." xml:space="preserve">
+    <value>Minden token visszavonva.</value>
+  </data>
+  <data name="an unknown date" xml:space="preserve">
+    <value>ismeretlen dátum</value>
+  </data>
+  <data name="App settings." xml:space="preserve">
+    <value>Alkalmazásbeállítások.</value>
+  </data>
+  <data name="App Updates" xml:space="preserve">
+    <value>Alkalmazásfrissítések</value>
+  </data>
+  <data name="Append to" xml:space="preserve">
+    <value>Fűzd hozzá a</value>
+  </data>
+  <data name="Apps" xml:space="preserve">
+    <value>Alkalmazások</value>
+  </data>
+  <data name="Auto ({0})" xml:space="preserve">
+    <value>Automatikus ({0})</value>
+  </data>
+  <data name="Auto-sync off. Changes stay here until Sync now." xml:space="preserve">
+    <value>Az automatikus szinkronizálás ki van kapcsolva. A módosítások itt maradnak, amíg rá nem nyomsz a Szinkronizálás most gombra.</value>
+  </data>
+  <data name="Basic" xml:space="preserve">
+    <value>Alap</value>
+  </data>
+  <data name="Bearer token copied." xml:space="preserve">
+    <value>Bearer token kimásolva.</value>
+  </data>
+  <data name="Bearer Token:" xml:space="preserve">
+    <value>Bearer token:</value>
+  </data>
+  <data name="Browser notifications are blocked. Allow them in your browser site settings." xml:space="preserve">
+    <value>A böngészőértesítések le vannak tiltva. Engedélyezd őket a böngésző webhelybeállításaiban.</value>
+  </data>
+  <data name="Browser notifications are on." xml:space="preserve">
+    <value>A böngészőértesítések be vannak kapcsolva.</value>
+  </data>
+  <data name="Calendar" xml:space="preserve">
+    <value>Naptár</value>
+  </data>
+  <data name="Calendar downloaded." xml:space="preserve">
+    <value>Naptár letöltve.</value>
+  </data>
+  <data name="Calendar feed" xml:space="preserve">
+    <value>Naptárfeed</value>
+  </data>
+  <data name="Calendar feed ready. Copy the URL now." xml:space="preserve">
+    <value>A naptárfeed elkészült. Másold ki most az URL-t.</value>
+  </data>
+  <data name="Calendar feed revoked." xml:space="preserve">
+    <value>A naptárfeed visszavonva.</value>
+  </data>
+  <data name="Calendar feed URL" xml:space="preserve">
+    <value>Naptárfeed URL-je</value>
+  </data>
+  <data name="Calendar feed URL copied." xml:space="preserve">
+    <value>A naptárfeed URL-je kimásolva.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Mégse</value>
+  </data>
+  <data name="Change password" xml:space="preserve">
+    <value>Jelszó módosítása</value>
+  </data>
+  <data name="Changes save as you edit." xml:space="preserve">
+    <value>A módosítások szerkesztés közben mentődnek.</value>
+  </data>
+  <data name="Check for updates" xml:space="preserve">
+    <value>Frissítések keresése</value>
+  </data>
+  <data name="Checking…" xml:space="preserve">
+    <value>Ellenőrzés…</value>
+  </data>
+  <data name="Claude" xml:space="preserve">
+    <value>Claude</value>
+  </data>
+  <data name="Claude Code CLI command copied." xml:space="preserve">
+    <value>A Claude Code CLI-parancs kimásolva.</value>
+  </data>
+  <data name="Claude Code CLI:" xml:space="preserve">
+    <value>Claude Code CLI:</value>
+  </data>
+  <data name="Claude Code command copied." xml:space="preserve">
+    <value>A Claude Code parancs kimásolva.</value>
+  </data>
+  <data name="Claude configuration copied." xml:space="preserve">
+    <value>A Claude konfigurációja kimásolva.</value>
+  </data>
+  <data name="Claude Desktop, Cursor, or VS Code:" xml:space="preserve">
+    <value>Claude Desktop, Cursor vagy VS Code:</value>
+  </data>
+  <data name="Confirm" xml:space="preserve">
+    <value>Megerősítés</value>
+  </data>
+  <data name="Confirm account deletion" xml:space="preserve">
+    <value>Fióktörlés megerősítése</value>
+  </data>
+  <data name="Confirm new password" xml:space="preserve">
+    <value>Új jelszó megerősítése</value>
+  </data>
+  <data name="Confirm revoke all" xml:space="preserve">
+    <value>Az összes visszavonásának megerősítése</value>
+  </data>
+  <data name="Copy append command" xml:space="preserve">
+    <value>Hozzáfűzési parancs másolása</value>
+  </data>
+  <data name="Copy CLI command" xml:space="preserve">
+    <value>CLI-parancs másolása</value>
+  </data>
+  <data name="Copy command" xml:space="preserve">
+    <value>Parancs másolása</value>
+  </data>
+  <data name="Copy config" xml:space="preserve">
+    <value>Konfiguráció másolása</value>
+  </data>
+  <data name="Copy curl" xml:space="preserve">
+    <value>curl másolása</value>
+  </data>
+  <data name="Copy Desktop config" xml:space="preserve">
+    <value>Asztali konfiguráció másolása</value>
+  </data>
+  <data name="Copy export command" xml:space="preserve">
+    <value>Exportparancs másolása</value>
+  </data>
+  <data name="Copy health check" xml:space="preserve">
+    <value>Állapotellenőrzés másolása</value>
+  </data>
+  <data name="Copy Hermes config" xml:space="preserve">
+    <value>Hermes-konfiguráció másolása</value>
+  </data>
+  <data name="Copy it now. The URL is not shown again." xml:space="preserve">
+    <value>Másold ki most. Az URL többé nem jelenik meg.</value>
+  </data>
+  <data name="Copy MCP endpoint" xml:space="preserve">
+    <value>MCP-végpont másolása</value>
+  </data>
+  <data name="Copy MCP token" xml:space="preserve">
+    <value>MCP-token másolása</value>
+  </data>
+  <data name="Copy URL" xml:space="preserve">
+    <value>URL másolása</value>
+  </data>
+  <data name="Could not load notification settings. Please try again." xml:space="preserve">
+    <value>Nem sikerült betölteni az értesítési beállításokat. Próbáld újra.</value>
+  </data>
+  <data name="Could not refresh notification settings." xml:space="preserve">
+    <value>Nem sikerült frissíteni az értesítési beállításokat.</value>
+  </data>
+  <data name="Couldn't create token: {0}" xml:space="preserve">
+    <value>Nem sikerült létrehozni a tokent: {0}</value>
+  </data>
+  <data name="Couldn't download the calendar. Try again." xml:space="preserve">
+    <value>Nem sikerült letölteni a naptárt. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load notifications. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni az értesítéseket. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load preferences. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni a beállításokat. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't load tokens: {0}" xml:space="preserve">
+    <value>Nem sikerült betölteni a tokeneket: {0}</value>
+  </data>
+  <data name="Couldn't request browser notifications." xml:space="preserve">
+    <value>Nem sikerült böngészőértesítéseket kérni.</value>
+  </data>
+  <data name="Couldn't revoke the calendar feed. Try again." xml:space="preserve">
+    <value>Nem sikerült visszavonni a naptárfeedet. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't revoke: {0}" xml:space="preserve">
+    <value>Nem sikerült visszavonni: {0}</value>
+  </data>
+  <data name="Couldn't save settings: {0}" xml:space="preserve">
+    <value>Nem sikerült menteni a beállításokat: {0}</value>
+  </data>
+  <data name="Couldn't sync: {0}" xml:space="preserve">
+    <value>Nem sikerült szinkronizálni: {0}</value>
+  </data>
+  <data name="Couldn't update the calendar feed. Try again." xml:space="preserve">
+    <value>Nem sikerült frissíteni a naptárfeedet. Próbáld újra.</value>
+  </data>
+  <data name="Create feed URL" xml:space="preserve">
+    <value>Naptárfeed URL létrehozása</value>
+  </data>
+  <data name="curl command copied." xml:space="preserve">
+    <value>curl parancs kimásolva.</value>
+  </data>
+  <data name="Current password" xml:space="preserve">
+    <value>Jelenlegi jelszó</value>
+  </data>
+  <data name="Current version" xml:space="preserve">
+    <value>Jelenlegi verzió</value>
+  </data>
+  <data name="Cursor or VS Code" xml:space="preserve">
+    <value>Cursor vagy VS Code</value>
+  </data>
+  <data name="Cursor or VS Code config copied." xml:space="preserve">
+    <value>A Cursor vagy VS Code konfigurációja kimásolva.</value>
+  </data>
+  <data name="Daily reminder" xml:space="preserve">
+    <value>Napi emlékeztető</value>
+  </data>
+  <data name="Daily reminder time" xml:space="preserve">
+    <value>Napi emlékeztető ideje</value>
+  </data>
+  <data name="Daily reminders need the Android or Windows app." xml:space="preserve">
+    <value>A napi emlékeztetőkhöz az Android- vagy a Windows-alkalmazás kell.</value>
+  </data>
+  <data name="Dark mode" xml:space="preserve">
+    <value>Sötét mód</value>
+  </data>
+  <data name="Dark theme, pinned" xml:space="preserve">
+    <value>Sötét téma, rögzítve</value>
+  </data>
+  <data name="Date and time" xml:space="preserve">
+    <value>Dátum és idő</value>
+  </data>
+  <data name="Date format" xml:space="preserve">
+    <value>Dátumformátum</value>
+  </data>
+  <data name="Date format is not valid." xml:space="preserve">
+    <value>A dátumformátum érvénytelen.</value>
+  </data>
+  <data name="Day starts at" xml:space="preserve">
+    <value>A nap kezdete</value>
+  </data>
+  <data name="Decrease long break" xml:space="preserve">
+    <value>Hosszú szünet csökkentése</value>
+  </data>
+  <data name="Decrease sessions before long break" xml:space="preserve">
+    <value>Hosszú szünet előtti munkamenetek csökkentése</value>
+  </data>
+  <data name="Decrease short break" xml:space="preserve">
+    <value>Rövid szünet csökkentése</value>
+  </data>
+  <data name="Decrease work duration" xml:space="preserve">
+    <value>Munkaidő csökkentése</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Alapértelmezett</value>
+  </data>
+  <data name="Delete account" xml:space="preserve">
+    <value>Fiók törlése</value>
+  </data>
+  <data name="Delete account and all data. Cannot be undone." xml:space="preserve">
+    <value>Fiók és minden adat törlése. Nem vonható vissza.</value>
+  </data>
+  <data name="Desktop config locations: macOS at" xml:space="preserve">
+    <value>Asztali konfiguráció helyei: macOS:</value>
+  </data>
+  <data name="directly:" xml:space="preserve">
+    <value>fájlba:</value>
+  </data>
+  <data name="Display name" xml:space="preserve">
+    <value>Megjelenített név</value>
+  </data>
+  <data name="Display name must be 40 characters or fewer." xml:space="preserve">
+    <value>A megjelenített név legfeljebb 40 karakter lehet.</value>
+  </data>
+  <data name="Download calendar" xml:space="preserve">
+    <value>Naptár letöltése</value>
+  </data>
+  <data name="Download open dated to-dos and the next 90 days of dailies as an .ics file." xml:space="preserve">
+    <value>Töltsd le a nyitott, dátumozott teendőket és a következő 90 napra esedékes napi teendőket .ics-fájlként.</value>
+  </data>
+  <data name="Download your data as JSON. Max 50,000 rows." xml:space="preserve">
+    <value>Töltsd le az adataidat JSON formátumban. Legfeljebb 50 000 sor.</value>
+  </data>
+  <data name="e.g. laptop" xml:space="preserve">
+    <value>pl. laptop</value>
+  </data>
+  <data name="Enable browser notifications" xml:space="preserve">
+    <value>Böngészőértesítések engedélyezése</value>
+  </data>
+  <data name="Enable keyboard shortcuts" xml:space="preserve">
+    <value>Gyorsbillentyűk engedélyezése</value>
+  </data>
+  <data name="Endpoint URL copied." xml:space="preserve">
+    <value>Végpont URL-je kimásolva.</value>
+  </data>
+  <data name="Endpoint URL:" xml:space="preserve">
+    <value>Végpont URL-je:</value>
+  </data>
+  <data name="Enter a new password." xml:space="preserve">
+    <value>Add meg az új jelszót.</value>
+  </data>
+  <data name="Enter your current password." xml:space="preserve">
+    <value>Add meg a jelenlegi jelszavadat.</value>
+  </data>
+  <data name="Enter your password to confirm." xml:space="preserve">
+    <value>A megerősítéshez add meg a jelszavadat.</value>
+  </data>
+  <data name="Expired {0}." xml:space="preserve">
+    <value>Lejárt: {0}.</value>
+  </data>
+  <data name="Expires {0} ({1})." xml:space="preserve">
+    <value>Lejár: {0} ({1}).</value>
+  </data>
+  <data name="Expiry" xml:space="preserve">
+    <value>Lejárat</value>
+  </data>
+  <data name="Export command copied." xml:space="preserve">
+    <value>Exportparancs kimásolva.</value>
+  </data>
+  <data name="Export data" xml:space="preserve">
+    <value>Adatok exportálása</value>
+  </data>
+  <data name="Export downloaded." xml:space="preserve">
+    <value>Export letöltve.</value>
+  </data>
+  <data name="Export your data" xml:space="preserve">
+    <value>Adataid exportálása</value>
+  </data>
+  <data name="External AI access" xml:space="preserve">
+    <value>Külső MI-hozzáférés</value>
+  </data>
+  <data name="External AI access (MCP)" xml:space="preserve">
+    <value>Külső MI-hozzáférés (MCP)</value>
+  </data>
+  <data name="Failed to revoke tokens: {0}" xml:space="preserve">
+    <value>Nem sikerült visszavonni a tokeneket: {0}</value>
+  </data>
+  <data name="Focus timer alerts" xml:space="preserve">
+    <value>Fókuszidőzítő riasztásai</value>
+  </data>
+  <data name="Following system preference" xml:space="preserve">
+    <value>A rendszer beállítását követi</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Teljes hozzáférés</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>Általános</value>
+  </data>
+  <data name="Generated MCP token." xml:space="preserve">
+    <value>MCP-token létrehozva.</value>
+  </data>
+  <data name="Generating…" xml:space="preserve">
+    <value>Létrehozás…</value>
+  </data>
+  <data name="Give an AI client its own token." xml:space="preserve">
+    <value>Adj az MI-kliensnek saját tokent.</value>
+  </data>
+  <data name="Health check command copied." xml:space="preserve">
+    <value>Állapotellenőrzési parancs kimásolva.</value>
+  </data>
+  <data name="Health check:" xml:space="preserve">
+    <value>Állapotellenőrzés:</value>
+  </data>
+  <data name="Hermes" xml:space="preserve">
+    <value>Hermes</value>
+  </data>
+  <data name="Hermes append command copied." xml:space="preserve">
+    <value>A Hermes hozzáfűzési parancsa kimásolva.</value>
+  </data>
+  <data name="Hermes configuration copied." xml:space="preserve">
+    <value>A Hermes konfigurációja kimásolva.</value>
+  </data>
+  <data name="How long messages show" xml:space="preserve">
+    <value>Meddig látszanak az üzenetek</value>
+  </data>
+  <data name="Import data" xml:space="preserve">
+    <value>Adatok importálása</value>
+  </data>
+  <data name="Import your data" xml:space="preserve">
+    <value>Adataid importálása</value>
+  </data>
+  <data name="in" xml:space="preserve">
+    <value>alá, majd mentsd a</value>
+  </data>
+  <data name="in {0} days" xml:space="preserve">
+    <value>{0} nap múlva</value>
+  </data>
+  <data name="In-app messages" xml:space="preserve">
+    <value>Alkalmazáson belüli üzenetek</value>
+  </data>
+  <data name="Increase long break" xml:space="preserve">
+    <value>Hosszú szünet növelése</value>
+  </data>
+  <data name="Increase sessions before long break" xml:space="preserve">
+    <value>Hosszú szünet előtti munkamenetek növelése</value>
+  </data>
+  <data name="Increase short break" xml:space="preserve">
+    <value>Rövid szünet növelése</value>
+  </data>
+  <data name="Increase work duration" xml:space="preserve">
+    <value>Munkaidő növelése</value>
+  </data>
+  <data name="Integrations" xml:space="preserve">
+    <value>Integrációk</value>
+  </data>
+  <data name="Invalid format" xml:space="preserve">
+    <value>Érvénytelen formátum</value>
+  </data>
+  <data name="Issued tokens ({0} active)" xml:space="preserve">
+    <value>Kiadott tokenek ({0} aktív)</value>
+  </data>
+  <data name="just now" xml:space="preserve">
+    <value>épp most</value>
+  </data>
+  <data name="Keyboard Shortcuts" xml:space="preserve">
+    <value>Gyorsbillentyűk</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Nyelv</value>
+  </data>
+  <data name="Last export saved {0}." xml:space="preserve">
+    <value>Utolsó export mentve: {0}.</value>
+  </data>
+  <data name="Last used {0}." xml:space="preserve">
+    <value>Utoljára használva: {0}.</value>
+  </data>
+  <data name="Light mode" xml:space="preserve">
+    <value>Világos mód</value>
+  </data>
+  <data name="Light theme, pinned" xml:space="preserve">
+    <value>Világos téma, rögzítve</value>
+  </data>
+  <data name="List tools:" xml:space="preserve">
+    <value>Eszközök listázása:</value>
+  </data>
+  <data name="Loading calendar feed" xml:space="preserve">
+    <value>Naptárfeed betöltése</value>
+  </data>
+  <data name="Loading notifications…" xml:space="preserve">
+    <value>Értesítések betöltése…</value>
+  </data>
+  <data name="Loading preferences…" xml:space="preserve">
+    <value>Beállítások betöltése…</value>
+  </data>
+  <data name="Loading timer settings…" xml:space="preserve">
+    <value>Időzítőbeállítások betöltése…</value>
+  </data>
+  <data name="Loading…" xml:space="preserve">
+    <value>Betöltés…</value>
+  </data>
+  <data name="Long" xml:space="preserve">
+    <value>Hosszú</value>
+  </data>
+  <data name="Long break" xml:space="preserve">
+    <value>Hosszú szünet</value>
+  </data>
+  <data name="Long break in minutes" xml:space="preserve">
+    <value>Hosszú szünet percekben</value>
+  </data>
+  <data name="Managed by platform" xml:space="preserve">
+    <value>A platform kezeli</value>
+  </data>
+  <data name="MCP connected." xml:space="preserve">
+    <value>MCP csatlakoztatva.</value>
+  </data>
+  <data name="MCP connected. {0} tools available." xml:space="preserve">
+    <value>MCP csatlakoztatva. {0} eszköz érhető el.</value>
+  </data>
+  <data name="MCP test failed: {0}" xml:space="preserve">
+    <value>Az MCP-teszt nem sikerült: {0}</value>
+  </data>
+  <data name="MCP test failed: {0}. Check the token and try again." xml:space="preserve">
+    <value>Az MCP-teszt nem sikerült: {0}. Ellenőrizd a tokent, és próbáld újra.</value>
+  </data>
+  <data name="minutes" xml:space="preserve">
+    <value>perc</value>
+  </data>
+  <data name="Monday" xml:space="preserve">
+    <value>hétfő</value>
+  </data>
+  <data name="Never used." xml:space="preserve">
+    <value>Soha nem használva.</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>Új jelszó</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>Új token</value>
+  </data>
+  <data name="No key needed. Approve in browser." xml:space="preserve">
+    <value>Nem kell kulcs. Hagyd jóvá a böngészőben.</value>
+  </data>
+  <data name="No tokens yet." xml:space="preserve">
+    <value>Még nincs token.</value>
+  </data>
+  <data name="Notification sound" xml:space="preserve">
+    <value>Értesítési hang</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Értesítések</value>
+  </data>
+  <data name="Notifications unavailable" xml:space="preserve">
+    <value>Az értesítések nem elérhetők</value>
+  </data>
+  <data name="OAuth" xml:space="preserve">
+    <value>OAuth</value>
+  </data>
+  <data name="OAuth configuration copied." xml:space="preserve">
+    <value>OAuth-konfiguráció kimásolva.</value>
+  </data>
+  <data name="Offline. Saved export." xml:space="preserve">
+    <value>Offline. Az export mentve.</value>
+  </data>
+  <data name="Offline. Showing the last synced data." xml:space="preserve">
+    <value>Offline. Az utoljára szinkronizált adatok láthatók.</value>
+  </data>
+  <data name="Only when dailies are still open." xml:space="preserve">
+    <value>Csak ha a napi teendők még nyitva vannak.</value>
+  </data>
+  <data name="OpenCode" xml:space="preserve">
+    <value>OpenCode</value>
+  </data>
+  <data name="OpenCode CLI command copied." xml:space="preserve">
+    <value>Az OpenCode CLI-parancs kimásolva.</value>
+  </data>
+  <data name="OpenCode CLI:" xml:space="preserve">
+    <value>OpenCode CLI:</value>
+  </data>
+  <data name="OpenCode command copied." xml:space="preserve">
+    <value>Az OpenCode parancs kimásolva.</value>
+  </data>
+  <data name="OpenCode configuration copied." xml:space="preserve">
+    <value>Az OpenCode konfigurációja kimásolva.</value>
+  </data>
+  <data name="OpenCode OAuth config copied." xml:space="preserve">
+    <value>Az OpenCode OAuth-konfigurációja kimásolva.</value>
+  </data>
+  <data name="OpenCode:" xml:space="preserve">
+    <value>OpenCode:</value>
+  </data>
+  <data name="Or add to Claude Code CLI:" xml:space="preserve">
+    <value>Vagy add hozzá a Claude Code CLI-hez:</value>
+  </data>
+  <data name="or Cursor MCP settings." xml:space="preserve">
+    <value>fájlba vagy a Cursor MCP-beállításaiba.</value>
+  </data>
+  <data name="Or paste into" xml:space="preserve">
+    <value>Vagy illeszd be közvetlenül az</value>
+  </data>
+  <data name="Or paste this block under" xml:space="preserve">
+    <value>Vagy illeszd ezt a blokkot a</value>
+  </data>
+  <data name="Password updated." xml:space="preserve">
+    <value>A jelszó frissítve.</value>
+  </data>
+  <data name="Passwords do not match." xml:space="preserve">
+    <value>A jelszavak nem egyeznek.</value>
+  </data>
+  <data name="Paste into" xml:space="preserve">
+    <value>Illeszd be a</value>
+  </data>
+  <data name="Paste into Claude Desktop config, then restart Claude." xml:space="preserve">
+    <value>Illeszd be a Claude Desktop konfigurációjába, majd indítsd újra a Claude-ot.</value>
+  </data>
+  <data name="Pause automatic sync" xml:space="preserve">
+    <value>Automatikus szinkronizálás szüneteltetése</value>
+  </data>
+  <data name="Pomodoro timer" xml:space="preserve">
+    <value>Pomodoro-időzítő</value>
+  </data>
+  <data name="Preferences unavailable" xml:space="preserve">
+    <value>A beállítások nem elérhetők</value>
+  </data>
+  <data name="Preview: {0}" xml:space="preserve">
+    <value>Előnézet: {0}</value>
+  </data>
+  <data name="Profile and preferences" xml:space="preserve">
+    <value>Profil és beállítások</value>
+  </data>
+  <data name="Quiet end" xml:space="preserve">
+    <value>Csendes idő vége</value>
+  </data>
+  <data name="Quiet hours" xml:space="preserve">
+    <value>Csendes órák</value>
+  </data>
+  <data name="Quiet start" xml:space="preserve">
+    <value>Csendes idő kezdete</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Csak olvasható</value>
+  </data>
+  <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
+    <value>A visszaállítás be van ütemezve. Újracsatlakozáskor fut le.</value>
+  </data>
+  <data name="Restore replaces everything." xml:space="preserve">
+    <value>A visszaállítás mindent felülír.</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Újrapróbálás</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Visszavonás</value>
+  </data>
+  <data name="Revoke all" xml:space="preserve">
+    <value>Összes visszavonása</value>
+  </data>
+  <data name="Revoke the calendar feed?" xml:space="preserve">
+    <value>Visszavonod a naptárfeedet?</value>
+  </data>
+  <data name="Revoke to disable the feed." xml:space="preserve">
+    <value>Vond vissza, hogy kikapcsold a naptárfeedet.</value>
+  </data>
+  <data name="Revoke token {0}" xml:space="preserve">
+    <value>A {0} token visszavonása</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Visszavonva</value>
+  </data>
+  <data name="Revoked {0}." xml:space="preserve">
+    <value>Visszavonva: {0}.</value>
+  </data>
+  <data name="Revoking…" xml:space="preserve">
+    <value>Visszavonás…</value>
+  </data>
+  <data name="Rotate" xml:space="preserve">
+    <value>Újragenerálás</value>
+  </data>
+  <data name="Rotate the calendar feed URL?" xml:space="preserve">
+    <value>Újragenerálod a naptárfeed URL-jét?</value>
+  </data>
+  <data name="Rotate URL" xml:space="preserve">
+    <value>URL újragenerálása</value>
+  </data>
+  <data name="Saturday" xml:space="preserve">
+    <value>szombat</value>
+  </data>
+  <data name="Save the token as an environment variable:" xml:space="preserve">
+    <value>Mentsd a tokent környezeti változóként:</value>
+  </data>
+  <data name="Scheduled and device alerts" xml:space="preserve">
+    <value>Ütemezett és eszközriasztások</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Hatókör</value>
+  </data>
+  <data name="Session" xml:space="preserve">
+    <value>Munkamenet</value>
+  </data>
+  <data name="Sessions before long break" xml:space="preserve">
+    <value>Munkamenetek a hosszú szünet előtt</value>
+  </data>
+  <data name="Settings sections" xml:space="preserve">
+    <value>Beállítások szakaszai</value>
+  </data>
+  <data name="Short" xml:space="preserve">
+    <value>Rövid</value>
+  </data>
+  <data name="Short break" xml:space="preserve">
+    <value>Rövid szünet</value>
+  </data>
+  <data name="Short break in minutes" xml:space="preserve">
+    <value>Rövid szünet percekben</value>
+  </data>
+  <data name="Show errors" xml:space="preserve">
+    <value>Hibák megjelenítése</value>
+  </data>
+  <data name="Show success messages" xml:space="preserve">
+    <value>Sikerüzenetek megjelenítése</value>
+  </data>
+  <data name="Show warnings" xml:space="preserve">
+    <value>Figyelmeztetések megjelenítése</value>
+  </data>
+  <data name="Sign in for settings." xml:space="preserve">
+    <value>Jelentkezz be a beállításokhoz.</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;" xml:space="preserve">
+    <value>Bejelentkezve: &lt;strong&gt;{0}&lt;/strong&gt;</value>
+  </data>
+  <data name="Success and warning toasts are muted here. Errors still show. Times use {0}." xml:space="preserve">
+    <value>A siker- és figyelmeztető felugró üzenetek itt nem jelennek meg. A hibák továbbra is látszanak. Az időpontok formátuma: {0}.</value>
+  </data>
+  <data name="Sunday" xml:space="preserve">
+    <value>vasárnap</value>
+  </data>
+  <data name="Switch theme" xml:space="preserve">
+    <value>Téma váltása</value>
+  </data>
+  <data name="Sync" xml:space="preserve">
+    <value>Szinkronizálás</value>
+  </data>
+  <data name="Sync issue alerts" xml:space="preserve">
+    <value>Szinkronizálási hibák riasztásai</value>
+  </data>
+  <data name="Sync now" xml:space="preserve">
+    <value>Szinkronizálás most</value>
+  </data>
+  <data name="Sync with system" xml:space="preserve">
+    <value>Szinkronizálás a rendszerrel</value>
+  </data>
+  <data name="Synced." xml:space="preserve">
+    <value>Szinkronizálva.</value>
+  </data>
+  <data name="Terminal or curl" xml:space="preserve">
+    <value>Terminál vagy curl</value>
+  </data>
+  <data name="Test connection" xml:space="preserve">
+    <value>Kapcsolat tesztelése</value>
+  </data>
+  <data name="Testing…" xml:space="preserve">
+    <value>Tesztelés…</value>
+  </data>
+  <data name="The current URL stops working. Calendar apps that use it need the new URL." xml:space="preserve">
+    <value>A jelenlegi URL nem működik tovább. A mostani URL-t használó naptáralkalmazásoknak az új URL-t kell megadni.</value>
+  </data>
+  <data name="The current URL stops working. You can create a new one." xml:space="preserve">
+    <value>A jelenlegi URL nem működik tovább. Létrehozhatsz egy újat.</value>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Téma</value>
+  </data>
+  <data name="Timer" xml:space="preserve">
+    <value>Időzítő</value>
+  </data>
+  <data name="Timer settings unavailable" xml:space="preserve">
+    <value>Az időzítő beállításai nem elérhetők</value>
+  </data>
+  <data name="Timezone" xml:space="preserve">
+    <value>Időzóna</value>
+  </data>
+  <data name="today" xml:space="preserve">
+    <value>ma</value>
+  </data>
+  <data name="Token '{0}' expires {1}. Generate a replacement." xml:space="preserve">
+    <value>A „{0}” token lejár: {1}. Hozz létre újat.</value>
+  </data>
+  <data name="Token label" xml:space="preserve">
+    <value>Token címkéje</value>
+  </data>
+  <data name="Token revoked." xml:space="preserve">
+    <value>Token visszavonva.</value>
+  </data>
+  <data name="tomorrow" xml:space="preserve">
+    <value>holnap</value>
+  </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Csak követés</value>
+  </data>
+  <data name="Try again" xml:space="preserve">
+    <value>Újrapróbálás</value>
+  </data>
+  <data name="Unknown" xml:space="preserve">
+    <value>Ismeretlen</value>
+  </data>
+  <data name="Valid until {0} ({1} days)" xml:space="preserve">
+    <value>Érvényes: {0} ({1} nap)</value>
+  </data>
+  <data name="View all shortcuts and quick-add syntax" xml:space="preserve">
+    <value>Összes gyorsbillentyű és a gyorshozzáadás szintaxisának megtekintése</value>
+  </data>
+  <data name="Week starts on" xml:space="preserve">
+    <value>A hét kezdete</value>
+  </data>
+  <data name="Work duration" xml:space="preserve">
+    <value>Munkaidő</value>
+  </data>
+  <data name="Work duration in minutes" xml:space="preserve">
+    <value>Munkaidő percekben</value>
+  </data>
+  <data name="You stay signed in." xml:space="preserve">
+    <value>Bejelentkezve maradsz.</value>
+  </data>
+  <data name="Your data export" xml:space="preserve">
+    <value>Adatexportod</value>
+  </data>
+  <data name="Your profile" xml:space="preserve">
+    <value>Profilod</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} nap</value>
+  </data>
+  <data name="{0} Last active {1}." xml:space="preserve">
+    <value>{0} Utoljára aktív: {1}.</value>
+  </data>
+  <data name="{0} Never used." xml:space="preserve">
+    <value>{0} Soha nem használva.</value>
+  </data>
+  <data name="{0} waiting." xml:space="preserve">
+    <value>{0} várakozik.</value>
+  </data>
+  <data name="{0}d ago" xml:space="preserve">
+    <value>{0} napja</value>
+  </data>
+  <data name="{0}h ago" xml:space="preserve">
+    <value>{0} órája</value>
+  </data>
+  <data name="{0}m ago" xml:space="preserve">
+    <value>{0} perce</value>
+  </data>
+</root>

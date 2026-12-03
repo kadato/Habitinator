@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" (overdue)" xml:space="preserve">
+    <value> (lejárt)</value>
+  </data>
+  <data name=" Is App.Web running? On Android emulator use 10.0.2.2 instead of 127.0.0.1 (set Api:BaseUrl or HABITINATOR_API_BASE_URL)." xml:space="preserve">
+    <value> Fut az App.Web? Android-emulátoron a 127.0.0.1 helyett használd a 10.0.2.2-t (állítsd be az Api:BaseUrl vagy a HABITINATOR_API_BASE_URL értékét).</value>
+  </data>
+  <data name=" Sign in again if you were logged out." xml:space="preserve">
+    <value> Jelentkezz be újra, ha kijelentkeztél.</value>
+  </data>
+  <data name="Access denied. Your terminal agent was notified." xml:space="preserve">
+    <value>Hozzáférés megtagadva. A terminálügynök értesítést kapott.</value>
+  </data>
+  <data name="Access granted. Return to your terminal: the agent picks up its token automatically." xml:space="preserve">
+    <value>Hozzáférés engedélyezve. Térj vissza a terminálhoz: az ügynök automatikusan átveszi a tokent.</value>
+  </data>
+  <data name="Account deletion failed. Check your current password." xml:space="preserve">
+    <value>A fiók törlése sikertelen. Ellenőrizd a jelenlegi jelszavadat.</value>
+  </data>
+  <data name="Activity {0} has a negative duration." xml:space="preserve">
+    <value>{0} tevékenység időtartama negatív.</value>
+  </data>
+  <data name="Activity {0} has an unknown event type." xml:space="preserve">
+    <value>{0} tevékenység eseménytípusa ismeretlen.</value>
+  </data>
+  <data name="Activity {0} has no timestamp." xml:space="preserve">
+    <value>{0} tevékenységhez nincs időbélyeg.</value>
+  </data>
+  <data name="AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment." xml:space="preserve">
+    <value>Az MI-asszisztens API-kulcsa nincs beállítva. Nyisd meg a Beállításokat, és válaszd az MI-asszisztenst az API-kulcs megadásához, vagy állítsd be az OPENCODE_API_KEY környezeti változót.</value>
+  </data>
+  <data name="AI Assistant endpoint is not configured. Open Settings and select AI Assistant." xml:space="preserve">
+    <value>Az MI-asszisztens végpontja nincs beállítva. Nyisd meg a Beállításokat, és válaszd az MI-asszisztenst.</value>
+  </data>
+  <data name="Allow Access" xml:space="preserve">
+    <value>Hozzáférés engedélyezése</value>
+  </data>
+  <data name="An error occurred." xml:space="preserve">
+    <value>Hiba történt.</value>
+  </data>
+  <data name="Android APK file" xml:space="preserve">
+    <value>Android APK-fájl</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Jóváhagyva</value>
+  </data>
+  <data name="archived" xml:space="preserve">
+    <value>archivált</value>
+  </data>
+  <data name="Authorize {0}" xml:space="preserve">
+    <value>{0} engedélyezése</value>
+  </data>
+  <data name="Auto-sync is off." xml:space="preserve">
+    <value>Az automatikus szinkronizálás ki van kapcsolva.</value>
+  </data>
+  <data name="Board request failed ({0}).{1}" xml:space="preserve">
+    <value>A táblakérés sikertelen ({0}).{1}</value>
+  </data>
+  <data name="checklist" xml:space="preserve">
+    <value>ellenőrzőlista</value>
+  </data>
+  <data name="Code expired" xml:space="preserve">
+    <value>A kód lejárt</value>
+  </data>
+  <data name="Complete habits and dailies, track timer sessions, and read board summaries." xml:space="preserve">
+    <value>Szokások és napi teendők teljesítése, időzítő-munkamenetek követése és táblaösszegzések olvasása.</value>
+  </data>
+  <data name="completed" xml:space="preserve">
+    <value>teljesítve</value>
+  </data>
+  <data name="Connect device" xml:space="preserve">
+    <value>Eszköz csatlakoztatása</value>
+  </data>
+  <data name="Connect your terminal agent" xml:space="preserve">
+    <value>Terminálügynök csatlakoztatása</value>
+  </data>
+  <data name="Connected successfully to {0} ({1}ms)" xml:space="preserve">
+    <value>Sikeresen csatlakozva: {0} ({1} ms)</value>
+  </data>
+  <data name="Connection failed: {0}" xml:space="preserve">
+    <value>A csatlakozás sikertelen: {0}</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Folytatás</value>
+  </data>
+  <data name="Copy failed." xml:space="preserve">
+    <value>A másolás sikertelen.</value>
+  </data>
+  <data name="Could not reach the server for the provider's model list." xml:space="preserve">
+    <value>Nem sikerült elérni a szervert a szolgáltató modellistájáért.</value>
+  </data>
+  <data name="Could not reach the server. Check the network and API base URL in settings." xml:space="preserve">
+    <value>Nem sikerült elérni a szervert. Ellenőrizd a hálózatot és az API alap URL-jét a beállításokban.</value>
+  </data>
+  <data name="Couldn't load preferences. Try again." xml:space="preserve">
+    <value>Nem sikerült betölteni a beállításokat. Próbáld újra.</value>
+  </data>
+  <data name="Couldn't reach the server." xml:space="preserve">
+    <value>Nem sikerült elérni a szervert.</value>
+  </data>
+  <data name="Couldn't save: {0}" xml:space="preserve">
+    <value>Nem sikerült menteni: {0}</value>
+  </data>
+  <data name="Couldn't sync." xml:space="preserve">
+    <value>Nem sikerült a szinkronizálás.</value>
+  </data>
+  <data name="counter" xml:space="preserve">
+    <value>számláló</value>
+  </data>
+  <data name="Dailies due and to-dos with deadlines" xml:space="preserve">
+    <value>Esedékes napi teendők és határidős teendők</value>
+  </data>
+  <data name="Dailies due: " xml:space="preserve">
+    <value>Esedékes napi teendők: </value>
+  </data>
+  <data name="Daily AI limit reached for the shared key. Add your own API key in Settings to keep going." xml:space="preserve">
+    <value>A közös kulcs napi MI-korlátja betelt. A folytatáshoz adj meg saját API-kulcsot a Beállításokban.</value>
+  </data>
+  <data name="Daily reminder" xml:space="preserve">
+    <value>Napi emlékeztető</value>
+  </data>
+  <data name="daily schedule" xml:space="preserve">
+    <value>napi ütemezés</value>
+  </data>
+  <data name="Denied" xml:space="preserve">
+    <value>Elutasítva</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Elutasítás</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Kész</value>
+  </data>
+  <data name="due date" xml:space="preserve">
+    <value>határidő</value>
+  </data>
+  <data name="Empty response from server." xml:space="preserve">
+    <value>Üres válasz a szervertől.</value>
+  </data>
+  <data name="Endpoint URL is required." xml:space="preserve">
+    <value>A végpont URL-je kötelező.</value>
+  </data>
+  <data name="Enter the code shown by your agent:" xml:space="preserve">
+    <value>Add meg az ügynök által mutatott kódot:</value>
+  </data>
+  <data name="Enter your current password." xml:space="preserve">
+    <value>Add meg a jelenlegi jelszavadat.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Hiba</value>
+  </data>
+  <data name="Error checking for updates: {0}" xml:space="preserve">
+    <value>Hiba a frissítések keresésekor: {0}</value>
+  </data>
+  <data name="Examples: 25, 25m, 1:15, 1h 30m. Max 23:59:59." xml:space="preserve">
+    <value>Példák: 25, 25m, 1:15, 1h 30m. Maximum 23:59:59.</value>
+  </data>
+  <data name="Export holds {0} rows, above the {1} row limit. Contact support for an assisted export." xml:space="preserve">
+    <value>Az exportálás {0} sort tartalmaz, a korlát {1} sor. Támogatott exportálásért fordulj az ügyfélszolgálathoz.</value>
+  </data>
+  <data name="Failed to parse release information from GitHub." xml:space="preserve">
+    <value>Nem sikerült feldolgozni a GitHubon közzétett kiadási adatokat.</value>
+  </data>
+  <data name="Failed to parse version tag: {0}" xml:space="preserve">
+    <value>Nem sikerült feldolgozni a verziócímkét: {0}</value>
+  </data>
+  <data name="Focusing" xml:space="preserve">
+    <value>Fókuszálás</value>
+  </data>
+  <data name="Full access to create, edit, reorder, track, and manage your boards." xml:space="preserve">
+    <value>Teljes hozzáférés a táblák létrehozásához, szerkesztéséhez, átrendezéséhez, követéséhez és kezeléséhez.</value>
+  </data>
+  <data name="Get Ready" xml:space="preserve">
+    <value>Felkészülés</value>
+  </data>
+  <data name="goal" xml:space="preserve">
+    <value>cél</value>
+  </data>
+  <data name="Habitinator AI Access" xml:space="preserve">
+    <value>Habitinator MI-hozzáférés</value>
+  </data>
+  <data name="Habitinator is up to date!" xml:space="preserve">
+    <value>A Habitinator naprakész!</value>
+  </data>
+  <data name="Item {0} has a checklist above the 8000 character limit." xml:space="preserve">
+    <value>{0} elem ellenőrzőlistája meghaladja a 8000 karakteres korlátot.</value>
+  </data>
+  <data name="Item {0} has a title above the 200 character limit." xml:space="preserve">
+    <value>{0} elem címe meghaladja a 200 karakteres korlátot.</value>
+  </data>
+  <data name="Item {0} has an unknown repeat type." xml:space="preserve">
+    <value>{0} elem ismétlődéstípusa ismeretlen.</value>
+  </data>
+  <data name="Item {0} has an unknown reset period." xml:space="preserve">
+    <value>{0} elem visszaállítási periódusa ismeretlen.</value>
+  </data>
+  <data name="Item {0} has an unknown section." xml:space="preserve">
+    <value>{0} elem szakasza ismeretlen.</value>
+  </data>
+  <data name="Item {0} has no title." xml:space="preserve">
+    <value>{0} elemnek nincs címe.</value>
+  </data>
+  <data name="Item {0} has notes above the 4000 character limit." xml:space="preserve">
+    <value>{0} elem jegyzetei meghaladják a 4000 karakteres korlátot.</value>
+  </data>
+  <data name="Item {0} has tags above the 500 character limit." xml:space="preserve">
+    <value>{0} elem címkéi meghaladják az 500 karakteres korlátot.</value>
+  </data>
+  <data name="Item {0} is missing data. Export again from Settings." xml:space="preserve">
+    <value>{0} elemből hiányoznak az adatok. Exportálj újra a Beállításokból.</value>
+  </data>
+  <data name="Item {0} reuses an id already in the file." xml:space="preserve">
+    <value>{0} elem a fájlban már szereplő azonosítót használ.</value>
+  </data>
+  <data name="Item {0} says it is a {1} but holds {2} data." xml:space="preserve">
+    <value>{0} elem azt állítja, hogy {1}, de {2} adatot tartalmaz.</value>
+  </data>
+  <data name="Loading application" xml:space="preserve">
+    <value>Alkalmazás betöltése</value>
+  </data>
+  <data name="Long Break" xml:space="preserve">
+    <value>Hosszú szünet</value>
+  </data>
+  <data name="New password must be at least 8 characters." xml:space="preserve">
+    <value>Az új jelszónak legalább 8 karakteresnek kell lennie.</value>
+  </data>
+  <data name="No pending import." xml:space="preserve">
+    <value>Nincs várakozó importálás.</value>
+  </data>
+  <data name="notes" xml:space="preserve">
+    <value>jegyzetek</value>
+  </data>
+  <data name="Nothing due today." xml:space="preserve">
+    <value>Ma nincs esedékes teendő.</value>
+  </data>
+  <data name="Optional alert when timer reaches this length. Empty = no alert." xml:space="preserve">
+    <value>Opcionális riasztás, amikor az időzítő eléri ezt az időtartamot. Üres = nincs riasztás.</value>
+  </data>
+  <data name="order" xml:space="preserve">
+    <value>sorrend</value>
+  </data>
+  <data name="Password change failed. Check your current password." xml:space="preserve">
+    <value>A jelszó módosítása sikertelen. Ellenőrizd a jelenlegi jelszavadat.</value>
+  </data>
+  <data name="priority" xml:space="preserve">
+    <value>prioritás</value>
+  </data>
+  <data name="Read habits, dailies, todos, streaks, and board summaries." xml:space="preserve">
+    <value>Szokások, napi teendők, teendők, sorozatok és táblaösszegzések olvasása.</value>
+  </data>
+  <data name="Reference:" xml:space="preserve">
+    <value>Hivatkozás:</value>
+  </data>
+  <data name="Registration failed (HTTP {0}). Check the API and try again." xml:space="preserve">
+    <value>A regisztráció sikertelen (HTTP {0}). Ellenőrizd az API-t, és próbáld újra.</value>
+  </data>
+  <data name="Registration was rejected. Check the email and password, then try again." xml:space="preserve">
+    <value>A regisztrációt elutasították. Ellenőrizd az e-mail-címet és a jelszót, majd próbáld újra.</value>
+  </data>
+  <data name="Request failed: {0}" xml:space="preserve">
+    <value>A kérés sikertelen: {0}</value>
+  </data>
+  <data name="Requested Scope: {0}" xml:space="preserve">
+    <value>Kért hatókör: {0}</value>
+  </data>
+  <data name="reset schedule" xml:space="preserve">
+    <value>visszaállítási periódus</value>
+  </data>
+  <data name="Return to home" xml:space="preserve">
+    <value>Visszatérés a kezdőlapra</value>
+  </data>
+  <data name="Scope: {0}" xml:space="preserve">
+    <value>Hatókör: {0}</value>
+  </data>
+  <data name="Session expired. Sign in again. Board changes stay on this device. They sync after relogin." xml:space="preserve">
+    <value>A munkamenet lejárt. Jelentkezz be újra. A táblamódosítások ezen az eszközön maradnak. Új bejelentkezés után szinkronizálódnak.</value>
+  </data>
+  <data name="Session expired. Sign in when online. Board changes stay on this device." xml:space="preserve">
+    <value>A munkamenet lejárt. Jelentkezz be, amikor online vagy. A táblamódosítások ezen az eszközön maradnak.</value>
+  </data>
+  <data name="Short Break" xml:space="preserve">
+    <value>Rövid szünet</value>
+  </data>
+  <data name="Sign in first, then try again." xml:space="preserve">
+    <value>Először jelentkezz be, majd próbáld újra.</value>
+  </data>
+  <data name="Sign in required." xml:space="preserve">
+    <value>Bejelentkezés szükséges.</value>
+  </data>
+  <data name="Sign in with your own key to list the provider's models." xml:space="preserve">
+    <value>Jelentkezz be saját kulccsal a szolgáltató modelljeinek listázásához.</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Bejelentkezve: &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Kihagyás</value>
+  </data>
+  <data name="Something went wrong" xml:space="preserve">
+    <value>Valami hiba történt</value>
+  </data>
+  <data name="tags" xml:space="preserve">
+    <value>címkék</value>
+  </data>
+  <data name="That change can no longer be undone." xml:space="preserve">
+    <value>Ezt a módosítást már nem lehet visszavonni.</value>
+  </data>
+  <data name="The AI endpoint cannot target a local address." xml:space="preserve">
+    <value>Az MI-végpont nem célozhat helyi címet.</value>
+  </data>
+  <data name="The AI endpoint cannot target a private or loopback address." xml:space="preserve">
+    <value>Az MI-végpont nem célozhat privát vagy visszacsatoló címet.</value>
+  </data>
+  <data name="The AI endpoint is not a valid absolute URL." xml:space="preserve">
+    <value>Az MI-végpont nem érvényes abszolút URL.</value>
+  </data>
+  <data name="The AI endpoint must use HTTPS." xml:space="preserve">
+    <value>Az MI-végpontnak HTTPS-t kell használnia.</value>
+  </data>
+  <data name="The AI quota could not be updated. Try again in a moment." xml:space="preserve">
+    <value>Nem sikerült frissíteni az MI-keretet. Próbáld újra egy pillanat múlva.</value>
+  </data>
+  <data name="The export file failed validation." xml:space="preserve">
+    <value>Az exportfájl érvényesítése sikertelen.</value>
+  </data>
+  <data name="The file has no activity list. Export again from Settings." xml:space="preserve">
+    <value>A fájl nem tartalmaz tevékenységlistát. Exportálj újra a Beállításokból.</value>
+  </data>
+  <data name="The file has no items list. Export again from Settings." xml:space="preserve">
+    <value>A fájl nem tartalmaz elemlistát. Exportálj újra a Beállításokból.</value>
+  </data>
+  <data name="The file holds {0} activity events, above the {1} limit." xml:space="preserve">
+    <value>A fájl {0} tevékenységi eseményt tartalmaz, a korlát {1}.</value>
+  </data>
+  <data name="The file holds {0} items, above the {1} limit." xml:space="preserve">
+    <value>A fájl {0} elemet tartalmaz, a korlát {1}.</value>
+  </data>
+  <data name="The file is empty or is not a Habitinator export." xml:space="preserve">
+    <value>A fájl üres, vagy nem Habitinator-export.</value>
+  </data>
+  <data name="The provider did not answer the model-list request." xml:space="preserve">
+    <value>A szolgáltató nem válaszolt a modellista kérésére.</value>
+  </data>
+  <data name="The provider did not list any models." xml:space="preserve">
+    <value>A szolgáltató nem sorolt fel modellt.</value>
+  </data>
+  <data name="The provider returned HTTP {0} for the model list." xml:space="preserve">
+    <value>A szolgáltató HTTP {0} választ adott a modellistára.</value>
+  </data>
+  <data name="The release has no checksum file. The update was discarded." xml:space="preserve">
+    <value>A kiadáshoz nem tartozik ellenőrzőösszeg-fájl. A frissítés el lett vetve.</value>
+  </data>
+  <data name="The request was cancelled or timed out." xml:space="preserve">
+    <value>A kérés megszakadt, vagy időtúllépés történt.</value>
+  </data>
+  <data name="The server returned an error. Try again later, or check that the API is up to date and running." xml:space="preserve">
+    <value>A szerver hibát adott vissza. Próbáld újra később, vagy ellenőrizd, hogy az API naprakész és fut.</value>
+  </data>
+  <data name="The shared AI key can only be used with a supported provider endpoint. Add your own API key to use this endpoint." xml:space="preserve">
+    <value>A közös MI-kulcs csak támogatott szolgáltatói végponttal használható. A végpont használatához adj meg saját API-kulcsot.</value>
+  </data>
+  <data name="The shared AI key is not available in the demo. Add your own API key in Settings, under AI." xml:space="preserve">
+    <value>A közös MI-kulcs a demóban nem érhető el. Adj meg saját API-kulcsot a Beállítások MI szakaszában.</value>
+  </data>
+  <data name="The timer logged {0} of focus time. You picked no board target." xml:space="preserve">
+    <value>Az időzítő {0} fókuszidőt rögzített. Nem választottál táblacélt.</value>
+  </data>
+  <data name="The timer saved {0} '{1}' with duration {2}." xml:space="preserve">
+    <value>Az időzítő elmentette: {0} „{1}”, időtartam: {2}.</value>
+  </data>
+  <data name="The update checksum did not match. The download was discarded." xml:space="preserve">
+    <value>A frissítés ellenőrzőösszege nem egyezett. A letöltés el lett vetve.</value>
+  </data>
+  <data name="The update checksum file is malformed. The update was discarded." xml:space="preserve">
+    <value>A frissítés ellenőrzőösszeg-fájlja hibás. A frissítés el lett vetve.</value>
+  </data>
+  <data name="This code is unknown or expired. Ask your terminal agent for a new one." xml:space="preserve">
+    <value>Ez a kód ismeretlen vagy lejárt. Kérj újat a terminálügynöktől.</value>
+  </data>
+  <data name="Timer stopped ({0}), but Habitinator could not update the board. Try again." xml:space="preserve">
+    <value>Az időzítő leállt ({0}), de a Habitinator nem tudta frissíteni a táblát. Próbáld újra.</value>
+  </data>
+  <data name="title" xml:space="preserve">
+    <value>cím</value>
+  </data>
+  <data name="To-dos: " xml:space="preserve">
+    <value>Teendők: </value>
+  </data>
+  <data name="Tomorrow: " xml:space="preserve">
+    <value>Holnap: </value>
+  </data>
+  <data name="tracking" xml:space="preserve">
+    <value>követés</value>
+  </data>
+  <data name="Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59." xml:space="preserve">
+    <value>Próbáld ki a 25, 25m, 1:15 vagy 90s formátumot. Üres = nincs riasztás. Maximum 23:59:59.</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Nincs hozzárendelve</value>
+  </data>
+  <data name="Update available but no {0} was found in the release." xml:space="preserve">
+    <value>Frissítés érhető el, de a kiadásban nem található {0}.</value>
+  </data>
+  <data name="We could not complete your request. Try again." xml:space="preserve">
+    <value>Nem tudtuk teljesíteni a kérésedet. Próbáld újra.</value>
+  </data>
+  <data name="weekday schedule" xml:space="preserve">
+    <value>heti beosztás</value>
+  </data>
+  <data name="Windows .msi or .exe installer" xml:space="preserve">
+    <value>Windows .msi vagy .exe telepítő</value>
+  </data>
+  <data name="You are offline. The client saved the backup here. The backup restores on reconnect." xml:space="preserve">
+    <value>Offline vagy. A kliens ide mentette a biztonsági mentést. Újracsatlakozáskor helyreáll.</value>
+  </data>
+  <data name="You're offline." xml:space="preserve">
+    <value>Offline vagy.</value>
+  </data>
+  <data name="{0} dailies" xml:space="preserve">
+    <value>{0} napi teendő</value>
+  </data>
+  <data name="{0} daily" xml:space="preserve">
+    <value>{0} napi teendő</value>
+  </data>
+  <data name="{0} to-do" xml:space="preserve">
+    <value>{0} teendő</value>
+  </data>
+  <data name="{0} to-dos" xml:space="preserve">
+    <value>{0} teendő</value>
+  </data>
+</root>

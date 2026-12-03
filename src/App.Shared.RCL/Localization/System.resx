@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" (overdue)" xml:space="preserve">
+    <value> (overdue)</value>
+  </data>
+  <data name=" Is App.Web running? On Android emulator use 10.0.2.2 instead of 127.0.0.1 (set Api:BaseUrl or HABITINATOR_API_BASE_URL)." xml:space="preserve">
+    <value> Is App.Web running? On Android emulator use 10.0.2.2 instead of 127.0.0.1 (set Api:BaseUrl or HABITINATOR_API_BASE_URL).</value>
+  </data>
+  <data name=" Sign in again if you were logged out." xml:space="preserve">
+    <value> Sign in again if you were logged out.</value>
+  </data>
+  <data name="Access denied. Your terminal agent was notified." xml:space="preserve">
+    <value>Access denied. Your terminal agent was notified.</value>
+  </data>
+  <data name="Access granted. Return to your terminal: the agent picks up its token automatically." xml:space="preserve">
+    <value>Access granted. Return to your terminal: the agent picks up its token automatically.</value>
+  </data>
+  <data name="Account deletion failed. Check your current password." xml:space="preserve">
+    <value>Account deletion failed. Check your current password.</value>
+  </data>
+  <data name="Activity {0} has a negative duration." xml:space="preserve">
+    <value>Activity {0} has a negative duration.</value>
+  </data>
+  <data name="Activity {0} has an unknown event type." xml:space="preserve">
+    <value>Activity {0} has an unknown event type.</value>
+  </data>
+  <data name="Activity {0} has no timestamp." xml:space="preserve">
+    <value>Activity {0} has no timestamp.</value>
+  </data>
+  <data name="AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment." xml:space="preserve">
+    <value>AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment.</value>
+  </data>
+  <data name="AI Assistant endpoint is not configured. Open Settings and select AI Assistant." xml:space="preserve">
+    <value>AI Assistant endpoint is not configured. Open Settings and select AI Assistant.</value>
+  </data>
+  <data name="Allow Access" xml:space="preserve">
+    <value>Allow Access</value>
+  </data>
+  <data name="An error occurred." xml:space="preserve">
+    <value>An error occurred.</value>
+  </data>
+  <data name="Android APK file" xml:space="preserve">
+    <value>Android APK file</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="archived" xml:space="preserve">
+    <value>archived</value>
+  </data>
+  <data name="Authorize {0}" xml:space="preserve">
+    <value>Authorize {0}</value>
+  </data>
+  <data name="Auto-sync is off." xml:space="preserve">
+    <value>Auto-sync is off.</value>
+  </data>
+  <data name="Board request failed ({0}).{1}" xml:space="preserve">
+    <value>Board request failed ({0}).{1}</value>
+  </data>
+  <data name="checklist" xml:space="preserve">
+    <value>checklist</value>
+  </data>
+  <data name="Code expired" xml:space="preserve">
+    <value>Code expired</value>
+  </data>
+  <data name="Complete habits and dailies, track timer sessions, and read board summaries." xml:space="preserve">
+    <value>Complete habits and dailies, track timer sessions, and read board summaries.</value>
+  </data>
+  <data name="completed" xml:space="preserve">
+    <value>completed</value>
+  </data>
+  <data name="Connect device" xml:space="preserve">
+    <value>Connect device</value>
+  </data>
+  <data name="Connect your terminal agent" xml:space="preserve">
+    <value>Connect your terminal agent</value>
+  </data>
+  <data name="Connected successfully to {0} ({1}ms)" xml:space="preserve">
+    <value>Connected successfully to {0} ({1}ms)</value>
+  </data>
+  <data name="Connection failed: {0}" xml:space="preserve">
+    <value>Connection failed: {0}</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="Copy failed." xml:space="preserve">
+    <value>Copy failed.</value>
+  </data>
+  <data name="Could not reach the server for the provider's model list." xml:space="preserve">
+    <value>Could not reach the server for the provider's model list.</value>
+  </data>
+  <data name="Could not reach the server. Check the network and API base URL in settings." xml:space="preserve">
+    <value>Could not reach the server. Check the network and API base URL in settings.</value>
+  </data>
+  <data name="Couldn't load preferences. Try again." xml:space="preserve">
+    <value>Couldn't load preferences. Try again.</value>
+  </data>
+  <data name="Couldn't reach the server." xml:space="preserve">
+    <value>Couldn't reach the server.</value>
+  </data>
+  <data name="Couldn't save: {0}" xml:space="preserve">
+    <value>Couldn't save: {0}</value>
+  </data>
+  <data name="Couldn't sync." xml:space="preserve">
+    <value>Couldn't sync.</value>
+  </data>
+  <data name="counter" xml:space="preserve">
+    <value>counter</value>
+  </data>
+  <data name="Dailies due and to-dos with deadlines" xml:space="preserve">
+    <value>Dailies due and to-dos with deadlines</value>
+  </data>
+  <data name="Dailies due: " xml:space="preserve">
+    <value>Dailies due: </value>
+  </data>
+  <data name="Daily AI limit reached for the shared key. Add your own API key in Settings to keep going." xml:space="preserve">
+    <value>Daily AI limit reached for the shared key. Add your own API key in Settings to keep going.</value>
+  </data>
+  <data name="Daily reminder" xml:space="preserve">
+    <value>Daily reminder</value>
+  </data>
+  <data name="daily schedule" xml:space="preserve">
+    <value>daily schedule</value>
+  </data>
+  <data name="Denied" xml:space="preserve">
+    <value>Denied</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Deny</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="due date" xml:space="preserve">
+    <value>due date</value>
+  </data>
+  <data name="Empty response from server." xml:space="preserve">
+    <value>Empty response from server.</value>
+  </data>
+  <data name="Endpoint URL is required." xml:space="preserve">
+    <value>Endpoint URL is required.</value>
+  </data>
+  <data name="Enter the code shown by your agent:" xml:space="preserve">
+    <value>Enter the code shown by your agent:</value>
+  </data>
+  <data name="Enter your current password." xml:space="preserve">
+    <value>Enter your current password.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Error checking for updates: {0}" xml:space="preserve">
+    <value>Error checking for updates: {0}</value>
+  </data>
+  <data name="Examples: 25, 25m, 1:15, 1h 30m. Max 23:59:59." xml:space="preserve">
+    <value>Examples: 25, 25m, 1:15, 1h 30m. Max 23:59:59.</value>
+  </data>
+  <data name="Export holds {0} rows, above the {1} row limit. Contact support for an assisted export." xml:space="preserve">
+    <value>Export holds {0} rows, above the {1} row limit. Contact support for an assisted export.</value>
+  </data>
+  <data name="Failed to parse release information from GitHub." xml:space="preserve">
+    <value>Failed to parse release information from GitHub.</value>
+  </data>
+  <data name="Failed to parse version tag: {0}" xml:space="preserve">
+    <value>Failed to parse version tag: {0}</value>
+  </data>
+  <data name="Focusing" xml:space="preserve">
+    <value>Focusing</value>
+  </data>
+  <data name="Full access to create, edit, reorder, track, and manage your boards." xml:space="preserve">
+    <value>Full access to create, edit, reorder, track, and manage your boards.</value>
+  </data>
+  <data name="Get Ready" xml:space="preserve">
+    <value>Get Ready</value>
+  </data>
+  <data name="goal" xml:space="preserve">
+    <value>goal</value>
+  </data>
+  <data name="Habitinator AI Access" xml:space="preserve">
+    <value>Habitinator AI Access</value>
+  </data>
+  <data name="Habitinator is up to date!" xml:space="preserve">
+    <value>Habitinator is up to date!</value>
+  </data>
+  <data name="Item {0} has a checklist above the 8000 character limit." xml:space="preserve">
+    <value>Item {0} has a checklist above the 8000 character limit.</value>
+  </data>
+  <data name="Item {0} has a title above the 200 character limit." xml:space="preserve">
+    <value>Item {0} has a title above the 200 character limit.</value>
+  </data>
+  <data name="Item {0} has an unknown repeat type." xml:space="preserve">
+    <value>Item {0} has an unknown repeat type.</value>
+  </data>
+  <data name="Item {0} has an unknown reset period." xml:space="preserve">
+    <value>Item {0} has an unknown reset period.</value>
+  </data>
+  <data name="Item {0} has an unknown section." xml:space="preserve">
+    <value>Item {0} has an unknown section.</value>
+  </data>
+  <data name="Item {0} has no title." xml:space="preserve">
+    <value>Item {0} has no title.</value>
+  </data>
+  <data name="Item {0} has notes above the 4000 character limit." xml:space="preserve">
+    <value>Item {0} has notes above the 4000 character limit.</value>
+  </data>
+  <data name="Item {0} has tags above the 500 character limit." xml:space="preserve">
+    <value>Item {0} has tags above the 500 character limit.</value>
+  </data>
+  <data name="Item {0} is missing data. Export again from Settings." xml:space="preserve">
+    <value>Item {0} is missing data. Export again from Settings.</value>
+  </data>
+  <data name="Item {0} reuses an id already in the file." xml:space="preserve">
+    <value>Item {0} reuses an id already in the file.</value>
+  </data>
+  <data name="Item {0} says it is a {1} but holds {2} data." xml:space="preserve">
+    <value>Item {0} says it is a {1} but holds {2} data.</value>
+  </data>
+  <data name="Loading application" xml:space="preserve">
+    <value>Loading application</value>
+  </data>
+  <data name="Long Break" xml:space="preserve">
+    <value>Long Break</value>
+  </data>
+  <data name="New password must be at least 8 characters." xml:space="preserve">
+    <value>New password must be at least 8 characters.</value>
+  </data>
+  <data name="No pending import." xml:space="preserve">
+    <value>No pending import.</value>
+  </data>
+  <data name="notes" xml:space="preserve">
+    <value>notes</value>
+  </data>
+  <data name="Nothing due today." xml:space="preserve">
+    <value>Nothing due today.</value>
+  </data>
+  <data name="Optional alert when timer reaches this length. Empty = no alert." xml:space="preserve">
+    <value>Optional alert when timer reaches this length. Empty = no alert.</value>
+  </data>
+  <data name="order" xml:space="preserve">
+    <value>order</value>
+  </data>
+  <data name="Password change failed. Check your current password." xml:space="preserve">
+    <value>Password change failed. Check your current password.</value>
+  </data>
+  <data name="priority" xml:space="preserve">
+    <value>priority</value>
+  </data>
+  <data name="Read habits, dailies, todos, streaks, and board summaries." xml:space="preserve">
+    <value>Read habits, dailies, todos, streaks, and board summaries.</value>
+  </data>
+  <data name="Reference:" xml:space="preserve">
+    <value>Reference:</value>
+  </data>
+  <data name="Registration failed (HTTP {0}). Check the API and try again." xml:space="preserve">
+    <value>Registration failed (HTTP {0}). Check the API and try again.</value>
+  </data>
+  <data name="Registration was rejected. Check the email and password, then try again." xml:space="preserve">
+    <value>Registration was rejected. Check the email and password, then try again.</value>
+  </data>
+  <data name="Request failed: {0}" xml:space="preserve">
+    <value>Request failed: {0}</value>
+  </data>
+  <data name="Requested Scope: {0}" xml:space="preserve">
+    <value>Requested Scope: {0}</value>
+  </data>
+  <data name="reset schedule" xml:space="preserve">
+    <value>reset schedule</value>
+  </data>
+  <data name="Return to home" xml:space="preserve">
+    <value>Return to home</value>
+  </data>
+  <data name="Scope: {0}" xml:space="preserve">
+    <value>Scope: {0}</value>
+  </data>
+  <data name="Session expired. Sign in again. Board changes stay on this device. They sync after relogin." xml:space="preserve">
+    <value>Session expired. Sign in again. Board changes stay on this device. They sync after relogin.</value>
+  </data>
+  <data name="Session expired. Sign in when online. Board changes stay on this device." xml:space="preserve">
+    <value>Session expired. Sign in when online. Board changes stay on this device.</value>
+  </data>
+  <data name="Short Break" xml:space="preserve">
+    <value>Short Break</value>
+  </data>
+  <data name="Sign in first, then try again." xml:space="preserve">
+    <value>Sign in first, then try again.</value>
+  </data>
+  <data name="Sign in required." xml:space="preserve">
+    <value>Sign in required.</value>
+  </data>
+  <data name="Sign in with your own key to list the provider's models." xml:space="preserve">
+    <value>Sign in with your own key to list the provider's models.</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Signed in as &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Something went wrong" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="tags" xml:space="preserve">
+    <value>tags</value>
+  </data>
+  <data name="That change can no longer be undone." xml:space="preserve">
+    <value>That change can no longer be undone.</value>
+  </data>
+  <data name="The AI endpoint cannot target a local address." xml:space="preserve">
+    <value>The AI endpoint cannot target a local address.</value>
+  </data>
+  <data name="The AI endpoint cannot target a private or loopback address." xml:space="preserve">
+    <value>The AI endpoint cannot target a private or loopback address.</value>
+  </data>
+  <data name="The AI endpoint is not a valid absolute URL." xml:space="preserve">
+    <value>The AI endpoint is not a valid absolute URL.</value>
+  </data>
+  <data name="The AI endpoint must use HTTPS." xml:space="preserve">
+    <value>The AI endpoint must use HTTPS.</value>
+  </data>
+  <data name="The AI quota could not be updated. Try again in a moment." xml:space="preserve">
+    <value>The AI quota could not be updated. Try again in a moment.</value>
+  </data>
+  <data name="The export file failed validation." xml:space="preserve">
+    <value>The export file failed validation.</value>
+  </data>
+  <data name="The file has no activity list. Export again from Settings." xml:space="preserve">
+    <value>The file has no activity list. Export again from Settings.</value>
+  </data>
+  <data name="The file has no items list. Export again from Settings." xml:space="preserve">
+    <value>The file has no items list. Export again from Settings.</value>
+  </data>
+  <data name="The file holds {0} activity events, above the {1} limit." xml:space="preserve">
+    <value>The file holds {0} activity events, above the {1} limit.</value>
+  </data>
+  <data name="The file holds {0} items, above the {1} limit." xml:space="preserve">
+    <value>The file holds {0} items, above the {1} limit.</value>
+  </data>
+  <data name="The file is empty or is not a Habitinator export." xml:space="preserve">
+    <value>The file is empty or is not a Habitinator export.</value>
+  </data>
+  <data name="The provider did not answer the model-list request." xml:space="preserve">
+    <value>The provider did not answer the model-list request.</value>
+  </data>
+  <data name="The provider did not list any models." xml:space="preserve">
+    <value>The provider did not list any models.</value>
+  </data>
+  <data name="The provider returned HTTP {0} for the model list." xml:space="preserve">
+    <value>The provider returned HTTP {0} for the model list.</value>
+  </data>
+  <data name="The release has no checksum file. The update was discarded." xml:space="preserve">
+    <value>The release has no checksum file. The update was discarded.</value>
+  </data>
+  <data name="The request was cancelled or timed out." xml:space="preserve">
+    <value>The request was cancelled or timed out.</value>
+  </data>
+  <data name="The server returned an error. Try again later, or check that the API is up to date and running." xml:space="preserve">
+    <value>The server returned an error. Try again later, or check that the API is up to date and running.</value>
+  </data>
+  <data name="The shared AI key can only be used with a supported provider endpoint. Add your own API key to use this endpoint." xml:space="preserve">
+    <value>The shared AI key can only be used with a supported provider endpoint. Add your own API key to use this endpoint.</value>
+  </data>
+  <data name="The shared AI key is not available in the demo. Add your own API key in Settings, under AI." xml:space="preserve">
+    <value>The shared AI key is not available in the demo. Add your own API key in Settings, under AI.</value>
+  </data>
+  <data name="The timer logged {0} of focus time. You picked no board target." xml:space="preserve">
+    <value>The timer logged {0} of focus time. You picked no board target.</value>
+  </data>
+  <data name="The timer saved {0} '{1}' with duration {2}." xml:space="preserve">
+    <value>The timer saved {0} '{1}' with duration {2}.</value>
+  </data>
+  <data name="The update checksum did not match. The download was discarded." xml:space="preserve">
+    <value>The update checksum did not match. The download was discarded.</value>
+  </data>
+  <data name="The update checksum file is malformed. The update was discarded." xml:space="preserve">
+    <value>The update checksum file is malformed. The update was discarded.</value>
+  </data>
+  <data name="This code is unknown or expired. Ask your terminal agent for a new one." xml:space="preserve">
+    <value>This code is unknown or expired. Ask your terminal agent for a new one.</value>
+  </data>
+  <data name="Timer stopped ({0}), but Habitinator could not update the board. Try again." xml:space="preserve">
+    <value>Timer stopped ({0}), but Habitinator could not update the board. Try again.</value>
+  </data>
+  <data name="title" xml:space="preserve">
+    <value>title</value>
+  </data>
+  <data name="To-dos: " xml:space="preserve">
+    <value>To-dos: </value>
+  </data>
+  <data name="Tomorrow: " xml:space="preserve">
+    <value>Tomorrow: </value>
+  </data>
+  <data name="tracking" xml:space="preserve">
+    <value>tracking</value>
+  </data>
+  <data name="Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59." xml:space="preserve">
+    <value>Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59.</value>
+  </data>
+  <data name="Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
+  </data>
+  <data name="Update available but no {0} was found in the release." xml:space="preserve">
+    <value>Update available but no {0} was found in the release.</value>
+  </data>
+  <data name="We could not complete your request. Try again." xml:space="preserve">
+    <value>We could not complete your request. Try again.</value>
+  </data>
+  <data name="weekday schedule" xml:space="preserve">
+    <value>weekday schedule</value>
+  </data>
+  <data name="Windows .msi or .exe installer" xml:space="preserve">
+    <value>Windows .msi or .exe installer</value>
+  </data>
+  <data name="You are offline. The client saved the backup here. The backup restores on reconnect." xml:space="preserve">
+    <value>You are offline. The client saved the backup here. The backup restores on reconnect.</value>
+  </data>
+  <data name="You're offline." xml:space="preserve">
+    <value>You're offline.</value>
+  </data>
+  <data name="{0} dailies" xml:space="preserve">
+    <value>{0} dailies</value>
+  </data>
+  <data name="{0} daily" xml:space="preserve">
+    <value>{0} daily</value>
+  </data>
+  <data name="{0} to-do" xml:space="preserve">
+    <value>{0} to-do</value>
+  </data>
+  <data name="{0} to-dos" xml:space="preserve">
+    <value>{0} to-dos</value>
+  </data>
+</root>

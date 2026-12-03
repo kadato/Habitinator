@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="8+ characters." xml:space="preserve">
+    <value>8+ characters.</value>
+  </data>
+  <data name="AI and integrations" xml:space="preserve">
+    <value>AI and integrations</value>
+  </data>
+  <data name="AI features send data only when you use them." xml:space="preserve">
+    <value>AI features send data only when you use them.</value>
+  </data>
+  <data name="Already have an account?" xml:space="preserve">
+    <value>Already have an account?</value>
+  </data>
+  <data name="At least 8 characters." xml:space="preserve">
+    <value>At least 8 characters.</value>
+  </data>
+  <data name="Back to sign in" xml:space="preserve">
+    <value>Back to sign in</value>
+  </data>
+  <data name="Board stays private." xml:space="preserve">
+    <value>Board stays private.</value>
+  </data>
+  <data name="Can't reach the demo server. Check your connection and try again." xml:space="preserve">
+    <value>Can't reach the demo server. Check your connection and try again.</value>
+  </data>
+  <data name="Choose a new password for your Habitinator account." xml:space="preserve">
+    <value>Choose a new password for your Habitinator account.</value>
+  </data>
+  <data name="Clear site data to remove theme and prefs." xml:space="preserve">
+    <value>Clear site data to remove theme and prefs.</value>
+  </data>
+  <data name="Control your data in Settings." xml:space="preserve">
+    <value>Control your data in Settings.</value>
+  </data>
+  <data name="Create a Habitinator account." xml:space="preserve">
+    <value>Create a Habitinator account.</value>
+  </data>
+  <data name="Create an account" xml:space="preserve">
+    <value>Create an account</value>
+  </data>
+  <data name="Delete in Settings, Account." xml:space="preserve">
+    <value>Delete in Settings, Account.</value>
+  </data>
+  <data name="Demo guest is not available." xml:space="preserve">
+    <value>Demo guest is not available.</value>
+  </data>
+  <data name="Device stores name, timezone, timer." xml:space="preserve">
+    <value>Device stores name, timezone, timer.</value>
+  </data>
+  <data name="Email and password to sign in." xml:space="preserve">
+    <value>Email and password to sign in.</value>
+  </data>
+  <data name="Email and password. 8+ characters." xml:space="preserve">
+    <value>Email and password. 8+ characters.</value>
+  </data>
+  <data name="Enter a valid email address." xml:space="preserve">
+    <value>Enter a valid email address.</value>
+  </data>
+  <data name="Enter email and new password." xml:space="preserve">
+    <value>Enter email and new password.</value>
+  </data>
+  <data name="Enter your email and try again." xml:space="preserve">
+    <value>Enter your email and try again.</value>
+  </data>
+  <data name="Enter your email for a reset link." xml:space="preserve">
+    <value>Enter your email for a reset link.</value>
+  </data>
+  <data name="Essential cookies only. No trackers." xml:space="preserve">
+    <value>Essential cookies only. No trackers.</value>
+  </data>
+  <data name="Export in Settings, Account." xml:space="preserve">
+    <value>Export in Settings, Account.</value>
+  </data>
+  <data name="Focus timer with Pomodoro and session targets." xml:space="preserve">
+    <value>Focus timer with Pomodoro and session targets.</value>
+  </data>
+  <data name="Forgot password" xml:space="preserve">
+    <value>Forgot password</value>
+  </data>
+  <data name="Habits, dailies, and to-dos in one place." xml:space="preserve">
+    <value>Habits, dailies, and to-dos in one place.</value>
+  </data>
+  <data name="How Habitinator handles cookies, local data, and your account." xml:space="preserve">
+    <value>How Habitinator handles cookies, local data, and your account.</value>
+  </data>
+  <data name="If an account exists for this email, a reset link is on its way." xml:space="preserve">
+    <value>If an account exists for this email, a reset link is on its way.</value>
+  </data>
+  <data name="If an account exists for this email, the server sent a reset link." xml:space="preserve">
+    <value>If an account exists for this email, the server sent a reset link.</value>
+  </data>
+  <data name="Invalid email or password." xml:space="preserve">
+    <value>Invalid email or password.</value>
+  </data>
+  <data name="Invalid or expired reset link. Request a new one." xml:space="preserve">
+    <value>Invalid or expired reset link. Request a new one.</value>
+  </data>
+  <data name="Invalid reset link. Request a new one." xml:space="preserve">
+    <value>Invalid reset link. Request a new one.</value>
+  </data>
+  <data name="Loading demo board…" xml:space="preserve">
+    <value>Loading demo board…</value>
+  </data>
+  <data name="Loading demo…" xml:space="preserve">
+    <value>Loading demo…</value>
+  </data>
+  <data name="MCP tokens let an external AI client read or edit your board. Create, revoke, and expire them in Settings, on the AI tab." xml:space="preserve">
+    <value>MCP tokens let an external AI client read or edit your board. Create, revoke, and expire them in Settings, on the AI tab.</value>
+  </data>
+  <data name="New here?" xml:space="preserve">
+    <value>New here?</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="No account needed. Your copy is removed automatically." xml:space="preserve">
+    <value>No account needed. Your copy is removed automatically.</value>
+  </data>
+  <data name="No ad trackers." xml:space="preserve">
+    <value>No ad trackers.</value>
+  </data>
+  <data name="No data sold." xml:space="preserve">
+    <value>No data sold.</value>
+  </data>
+  <data name="Offline. Connect to sign in, or try demo." xml:space="preserve">
+    <value>Offline. Connect to sign in, or try demo.</value>
+  </data>
+  <data name="Only what sign-in needs." xml:space="preserve">
+    <value>Only what sign-in needs.</value>
+  </data>
+  <data name="Page not found" xml:space="preserve">
+    <value>Page not found</value>
+  </data>
+  <data name="Password has been reset. Sign in with your new password." xml:space="preserve">
+    <value>Password has been reset. Sign in with your new password.</value>
+  </data>
+  <data name="Password needs at least 8 characters." xml:space="preserve">
+    <value>Password needs at least 8 characters.</value>
+  </data>
+  <data name="Preparing your demo board… this can take a few seconds." xml:space="preserve">
+    <value>Preparing your demo board… this can take a few seconds.</value>
+  </data>
+  <data name="Registration complete. You can sign in now." xml:space="preserve">
+    <value>Registration complete. You can sign in now.</value>
+  </data>
+  <data name="Registration failed. Try a longer password or another email." xml:space="preserve">
+    <value>Registration failed. Try a longer password or another email.</value>
+  </data>
+  <data name="Remember me" xml:space="preserve">
+    <value>Remember me</value>
+  </data>
+  <data name="Report issues in" xml:space="preserve">
+    <value>Report issues in</value>
+  </data>
+  <data name="Request a new reset link" xml:space="preserve">
+    <value>Request a new reset link</value>
+  </data>
+  <data name="Request a password reset link for your Habitinator account." xml:space="preserve">
+    <value>Request a password reset link for your Habitinator account.</value>
+  </data>
+  <data name="Reset password" xml:space="preserve">
+    <value>Reset password</value>
+  </data>
+  <data name="Send reset link" xml:space="preserve">
+    <value>Send reset link</value>
+  </data>
+  <data name="Sign in to Habitinator." xml:space="preserve">
+    <value>Sign in to Habitinator.</value>
+  </data>
+  <data name="Sign-in cookie keeps you signed in." xml:space="preserve">
+    <value>Sign-in cookie keeps you signed in.</value>
+  </data>
+  <data name="Streaks, stats, and local-first offline sync." xml:space="preserve">
+    <value>Streaks, stats, and local-first offline sync.</value>
+  </data>
+  <data name="The assistant sends your prompt and the board details it needs to your chosen AI provider. That provider's privacy policy applies." xml:space="preserve">
+    <value>The assistant sends your prompt and the board details it needs to your chosen AI provider. That provider's privacy policy applies.</value>
+  </data>
+  <data name="The demo board is your own temporary copy. It is removed automatically and never shared with other visitors." xml:space="preserve">
+    <value>The demo board is your own temporary copy. It is removed automatically and never shared with other visitors.</value>
+  </data>
+  <data name="The requested page does not exist." xml:space="preserve">
+    <value>The requested page does not exist.</value>
+  </data>
+  <data name="Theme cookie remembers light or dark." xml:space="preserve">
+    <value>Theme cookie remembers light or dark.</value>
+  </data>
+  <data name="This page does not exist." xml:space="preserve">
+    <value>This page does not exist.</value>
+  </data>
+  <data name="Try demo" xml:space="preserve">
+    <value>Try demo</value>
+  </data>
+  <data name="Try the demo board" xml:space="preserve">
+    <value>Try the demo board</value>
+  </data>
+  <data name="Use at least 8 characters. Avoid obvious passwords." xml:space="preserve">
+    <value>Use at least 8 characters. Avoid obvious passwords.</value>
+  </data>
+  <data name="Welcome to Habitinator" xml:space="preserve">
+    <value>Welcome to Habitinator</value>
+  </data>
+  <data name="What Habitinator does" xml:space="preserve">
+    <value>What Habitinator does</value>
+  </data>
+  <data name="What we avoid" xml:space="preserve">
+    <value>What we avoid</value>
+  </data>
+  <data name="What we store" xml:space="preserve">
+    <value>What we store</value>
+  </data>
+  <data name="You are offline. The demo board needs a connection to the server." xml:space="preserve">
+    <value>You are offline. The demo board needs a connection to the server.</value>
+  </data>
+  <data name="Your account has been deleted. Thanks for using Habitinator." xml:space="preserve">
+    <value>Your account has been deleted. Thanks for using Habitinator.</value>
+  </data>
+  <data name="Your controls" xml:space="preserve">
+    <value>Your controls</value>
+  </data>
+  <data name="Your provider API key is encrypted at rest and is never shown back in the browser." xml:space="preserve">
+    <value>Your provider API key is encrypted at rest and is never shown back in the browser.</value>
+  </data>
+</root>

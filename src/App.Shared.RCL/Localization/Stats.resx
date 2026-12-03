@@ -1,0 +1,546 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="+{0} more" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="1 event" xml:space="preserve">
+    <value>1 event</value>
+  </data>
+  <data name="1 log" xml:space="preserve">
+    <value>1 log</value>
+  </data>
+  <data name="Activity by week" xml:space="preserve">
+    <value>Activity by week</value>
+  </data>
+  <data name="Activity heatmap" xml:space="preserve">
+    <value>Activity heatmap</value>
+  </data>
+  <data name="Activity heatmap for {0}" xml:space="preserve">
+    <value>Activity heatmap for {0}</value>
+  </data>
+  <data name="Activity heatmap, focus time, and productivity statistics." xml:space="preserve">
+    <value>Activity heatmap, focus time, and productivity statistics.</value>
+  </data>
+  <data name="Activity scale: darker green means more positive activity that day." xml:space="preserve">
+    <value>Activity scale: darker green means more positive activity that day.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Add to-do" xml:space="preserve">
+    <value>Add to-do</value>
+  </data>
+  <data name="Added &quot;{0}&quot;" xml:space="preserve">
+    <value>Added "{0}"</value>
+  </data>
+  <data name="Adding…" xml:space="preserve">
+    <value>Adding…</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="All ({0})" xml:space="preserve">
+    <value>All ({0})</value>
+  </data>
+  <data name="All ({0}): show everything for the selected day" xml:space="preserve">
+    <value>All ({0}): show everything for the selected day</value>
+  </data>
+  <data name="All selected to-dos become due today. You can still move the to-dos back one by one." xml:space="preserve">
+    <value>All selected to-dos become due today. You can still move the to-dos back one by one.</value>
+  </data>
+  <data name="All tags" xml:space="preserve">
+    <value>All tags</value>
+  </data>
+  <data name="and {0} more" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="at least one positive log" xml:space="preserve">
+    <value>at least one positive log</value>
+  </data>
+  <data name="at least {0} positive logs per {1}" xml:space="preserve">
+    <value>at least {0} positive logs per {1}</value>
+  </data>
+  <data name="Back to today" xml:space="preserve">
+    <value>Back to today</value>
+  </data>
+  <data name="Back to today, {0}" xml:space="preserve">
+    <value>Back to today, {0}</value>
+  </data>
+  <data name="Busiest day" xml:space="preserve">
+    <value>Busiest day</value>
+  </data>
+  <data name="Calendar view" xml:space="preserve">
+    <value>Calendar view</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Change period" xml:space="preserve">
+    <value>Change period</value>
+  </data>
+  <data name="Check connection and try again." xml:space="preserve">
+    <value>Check connection and try again.</value>
+  </data>
+  <data name="Choose a day" xml:space="preserve">
+    <value>Choose a day</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Clear all" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Consistency by item" xml:space="preserve">
+    <value>Consistency by item</value>
+  </data>
+  <data name="Couldn't add to-do. Try again." xml:space="preserve">
+    <value>Couldn't add to-do. Try again.</value>
+  </data>
+  <data name="Couldn't load" xml:space="preserve">
+    <value>Couldn't load</value>
+  </data>
+  <data name="Couldn't load schedule. Try again." xml:space="preserve">
+    <value>Couldn't load schedule. Try again.</value>
+  </data>
+  <data name="Couldn't load stats" xml:space="preserve">
+    <value>Couldn't load stats</value>
+  </data>
+  <data name="Couldn't load stats. Try again." xml:space="preserve">
+    <value>Couldn't load stats. Try again.</value>
+  </data>
+  <data name="Couldn't move overdue. Try again." xml:space="preserve">
+    <value>Couldn't move overdue. Try again.</value>
+  </data>
+  <data name="Couldn't move to-do. Try again." xml:space="preserve">
+    <value>Couldn't move to-do. Try again.</value>
+  </data>
+  <data name="Couldn't open editor." xml:space="preserve">
+    <value>Couldn't open editor.</value>
+  </data>
+  <data name="Couldn't refresh. Showing saved." xml:space="preserve">
+    <value>Couldn't refresh. Showing saved.</value>
+  </data>
+  <data name="Couldn't refresh. Try again." xml:space="preserve">
+    <value>Couldn't refresh. Try again.</value>
+  </data>
+  <data name="Couldn't update daily. Try again." xml:space="preserve">
+    <value>Couldn't update daily. Try again.</value>
+  </data>
+  <data name="Couldn't update to-do. Try again." xml:space="preserve">
+    <value>Couldn't update to-do. Try again.</value>
+  </data>
+  <data name="Current" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="Dailies" xml:space="preserve">
+    <value>Dailies</value>
+  </data>
+  <data name="Dailies ({0})" xml:space="preserve">
+    <value>Dailies ({0})</value>
+  </data>
+  <data name="Dailies ({0}): show only dailies for the selected day" xml:space="preserve">
+    <value>Dailies ({0}): show only dailies for the selected day</value>
+  </data>
+  <data name="Dailies and to-dos in day, week, and month views." xml:space="preserve">
+    <value>Dailies and to-dos in day, week, and month views.</value>
+  </data>
+  <data name="Dailies today: {0} of {1} done" xml:space="preserve">
+    <value>Dailies today: {0} of {1} done</value>
+  </data>
+  <data name="Dailies {0}/{1}" xml:space="preserve">
+    <value>Dailies {0}/{1}</value>
+  </data>
+  <data name="Daily" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="Daily streak {0} days for {1}:" xml:space="preserve">
+    <value>Daily streak {0} days for {1}:</value>
+  </data>
+  <data name="Day" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="Days around {0}" xml:space="preserve">
+    <value>Days around {0}</value>
+  </data>
+  <data name="Defer by one day" xml:space="preserve">
+    <value>Defer by one day</value>
+  </data>
+  <data name="Defer {0} by one day" xml:space="preserve">
+    <value>Defer {0} by one day</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Due" xml:space="preserve">
+    <value>Due</value>
+  </data>
+  <data name="Due days: {0}" xml:space="preserve">
+    <value>Due days: {0}</value>
+  </data>
+  <data name="due, not done" xml:space="preserve">
+    <value>due, not done</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>Edit {0}</value>
+  </data>
+  <data name="Edit…" xml:space="preserve">
+    <value>Edit…</value>
+  </data>
+  <data name="Filter by tags" xml:space="preserve">
+    <value>Filter by tags</value>
+  </data>
+  <data name="Filter calendar" xml:space="preserve">
+    <value>Filter calendar</value>
+  </data>
+  <data name="Filter consistency graphs" xml:space="preserve">
+    <value>Filter consistency graphs</value>
+  </data>
+  <data name="Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Focus time" xml:space="preserve">
+    <value>Focus time</value>
+  </data>
+  <data name="Fri" xml:space="preserve">
+    <value>Fri</value>
+  </data>
+  <data name="From focus timer sessions" xml:space="preserve">
+    <value>From focus timer sessions</value>
+  </data>
+  <data name="Habits" xml:space="preserve">
+    <value>Habits</value>
+  </data>
+  <data name="Last {0} days" xml:space="preserve">
+    <value>Last {0} days</value>
+  </data>
+  <data name="Less" xml:space="preserve">
+    <value>Less</value>
+  </data>
+  <data name="Loading graphs…" xml:space="preserve">
+    <value>Loading graphs…</value>
+  </data>
+  <data name="Loading statistics…" xml:space="preserve">
+    <value>Loading statistics…</value>
+  </data>
+  <data name="Loading upcoming…" xml:space="preserve">
+    <value>Loading upcoming…</value>
+  </data>
+  <data name="Log a habit, check off a daily, or run a focus session to see stats." xml:space="preserve">
+    <value>Log a habit, check off a daily, or run a focus session to see stats.</value>
+  </data>
+  <data name="Longest" xml:space="preserve">
+    <value>Longest</value>
+  </data>
+  <data name="Longest streak" xml:space="preserve">
+    <value>Longest streak</value>
+  </data>
+  <data name="Mark {0} complete" xml:space="preserve">
+    <value>Mark {0} complete</value>
+  </data>
+  <data name="Mon" xml:space="preserve">
+    <value>Mon</value>
+  </data>
+  <data name="Month" xml:space="preserve">
+    <value>Month</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="More actions for {0}" xml:space="preserve">
+    <value>More actions for {0}</value>
+  </data>
+  <data name="Move 1 to today" xml:space="preserve">
+    <value>Move 1 to today</value>
+  </data>
+  <data name="Move all" xml:space="preserve">
+    <value>Move all</value>
+  </data>
+  <data name="Move all {0} to today" xml:space="preserve">
+    <value>Move all {0} to today</value>
+  </data>
+  <data name="Move in calendar" xml:space="preserve">
+    <value>Move in calendar</value>
+  </data>
+  <data name="Move selected day" xml:space="preserve">
+    <value>Move selected day</value>
+  </data>
+  <data name="Move to today" xml:space="preserve">
+    <value>Move to today</value>
+  </data>
+  <data name="Move {0} overdue to-dos to today?" xml:space="preserve">
+    <value>Move {0} overdue to-dos to today?</value>
+  </data>
+  <data name="Moved {0} overdue to-dos to today" xml:space="preserve">
+    <value>Moved {0} overdue to-dos to today</value>
+  </data>
+  <data name="Moving…" xml:space="preserve">
+    <value>Moving…</value>
+  </data>
+  <data name="Next day" xml:space="preserve">
+    <value>Next day</value>
+  </data>
+  <data name="Next month" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+  <data name="Next week" xml:space="preserve">
+    <value>Next week</value>
+  </data>
+  <data name="No active streaks yet" xml:space="preserve">
+    <value>No active streaks yet</value>
+  </data>
+  <data name="No activity in range" xml:space="preserve">
+    <value>No activity in range</value>
+  </data>
+  <data name="No dailies yet." xml:space="preserve">
+    <value>No dailies yet.</value>
+  </data>
+  <data name="No graphs for this filter" xml:space="preserve">
+    <value>No graphs for this filter</value>
+  </data>
+  <data name="No habits yet." xml:space="preserve">
+    <value>No habits yet.</value>
+  </data>
+  <data name="No matches for this filter." xml:space="preserve">
+    <value>No matches for this filter.</value>
+  </data>
+  <data name="No tags yet" xml:space="preserve">
+    <value>No tags yet</value>
+  </data>
+  <data name="Not due" xml:space="preserve">
+    <value>Not due</value>
+  </data>
+  <data name="not due" xml:space="preserve">
+    <value>not due</value>
+  </data>
+  <data name="Nothing due today" xml:space="preserve">
+    <value>Nothing due today</value>
+  </data>
+  <data name="Nothing scheduled." xml:space="preserve">
+    <value>Nothing scheduled.</value>
+  </data>
+  <data name="Nothing yet" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="Offline. Showing saved stats." xml:space="preserve">
+    <value>Offline. Showing saved stats.</value>
+  </data>
+  <data name="Offline: showing last available stats." xml:space="preserve">
+    <value>Offline: showing last available stats.</value>
+  </data>
+  <data name="Offline: showing locally computed stats." xml:space="preserve">
+    <value>Offline: showing locally computed stats.</value>
+  </data>
+  <data name="Only scheduled days ({0}) count." xml:space="preserve">
+    <value>Only scheduled days ({0}) count.</value>
+  </data>
+  <data name="Overdue" xml:space="preserve">
+    <value>Overdue</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Previous day" xml:space="preserve">
+    <value>Previous day</value>
+  </data>
+  <data name="Previous month" xml:space="preserve">
+    <value>Previous month</value>
+  </data>
+  <data name="Previous week" xml:space="preserve">
+    <value>Previous week</value>
+  </data>
+  <data name="Range" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="Repeats {0}" xml:space="preserve">
+    <value>Repeats {0}</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Rows are Monday to Sunday, columns are weeks. Press Tab to reach days, then use arrow keys to move between days." xml:space="preserve">
+    <value>Rows are Monday to Sunday, columns are weeks. Press Tab to reach days, then use arrow keys to move between days.</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Show all" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="Show all {0} graphs" xml:space="preserve">
+    <value>Show all {0} graphs</value>
+  </data>
+  <data name="Show all {0} overdue" xml:space="preserve">
+    <value>Show all {0} overdue</value>
+  </data>
+  <data name="Show less" xml:space="preserve">
+    <value>Show less</value>
+  </data>
+  <data name="Sign in to see stats." xml:space="preserve">
+    <value>Sign in to see stats.</value>
+  </data>
+  <data name="Sign in to see upcoming." xml:space="preserve">
+    <value>Sign in to see upcoming.</value>
+  </data>
+  <data name="Some graphs didn't load. Try again." xml:space="preserve">
+    <value>Some graphs didn't load. Try again.</value>
+  </data>
+  <data name="Streaks count consecutive {0} with {1}.{2} Current {3}, previous {4}, longest {5}. Goals met {6} of {7}." xml:space="preserve">
+    <value>Streaks count consecutive {0} with {1}.{2} Current {3}, previous {4}, longest {5}. Goals met {6} of {7}.</value>
+  </data>
+  <data name="Sun" xml:space="preserve">
+    <value>Sun</value>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="to add." xml:space="preserve">
+    <value>to add.</value>
+  </data>
+  <data name="To-do" xml:space="preserve">
+    <value>To-do</value>
+  </data>
+  <data name="To-dos" xml:space="preserve">
+    <value>To-dos</value>
+  </data>
+  <data name="to-dos" xml:space="preserve">
+    <value>to-dos</value>
+  </data>
+  <data name="To-dos ({0})" xml:space="preserve">
+    <value>To-dos ({0})</value>
+  </data>
+  <data name="To-dos ({0}): show only to-dos for the selected day" xml:space="preserve">
+    <value>To-dos ({0}): show only to-dos for the selected day</value>
+  </data>
+  <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
+    <value>To-dos due today: {0} of {1} done</value>
+  </data>
+  <data name="To-dos {0}/{1}" xml:space="preserve">
+    <value>To-dos {0}/{1}</value>
+  </data>
+  <data name="Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Today, {0}" xml:space="preserve">
+    <value>Today, {0}</value>
+  </data>
+  <data name="Tomorrow" xml:space="preserve">
+    <value>Tomorrow</value>
+  </data>
+  <data name="Upcoming calendar summary" xml:space="preserve">
+    <value>Upcoming calendar summary</value>
+  </data>
+  <data name="View streaks and heatmap for {0}" xml:space="preserve">
+    <value>View streaks and heatmap for {0}</value>
+  </data>
+  <data name="Wed" xml:space="preserve">
+    <value>Wed</value>
+  </data>
+  <data name="Week" xml:space="preserve">
+    <value>Week</value>
+  </data>
+  <data name="Week of {0} calendar" xml:space="preserve">
+    <value>Week of {0} calendar</value>
+  </data>
+  <data name="Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="{0} (repeats {1})" xml:space="preserve">
+    <value>{0} (repeats {1})</value>
+  </data>
+  <data name="{0} - {1}" xml:space="preserve">
+    <value>{0} - {1}</value>
+  </data>
+  <data name="{0} active day of {1} in this period" xml:space="preserve">
+    <value>{0} active day of {1} in this period</value>
+  </data>
+  <data name="{0} active days of {1} in this period" xml:space="preserve">
+    <value>{0} active days of {1} in this period</value>
+  </data>
+  <data name="{0} calendar" xml:space="preserve">
+    <value>{0} calendar</value>
+  </data>
+  <data name="{0} complete(s)" xml:space="preserve">
+    <value>{0} complete(s)</value>
+  </data>
+  <data name="{0} dailies" xml:space="preserve">
+    <value>{0} dailies</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="{0} events" xml:space="preserve">
+    <value>{0} events</value>
+  </data>
+  <data name="{0} focus" xml:space="preserve">
+    <value>{0} focus</value>
+  </data>
+  <data name="{0} items for the selected day" xml:space="preserve">
+    <value>{0} items for the selected day</value>
+  </data>
+  <data name="{0} logs" xml:space="preserve">
+    <value>{0} logs</value>
+  </data>
+  <data name="{0} min" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="{0} min focus" xml:space="preserve">
+    <value>{0} min focus</value>
+  </data>
+  <data name="{0} of {1} days, {2}%" xml:space="preserve">
+    <value>{0} of {1} days, {2}%</value>
+  </data>
+  <data name="{0} overdue to catch up on" xml:space="preserve">
+    <value>{0} overdue to catch up on</value>
+  </data>
+  <data name="{0} overdue, {1} due today" xml:space="preserve">
+    <value>{0} overdue, {1} due today</value>
+  </data>
+  <data name="{0} tags selected" xml:space="preserve">
+    <value>{0} tags selected</value>
+  </data>
+  <data name="{0} to do today" xml:space="preserve">
+    <value>{0} to do today</value>
+  </data>
+  <data name="{0} week: {1} events, {2} min focus" xml:space="preserve">
+    <value>{0} week: {1} events, {2} min focus</value>
+  </data>
+  <data name="{0}, not due" xml:space="preserve">
+    <value>{0}, not due</value>
+  </data>
+  <data name="{0}, {1}" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="{0}, {1}, no items" xml:space="preserve">
+    <value>{0}, {1}, no items</value>
+  </data>
+  <data name="{0}, {1}, {2} items: {3}" xml:space="preserve">
+    <value>{0}, {1}, {2} items: {3}</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="{0}: {1} - view details" xml:space="preserve">
+    <value>{0}: {1} - view details</value>
+  </data>
+  <data name="{0}: {1} events - view details" xml:space="preserve">
+    <value>{0}: {1} events - view details</value>
+  </data>
+  <data name="{0}h {1}m" xml:space="preserve">
+    <value>{0}h {1}m</value>
+  </data>
+</root>

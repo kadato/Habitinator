@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="8+ characters." xml:space="preserve">
+    <value>8+ karakter.</value>
+  </data>
+  <data name="AI and integrations" xml:space="preserve">
+    <value>MI és integrációk</value>
+  </data>
+  <data name="AI features send data only when you use them." xml:space="preserve">
+    <value>Az MI-funkciók csak használatkor küldenek adatot.</value>
+  </data>
+  <data name="Already have an account?" xml:space="preserve">
+    <value>Már van fiókod?</value>
+  </data>
+  <data name="At least 8 characters." xml:space="preserve">
+    <value>Legalább 8 karakter.</value>
+  </data>
+  <data name="Back to sign in" xml:space="preserve">
+    <value>Vissza a bejelentkezéshez</value>
+  </data>
+  <data name="Board stays private." xml:space="preserve">
+    <value>A tábla privát marad.</value>
+  </data>
+  <data name="Can't reach the demo server. Check your connection and try again." xml:space="preserve">
+    <value>A demószerver nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.</value>
+  </data>
+  <data name="Choose a new password for your Habitinator account." xml:space="preserve">
+    <value>Válassz új jelszót a Habitinator-fiókodhoz.</value>
+  </data>
+  <data name="Clear site data to remove theme and prefs." xml:space="preserve">
+    <value>Töröld a webhely adatait a téma és a beállítások eltávolításához.</value>
+  </data>
+  <data name="Control your data in Settings." xml:space="preserve">
+    <value>Az adataidat a Beállításokban kezelheted.</value>
+  </data>
+  <data name="Create a Habitinator account." xml:space="preserve">
+    <value>Hozz létre Habitinator-fiókot.</value>
+  </data>
+  <data name="Create an account" xml:space="preserve">
+    <value>Fiók létrehozása</value>
+  </data>
+  <data name="Delete in Settings, Account." xml:space="preserve">
+    <value>Törlés a Beállításokban, a Fiók alatt.</value>
+  </data>
+  <data name="Demo guest is not available." xml:space="preserve">
+    <value>A demo vendég nem elérhető.</value>
+  </data>
+  <data name="Device stores name, timezone, timer." xml:space="preserve">
+    <value>Az eszköz tárolja a nevet, az időzónát és az időzítőt.</value>
+  </data>
+  <data name="Email and password to sign in." xml:space="preserve">
+    <value>E-mail és jelszó a bejelentkezéshez.</value>
+  </data>
+  <data name="Email and password. 8+ characters." xml:space="preserve">
+    <value>E-mail és jelszó. 8+ karakter.</value>
+  </data>
+  <data name="Enter a valid email address." xml:space="preserve">
+    <value>Adj meg érvényes e-mail-címet.</value>
+  </data>
+  <data name="Enter email and new password." xml:space="preserve">
+    <value>Add meg az e-mail-címet és az új jelszót.</value>
+  </data>
+  <data name="Enter your email and try again." xml:space="preserve">
+    <value>Add meg az e-mail-címedet, és próbáld újra.</value>
+  </data>
+  <data name="Enter your email for a reset link." xml:space="preserve">
+    <value>Add meg az e-mail-címedet a visszaállítási linkhez.</value>
+  </data>
+  <data name="Essential cookies only. No trackers." xml:space="preserve">
+    <value>Csak nélkülözhetetlen sütiket használunk. Nyomkövetők nélkül.</value>
+  </data>
+  <data name="Export in Settings, Account." xml:space="preserve">
+    <value>Exportálás a Beállításokban, a Fiók alatt.</value>
+  </data>
+  <data name="Focus timer with Pomodoro and session targets." xml:space="preserve">
+    <value>Fókuszidőzítő Pomodoro-technikával és munkamenet-célokkal.</value>
+  </data>
+  <data name="Forgot password" xml:space="preserve">
+    <value>Elfelejtett jelszó</value>
+  </data>
+  <data name="Habits, dailies, and to-dos in one place." xml:space="preserve">
+    <value>Szokások, napi teendők és teendők egy helyen.</value>
+  </data>
+  <data name="How Habitinator handles cookies, local data, and your account." xml:space="preserve">
+    <value>Hogyan kezeli a Habitinator a sütiket, a helyi adatokat és a fiókodat.</value>
+  </data>
+  <data name="If an account exists for this email, a reset link is on its way." xml:space="preserve">
+    <value>Ha létezik fiók ehhez az e-mail-címhez, hamarosan megérkezik a visszaállítási link.</value>
+  </data>
+  <data name="If an account exists for this email, the server sent a reset link." xml:space="preserve">
+    <value>Ha létezik fiók ehhez az e-mail-címhez, a szerver elküldte a visszaállítási linket.</value>
+  </data>
+  <data name="Invalid email or password." xml:space="preserve">
+    <value>Hibás e-mail-cím vagy jelszó.</value>
+  </data>
+  <data name="Invalid or expired reset link. Request a new one." xml:space="preserve">
+    <value>Érvénytelen vagy lejárt visszaállítási link. Kérj újat.</value>
+  </data>
+  <data name="Invalid reset link. Request a new one." xml:space="preserve">
+    <value>Érvénytelen visszaállítási link. Kérj újat.</value>
+  </data>
+  <data name="Loading demo board…" xml:space="preserve">
+    <value>Demótábla betöltése…</value>
+  </data>
+  <data name="Loading demo…" xml:space="preserve">
+    <value>Demó betöltése…</value>
+  </data>
+  <data name="MCP tokens let an external AI client read or edit your board. Create, revoke, and expire them in Settings, on the AI tab." xml:space="preserve">
+    <value>Az MCP-tokenekkel egy külső MI-kliens olvashatja vagy szerkesztheti a tábládat. Létrehozhatod, visszavonhatod és lejárttá teheted őket a Beállításokban, az MI fülön.</value>
+  </data>
+  <data name="New here?" xml:space="preserve">
+    <value>Új vagy itt?</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>Új jelszó</value>
+  </data>
+  <data name="No account needed. Your copy is removed automatically." xml:space="preserve">
+    <value>Nem szükséges fiók. A másolatod automatikusan törlődik.</value>
+  </data>
+  <data name="No ad trackers." xml:space="preserve">
+    <value>Nincsenek hirdetéskövetők.</value>
+  </data>
+  <data name="No data sold." xml:space="preserve">
+    <value>Nem adunk el adatot.</value>
+  </data>
+  <data name="Offline. Connect to sign in, or try demo." xml:space="preserve">
+    <value>Offline. Csatlakozz a hálózathoz a bejelentkezéshez, vagy próbáld ki a demót.</value>
+  </data>
+  <data name="Only what sign-in needs." xml:space="preserve">
+    <value>Csak ami a bejelentkezéshez kell.</value>
+  </data>
+  <data name="Page not found" xml:space="preserve">
+    <value>Az oldal nem található</value>
+  </data>
+  <data name="Password has been reset. Sign in with your new password." xml:space="preserve">
+    <value>A jelszó visszaállítva. Jelentkezz be az új jelszavaddal.</value>
+  </data>
+  <data name="Password needs at least 8 characters." xml:space="preserve">
+    <value>A jelszó legalább 8 karakter legyen.</value>
+  </data>
+  <data name="Preparing your demo board… this can take a few seconds." xml:space="preserve">
+    <value>A demótábla előkészítése… ez eltarthat néhány másodpercig.</value>
+  </data>
+  <data name="Registration complete. You can sign in now." xml:space="preserve">
+    <value>Sikeres regisztráció. Most már bejelentkezhetsz.</value>
+  </data>
+  <data name="Registration failed. Try a longer password or another email." xml:space="preserve">
+    <value>A regisztráció nem sikerült. Próbálj hosszabb jelszót vagy másik e-mail-címet.</value>
+  </data>
+  <data name="Remember me" xml:space="preserve">
+    <value>Emlékezz rám</value>
+  </data>
+  <data name="Report issues in" xml:space="preserve">
+    <value>Hibát itt jelenthetsz:</value>
+  </data>
+  <data name="Request a new reset link" xml:space="preserve">
+    <value>Új visszaállítási link kérése</value>
+  </data>
+  <data name="Request a password reset link for your Habitinator account." xml:space="preserve">
+    <value>Kérj jelszó-visszaállítási linket a Habitinator-fiókodhoz.</value>
+  </data>
+  <data name="Reset password" xml:space="preserve">
+    <value>Jelszó visszaállítása</value>
+  </data>
+  <data name="Send reset link" xml:space="preserve">
+    <value>Visszaállítási link küldése</value>
+  </data>
+  <data name="Sign in to Habitinator." xml:space="preserve">
+    <value>Jelentkezz be a Habitinatorba.</value>
+  </data>
+  <data name="Sign-in cookie keeps you signed in." xml:space="preserve">
+    <value>A bejelentkezési süti fenntartja a bejelentkezést.</value>
+  </data>
+  <data name="Streaks, stats, and local-first offline sync." xml:space="preserve">
+    <value>Sorozatok, statisztikák és helyi adattárolású offline szinkronizálás.</value>
+  </data>
+  <data name="The assistant sends your prompt and the board details it needs to your chosen AI provider. That provider's privacy policy applies." xml:space="preserve">
+    <value>Az asszisztens elküldi a kérdésedet és a szükséges táblarészleteket a választott MI-szolgáltatónak. A szolgáltató adatvédelmi szabályzata érvényes.</value>
+  </data>
+  <data name="The demo board is your own temporary copy. It is removed automatically and never shared with other visitors." xml:space="preserve">
+    <value>A demótábla a saját ideiglenes másolatod. Automatikusan törlődik, és soha nem osztjuk meg más látogatókkal.</value>
+  </data>
+  <data name="The requested page does not exist." xml:space="preserve">
+    <value>A kért oldal nem létezik.</value>
+  </data>
+  <data name="Theme cookie remembers light or dark." xml:space="preserve">
+    <value>A témasüti megjegyzi a világos vagy sötét beállítást.</value>
+  </data>
+  <data name="This page does not exist." xml:space="preserve">
+    <value>Ez az oldal nem létezik.</value>
+  </data>
+  <data name="Try demo" xml:space="preserve">
+    <value>Demó kipróbálása</value>
+  </data>
+  <data name="Try the demo board" xml:space="preserve">
+    <value>Demótábla kipróbálása</value>
+  </data>
+  <data name="Use at least 8 characters. Avoid obvious passwords." xml:space="preserve">
+    <value>Használj legalább 8 karaktert. Kerüld a kézenfekvő jelszavakat.</value>
+  </data>
+  <data name="Welcome to Habitinator" xml:space="preserve">
+    <value>Üdv a Habitinatorban</value>
+  </data>
+  <data name="What Habitinator does" xml:space="preserve">
+    <value>Mit tud a Habitinator</value>
+  </data>
+  <data name="What we avoid" xml:space="preserve">
+    <value>Amit kerülünk</value>
+  </data>
+  <data name="What we store" xml:space="preserve">
+    <value>Amit tárolunk</value>
+  </data>
+  <data name="You are offline. The demo board needs a connection to the server." xml:space="preserve">
+    <value>Offline vagy. A demótáblához kapcsolat kell a szerverhez.</value>
+  </data>
+  <data name="Your account has been deleted. Thanks for using Habitinator." xml:space="preserve">
+    <value>A fiókodat töröltük. Köszönjük, hogy a Habitinatorral voltál.</value>
+  </data>
+  <data name="Your controls" xml:space="preserve">
+    <value>Az irányításod</value>
+  </data>
+  <data name="Your provider API key is encrypted at rest and is never shown back in the browser." xml:space="preserve">
+    <value>A szolgáltatói API-kulcsod titkosítva tárolódik, és soha nem jelenik meg újra a böngészőben.</value>
+  </data>
+</root>

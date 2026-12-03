@@ -3,21 +3,21 @@
 <MudStack Spacing="3">
     @if (ShowTitle)
     {
-        <MudText Typo="Typo.h5" HtmlTag="h2">Timer</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@Loc.Settings["Timer"]</MudText>
     }
 
     @if (LoadError is not null)
     {
         <div class="settings-load-fallback" role="alert">
             <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Large" Class="settings-load-fallback__icon" aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">Timer settings unavailable</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Couldn't load preferences. Try again.</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="RetryLoadAsync">Retry</MudButton>
+            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">@Loc.Settings["Timer settings unavailable"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Couldn't load preferences. Try again."]</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="RetryLoadAsync">@Loc.Settings["Retry"]</MudButton>
         </div>
     }
     else if (Loading)
     {
-        <span class="hab-visually-hidden" role="status">Loading timer settings…</span>
+        <span class="hab-visually-hidden" role="status">@Loc.Settings["Loading timer settings…"]</span>
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true" aria-hidden="true">
             <MudStack Spacing="2">
                 <MudSkeleton Width="160px" Height="24px" Class="mb-1" />
@@ -31,18 +31,18 @@
     else if (Model is not null)
     {
         <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Changes save as you edit.
+            @Loc.Settings["Changes save as you edit."]
         </MudText>
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Pomodoro timer</MudText>
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Pomodoro timer"]</MudText>
                 <div class="settings-stepper-grid">
                     <div class="settings-stepper">
-                        <span class="settings-stepper__label">Work duration <span class="settings-stepper__unit">minutes</span></span>
+                        <span class="settings-stepper__label">@Loc.Settings["Work duration"] <span class="settings-stepper__unit">@Loc.Settings["minutes"]</span></span>
                         <div class="settings-stepper__row">
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="Decrease work duration" @onclick="DecrementWorkDurationAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
-                            <MudNumericField T="int" aria-label="Work duration in minutes"
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="@Loc.Settings["Decrease work duration"]" @onclick="DecrementWorkDurationAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <MudNumericField T="int" aria-label="@Loc.Settings["Work duration in minutes"]"
                                              Variant="Variant.Outlined" Margin="Margin.Dense"
                                              HideSpinButtons="true"
                                              Min="1" Max="180"
@@ -51,14 +51,14 @@
                                              ValueChanged="OnWorkDurationChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="Increase work duration" @onclick="IncrementWorkDurationAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="@Loc.Settings["Increase work duration"]" @onclick="IncrementWorkDurationAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
                         </div>
                     </div>
                     <div class="settings-stepper">
-                        <span class="settings-stepper__label">Short break <span class="settings-stepper__unit">minutes</span></span>
+                        <span class="settings-stepper__label">@Loc.Settings["Short break"] <span class="settings-stepper__unit">@Loc.Settings["minutes"]</span></span>
                         <div class="settings-stepper__row">
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="Decrease short break" @onclick="DecrementShortBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
-                            <MudNumericField T="int" aria-label="Short break in minutes"
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="@Loc.Settings["Decrease short break"]" @onclick="DecrementShortBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <MudNumericField T="int" aria-label="@Loc.Settings["Short break in minutes"]"
                                              Variant="Variant.Outlined" Margin="Margin.Dense"
                                              HideSpinButtons="true"
                                              Min="1" Max="60"
@@ -67,14 +67,14 @@
                                              ValueChanged="OnShortBreakChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="Increase short break" @onclick="IncrementShortBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="@Loc.Settings["Increase short break"]" @onclick="IncrementShortBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
                         </div>
                     </div>
                     <div class="settings-stepper">
-                        <span class="settings-stepper__label">Long break <span class="settings-stepper__unit">minutes</span></span>
+                        <span class="settings-stepper__label">@Loc.Settings["Long break"] <span class="settings-stepper__unit">@Loc.Settings["minutes"]</span></span>
                         <div class="settings-stepper__row">
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="Decrease long break" @onclick="DecrementLongBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
-                            <MudNumericField T="int" aria-label="Long break in minutes"
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="@Loc.Settings["Decrease long break"]" @onclick="DecrementLongBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <MudNumericField T="int" aria-label="@Loc.Settings["Long break in minutes"]"
                                              Variant="Variant.Outlined" Margin="Margin.Dense"
                                              HideSpinButtons="true"
                                              Min="1" Max="120"
@@ -83,14 +83,14 @@
                                              ValueChanged="OnLongBreakChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="Increase long break" @onclick="IncrementLongBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="@Loc.Settings["Increase long break"]" @onclick="IncrementLongBreakAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
                         </div>
                     </div>
                     <div class="settings-stepper">
-                        <span class="settings-stepper__label">Sessions before long break</span>
+                        <span class="settings-stepper__label">@Loc.Settings["Sessions before long break"]</span>
                         <div class="settings-stepper__row">
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="Decrease sessions before long break" @onclick="DecrementCyclesAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
-                            <MudNumericField T="int" aria-label="Sessions before long break"
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--minus" aria-label="@Loc.Settings["Decrease sessions before long break"]" @onclick="DecrementCyclesAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <MudNumericField T="int" aria-label="@Loc.Settings["Sessions before long break"]"
                                              Variant="Variant.Outlined" Margin="Margin.Dense"
                                              HideSpinButtons="true"
                                              Min="1" Max="12"
@@ -99,7 +99,7 @@
                                              ValueChanged="OnCyclesChanged"
                                              Immediate="true"
                                              OnBlur="AutoSaveAsync" />
-                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="Increase sessions before long break" @onclick="IncrementCyclesAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                            <button type="button" class="settings-stepper__btn settings-stepper__btn--plus" aria-label="@Loc.Settings["Increase sessions before long break"]" @onclick="IncrementCyclesAsync"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
                         </div>
                     </div>
                 </div>

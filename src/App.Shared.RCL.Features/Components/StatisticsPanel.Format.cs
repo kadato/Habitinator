@@ -19,11 +19,11 @@ public partial class StatisticsPanel
     private static string HabitActiveRatioLabel(int activeDays, int periodDays)
     {
         var percent = periodDays <= 0 ? 0 : (int)Math.Round(100.0 * activeDays / periodDays);
-        return $"{activeDays} of {periodDays} days, {percent}%";
+        return Loc.Stats["{0} of {1} days, {2}%", activeDays, periodDays, percent];
     }
 
     private static string? ItemFocusLabel(int focusMinutes) =>
-        focusMinutes > 0 ? $"{FormatFocus(focusMinutes)} focus" : null;
+        focusMinutes > 0 ? Loc.Stats["{0} focus", FormatFocus(focusMinutes)] : null;
 
     private static string? HabitGoalLabel(HabitContributionGraphDto habit) =>
         HabitGoal.Label(habit.TargetCount, habit.ResetPeriod);
@@ -58,9 +58,10 @@ public partial class StatisticsPanel
         }
 
         var percent = total <= 0 ? 0 : (int)Math.Round(100.0 * active / total);
-        var label = $"{active} of {total} days, {percent}%";
-        var dayWord = active == 1 ? "day" : "days";
-        var tooltip = $"{active} active {dayWord} of {total} in this period";
+        var label = Loc.Stats["{0} of {1} days, {2}%", active, total, percent];
+        var tooltip = active == 1
+            ? Loc.Stats["{0} active day of {1} in this period", active, total]
+            : Loc.Stats["{0} active days of {1} in this period", active, total];
         var result = (label, tooltip);
         _dailyRatioCache[daily.BoardItemId] = result;
         return result;
@@ -98,13 +99,13 @@ public partial class StatisticsPanel
 
     private string TitleWithTodayPrefix(DateOnly date, string baseTitle)
     {
-        return IsHeatmapToday(date) ? $"Today, {baseTitle}" : baseTitle;
+        return IsHeatmapToday(date) ? Loc.Stats["Today, {0}", baseTitle] : baseTitle;
     }
 
     private string HabitHeatmapDayTitle(DateOnly date, int count)
     {
-        var logs = count == 1 ? "1 log" : $"{count} logs";
-        var baseTitle = $"{DateFormatService.Format(date)}: {logs} - view details";
+        var logs = count == 1 ? Loc.Stats["1 log"] : Loc.Stats["{0} logs", count];
+        var baseTitle = Loc.Stats["{0}: {1} - view details", DateFormatService.Format(date), logs];
         return TitleWithTodayPrefix(date, baseTitle);
     }
 
@@ -113,9 +114,9 @@ public partial class StatisticsPanel
 
     private static string FormatBusiestDayDetail(DateOnly day, int eventCount)
     {
-        var weekday = day.ToString("dddd", CultureInfo.InvariantCulture);
-        var eventsLabel = eventCount == 1 ? "1 event" : $"{eventCount} events";
-        return $"{weekday}, {eventsLabel}";
+        var weekday = day.ToString("dddd", CultureInfo.CurrentCulture);
+        var eventsLabel = eventCount == 1 ? Loc.Stats["1 event"] : Loc.Stats["{0} events", eventCount];
+        return Loc.Stats["{0}, {1}", weekday, eventsLabel];
     }
 
     private static string FormatFocus(int totalMinutes)
@@ -127,16 +128,16 @@ public partial class StatisticsPanel
 
         if (totalMinutes < 60)
         {
-            return $"{totalMinutes} min";
+            return Loc.Stats["{0} min", totalMinutes];
         }
 
-        return $"{totalMinutes / 60}h {totalMinutes % 60}m";
+        return Loc.Stats["{0}h {1}m", totalMinutes / 60, totalMinutes % 60];
     }
 
-    private string FormatRange(DateOnly from, DateOnly to) => $"{DateFormatService.Format(from)} - {DateFormatService.Format(to)}";
+    private string FormatRange(DateOnly from, DateOnly to) => Loc.Stats["{0} - {1}", DateFormatService.Format(from), DateFormatService.Format(to)];
 
     private string FormatWeekBarTooltip(ActivityWeekBarDto w) =>
-        $"{DateFormatService.Format(w.WeekStart)} week: {w.EventCount} events, {w.FocusMinutes} min focus";
+        Loc.Stats["{0} week: {1} events, {2} min focus", DateFormatService.Format(w.WeekStart), w.EventCount, w.FocusMinutes];
 
     private async Task ShowWeekBarValueAsync(ActivityWeekBarDto w)
     {
@@ -152,28 +153,29 @@ public partial class StatisticsPanel
 
     private static string FormatHabitRatioTooltip(int activeDayCount, int periodDayCount)
     {
-        var label = activeDayCount == 1 ? "day" : "days";
-        return $"{activeDayCount} active {label} of {periodDayCount} in this period";
+        return activeDayCount == 1
+            ? Loc.Stats["{0} active day of {1} in this period", activeDayCount, periodDayCount]
+            : Loc.Stats["{0} active days of {1} in this period", activeDayCount, periodDayCount];
     }
 
     private static string GetHabitStreakTooltip(HabitContributionGraphDto habit)
     {
         var goal = habit.TargetCount is > 0
-            ? $"at least {habit.TargetCount} positive logs per {HabitGoal.PeriodUnit(habit.ResetPeriod)}"
-            : "at least one positive log";
+            ? Loc.Stats["at least {0} positive logs per {1}", habit.TargetCount, HabitGoal.PeriodUnit(habit.ResetPeriod)]
+            : Loc.Stats["at least one positive log"];
         var schedule = HabitSchedule.HasSchedule(habit.Weekdays) && habit.ResetPeriod == HabitResetPeriod.Daily
-            ? $" Only scheduled days ({HabitSchedule.Label(habit.Weekdays)}) count."
+            ? " " + Loc.Stats["Only scheduled days ({0}) count.", HabitSchedule.Label(habit.Weekdays)]
             : string.Empty;
-        return $"Streaks count consecutive {HabitGoal.PeriodUnitPlural(habit.ResetPeriod)} with {goal}.{schedule} " +
-               $"Current {habit.CurrentStreak}, previous {habit.PreviousStreak}, longest {habit.LongestStreak}. " +
-               $"Goals met {habit.PeriodsMet} of {habit.PeriodsElapsed}.";
+        return Loc.Stats["Streaks count consecutive {0} with {1}.{2} Current {3}, previous {4}, longest {5}. Goals met {6} of {7}.",
+                   HabitGoal.PeriodUnitPlural(habit.ResetPeriod), goal, schedule, habit.CurrentStreak, habit.PreviousStreak,
+                   habit.LongestStreak, habit.PeriodsMet, habit.PeriodsElapsed];
     }
 
     private bool IsHeatmapToday(DateOnly date) => date == _heatmapToday;
 
     private string HeatmapDayTitle(DateOnly date, int count)
     {
-        var baseTitle = $"{DateFormatService.Format(date)}: {count} events - view details";
+        var baseTitle = Loc.Stats["{0}: {1} events - view details", DateFormatService.Format(date), count];
         return TitleWithTodayPrefix(date, baseTitle);
     }
 
@@ -181,13 +183,13 @@ public partial class StatisticsPanel
     {
         if (cell.Count > 0)
         {
-            var done = $"{cell.Count} complete(s)";
-            var doneTitle = cell.Due ? done : $"{done}, not due";
-            return TitleWithTodayPrefix(cell.Date, $"{DateFormatService.Format(cell.Date)}: {doneTitle}");
+            var done = Loc.Stats["{0} complete(s)", cell.Count];
+            var doneTitle = cell.Due ? done : Loc.Stats["{0}, not due", done];
+            return TitleWithTodayPrefix(cell.Date, Loc.Stats["{0}: {1}", DateFormatService.Format(cell.Date), doneTitle]);
         }
 
-        var status = cell.Due ? "due, not done" : "not due";
-        return TitleWithTodayPrefix(cell.Date, $"{DateFormatService.Format(cell.Date)}: {status}");
+        var status = cell.Due ? Loc.Stats["due, not done"] : Loc.Stats["not due"];
+        return TitleWithTodayPrefix(cell.Date, Loc.Stats["{0}: {1}", DateFormatService.Format(cell.Date), status]);
     }
 
     private sealed record KpiDescriptor(
@@ -210,9 +212,9 @@ public partial class StatisticsPanel
         return new KpiDescriptor(
             "stats-kpi-card--focus",
             Icons.Material.Filled.Timer,
-            "Focus time",
+            Loc.Stats["Focus time"],
             () => formatted,
-            () => "From focus timer sessions");
+            () => Loc.Stats["From focus timer sessions"]);
     }
 
     private KpiDescriptor CreatePeakKpi(ActivityDashboardDto data)
@@ -222,9 +224,9 @@ public partial class StatisticsPanel
         return new KpiDescriptor(
             "stats-kpi-card--peak",
             Icons.Material.Filled.TrendingUp,
-            "Busiest day",
+            Loc.Stats["Busiest day"],
             () => hasPeak ? DateFormatService.Format(busiestDay) : "-",
-            () => hasPeak ? FormatBusiestDayDetail(busiestDay, data.MaxDayCount) : "No activity in range");
+            () => hasPeak ? FormatBusiestDayDetail(busiestDay, data.MaxDayCount) : Loc.Stats["No activity in range"]);
     }
 
     private KpiDescriptor CreateStreakKpi()
@@ -236,8 +238,8 @@ public partial class StatisticsPanel
         return new KpiDescriptor(
             "stats-kpi-card--streak",
             Icons.Material.Filled.Whatshot,
-            "Longest streak",
-            () => hasStreak ? $"{streakDays} days" : "-",
-            () => hasStreak ? streakTitle ?? "" : "No active streaks yet");
+            Loc.Stats["Longest streak"],
+            () => hasStreak ? Loc.Stats["{0} days", streakDays] : "-",
+            () => hasStreak ? streakTitle ?? "" : Loc.Stats["No active streaks yet"]);
     }
 }

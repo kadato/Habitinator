@@ -11,9 +11,9 @@
     {
         <div class="cal-fallback" role="alert">
             <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Large" Class="cal-fallback__icon" aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="cal-fallback__title">Couldn't load</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Check connection and try again.</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ReloadAsync">Retry</MudButton>
+            <MudText Typo="Typo.subtitle2" Class="cal-fallback__title">@Loc.Stats["Couldn't load"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Check connection and try again."]</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ReloadAsync">@Loc.Stats["Retry"]</MudButton>
         </div>
     }
     else if (_loading)
@@ -22,7 +22,7 @@
             <MudSkeleton Width="220px" Height="28px" Class="mb-2" />
             <MudSkeleton Width="60%" Height="18px" />
         </div>
-        <span class="hab-visually-hidden" role="status">Loading upcoming…</span>
+        <span class="hab-visually-hidden" role="status">@Loc.Stats["Loading upcoming…"]</span>
         <div class="cal-skel-grid" aria-hidden="true">
             @for (var i = 0; i < 14; i++)
             {
@@ -32,11 +32,11 @@
     }
     else
     {
-        <section class="cal-top" aria-label="Upcoming calendar summary">
+        <section class="cal-top" aria-label="@Loc.Stats["Upcoming calendar summary"]">
             <div class="cal-top__row">
-                <div class="cal-nav" role="group" aria-label="Move in calendar">
+                <div class="cal-nav" role="group" aria-label="@Loc.Stats["Move in calendar"]">
                     <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Medium" Class="cal-navbtn" aria-label="@PrevLabel" OnClick="Prev" />
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Class="cal-todaybtn" aria-label="@($"Back to today, {StepperLabel}")" title="Back to today" OnClick="GoToday">@StepperLabel</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Class="cal-todaybtn" aria-label="@(Loc.Stats["Back to today, {0}", StepperLabel])" title="@Loc.Stats["Back to today"]" OnClick="GoToday">@StepperLabel</MudButton>
                     <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Medium" Class="cal-navbtn" aria-label="@NextLabel" OnClick="Next" />
                 </div>
                 <div class="cal-titles">
@@ -44,23 +44,23 @@
                 </div>
             </div>
             <div class="cal-controls">
-                <div class="cal-seg cal-seg--primary" role="group" aria-label="Calendar view">
-                    <button type="button" class="@ViewBtnClass(CalView.Day)" aria-pressed="@(_view == CalView.Day)" @onclick="() => SetView(CalView.Day)">Day</button>
-                    <button type="button" class="@ViewBtnClass(CalView.Week)" aria-pressed="@(_view == CalView.Week)" @onclick="() => SetView(CalView.Week)">Week</button>
-                    <button type="button" class="@ViewBtnClass(CalView.Month)" aria-pressed="@(_view == CalView.Month)" @onclick="() => SetView(CalView.Month)">Month</button>
+                <div class="cal-seg cal-seg--primary" role="group" aria-label="@Loc.Stats["Calendar view"]">
+                    <button type="button" class="@ViewBtnClass(CalView.Day)" aria-pressed="@(_view == CalView.Day)" @onclick="() => SetView(CalView.Day)">@Loc.Stats["Day"]</button>
+                    <button type="button" class="@ViewBtnClass(CalView.Week)" aria-pressed="@(_view == CalView.Week)" @onclick="() => SetView(CalView.Week)">@Loc.Stats["Week"]</button>
+                    <button type="button" class="@ViewBtnClass(CalView.Month)" aria-pressed="@(_view == CalView.Month)" @onclick="() => SetView(CalView.Month)">@Loc.Stats["Month"]</button>
                 </div>
-                <div class="cal-seg cal-seg--filter" role="group" aria-label="Filter calendar">
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.All)" aria-pressed="@(_filter == UpcomingFilter.All)" aria-label="All (@FilterAllCount): show everything for the selected day" @onclick="() => SetFilter(UpcomingFilter.All)">All (@FilterAllCount)</button>
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Dailies)" aria-pressed="@(_filter == UpcomingFilter.Dailies)" aria-label="Dailies (@FilterDailiesCount): show only dailies for the selected day" @onclick="() => SetFilter(UpcomingFilter.Dailies)">Dailies (@FilterDailiesCount)</button>
-                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Todos)" aria-pressed="@(_filter == UpcomingFilter.Todos)" aria-label="To-dos (@FilterTodosCount): show only to-dos for the selected day" @onclick="() => SetFilter(UpcomingFilter.Todos)">To-dos (@FilterTodosCount)</button>
+                <div class="cal-seg cal-seg--filter" role="group" aria-label="@Loc.Stats["Filter calendar"]">
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.All)" aria-pressed="@(_filter == UpcomingFilter.All)" aria-label="@(Loc.Stats["All ({0}): show everything for the selected day", FilterAllCount])" @onclick="() => SetFilter(UpcomingFilter.All)">@Loc.Stats["All ({0})", FilterAllCount]</button>
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Dailies)" aria-pressed="@(_filter == UpcomingFilter.Dailies)" aria-label="@(Loc.Stats["Dailies ({0}): show only dailies for the selected day", FilterDailiesCount])" @onclick="() => SetFilter(UpcomingFilter.Dailies)">@Loc.Stats["Dailies ({0})", FilterDailiesCount]</button>
+                    <button type="button" class="@FilterBtnClass(UpcomingFilter.Todos)" aria-pressed="@(_filter == UpcomingFilter.Todos)" aria-label="@(Loc.Stats["To-dos ({0}): show only to-dos for the selected day", FilterTodosCount])" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["To-dos ({0})", FilterTodosCount]</button>
                 </div>
             </div>
             <div class="cal-progress-row">
                 @if (_todayDailyScheduled > 0)
                 {
                     <div class="cal-progress">
-                        <span class="cal-progress__label">Dailies @_todayDailyDone/@_todayDailyScheduled</span>
-                        <div class="cal-progress__track" role="progressbar" aria-label="@($"Dailies today: {_todayDailyDone} of {_todayDailyScheduled} done")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
+                        <span class="cal-progress__label">@Loc.Stats["Dailies {0}/{1}", _todayDailyDone, _todayDailyScheduled]</span>
+                        <div class="cal-progress__track" role="progressbar" aria-label="@(Loc.Stats["Dailies today: {0} of {1} done", _todayDailyDone, _todayDailyScheduled])" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
                             <div class="cal-progress__fill" style="width: @(TodayDailyPct)%"></div>
                         </div>
                         <span class="cal-progress__pct">@TodayDailyPct%</span>
@@ -69,8 +69,8 @@
                 @if (_todayTodoTotal > 0)
                 {
                     <div class="cal-progress">
-                        <span class="cal-progress__label">To-dos @_todayTodoDone/@_todayTodoTotal</span>
-                        <div class="cal-progress__track cal-progress__track--todo" role="progressbar" aria-label="@($"To-dos due today: {_todayTodoDone} of {_todayTodoTotal} done")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
+                        <span class="cal-progress__label">@Loc.Stats["To-dos {0}/{1}", _todayTodoDone, _todayTodoTotal]</span>
+                        <div class="cal-progress__track cal-progress__track--todo" role="progressbar" aria-label="@(Loc.Stats["To-dos due today: {0} of {1} done", _todayTodoDone, _todayTodoTotal])" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
                             <div class="cal-progress__fill cal-progress__fill--todo" style="width: @(TodayTodoPct)%"></div>
                         </div>
                         <span class="cal-progress__pct">@TodayTodoPct%</span>
@@ -89,7 +89,7 @@
                                 <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" />
                             </span>
                             <div class="cal-card__titles">
-                                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="cal-card__title">Overdue</MudText>
+                                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="cal-card__title">@Loc.Stats["Overdue"]</MudText>
                             </div>
                             <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Medium" Class="text-transform-none" OnClick="MoveOverdueToTodayAsync" Disabled="_bulkMoving" aria-busy="@(_bulkMoving ? "true" : "false")">@MoveOverdueLabel()</MudButton>
                         </div>
@@ -103,7 +103,7 @@
                                         <div class="cal-row__meta">@TodoDueRelativeText.Format(todo.TodoDueDate!.Value, _today)</div>
                                     </div>
                                     <div class="cal-row__actions">
-                                        <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Defer {todo.Title} by one day")" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Defer {0} by one day", todo.Title])" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                         <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                         <MudMenu Dense="true"
                                                  AnchorOrigin="Origin.BottomRight"
@@ -113,13 +113,13 @@
                                             <ActivatorContent Context="overdueMenu">
                                                 <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => overdueMenu.ToggleAsync(e))">
                                                     <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
-                                                    <span class="hab-visually-hidden">More actions for @todo.Title</span>
+                                                    <span class="hab-visually-hidden">@Loc.Stats["More actions for {0}", todo.Title]</span>
                                                 </span>
                                             </ActivatorContent>
                                             <ChildContent>
-                                                <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">Move to today</MudMenuItem>
-                                                <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">Defer by one day</MudMenuItem>
-                                                <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">Edit…</MudMenuItem>
+                                                <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">@Loc.Stats["Move to today"]</MudMenuItem>
+                                                <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
+                                                <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
                                             </ChildContent>
                                         </MudMenu>
                                     </div>
@@ -129,7 +129,7 @@
                         @if (_overdue.Count > OverduePageSize)
                         {
                             <button type="button" class="cal-link cal-expand" @onclick="ToggleOverdueExpanded">
-                                @(_showAllOverdue ? "Show less" : $"Show all {_overdue.Count} overdue")
+                                @(_showAllOverdue ? Loc.Stats["Show less"] : Loc.Stats["Show all {0} overdue", _overdue.Count])
                             </button>
                         }
                     </MudPaper>
@@ -146,11 +146,11 @@
                         <div class="cal-agenda__side">
                             @if (SelectedVisibleCount > 0)
                             {
-                                <span class="cal-pill" aria-label="@SelectedVisibleCount items for the selected day">@SelectedVisibleCount</span>
+                                <span class="cal-pill" aria-label="@(Loc.Stats["{0} items for the selected day", SelectedVisibleCount])">@SelectedVisibleCount</span>
                             }
-                            <div class="cal-agenda__nav" role="group" aria-label="Move selected day">
-                                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" Class="cal-daystep" aria-label="Previous day" OnClick="PrevDay" />
-                                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="cal-daystep" aria-label="Next day" OnClick="NextDay" />
+                            <div class="cal-agenda__nav" role="group" aria-label="@Loc.Stats["Move selected day"]">
+                                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" Class="cal-daystep" aria-label="@Loc.Stats["Previous day"]" OnClick="PrevDay" />
+                                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="cal-daystep" aria-label="@Loc.Stats["Next day"]" OnClick="NextDay" />
                             </div>
                         </div>
                     </div>
@@ -163,7 +163,7 @@
                         }
                         else
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Show <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">to-dos</button> to add.</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Show"] <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["to-dos"]</button> @Loc.Stats["to add."]</MudText>
                         }
                     </div>
                     }
@@ -177,7 +177,7 @@
                             }
                             else
                             {
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">Show <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">to-dos</button> to add.</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Show"] <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["to-dos"]</button> @Loc.Stats["to add."]</MudText>
                             }
                         </div>
                     }
@@ -187,7 +187,7 @@
                         @if (ShowDailies && SelectedDailies.Count > 0)
                         {
                             <div class="cal-agenda-col">
-                            <div class="cal-group">Dailies</div>
+                            <div class="cal-group">@Loc.Stats["Dailies"]</div>
                             <ul class="cal-list">
                                 @foreach (var daily in SelectedDailies)
                                 {
@@ -197,7 +197,7 @@
                                             <MudCheckBox T="bool"
                                                          Value="@IsCheckedToday(daily)"
                                                          ValueChanged="@(v => ToggleTodayAsync(daily))"
-                                                         aria-label="@($"Mark {daily.Title} complete")"
+                                                         aria-label="@(Loc.Stats["Mark {0} complete", daily.Title])"
                                                          Class="ma-0 upcoming-check upcoming-check--box"
                                                          Color="Color.Primary"
                                                          Dense="true" />
@@ -208,12 +208,12 @@
                                                 @if (daily.Counter > 0)
                                                 {
                                                     <span class="cal-streak">
-                                                     <span class="hab-visually-hidden">Daily streak @daily.Counter days for @daily.Title: </span>
+                                                     <span class="hab-visually-hidden">@Loc.Stats["Daily streak {0} days for {1}:", daily.Counter, daily.Title] </span>
                                                         <MudIcon Icon="@Icons.Material.Filled.Whatshot" Size="Size.Small" aria-hidden="true" />
                                                         @daily.Counter
                                                     </span>
                                                 }
-                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Edit {daily.Title}")" OnClick="@(() => OpenDailyEditorAsync(daily))" />
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Edit {0}", daily.Title])" OnClick="@(() => OpenDailyEditorAsync(daily))" />
                                             </div>
                                         </li>
                                     }
@@ -226,7 +226,7 @@
                                                 <div class="cal-row__meta">@UpcomingSchedule.DescribeDaily(daily)</div>
                                             </div>
                                             <div class="cal-row__actions">
-                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Edit {daily.Title}")" OnClick="@(() => OpenDailyEditorAsync(daily))" />
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Edit {0}", daily.Title])" OnClick="@(() => OpenDailyEditorAsync(daily))" />
                                             </div>
                                         </li>
                                     }
@@ -237,7 +237,7 @@
                         @if (ShowTodos && SelectedTodos.Count > 0)
                         {
                             <div class="cal-agenda-col">
-                            <div class="cal-group">To-dos</div>
+                            <div class="cal-group">@Loc.Stats["To-dos"]</div>
                             <ul class="cal-list">
                                 @foreach (var todo in SelectedTodos)
                                 {
@@ -250,13 +250,13 @@
                                             <button type="button" class="cal-row__titlebtn" @onclick="() => OpenTodoEditorAsync(todo)">@todo.Title</button>
                                             @if (!isCurrent)
                                             {
-                                                <div class="cal-row__meta">Repeats @TodoRepeatLabel(todo)</div>
+                                                <div class="cal-row__meta">@Loc.Stats["Repeats {0}", TodoRepeatLabel(todo)]</div>
                                             }
                                         </div>
                                         @if (isCurrent)
                                         {
                                             <div class="cal-row__actions">
-                                                <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@($"Defer {todo.Title} by one day")" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+                                                <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Defer {0} by one day", todo.Title])" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                                 <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
                                                 <MudMenu Dense="true"
                                                          AnchorOrigin="Origin.BottomRight"
@@ -266,13 +266,13 @@
                                                     <ActivatorContent Context="todoMenu">
                                                         <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => todoMenu.ToggleAsync(e))">
                                                             <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
-                                                            <span class="hab-visually-hidden">More actions for @todo.Title</span>
+                                                            <span class="hab-visually-hidden">@Loc.Stats["More actions for {0}", todo.Title]</span>
                                                         </span>
                                                     </ActivatorContent>
                                                     <ChildContent>
-                                                        <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">Move to today</MudMenuItem>
-                                                        <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">Defer by one day</MudMenuItem>
-                                                        <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">Edit…</MudMenuItem>
+                                                        <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">@Loc.Stats["Move to today"]</MudMenuItem>
+                                                        <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
+                                                        <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
                                                     </ChildContent>
                                                 </MudMenu>
                                             </div>
@@ -289,10 +289,10 @@
 
             @if (_view == CalView.Month)
             {
-                <section class="cal-grid-card cal-grid-card--month" aria-label="@($"{MonthTitle} calendar")">
+                <section class="cal-grid-card cal-grid-card--month" aria-label="@(Loc.Stats["{0} calendar", MonthTitle])">
                     <div class="cal-legend" aria-hidden="true">
-                        <span class="cal-legend__item"><span class="cal-dot cal-dot--daily">1</span> Daily</span>
-                        <span class="cal-legend__item"><span class="cal-dot cal-dot--todo">1</span> To-do</span>
+                        <span class="cal-legend__item"><span class="cal-dot cal-dot--daily">1</span> @Loc.Stats["Daily"]</span>
+                        <span class="cal-legend__item"><span class="cal-dot cal-dot--todo">1</span> @Loc.Stats["To-do"]</span>
                     </div>
                     <div class="cal-week" aria-hidden="true">
                         @foreach (var label in OrderedWeekdayLabels())
@@ -300,7 +300,7 @@
                             <span>@label</span>
                         }
                     </div>
-                    <div class="cal-grid cal-grid--month" role="grid" aria-label="@($"{MonthTitle} days")">
+                    <div class="cal-grid cal-grid--month" role="grid" aria-label="@(Loc.Stats["{0} days", MonthTitle])">
                         @{
                             var focusDate = MonthFocusDate();
                         }
@@ -334,7 +334,7 @@
                                             }
                                             @if (extra > 0)
                                             {
-                                                <span class="cal-more">+@extra more</span>
+                                                <span class="cal-more">@Loc.Stats["+{0} more", extra]</span>
                                             }
                                         </span>
                                         <span class="cal-cell__dots" aria-hidden="true">
@@ -382,7 +382,7 @@
                                     }
                                     @if (extra > 0)
                                     {
-                                        <span class="cal-more">+@extra more</span>
+                                        <span class="cal-more">@Loc.Stats["+{0} more", extra]</span>
                                     }
                                 </span>
                                 <span class="cal-cell__dots" aria-hidden="true">
@@ -402,8 +402,8 @@
             }
             else if (_view == CalView.Day)
             {
-                <section class="cal-grid-card cal-grid-card--strip" aria-label="@($"Days around {FormatDate(_selected)}")">
-                    <div class="cal-strip" role="group" aria-label="Choose a day">
+                <section class="cal-grid-card cal-grid-card--strip" aria-label="@(Loc.Stats["Days around {0}", FormatDate(_selected)])">
+                    <div class="cal-strip" role="group" aria-label="@Loc.Stats["Choose a day"]">
                         @foreach (var date in DayStripCells())
                         {
                             var dailies = CellDailies(date);
@@ -445,13 +445,13 @@
     // state so the two never drift.
     private RenderFragment QuickAddForm => @<form class="cal-quickadd" @onsubmit="AddTodoQuickAsync" @onsubmit:preventDefault="true">
         <div class="cal-quickadd__field">
-            <input type="text" class="cal-quickadd__input" placeholder="Add to-do" aria-label="Add to-do"
+            <input type="text" class="cal-quickadd__input" placeholder="@Loc.Stats["Add to-do"]" aria-label="@Loc.Stats["Add to-do"]"
                    @bind="_newTodoTitle" @bind:event="oninput" maxlength="200" autocomplete="off" />
             <span class="cal-quickadd__hint">#tag  due:tomorrow  !urgent</span>
         </div>
         <button type="submit" class="cal-addbtn" disabled="@(_addingTodo || string.IsNullOrWhiteSpace(_newTodoTitle))" aria-busy="@_addingTodo">
             <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" aria-hidden="true" />
-            <span>@(_addingTodo ? "Adding…" : "Add")</span>
+            <span>@(_addingTodo ? Loc.Stats["Adding…"] : Loc.Stats["Add"])</span>
         </button>
     </form>;
 }

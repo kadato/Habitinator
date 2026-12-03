@@ -65,18 +65,18 @@ public partial class StatisticsPanel
     {
         if (_data != null)
         {
-            await SafeNotifyAsync("Offline: showing last available stats.", Severity.Warning);
+            await SafeNotifyAsync(Loc.Stats["Offline: showing last available stats."], Severity.Warning);
             return;
         }
 
         if (await TryApplyOfflineOverviewAsync(_selectedPeriodKey, _tagFilter))
         {
-            await SafeNotifyAsync("Offline: showing locally computed stats.", Severity.Warning);
+            await SafeNotifyAsync(Loc.Stats["Offline: showing locally computed stats."], Severity.Warning);
             return;
         }
 
         _error = ex.Message;
-        await SafeNotifyAsync("Couldn't load stats. Try again.", Severity.Error);
+        await SafeNotifyAsync(Loc.Stats["Couldn't load stats. Try again."], Severity.Error);
     }
 
     private async Task<bool> TryApplyOfflineOverviewAsync(string periodKey, string? tagFilter, Task<Dictionary<Guid, int>>? streaksTask = null)

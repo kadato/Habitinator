@@ -17,21 +17,21 @@
     @if (BoardSync.IsOffline)
     {
         <MudAlert Severity="Severity.Warning" Dense="true" Class="my-1" role="status">
-            Offline. Showing saved stats.
+            @Loc.Stats["Offline. Showing saved stats."]
         </MudAlert>
     }
     @if (_error is not null)
     {
         <div class="stats-load-fallback" role="alert">
             <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="stats-load-fallback__icon"  aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="stats-load-fallback__title">Couldn't load stats</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Check connection and try again.</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="@(() => RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey)))">Retry</MudButton>
+            <MudText Typo="Typo.subtitle2" Class="stats-load-fallback__title">@Loc.Stats["Couldn't load stats"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Check connection and try again."]</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="@(() => RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey)))">@Loc.Stats["Retry"]</MudButton>
         </div>
     }
     else if (_loading && _data is null)
     {
-        <span class="hab-visually-hidden" role="status">Loading statistics…</span>
+        <span class="hab-visually-hidden" role="status">@Loc.Stats["Loading statistics…"]</span>
         <div class="stats-hero-skeleton" aria-hidden="true">
             <MudPaper Class="pa-4 stats-dashboard-card stats-hero-card" Elevation="0" Outlined="true">
                 <div class="d-flex align-center justify-space-between flex-wrap gap-2 mb-3">
@@ -60,8 +60,8 @@
     {
         <MudPaper Class="pa-6 stats-dashboard-card text-center" Elevation="0" Outlined="true">
             <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2" Color="Color.Secondary"  aria-hidden="true" />
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">Nothing yet</MudText>
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-1">Log a habit, check off a daily, or run a focus session to see stats.</MudText>
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@Loc.Stats["Nothing yet"]</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-1">@Loc.Stats["Log a habit, check off a daily, or run a focus session to see stats."]</MudText>
         </MudPaper>
     }
     else
@@ -70,13 +70,13 @@
         <MudPaper Class="pa-4 stats-dashboard-card stats-hero-card" Elevation="0" Outlined="true">
             <div class="stats-hero-head">
                 <div class="stats-hero-head__titles">
-                    <MudText Typo="Typo.h6" HtmlTag="h2" Class="stats-hero-title">Activity heatmap</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="stats-hero-subtitle">@FormatRange(_data.RangeStart, _data.RangeEnd), @_data.TotalEvents events</MudText>
+                    <MudText Typo="Typo.h6" HtmlTag="h2" Class="stats-hero-title">@Loc.Stats["Activity heatmap"]</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="stats-hero-subtitle">@FormatRange(_data.RangeStart, _data.RangeEnd), @Loc.Stats["{0} events", _data.TotalEvents]</MudText>
                 </div>
             </div>
 
             <StatsHeatmapGrid Columns="_data.GridWeekColumns"
-                               RegionLabel="Activity heatmap"
+                               RegionLabel="@Loc.Stats["Activity heatmap"]"
                                ContainerClass="stats-heatmap-container--large"
                                ShowMonthLabels="false"
                                Cells="_cellIndex"
@@ -86,14 +86,14 @@
                                OnCellClick="@((r, c) => OpenDayDetailAsync(_cellIndex[(r, c)].Date))"/>
 
             <div class="stats-heatmap-legend" aria-hidden="true">
-                <span class="stats-heatmap-legend__label">Less</span>
+                <span class="stats-heatmap-legend__label">@Loc.Stats["Less"]</span>
                 @for (var level = 0; level <= 4; level++)
                 {
                     <span class="stats-heatmap-legend__cell stats-lvl-@level"></span>
                 }
-                <span class="stats-heatmap-legend__label">More</span>
+                <span class="stats-heatmap-legend__label">@Loc.Stats["More"]</span>
             </div>
-            <span class="hab-visually-hidden">Activity scale: darker green means more positive activity that day.</span>
+            <span class="hab-visually-hidden">@Loc.Stats["Activity scale: darker green means more positive activity that day."]</span>
         </MudPaper>
 
         <div class="stats-dashboard-layout">
@@ -103,7 +103,7 @@
                 <MudPaper Class="pa-4 stats-dashboard-card" Elevation="0" Outlined="true">
                     <div class="stats-section-head">
                         <div>
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">Activity by week</MudText>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@Loc.Stats["Activity by week"]</MudText>
                         </div>
                     </div>
                     <div class="stats-week-bars" style="--stats-week-bar-max: @(_weekBarMax == 0 ? 1 : _weekBarMax);">
@@ -115,7 +115,7 @@
                                 <div class="stats-week-bar" style="--bar-scale: @scale"></div>
                                 @if (w.FocusMinutes > 0)
                                 {
-                                    <div class="stats-week-bar__focus" style="--bar-scale: @scale" title="@w.FocusMinutes min focus"></div>
+                                    <div class="stats-week-bar__focus" style="--bar-scale: @scale" title="@(Loc.Stats["{0} min focus", w.FocusMinutes])"></div>
                                 }
                             </button>
                         }
@@ -126,26 +126,26 @@
                 <MudPaper Class="pa-4 stats-dashboard-card mt-4" Elevation="0" Outlined="true">
                     <div class="stats-section-head">
                         <div>
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">Consistency by item</MudText>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@Loc.Stats["Consistency by item"]</MudText>
                         </div>
-                        <div class="stats-segment" role="group" aria-label="Filter consistency graphs">
-                            <button type="button" @attributes='GetConsistencyTabAttrs("all")' class="stats-segment__btn @(_consistencyTab == "all" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "all"'>All</button>
-                            <button type="button" @attributes='GetConsistencyTabAttrs("daily")' class="stats-segment__btn @(_consistencyTab == "daily" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "daily"'>Dailies</button>
-                            <button type="button" @attributes='GetConsistencyTabAttrs("habit")' class="stats-segment__btn @(_consistencyTab == "habit" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "habit"'>Habits</button>
+                        <div class="stats-segment" role="group" aria-label="@Loc.Stats["Filter consistency graphs"]">
+                            <button type="button" @attributes='GetConsistencyTabAttrs("all")' class="stats-segment__btn @(_consistencyTab == "all" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "all"'>@Loc.Stats["All"]</button>
+                            <button type="button" @attributes='GetConsistencyTabAttrs("daily")' class="stats-segment__btn @(_consistencyTab == "daily" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "daily"'>@Loc.Stats["Dailies"]</button>
+                            <button type="button" @attributes='GetConsistencyTabAttrs("habit")' class="stats-segment__btn @(_consistencyTab == "habit" ? "stats-segment__btn--active" : string.Empty)" @onclick='() => _consistencyTab = "habit"'>@Loc.Stats["Habits"]</button>
                         </div>
                     </div>
                     @if (_consistencyTab is "all" or "daily")
                     {
                         <div class="stats-daily-legend">
-                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--done"></span>Done</span>
-                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--due"></span>Due</span>
-                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--open"></span>Not due</span>
+                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--done"></span>@Loc.Stats["Done"]</span>
+                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--due"></span>@Loc.Stats["Due"]</span>
+                            <span class="stats-daily-legend__item"><span class="stats-daily-legend__sw stats-daily-legend__sw--open"></span>@Loc.Stats["Not due"]</span>
                         </div>
                     }
 
                     @if ((_loadingDailies && _dailyView is null) || (_loadingHabits && _habitView is null))
                     {
-                        <span class="hab-visually-hidden" role="status">Loading graphs…</span>
+                        <span class="hab-visually-hidden" role="status">@Loc.Stats["Loading graphs…"]</span>
                         <MudGrid Spacing="3" Class="mt-3" aria-hidden="true">
                             @for (int i = 0; i < 2; i++)
                             {
@@ -162,7 +162,7 @@
                     {
                         <div class="stats-inline-fallback">
                             <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="stats-inline-fallback__icon"  aria-hidden="true" />
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">Some graphs didn't load. Try again.</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Some graphs didn't load. Try again."]</MudText>
                         </div>
                     }
                     else
@@ -182,8 +182,8 @@
                         {
                             <div class="stats-empty">
                                 <MudIcon Icon="@Icons.Material.Filled.Inbox" Size="Size.Large" Class="stats-empty__icon"  aria-hidden="true" />
-                                <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="font-weight-bold">No graphs for this filter</MudText>
-                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ResetConsistencyFiltersAsync">Show all</MudButton>
+                                <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="font-weight-bold">@Loc.Stats["No graphs for this filter"]</MudText>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ResetConsistencyFiltersAsync">@Loc.Stats["Show all"]</MudButton>
                             </div>
                         }
                         else
@@ -197,7 +197,7 @@
                                         <MudItem @key="daily.BoardItemId" xs="12" md="6">
                                             <div class="stats-daily-block pa-3 border rounded stats-block-bg">
                                                 <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
-                                                    <button type="button" class="stats-daily-title stats-title-btn" title="View streaks and heatmap for @daily.Title" aria-label="View streaks and heatmap for @daily.Title" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
+                                                    <button type="button" class="stats-daily-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
                                                     <div class="stats-block-meta d-flex align-center gap-2">
                                                         @if (ItemFocusLabel(daily.FocusMinutes) is { } dailyFocus)
                                                         {
@@ -209,19 +209,19 @@
                                                 <div class="stats-daily-streak-stats">
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@daily.CurrentStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Current</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
                                                     </div>
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@daily.PreviousStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Previous</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
                                                     </div>
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@daily.LongestStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Longest</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
                                                     </div>
                                                 </div>
                                                 <StatsHeatmapGrid Columns="daily.GridWeekColumns"
-                                                                   RegionLabel="@($"Activity heatmap for {daily.Title}")"
+                                                                   RegionLabel="@(Loc.Stats["Activity heatmap for {0}", daily.Title])"
                                                                    Cells="cellIx"
                                                                    ShowMonthLabels="false"
                                                                    IsTodayFunc="IsHeatmapToday"
@@ -242,14 +242,14 @@
                                             <div class="stats-habit-block pa-3 border rounded stats-block-bg">
                                                 <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
                                                     <div class="stats-habit-heading">
-                                                        <button type="button" class="stats-habit-title stats-title-btn" title="View streaks and heatmap for @habit.Title" aria-label="View streaks and heatmap for @habit.Title" @onclick="() => OpenHabitHeatmapAsync(habit)">@habit.Title</button>
+                                                        <button type="button" class="stats-habit-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" @onclick="() => OpenHabitHeatmapAsync(habit)">@habit.Title</button>
                                                         @if (HabitGoalLabel(habit) is { } goalLabel)
                                                         {
                                                             <span class="stats-habit-goal" title="@HabitGoalTitle(habit)">@goalLabel</span>
                                                         }
                                                         @if (HabitScheduleLabel(habit) is { } scheduleLabel)
                                                         {
-                                                            <span class="stats-habit-schedule" title="Due days: @scheduleLabel">@scheduleLabel</span>
+                                                            <span class="stats-habit-schedule" title="@(Loc.Stats["Due days: {0}", scheduleLabel])">@scheduleLabel</span>
                                                         }
                                                     </div>
                                                     <div class="stats-block-meta d-flex align-center gap-2">
@@ -263,19 +263,19 @@
                                                 <div class="stats-daily-streak-stats stats-habit-streak-stats" role="group" aria-label="@GetHabitStreakTooltip(habit)" title="@GetHabitStreakTooltip(habit)">
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@habit.CurrentStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Current</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
                                                     </div>
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@habit.PreviousStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Previous</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
                                                     </div>
                                                     <div class="stats-daily-streak-stat">
                                                         <span class="stats-daily-streak-stat__value">@habit.LongestStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">Longest</span>
+                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
                                                     </div>
                                                 </div>
                                                 <StatsHeatmapGrid Columns="habit.GridWeekColumns"
-                                                                   RegionLabel="@($"Activity heatmap for {habit.Title}")"
+                                                                   RegionLabel="@(Loc.Stats["Activity heatmap for {0}", habit.Title])"
                                                                    Cells="cellIx"
                                                                    ShowMonthLabels="false"
                                                                    IsTodayFunc="IsHeatmapToday"
@@ -291,7 +291,7 @@
                                 {
                                     <MudItem xs="12" md="6">
                                         <div class="stats-empty stats-empty--inline">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">No habits yet.</MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["No habits yet."]</MudText>
                                         </div>
                                     </MudItem>
                                 }
@@ -299,7 +299,7 @@
                                 {
                                     <MudItem xs="12" md="6">
                                         <div class="stats-empty stats-empty--inline">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">No dailies yet.</MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["No dailies yet."]</MudText>
                                         </div>
                                     </MudItem>
                                 }
@@ -307,7 +307,7 @@
                             @if (hiddenCount > 0)
                             {
                                 <div class="d-flex justify-end mt-3">
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" OnClick="ShowAllConsistency">Show all @totalVisible graphs</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" OnClick="ShowAllConsistency">@Loc.Stats["Show all {0} graphs", totalVisible]</MudButton>
                                 </div>
                             }
                         }
@@ -320,7 +320,7 @@
                     <MudPaper Class="pa-4 stats-dashboard-card stats-filter-card" Elevation="0" Outlined="true">
                         <MudStack Spacing="2">
                             <div class="stats-filter-card__header">
-                                <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold">Filters</MudText>
+                                <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold">@Loc.Stats["Filters"]</MudText>
                             </div>
                             <div class="stats-filter-row">
                                 <MudMenu AnchorOrigin="Origin.BottomCenter"
@@ -331,14 +331,14 @@
                                          Disabled="@(!HasAvailableTags)">
                                     <ActivatorContent Context="tagsMenu">
                                         <span class="@(HasAvailableTags ? "stats-filter-trigger" : "stats-filter-trigger stats-filter-trigger--disabled")"
-                                              title="Filter by tags"
+                                              title="@Loc.Stats["Filter by tags"]"
                                               @onclick="@(e => tagsMenu.ToggleAsync(e))">
                                             <span class="stats-filter-trigger__iconbox" aria-hidden="true">
                                                 <MudIcon Icon="@Icons.Material.Outlined.LocalOffer" Size="Size.Small" />
                                             </span>
                                             <span class="stats-filter-trigger__texts">
-                                                <span class="stats-filter-trigger__caption">Tags</span>
-                                                <span class="stats-filter-trigger__value">@(HasAvailableTags ? GetMultiSelectionText(_selectedTags.ToList()) : "No tags yet")</span>
+                                                <span class="stats-filter-trigger__caption">@Loc.Stats["Tags"]</span>
+                                                <span class="stats-filter-trigger__value">@(HasAvailableTags ? GetMultiSelectionText(_selectedTags.ToList()) : Loc.Stats["No tags yet"])</span>
                                             </span>
                                             <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="stats-filter-trigger__chevron" aria-hidden="true" />
                                         </span>
@@ -346,11 +346,11 @@
                                     <ChildContent>
                                         <MudPaper Class="stats-filter-menu-panel pa-2" Elevation="0">
                                             <div class="stats-filter-menu-panel__actions">
-                                                <MudCheckBox Value="AreAllFilterTagsSelected" ValueChanged="@((bool b) => OnSelectAllTagsChangedAsync(b))" Dense="true" Color="Color.Primary" Class="ma-0">All tags</MudCheckBox>
-                                                <button type="button" class="stats-filter-menu-panel__clear" @onclick="OnClearTagFiltersAsync">Clear</button>
+                                                <MudCheckBox Value="AreAllFilterTagsSelected" ValueChanged="@((bool b) => OnSelectAllTagsChangedAsync(b))" Dense="true" Color="Color.Primary" Class="ma-0">@Loc.Stats["All tags"]</MudCheckBox>
+                                                <button type="button" class="stats-filter-menu-panel__clear" @onclick="OnClearTagFiltersAsync">@Loc.Stats["Clear"]</button>
                                             </div>
                                             <MudDivider Class="my-1" />
-                                            <div class="stats-filter-menu-panel__list" role="group" aria-label="Tags">
+                                            <div class="stats-filter-menu-panel__list" role="group" aria-label="@Loc.Stats["Tags"]">
                                                 @foreach (var t in _data.AvailableTags ?? [])
                                                 {
                                                     <MudCheckBox @key="t" Value="IsTagSelected(t)" ValueChanged="@((bool b) => OnTagToggledAsync(t, b))" Dense="true" Color="Color.Primary" Class="ma-0 stats-filter-check">@t</MudCheckBox>
@@ -368,13 +368,13 @@
                                          PopoverClass="stats-filter-menu-popover">
                                     <ActivatorContent Context="periodMenu">
                                         <span class="stats-filter-trigger"
-                                              title="Change period"
+                                              title="@Loc.Stats["Change period"]"
                                               @onclick="@(e => periodMenu.ToggleAsync(e))">
                                             <span class="stats-filter-trigger__iconbox" aria-hidden="true">
                                                 <MudIcon Icon="@Icons.Material.Outlined.DateRange" Size="Size.Small" />
                                             </span>
                                             <span class="stats-filter-trigger__texts">
-                                                <span class="stats-filter-trigger__caption">Period</span>
+                                                <span class="stats-filter-trigger__caption">@Loc.Stats["Period"]</span>
                                                 <span class="stats-filter-trigger__value">@SelectedPeriodLabel</span>
                                             </span>
                                             <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="stats-filter-trigger__chevron" aria-hidden="true" />
@@ -401,7 +401,7 @@
                                     }
                                     @if (_selectedTags.Count > 1)
                                     {
-                                        <MudButton Variant="Variant.Text" Color="Color.Secondary" Size="Size.Medium" OnClick="OnClearTagFiltersAsync" Class="ms-1">Clear all</MudButton>
+                                        <MudButton Variant="Variant.Text" Color="Color.Secondary" Size="Size.Medium" OnClick="OnClearTagFiltersAsync" Class="ms-1">@Loc.Stats["Clear all"]</MudButton>
                                     }
                                 </div>
                             }
@@ -412,7 +412,7 @@
                             }
 
                             <div class="stats-sidebar-range">
-                                <span class="stats-sidebar-range__label">Range</span>
+                                <span class="stats-sidebar-range__label">@Loc.Stats["Range"]</span>
                                 <span class="stats-sidebar-range__value">@FormatRange(_data.RangeStart, _data.RangeEnd)</span>
                             </div>
                         </MudStack>

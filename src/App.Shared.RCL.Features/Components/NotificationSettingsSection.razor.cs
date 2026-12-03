@@ -36,13 +36,13 @@ public partial class NotificationSettingsSection : IDisposable
             var granted = await JS.InvokeAsync<bool>("habitinatorRequestNotificationPermission");
             await Notifier.NotifyAsync(
                 granted
-                    ? "Browser notifications are on."
-                    : "Browser notifications are blocked. Allow them in your browser site settings.",
+                    ? Loc.Settings["Browser notifications are on."]
+                    : Loc.Settings["Browser notifications are blocked. Allow them in your browser site settings."],
                 granted ? Severity.Success : Severity.Warning);
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't request browser notifications.", Severity.Warning);
+            await Notifier.NotifyAsync(Loc.Settings["Couldn't request browser notifications."], Severity.Warning);
         }
     }
 
@@ -57,7 +57,7 @@ public partial class NotificationSettingsSection : IDisposable
         catch (Exception ex)
         {
             _loadError = ex.Message;
-            try { await Notifier.NotifyAsync("Could not load notification settings. Please try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
+            try { await Notifier.NotifyAsync(Loc.Settings["Could not load notification settings. Please try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
         }
         finally
         {
@@ -78,7 +78,7 @@ public partial class NotificationSettingsSection : IDisposable
         catch (Exception ex)
         {
             _loadError = ex.Message;
-            try { await Notifier.NotifyAsync("Could not load notification settings. Please try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
+            try { await Notifier.NotifyAsync(Loc.Settings["Could not load notification settings. Please try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
         }
         finally
         {
@@ -103,7 +103,7 @@ public partial class NotificationSettingsSection : IDisposable
         catch (Exception ex)
         {
             _loadError = ex.Message;
-            try { await Notifier.NotifyAsync("Could not refresh notification settings.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback already rendered. */ }
+            try { await Notifier.NotifyAsync(Loc.Settings["Could not refresh notification settings."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback already rendered. */ }
         }
 
         await InvokeAsync(StateHasChanged);
@@ -258,7 +258,7 @@ public partial class NotificationSettingsSection : IDisposable
         }
         catch (Exception ex)
         {
-            await Notifier.NotifyAsync($"Couldn't save settings: {ex.Message}", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Settings["Couldn't save settings: {0}", ex.Message], Severity.Error);
         }
     }
 

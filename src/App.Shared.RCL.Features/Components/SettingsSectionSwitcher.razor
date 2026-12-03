@@ -1,4 +1,4 @@
-<div class="settings-section-switcher" role="group" aria-label="Settings sections">
+<div class="settings-section-switcher" role="group" aria-label="@Loc.Settings["Settings sections"]">
     @foreach (var tab in Tabs)
     {
         <button type="button"
@@ -15,14 +15,14 @@
     [Parameter] public int ActiveIndex { get; set; }
     [Parameter] public EventCallback<int> ActiveIndexChanged { get; set; }
 
-    private static readonly (int Index, string Icon, string Label, string ShortLabel)[] Tabs =
+    private static (int Index, string Icon, string Label, string ShortLabel)[] Tabs =>
     [
-        (SettingsSections.General, Icons.Material.Filled.Person, "General", "General"),
-        (SettingsSections.Timer, Icons.Material.Filled.Timer, "Timer", "Timer"),
-        (SettingsSections.Notifications, Icons.Material.Filled.Notifications, "Notifications", "Alerts"),
-        (SettingsSections.Account, Icons.Material.Filled.Security, "Account", "Account"),
-        (SettingsSections.AiAssistant, Icons.Material.Filled.SmartToy, "AI assistant", "AI"),
-        (SettingsSections.Integrations, Icons.Material.Filled.Hub, "Integrations", "Apps")
+        (SettingsSections.General, Icons.Material.Filled.Person, Loc.Settings["General"], Loc.Settings["Basic"]),
+        (SettingsSections.Timer, Icons.Material.Filled.Timer, Loc.Settings["Timer"], Loc.Settings["Timer"]),
+        (SettingsSections.Notifications, Icons.Material.Filled.Notifications, Loc.Settings["Notifications"], Loc.Settings["Alerts"]),
+        (SettingsSections.Account, Icons.Material.Filled.Security, Loc.Settings["Account"], Loc.Settings["Account"]),
+        (SettingsSections.AiAssistant, Icons.Material.Filled.SmartToy, Loc.Settings["AI assistant"], Loc.Settings["AI"]),
+        (SettingsSections.Integrations, Icons.Material.Filled.Hub, Loc.Settings["Integrations"], Loc.Settings["Apps"])
     ];
 
     private static readonly string ButtonBase = "settings-section-switcher__btn";

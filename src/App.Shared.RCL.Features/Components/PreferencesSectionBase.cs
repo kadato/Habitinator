@@ -45,7 +45,7 @@ public abstract class PreferencesSectionBase : ComponentBase
         catch (Exception ex)
         {
             LoadError = ex.Message;
-            try { await Notifier.NotifyAsync("Couldn't load preferences. Try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
+            try { await Notifier.NotifyAsync(Loc.System["Couldn't load preferences. Try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
         }
         finally
         {
@@ -78,7 +78,7 @@ public abstract class PreferencesSectionBase : ComponentBase
         }
         catch (Exception ex)
         {
-            await Notifier.NotifyAsync($"Couldn't save: {ex.Message}", Severity.Error);
+            await Notifier.NotifyAsync(Loc.System["Couldn't save: {0}", ex.Message], Severity.Error);
         }
     }
 

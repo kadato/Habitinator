@@ -26,7 +26,7 @@ public partial class UserPreferencesSection
     private string? _dateFormatError;
     private string? _dayStartError;
     private bool _useSystemTheme = true;
-    private string _pinnedThemeBtnLabel = "Light mode";
+    private string _pinnedThemeBtnLabel = Loc.Settings["Light mode"];
     private Variant _pinnedThemeBtnVariant = Variant.Outlined;
     private string _themeStatusText = string.Empty;
 
@@ -45,7 +45,7 @@ public partial class UserPreferencesSection
             : Model.TimeZoneOverrideId;
         _useSystemTheme = Model.Theme == AppTheme.System;
         UpdatePinnedThemeState();
-        _detectedTimeZoneLabel = TimeZoneService.TimeZoneId ?? "Unknown";
+        _detectedTimeZoneLabel = TimeZoneService.TimeZoneId ?? Loc.Settings["Unknown"];
         UpdateTimeZoneList();
         UpdateDatePreview();
         ApplyTimeZoneOverride();
@@ -145,12 +145,12 @@ public partial class UserPreferencesSection
         _dateFormatError = null;
         try
         {
-            _datePreview = DateTime.Now.ToString(Model.DateFormat, CultureInfo.InvariantCulture);
+            _datePreview = DateTime.Now.ToString(Model.DateFormat, CultureInfo.CurrentCulture);
         }
         catch (FormatException)
         {
-            _datePreview = "Invalid format";
-            _dateFormatError = "Date format is not valid.";
+            _datePreview = Loc.Settings["Invalid format"];
+            _dateFormatError = Loc.Settings["Date format is not valid."];
         }
     }
 
@@ -257,18 +257,16 @@ public partial class UserPreferencesSection
         if (Model.Theme == AppTheme.System)
         {
             _useSystemTheme = true;
-            _pinnedThemeBtnLabel = "Switch theme";
+            _pinnedThemeBtnLabel = Loc.Settings["Switch theme"];
             _pinnedThemeBtnVariant = Variant.Outlined;
-            _themeStatusText = "Following system preference";
+            _themeStatusText = Loc.Settings["Following system preference"];
         }
         else
         {
             _useSystemTheme = false;
-            var pinned = Model.Theme == AppTheme.Dark ? "dark" : "light";
-            var opposite = Model.Theme == AppTheme.Dark ? "light" : "dark";
-            _pinnedThemeBtnLabel = $"{char.ToUpper(opposite[0], CultureInfo.InvariantCulture) + opposite[1..]} mode";
+            _pinnedThemeBtnLabel = Model.Theme == AppTheme.Dark ? Loc.Settings["Light mode"] : Loc.Settings["Dark mode"];
             _pinnedThemeBtnVariant = Variant.Filled;
-            _themeStatusText = $"{char.ToUpper(pinned[0], CultureInfo.InvariantCulture) + pinned[1..]} theme, pinned";
+            _themeStatusText = Model.Theme == AppTheme.Dark ? Loc.Settings["Dark theme, pinned"] : Loc.Settings["Light theme, pinned"];
         }
     }
 
@@ -302,16 +300,16 @@ public partial class UserPreferencesSection
 
         if (!string.IsNullOrWhiteSpace(Model.DisplayName) && Model.DisplayName.Length > 40)
         {
-            _displayNameError = "Display name must be 40 characters or fewer.";
+            _displayNameError = Loc.Settings["Display name must be 40 characters or fewer."];
         }
 
         try
         {
-            _ = DateTime.Now.ToString(Model.DateFormat, CultureInfo.InvariantCulture);
+            _ = DateTime.Now.ToString(Model.DateFormat, CultureInfo.CurrentCulture);
         }
         catch (FormatException)
         {
-            _dateFormatError = "Date format is not valid.";
+            _dateFormatError = Loc.Settings["Date format is not valid."];
         }
 
         return _displayNameError is null && _dateFormatError is null && _dayStartError is null;

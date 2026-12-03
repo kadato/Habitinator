@@ -8,21 +8,21 @@
 <MudStack Spacing="3">
     @if (ShowTitle)
     {
-        <MudText Typo="Typo.h5" HtmlTag="h2">Notifications</MudText>
+        <MudText Typo="Typo.h5" HtmlTag="h2">@Loc.Settings["Notifications"]</MudText>
     }
 
     @if (_loadError is not null)
     {
         <div class="settings-load-fallback" role="alert">
             <MudIcon Icon="@Icons.Material.Filled.Notifications" Size="Size.Large" Class="settings-load-fallback__icon"  aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">Notifications unavailable</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Couldn't load notifications. Try again.</MudText>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="RetryLoadAsync">Retry</MudButton>
+            <MudText Typo="Typo.subtitle2" Class="settings-load-fallback__title">@Loc.Settings["Notifications unavailable"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Couldn't load notifications. Try again."]</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="RetryLoadAsync">@Loc.Settings["Retry"]</MudButton>
         </div>
     }
     else if (_loading)
     {
-        <span class="hab-visually-hidden" role="status">Loading notifications…</span>
+        <span class="hab-visually-hidden" role="status">@Loc.Settings["Loading notifications…"]</span>
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true" aria-hidden="true">
             <MudStack Spacing="3">
                 <MudSkeleton Width="150px" Height="24px" Class="mb-1" />
@@ -88,47 +88,47 @@
     else if (_model is not null)
     {
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">In-app messages</MudText>
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">@Loc.Settings["In-app messages"]</MudText>
             <MudStack Spacing="2">
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.InAppMessagesEnabled"
                            ValueChanged="OnInAppChanged"
-                           Label="All messages"/>
+                           Label="@Loc.Settings["All messages"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowSuccessToasts"
                            ValueChanged="OnShowSuccessToastsChanged"
                            Disabled="!_model.InAppMessagesEnabled"
-                           Label="Show success messages"/>
+                           Label="@Loc.Settings["Show success messages"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowWarningToasts"
                            ValueChanged="OnShowWarningToastsChanged"
                            Disabled="!_model.InAppMessagesEnabled"
-                           Label="Show warnings"/>
+                           Label="@Loc.Settings["Show warnings"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowErrorToasts"
                            ValueChanged="OnShowErrorToastsChanged"
                            Disabled="!_model.InAppMessagesEnabled"
-                           Label="Show errors"/>
+                           Label="@Loc.Settings["Show errors"]"/>
                 <MudSelect T="NotificationToastDuration"
-                           Label="How long messages show"
+                           Label="@Loc.Settings["How long messages show"]"
                            Variant="Variant.Outlined"
                            Dense="true"
                            Value="_model.ToastDuration"
                            ValueChanged="OnToastDurationChanged"
                            Disabled="!_model.InAppMessagesEnabled">
-                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Short">Short</MudSelectItem>
-                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Normal">Default</MudSelectItem>
-                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Long">Long</MudSelectItem>
+                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Short">@Loc.Settings["Short"]</MudSelectItem>
+                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Normal">@Loc.Settings["Default"]</MudSelectItem>
+                    <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Long">@Loc.Settings["Long"]</MudSelectItem>
                 </MudSelect>
             </MudStack>
         </MudPaper>
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">Scheduled and device alerts</MudText>
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-3">@Loc.Settings["Scheduled and device alerts"]</MudText>
             <MudStack Spacing="2">
                 @if (DeviceRemindersSupported)
                 {
@@ -136,11 +136,11 @@
                                Color="Color.Primary"
                                Value="_model.DailyReminderEnabled"
                                ValueChanged="OnDailyReminderEnabledChanged"
-                               Label="Daily reminder"/>
+                               Label="@Loc.Settings["Daily reminder"]"/>
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Only when dailies are still open.
+                        @Loc.Settings["Only when dailies are still open."]
                     </MudText>
-                    <MudTimePicker Label="Daily reminder time"
+                    <MudTimePicker Label="@Loc.Settings["Daily reminder time"]"
                                    Time="_dailyReminderTime"
                                    TimeChanged="OnDailyReminderTimeChanged"
                                    Disabled="!_model.DailyReminderEnabled"
@@ -151,14 +151,14 @@
                 else
                 {
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        Daily reminders need the Android or Windows app.
+                        @Loc.Settings["Daily reminders need the Android or Windows app."]
                     </MudText>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"
                                Class="align-self-start text-transform-none"
                                OnClick="RequestBrowserNotificationsAsync">
-                        Enable browser notifications
+                        @Loc.Settings["Enable browser notifications"]
                     </MudButton>
                 }
                 <MudDivider Class="my-2"/>
@@ -166,35 +166,35 @@
                            Color="Color.Primary"
                            Value="_model.FocusTimerAlertsEnabled"
                            ValueChanged="OnFocusTimerAlertsEnabledChanged"
-                           Label="Focus timer alerts"/>
+                           Label="@Loc.Settings["Focus timer alerts"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SyncFailureAlertsEnabled"
                            ValueChanged="OnSyncFailureAlertsEnabledChanged"
-                           Label="Sync issue alerts"/>
+                           Label="@Loc.Settings["Sync issue alerts"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SoundEnabledForDeviceNotifications"
                            ValueChanged="OnSoundEnabledForDeviceNotificationsChanged"
-                           Label="Notification sound"/>
+                           Label="@Loc.Settings["Notification sound"]"/>
                 <MudDivider Class="my-2"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.QuietHoursEnabled"
                            ValueChanged="OnQuietHoursEnabledChanged"
-                           Label="Quiet hours"/>
+                           Label="@Loc.Settings["Quiet hours"]"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Success and warning toasts are muted here. Errors still show. Times use @GetTimeZoneDisplay().
+                    @Loc.Settings["Success and warning toasts are muted here. Errors still show. Times use {0}.", GetTimeZoneDisplay()]
                 </MudText>
                 <MudStack Row="true" Spacing="2" Class="quiet-hours-row">
-                    <MudTimePicker Label="Quiet start"
+                    <MudTimePicker Label="@Loc.Settings["Quiet start"]"
                                    Time="_quietStart"
                                    TimeChanged="OnQuietStartChanged"
                                    Disabled="!_model.QuietHoursEnabled"
                                    Variant="Variant.Outlined"
                                    TimeEditMode="TimeEditMode.Normal"
                                    Class="quiet-time-picker"/>
-                    <MudTimePicker Label="Quiet end"
+                    <MudTimePicker Label="@Loc.Settings["Quiet end"]"
                                    Time="_quietEnd"
                                    TimeChanged="OnQuietEndChanged"
                                    Disabled="!_model.QuietHoursEnabled"

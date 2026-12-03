@@ -112,15 +112,15 @@ public partial class UpcomingPanel : IDisposable
     };
     private string PrevLabel => _view switch
     {
-        CalView.Day => "Previous day",
-        CalView.Week => "Previous week",
-        _ => "Previous month",
+        CalView.Day => Loc.Stats["Previous day"],
+        CalView.Week => Loc.Stats["Previous week"],
+        _ => Loc.Stats["Previous month"],
     };
     private string NextLabel => _view switch
     {
-        CalView.Day => "Next day",
-        CalView.Week => "Next week",
-        _ => "Next month",
+        CalView.Day => Loc.Stats["Next day"],
+        CalView.Week => Loc.Stats["Next week"],
+        _ => Loc.Stats["Next month"],
     };
     private string SelectedAnchorId => $"upcoming-day-{CalDateKey(_selected)}";
 
@@ -132,17 +132,17 @@ public partial class UpcomingPanel : IDisposable
             // filter there is no overdue card to act on.
             if (ShowTodos && OverdueCount > 0 && TodayRemaining > 0)
             {
-                return $"{OverdueCount} overdue, {TodayRemaining} due today";
+                return Loc.Stats["{0} overdue, {1} due today", OverdueCount, TodayRemaining];
             }
             if (ShowTodos && OverdueCount > 0)
             {
-                return $"{OverdueCount} overdue to catch up on";
+                return Loc.Stats["{0} overdue to catch up on", OverdueCount];
             }
             if (TodayRemaining > 0)
             {
-                return $"{TodayRemaining} to do today";
+                return Loc.Stats["{0} to do today", TodayRemaining];
             }
-            return "Nothing due today";
+            return Loc.Stats["Nothing due today"];
         }
     }
 
@@ -153,8 +153,8 @@ public partial class UpcomingPanel : IDisposable
     private int SelectedVisibleCount => SelectedDailies.Count + SelectedTodos.Count;
 
     private string EmptyDayText => (_selectedAllDailies + _selectedAllTodos) > 0
-        ? "No matches for this filter."
-        : "Nothing scheduled.";
+        ? Loc.Stats["No matches for this filter."]
+        : Loc.Stats["Nothing scheduled."];
 
     private string SelectedLabel => DayLabel(_selected);
 
@@ -401,7 +401,7 @@ public partial class UpcomingPanel : IDisposable
         catch (Exception ex)
         {
             _error = ex.Message;
-            try { await Notifier.NotifyAsync("Couldn't load schedule. Try again.", Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
+            try { await Notifier.NotifyAsync(Loc.Stats["Couldn't load schedule. Try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
         }
         finally
         {
@@ -576,7 +576,7 @@ public partial class UpcomingPanel : IDisposable
         RebuildCaches();
     }
 
-    private static string TodoCompleteLabel(TodoItem todo) => $"Mark {todo.Title} complete";
+    private static string TodoCompleteLabel(TodoItem todo) => Loc.Stats["Mark {0} complete", todo.Title];
 
     private bool IsBusy(Guid id) => _busy.Contains(id);
 
@@ -618,7 +618,7 @@ public partial class UpcomingPanel : IDisposable
 
     private List<DateOnly> RangeCells() => WeekCells();
 
-    private string GridAriaLabel => $"Week of {WeekRangeTitle} calendar";
+    private string GridAriaLabel => Loc.Stats["Week of {0} calendar", WeekRangeTitle];
 
     private List<string> OrderedWeekdayLabels()
     {
@@ -680,7 +680,7 @@ public partial class UpcomingPanel : IDisposable
             return $"{todo.Title} ({TodoDueRelativeText.Format(date, _today)})";
         }
 
-        return $"{todo.Title} (repeats {TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()})";
+        return Loc.Stats["{0} (repeats {1})", todo.Title, TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()];
     }
 
     private static string TodoRepeatLabel(TodoItem todo) =>
@@ -707,7 +707,7 @@ public partial class UpcomingPanel : IDisposable
             else
             {
                 var hint = string.Join(", ", dailies.Take(6).Select(d => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})"));
-                chips.Add(new CalChip($"{dailies.Count} dailies", hint, false, false, true));
+                chips.Add(new CalChip(Loc.Stats["{0} dailies", dailies.Count], hint, false, false, true));
             }
         }
         var visibleTodos = todos.Take(2).Select(t => new CalChip(t.Title, TodoHint(t, date), true, false, false));
@@ -786,9 +786,9 @@ public partial class UpcomingPanel : IDisposable
         var offset = date.DayNumber - _today.DayNumber;
         return offset switch
         {
-            0 => "Today",
-            1 => "Tomorrow",
-            -1 => "Yesterday",
+            0 => Loc.Stats["Today"],
+            1 => Loc.Stats["Tomorrow"],
+            -1 => Loc.Stats["Yesterday"],
             _ => date.ToString("dddd", CultureInfo.CurrentCulture),
         };
     }
@@ -798,11 +798,11 @@ public partial class UpcomingPanel : IDisposable
         var total = dailies.Count + todos.Count;
         if (total == 0)
         {
-            return $"{DayLabel(date)}, {FormatDate(date)}, no items";
+            return Loc.Stats["{0}, {1}, no items", DayLabel(date), FormatDate(date)];
         }
         var names = dailies.Select(d => d.Title).Concat(todos.Select(t => t.Title)).Take(2).ToList();
-        var suffix = total > names.Count ? $" and {total - names.Count} more" : string.Empty;
-        return $"{DayLabel(date)}, {FormatDate(date)}, {total} items: {string.Join(", ", names)}{suffix}";
+        var suffix = total > names.Count ? " " + Loc.Stats["and {0} more", total - names.Count] : string.Empty;
+        return Loc.Stats["{0}, {1}, {2} items: {3}", DayLabel(date), FormatDate(date), total, string.Join(", ", names)] + suffix;
     }
 
     private bool IsCheckedToday(DailyItem daily) =>
@@ -812,12 +812,12 @@ public partial class UpcomingPanel : IDisposable
     {
         if (_bulkMoving)
         {
-            return "Moving…";
+            return Loc.Stats["Moving…"];
         }
 
         return _overdue.Count == 1
-            ? "Move 1 to today"
-            : $"Move all {_overdue.Count} to today";
+            ? Loc.Stats["Move 1 to today"]
+            : Loc.Stats["Move all {0} to today", _overdue.Count];
     }
 
     private async Task ToggleTodayAsync(DailyItem daily)
@@ -834,7 +834,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't update daily. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't update daily. Try again."], Severity.Error);
         }
         finally
         {
@@ -855,7 +855,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't update to-do. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't update to-do. Try again."], Severity.Error);
         }
         finally
         {
@@ -878,7 +878,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't move to-do. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't move to-do. Try again."], Severity.Error);
         }
         finally
         {
@@ -902,7 +902,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't move to-do. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't move to-do. Try again."], Severity.Error);
         }
         finally
         {
@@ -920,11 +920,11 @@ public partial class UpcomingPanel : IDisposable
         if (count > 3)
         {
             var confirmed = await Dialogs.ShowMessageBoxAsync(
-                $"Move {count} overdue to-dos to today?",
-                "All selected to-dos become due today. You can still move the to-dos back one by one.",
-                "Move all",
+                Loc.Stats["Move {0} overdue to-dos to today?", count],
+                Loc.Stats["All selected to-dos become due today. You can still move the to-dos back one by one."],
+                Loc.Stats["Move all"],
                 null,
-                "Cancel");
+                Loc.Stats["Cancel"]);
             if (confirmed != true)
             {
                 return;
@@ -936,7 +936,7 @@ public partial class UpcomingPanel : IDisposable
             // One undo entry for the whole move: the data service registers an
             // undo per update, and the batch collapses them into a single
             // "Moved N overdue to-dos to today" snackbar with an Undo button.
-            using (UndoService.BeginBatch($"Moved {count} overdue to-dos to today"))
+            using (UndoService.BeginBatch(Loc.Stats["Moved {0} overdue to-dos to today", count]))
             {
                 foreach (var todo in _overdue)
                 {
@@ -948,7 +948,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't move overdue. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't move overdue. Try again."], Severity.Error);
         }
         finally
         {
@@ -967,7 +967,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't open editor.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't open editor."], Severity.Error);
         }
     }
 
@@ -982,7 +982,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't open editor.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't open editor."], Severity.Error);
         }
     }
 
@@ -1005,7 +1005,7 @@ public partial class UpcomingPanel : IDisposable
             // the due-date patch produces exactly the row the user typed.
             // No editor round-trip, no junk row when abandoned.
             // One batch so a single undo reverts the whole add.
-            using (UndoService.BeginBatch($"Added \"{title}\""))
+            using (UndoService.BeginBatch(Loc.Stats["Added \"{0}\"", title]))
             {
                 await BoardQuickAdd.CreateWithDetailsAsync(
                     BoardData,
@@ -1021,7 +1021,7 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't add to-do. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't add to-do. Try again."], Severity.Error);
         }
         finally
         {

@@ -108,13 +108,13 @@ public partial class StatisticsPanel
     {
         if (await TryApplyOfflineOverviewAsync(periodKey, tag, streaksTask))
         {
-            await SafeNotifyAsync("Offline: showing locally computed stats.", Severity.Warning);
+            await SafeNotifyAsync(Loc.Stats["Offline: showing locally computed stats."], Severity.Warning);
             return;
         }
 
         if (_data != null)
         {
-            await SafeNotifyAsync("Couldn't refresh. Showing saved.", Severity.Warning);
+            await SafeNotifyAsync(Loc.Stats["Couldn't refresh. Showing saved."], Severity.Warning);
             return;
         }
 
@@ -129,7 +129,7 @@ public partial class StatisticsPanel
         _dailyCellIndices.Clear();
         _habitCellIndices.Clear();
         _dailyRatioCache.Clear();
-        await SafeNotifyAsync("Couldn't load stats. Try again.", Severity.Error);
+        await SafeNotifyAsync(Loc.Stats["Couldn't load stats. Try again."], Severity.Error);
     }
 
     private async Task OnStatsPeriodChanged(string? periodKey)
@@ -163,7 +163,7 @@ public partial class StatisticsPanel
             _error = ex.Message;
             try
             {
-                await Notifier.NotifyAsync("Couldn't refresh. Try again.", Severity.Error);
+                await Notifier.NotifyAsync(Loc.Stats["Couldn't refresh. Try again."], Severity.Error);
             }
             catch (Exception notifyEx)
             {

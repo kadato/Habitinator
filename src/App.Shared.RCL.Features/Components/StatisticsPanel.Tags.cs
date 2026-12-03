@@ -56,7 +56,7 @@ public partial class StatisticsPanel
     {
         if (selectedValues is null || selectedValues.Count == 0)
         {
-            return "All tags";
+            return Loc.Stats["All tags"];
         }
 
         if (selectedValues.Count == 1)
@@ -69,7 +69,7 @@ public partial class StatisticsPanel
             return $"{selectedValues[0]}, {selectedValues[1]}";
         }
 
-        return $"{selectedValues.Count} tags selected";
+        return Loc.Stats["{0} tags selected", selectedValues.Count];
     }
 
     private async Task OnSelectedTagsChanged(IReadOnlyCollection<string> values)

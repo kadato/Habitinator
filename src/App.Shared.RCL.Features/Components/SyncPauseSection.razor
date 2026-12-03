@@ -7,19 +7,19 @@
 
 <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
     <MudStack Spacing="2">
-        <MudText Typo="Typo.subtitle1" Class="mb-1">Sync</MudText>
+        <MudText Typo="Typo.subtitle1" Class="mb-1">@Loc.Settings["Sync"]</MudText>
         <MudSwitch T="bool"
-                   Label="Pause automatic sync"
+                   Label="@Loc.Settings["Pause automatic sync"]"
                    Color="Color.Primary"
                    Value="_paused"
                    ValueChanged="OnPausedChanged" />
         @if (_paused)
         {
             <MudText Typo="Typo.caption" Color="Color.Warning">
-                Auto-sync off. Changes stay here until Sync now.
+                @Loc.Settings["Auto-sync off. Changes stay here until Sync now."]
                 @if (BoardSync.PendingCount > 0)
                 {
-                    <span>@BoardSync.PendingCount waiting.</span>
+                    <span>@Loc.Settings["{0} waiting.", BoardSync.PendingCount]</span>
                 }
             </MudText>
             <div>
@@ -28,7 +28,7 @@
                            Size="Size.Medium"
                            Disabled="@BoardSync.IsSyncing"
                            OnClick="SyncNowAsync">
-                    Sync now
+                    @Loc.Settings["Sync now"]
                 </MudButton>
             </div>
         }
@@ -72,11 +72,11 @@
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             await SyncRequestor.SyncNowAsync(cts.Token);
-            Snackbar.Add("Synced.", Severity.Success);
+            Snackbar.Add(Loc.Settings["Synced."], Severity.Success);
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Couldn't sync: {ex.Message}", Severity.Error);
+            Snackbar.Add(Loc.Settings["Couldn't sync: {0}", ex.Message], Severity.Error);
         }
     }
 

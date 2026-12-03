@@ -8,21 +8,21 @@
 
 <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
     <MudStack Spacing="2">
-        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Calendar feed</MudText>
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Calendar feed"]</MudText>
         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-            Add your dailies and dated to-dos to a calendar app.
+            @Loc.Settings["Add your dailies and dated to-dos to a calendar app."]
         </MudText>
 
         @if (_loading)
         {
-            <MudProgressLinear Indeterminate="true" aria-label="Loading calendar feed" />
+            <MudProgressLinear Indeterminate="true" aria-label="@Loc.Settings["Loading calendar feed"]" />
         }
         else
         {
             @if (_status is { HasActiveToken: true })
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                    Active since @FormatDate(_status.CreatedAtUtc). @LastUsedLabel()
+                    @Loc.Settings["Active since {0}. {1}", FormatDate(_status.CreatedAtUtc), LastUsedLabel()]
                 </MudText>
             }
 
@@ -33,17 +33,17 @@
                               ReadOnly="true"
                               Variant="Variant.Outlined"
                               dense="true"
-                              aria-label="Calendar feed URL" />
+                              aria-label="@Loc.Settings["Calendar feed URL"]" />
                 <div class="d-flex align-center justify-end gap-2">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.ContentCopy"
                                OnClick="CopyAsync">
-                        Copy URL
+                        @Loc.Settings["Copy URL"]
                     </MudButton>
                 </div>
                 <MudText Typo="Typo.caption" Color="Color.Warning">
-                    Copy it now. The URL is not shown again.
+                    @Loc.Settings["Copy it now. The URL is not shown again."]
                 </MudText>
             }
 
@@ -52,7 +52,7 @@
                            Color="Color.Primary"
                            Disabled="_busy"
                            OnClick="CreateAsync">
-                    @(_status is { HasActiveToken: true } ? "Rotate URL" : "Create feed URL")
+                    @(_status is { HasActiveToken: true } ? Loc.Settings["Rotate URL"] : Loc.Settings["Create feed URL"])
                 </MudButton>
                 @if (_status is { HasActiveToken: true })
                 {
@@ -60,13 +60,13 @@
                                Color="Color.Error"
                                Disabled="_busy"
                                OnClick="RevokeAsync">
-                        Revoke
+                        @Loc.Settings["Revoke"]
                     </MudButton>
                 }
             </div>
 
             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                Revoke to disable the feed.
+                @Loc.Settings["Revoke to disable the feed."]
             </MudText>
         }
 
@@ -74,7 +74,7 @@
         {
             <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_error</MudText>
             <div class="d-flex align-center justify-end">
-                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="LoadAsync">Try again</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="LoadAsync">@Loc.Settings["Try again"]</MudButton>
             </div>
         }
     </MudStack>
@@ -117,11 +117,11 @@
         if (_status is { HasActiveToken: true })
         {
             var confirmed = await DialogService.ShowMessageBoxAsync(
-                "Rotate the calendar feed URL?",
-                "The current URL stops working. Calendar apps that use it need the new URL.",
-                "Rotate",
+                Loc.Settings["Rotate the calendar feed URL?"],
+                Loc.Settings["The current URL stops working. Calendar apps that use it need the new URL."],
+                Loc.Settings["Rotate"],
                 null,
-                "Cancel");
+                Loc.Settings["Cancel"]);
             if (confirmed != true)
             {
                 return;
@@ -135,12 +135,12 @@
             var created = await Feed.CreateAsync();
             _status = new CalendarFeedStatusDto(true, created.CreatedAtUtc, null);
             _newUrl = created.Url;
-            await Notifier.NotifyAsync("Calendar feed ready. Copy the URL now.", Severity.Success);
+            await Notifier.NotifyAsync(Loc.Settings["Calendar feed ready. Copy the URL now."], Severity.Success);
         }
         catch (Exception ex)
         {
             _error = ex.Message;
-            await Notifier.NotifyAsync("Couldn't update the calendar feed. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Settings["Couldn't update the calendar feed. Try again."], Severity.Error);
         }
         finally
         {
@@ -153,11 +153,11 @@
         if (_busy) return;
 
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Revoke the calendar feed?",
-            "The current URL stops working. You can create a new one.",
-            "Revoke",
+            Loc.Settings["Revoke the calendar feed?"],
+            Loc.Settings["The current URL stops working. You can create a new one."],
+            Loc.Settings["Revoke"],
             null,
-            "Cancel");
+            Loc.Settings["Cancel"]);
         if (confirmed != true)
         {
             return;
@@ -170,12 +170,12 @@
             await Feed.RevokeAsync();
             _status = new CalendarFeedStatusDto(false, null, null);
             _newUrl = null;
-            await Notifier.NotifyAsync("Calendar feed revoked.", Severity.Success);
+            await Notifier.NotifyAsync(Loc.Settings["Calendar feed revoked."], Severity.Success);
         }
         catch (Exception ex)
         {
             _error = ex.Message;
-            await Notifier.NotifyAsync("Couldn't revoke the calendar feed. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Settings["Couldn't revoke the calendar feed. Try again."], Severity.Error);
         }
         finally
         {
@@ -184,13 +184,13 @@
     }
 
     private Task CopyAsync() =>
-        ClipboardCopy.CopyAsync(JS, Snackbar, _newUrl, "Calendar feed URL copied.");
+        ClipboardCopy.CopyAsync(JS, Snackbar, _newUrl, Loc.Settings["Calendar feed URL copied."]);
 
     private static string FormatDate(DateTimeOffset? value) =>
-        value?.ToLocalTime().ToString("d", CultureInfo.InvariantCulture) ?? "an unknown date";
+        value?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? Loc.Settings["an unknown date"];
 
     private string LastUsedLabel() =>
         _status?.LastUsedAtUtc is { } lastUsed
-            ? $"Last used {lastUsed.ToLocalTime().ToString("g", CultureInfo.InvariantCulture)}."
-            : "Never used.";
+            ? Loc.Settings["Last used {0}.", lastUsed.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)]
+            : Loc.Settings["Never used."];
 }

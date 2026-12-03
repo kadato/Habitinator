@@ -57,7 +57,7 @@ public sealed class VisualRegressionE2ETests
         await WebE2E.SignInAsGuestAsync(page);
         await VisualFixture.ImportAsync(page);
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.Locator("#board-tab-1").ClickAsync();
+        await SelectTabAsync(page, "#board-tab-1");
         await Assertions.Expect(page.Locator(".board-card__title")
                 .Filter(new LocatorFilterOptions { HasText = "Morning pages" }).First)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
@@ -73,7 +73,7 @@ public sealed class VisualRegressionE2ETests
             theme,
             [.. VisualCapture.ChromeMasks(page), .. BoardMasks(page)]);
 
-        await page.Locator("#board-tab-0").ClickAsync();
+        await SelectTabAsync(page, "#board-tab-0");
         var habitCard = page.Locator(".board-card")
             .Filter(new LocatorFilterOptions { HasText = "Practice guitar" })
             .First;
@@ -87,6 +87,30 @@ public sealed class VisualRegressionE2ETests
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
         await VisualCapture.SettleAsync(page, theme);
         await VisualCapture.CompareElementAsync(dialog, "help-dialog", theme);
+    }
+
+    /// <summary>
+    ///     The board is prerendered. A click that lands before the WebAssembly runtime takes over
+    ///     is ignored, so retry until the tab reports itself selected.
+    /// </summary>
+    private static async Task SelectTabAsync(IPage page, string tabSelector)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (DateTime.UtcNow < deadline)
+        {
+            await page.Locator(tabSelector).ClickAsync();
+            // Blazor renders a true boolean attribute as a bare attribute (empty string)
+            // and omits it when false, so presence is the signal.
+            var selected = await page.Locator(tabSelector).GetAttributeAsync("aria-selected");
+            if (selected is not null && selected != "false")
+            {
+                return;
+            }
+
+            await page.WaitForTimeoutAsync(100);
+        }
+
+        throw new TimeoutException($"The tab {tabSelector} did not become selected.");
     }
 
     [SkippableTheory]
@@ -109,7 +133,7 @@ public sealed class VisualRegressionE2ETests
         // The import writes the server. Reload until the local-first mirror shows the
         // fixture rows, so the stats streaks and the upcoming digest read the same data.
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.Locator("#board-tab-0").ClickAsync();
+        await SelectTabAsync(page, "#board-tab-0");
         await Assertions.Expect(page.Locator(".board-card__title")
                 .Filter(new LocatorFilterOptions { HasText = "Practice guitar" }).First)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });

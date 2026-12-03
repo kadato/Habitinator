@@ -7,18 +7,18 @@
 <MudDialog Class="hab-modal-dialog"
            ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Import data" aria-label="Import data" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Import data" aria-label="@Loc.Dialogs["Import data"]" role="group">
             @if (BoardSync.IsOffline)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">Offline. Restores on reconnect.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Dialogs["Offline. Restores on reconnect."]</MudAlert>
             }
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="() => MudDialog.Close()" />
                 </div>
-                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Import data</MudText>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">@Loc.Dialogs["Import data"]</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    Load or paste a backup. Restore replaces everything.
+                    @Loc.Dialogs["Load or paste a backup. Restore replaces everything."]
                 </MudText>
             </div>
             <div class="hab-modal__body">
@@ -27,12 +27,12 @@
                     <InputFile OnChange="OnFileSelectedAsync"
                                accept=".json,application/json"
                                class="import-file-input"
-                               aria-label="Choose a backup JSON file" />
+                               aria-label="@Loc.Dialogs["Choose a backup JSON file"]" />
                     <MudIcon Icon="@Icons.Material.Filled.UploadFile" Size="Size.Small" aria-hidden="true" />
-                    <span>Choose file</span>
+                    <span>@Loc.Dialogs["Choose file"]</span>
                 </label>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-0">
-                    @(_fileName is null ? "JSON, up to 5 MB. Or paste below." : $"Loaded {_fileName}.")
+                    @(_fileName is null ? Loc.Dialogs["JSON, up to 5 MB. Or paste below."] : Loc.Dialogs["Loaded {0}.", _fileName])
                 </MudText>
             </div>
             <MudTextField T="string"
@@ -40,8 +40,8 @@
                           @bind-Value:after="ClearPreview"
                           Variant="Variant.Outlined"
                           Lines="12"
-                          Placeholder="Paste backup JSON here"
-                          aria-label="Backup JSON to import"
+                          Placeholder="@Loc.Dialogs["Paste backup JSON here"]"
+                          aria-label="@Loc.Dialogs["Backup JSON to import"]"
                           Class="export-textarea mb-3"/>
             @if (_error is not null)
             {
@@ -57,14 +57,14 @@
                        Color="Color.Default"
                        Size="Size.Medium"
                        OnClick="() => MudDialog.Cancel()">
-                Cancel
+                @Loc.Dialogs["Cancel"]
             </MudButton>
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
                        Size="Size.Medium"
                        Disabled="_validating || string.IsNullOrWhiteSpace(_json)"
                        OnClick="ValidateAsync">
-                Validate
+                @Loc.Dialogs["Validate"]
             </MudButton>
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
@@ -72,7 +72,7 @@
                        Class="hab-primary-btn"
                        Disabled="_importing || _parsed is null"
                        OnClick="RestoreAsync">
-                Restore
+                @Loc.Dialogs["Restore"]
             </MudButton>
             </div>
         </div>
@@ -100,7 +100,7 @@
 
         if (file.Size > 5_000_000)
         {
-            _error = "Backup file is larger than 5 MB.";
+            _error = Loc.Dialogs["Backup file is larger than 5 MB."];
             _json = string.Empty;
             return;
         }
@@ -113,7 +113,7 @@
         }
         catch (Exception)
         {
-            _error = "Couldn't read that file.";
+            _error = Loc.Dialogs["Couldn't read that file."];
             _json = string.Empty;
             return;
         }
@@ -134,7 +134,7 @@
         var json = _json;
         if (string.IsNullOrEmpty(json) || json.Length > 5_000_000)
         {
-            _error = json is { Length: > 5_000_000 } ? "Too large to preview." : "Paste a backup.";
+            _error = json is { Length: > 5_000_000 } ? Loc.Dialogs["Too large to preview."] : Loc.Dialogs["Paste a backup."];
             _parsed = null;
             _preview = null;
             return;
@@ -149,7 +149,7 @@
             }
             catch (System.Text.Json.JsonException)
             {
-                _error = "Not valid JSON.";
+                _error = Loc.Dialogs["Not valid JSON."];
                 _parsed = null;
                 _preview = null;
                 return;
@@ -176,20 +176,20 @@
 
     private static string Summary(UserDataExportDto data)
     {
-        var prefs = data.Preferences is null ? "no preferences" : "preferences";
-        var notif = data.NotificationSettings is null ? "no notification settings" : "notification settings";
-        return $"{data.Items.Count} items, {data.Events.Count} activity events, {prefs}, {notif}.";
+        var prefs = data.Preferences is null ? Loc.Dialogs["no preferences"] : Loc.Dialogs["preferences"];
+        var notif = data.NotificationSettings is null ? Loc.Dialogs["no notification settings"] : Loc.Dialogs["notification settings"];
+        return Loc.Dialogs["{0} items, {1} activity events, {2}, {3}.", data.Items.Count, data.Events.Count, prefs, notif];
     }
 
     private async Task RestoreAsync()
     {
         if (_importing || _parsed is null) return;
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Restore backup?",
-            "Replaces everything. Cannot be undone.",
-            "Restore backup",
+            Loc.Dialogs["Restore backup?"],
+            Loc.Dialogs["Replaces everything. Cannot be undone."],
+            Loc.Dialogs["Restore backup"],
             null,
-            "Cancel");
+            Loc.Dialogs["Cancel"]);
         if (confirmed != true)
         {
             return;
@@ -200,7 +200,7 @@
         {
             var result = await Import.ImportAsync(_json);
             await Notifier.NotifyAsync(
-                $"Restored {result.Items} items and {result.Events} activity events.",
+                Loc.Dialogs["Restored {0} items and {1} activity events.", result.Items, result.Events],
                 Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
         }

@@ -2,14 +2,14 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Move to another section" aria-label="Move to another section" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Move to another section" aria-label="@Loc.Dialogs["Move to another section"]" role="group">
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
                 </div>
-                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Move to another section</MudText>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">@Loc.Dialogs["Move to another section"]</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    @ItemLabel Title, notes, tags, checklist, and order stay. Completion, counters, and schedules reset.
+                    @Loc.Dialogs["{0} Title, notes, tags, checklist, and order stay. Completion, counters, and schedules reset.", ItemLabel]
                 </MudText>
             </div>
             <div class="hab-modal__body d-flex flex-column gap-2">
@@ -18,26 +18,26 @@
                            StartIcon="@Icons.Material.Filled.TrendingUp"
                            Disabled="@AllInHabits"
                            OnClick="() => Choose(BoardSection.Habit)">
-                    Move to habits
+                    @Loc.Dialogs["Move to habits"]
                 </MudButton>
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Today"
                            Disabled="@AllInDailies"
                            OnClick="() => Choose(BoardSection.Daily)">
-                    Move to dailies
+                    @Loc.Dialogs["Move to dailies"]
                 </MudButton>
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Checklist"
                            Disabled="@AllInTodos"
                            OnClick="() => Choose(BoardSection.Todo)">
-                    Move to to-dos
+                    @Loc.Dialogs["Move to to-dos"]
                 </MudButton>
             </div>
             <div class="hab-modal__footer d-flex justify-end align-center">
                 <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="() => MudDialog.Cancel()">
-                    Cancel
+                    @Loc.Dialogs["Cancel"]
                 </MudButton>
             </div>
         </div>
@@ -55,7 +55,7 @@
 
     [Parameter] public int TodoCount { get; set; }
 
-    private string ItemLabel => ItemCount == 1 ? "One item is selected." : $"{ItemCount} items are selected.";
+    private string ItemLabel => ItemCount == 1 ? Loc.Dialogs["One item is selected."] : Loc.Dialogs["{0} items are selected.", ItemCount];
 
     private bool AllInHabits => HabitCount == ItemCount;
 

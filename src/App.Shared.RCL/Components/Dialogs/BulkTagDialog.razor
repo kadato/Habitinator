@@ -2,39 +2,39 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Tag selected items" aria-label="Tag selected items" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Tag selected items" aria-label="@Loc.Dialogs["Tag selected items"]" role="group">
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
                 </div>
-                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Tag selected items</MudText>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">@Loc.Dialogs["Tag selected items"]</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    @ItemLabel. Add or remove whole tags. Parts of a tag name are never changed.
+                    @Loc.Dialogs["{0}. Add or remove whole tags. Parts of a tag name are never changed.", ItemLabel]
                 </MudText>
             </div>
             <div class="hab-modal__body">
-                <div class="d-flex gap-2 mb-3" role="group" aria-label="Tag action">
+                <div class="d-flex gap-2 mb-3" role="group" aria-label="@Loc.Dialogs["Tag action"]">
                     <MudButton Variant="@(IsAdd ? Variant.Filled : Variant.Outlined)"
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.Add"
                                OnClick="() => SetMode(true)"
                                aria-pressed="@(IsAdd ? "true" : "false")">
-                        Add
+                        @Loc.Dialogs["Add"]
                     </MudButton>
                     <MudButton Variant="@(!IsAdd ? Variant.Filled : Variant.Outlined)"
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Filled.Remove"
                                OnClick="() => SetMode(false)"
                                aria-pressed="@(IsAdd ? "false" : "true")">
-                        Remove
+                        @Loc.Dialogs["Remove"]
                     </MudButton>
                 </div>
                 <MudTextField T="string"
                               @bind-Value="_tagText"
                               @bind-Value:after="ClearError"
-                              Label="Tags"
-                              Placeholder="work, health"
-                              HelperText="Separate tags with commas."
+                              Label="@Loc.Dialogs["Tags"]"
+                              Placeholder="@Loc.Dialogs["work, health"]"
+                              HelperText="@Loc.Dialogs["Separate tags with commas."]"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"
@@ -42,7 +42,7 @@
                               ErrorText="@_error" />
                 @if (KnownTags.Count > 0)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1">Existing tags</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1">@Loc.Dialogs["Existing tags"]</MudText>
                     <div class="d-flex flex-wrap gap-1">
                         @foreach (var tag in KnownTags)
                         {
@@ -58,13 +58,13 @@
             </div>
             <div class="hab-modal__footer d-flex justify-space-between align-center">
                 <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="() => MudDialog.Cancel()">
-                    Cancel
+                    @Loc.Dialogs["Cancel"]
                 </MudButton>
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Check"
                            OnClick="Submit">
-                    @(IsAdd ? "Add tags" : "Remove tags")
+                    @(IsAdd ? Loc.Dialogs["Add tags"] : Loc.Dialogs["Remove tags"])
                 </MudButton>
             </div>
         </div>
@@ -84,7 +84,7 @@
 
     private bool IsAdd => _isAdd;
 
-    private string ItemLabel => ItemCount == 1 ? "One item is selected." : $"{ItemCount} items are selected.";
+    private string ItemLabel => ItemCount == 1 ? Loc.Dialogs["One item is selected."] : Loc.Dialogs["{0} items are selected.", ItemCount];
 
     private void SetMode(bool add) => _isAdd = add;
 
@@ -108,13 +108,13 @@
         var tags = BoardTagUtil.ParseTags(_tagText).ToList();
         if (tags.Count == 0)
         {
-            _error = "Enter at least one tag.";
+            _error = Loc.Dialogs["Enter at least one tag."];
             return;
         }
 
         if (string.Join(",", tags).Length > BoardTagUtil.MaxTagsLength)
         {
-            _error = $"Tags can be at most {BoardTagUtil.MaxTagsLength} characters in total.";
+            _error = Loc.Dialogs["Tags can be at most {0} characters in total.", BoardTagUtil.MaxTagsLength];
             return;
         }
 

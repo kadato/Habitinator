@@ -31,7 +31,7 @@ internal sealed partial class BoardPaletteCommands
         }
         catch
         {
-            await _notifier.NotifyAsync("Couldn't create item.", Severity.Error);
+            await _notifier.NotifyAsync(Loc.Board["Couldn't create item."], Severity.Error);
         }
         finally
         {
@@ -63,13 +63,13 @@ internal sealed partial class BoardPaletteCommands
                 priority: priority);
 
             await _notifyRefresh();
-            var dueSuffix = dueDate.HasValue ? $" (Due: {dueDate.Value:yyyy-MM-dd})" : "";
-            var prioritySuffix = priority == BoardPriority.None ? "" : $" ({BoardPriorityRules.Label(priority)} priority)";
-            await _notifier.NotifyAsync($"Added {section}: '{item.Title}'{dueSuffix}{prioritySuffix}.", Severity.Success);
+            var dueSuffix = dueDate.HasValue ? Loc.Board[" (Due: {0})", dueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)] : "";
+            var prioritySuffix = priority == BoardPriority.None ? "" : Loc.Board[" ({0} priority)", BoardPriorityRules.Label(priority)];
+            await _notifier.NotifyAsync(Loc.Board["Added {0}: '{1}'{2}{3}.", SectionName(section), item.Title, dueSuffix, prioritySuffix], Severity.Success);
         }
         catch
         {
-            await _notifier.NotifyAsync("Couldn't create item.", Severity.Error);
+            await _notifier.NotifyAsync(Loc.Board["Couldn't create item."], Severity.Error);
         }
         finally
         {
@@ -81,6 +81,15 @@ internal sealed partial class BoardPaletteCommands
         string input,
         DateOnly? today = null) =>
         BoardQuickAddParser.ParseInlineTitle(input, today);
+
+    private static string SectionName(BoardSection section) =>
+        section switch
+        {
+            BoardSection.Habit => Loc.Board["Habit"],
+            BoardSection.Daily => Loc.Board["Daily"],
+            BoardSection.Todo => Loc.Board["To-do"],
+            _ => section.ToString()
+        };
 
     private static string GetDefaultTitle(BoardSection section) =>
         section switch

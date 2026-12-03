@@ -27,7 +27,7 @@ internal sealed partial class TimerPaletteCommands
             _timer.FocusAlertAfter = duration;
             _timer.Start();
             var durLabel = duration.HasValue ? GlobalTimerService.FormatTimeSpan(duration.Value) : KwContinuous;
-            await _notifier.NotifyAsync($"Started {durLabel} focus session for '{displayLabel}'.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Started {0} focus session for '{1}'.", durLabel, displayLabel], Severity.Info);
         }
     }
 
@@ -36,7 +36,7 @@ internal sealed partial class TimerPaletteCommands
         _close();
         var parameters = new DialogParameters<SetFocusDurationDialog>
         {
-            { x => x.TargetTitle, $"{displayLabel}, Pomodoro" },
+            { x => x.TargetTitle, Loc.Board["{0}, Pomodoro", displayLabel] },
             { x => x.InitialDuration, _timer.WorkDuration },
             { x => x.StartSession, true }
         };
@@ -54,7 +54,7 @@ internal sealed partial class TimerPaletteCommands
             ApplyTarget(targetType, targetTitle, boardItemId, displayLabel);
             _timer.Start();
             var durLabel = duration.HasValue ? GlobalTimerService.FormatTimeSpan(duration.Value) : GlobalTimerService.FormatTimeSpan(_timer.WorkDuration);
-            await _notifier.NotifyAsync($"Pomodoro session of {durLabel} work started for '{displayLabel}'.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Pomodoro session of {0} work started for '{1}'.", durLabel, displayLabel], Severity.Info);
         }
     }
 
@@ -94,7 +94,7 @@ internal sealed partial class TimerPaletteCommands
         {
             var trimmed = customTarget.Trim();
             _timer.SetManualTarget(string.IsNullOrWhiteSpace(trimmed) ? null : trimmed);
-            var label = string.IsNullOrWhiteSpace(trimmed) ? "Cleared session target." : $"Session target set to '{trimmed}'.";
+            var label = string.IsNullOrWhiteSpace(trimmed) ? Loc.Board["Cleared session target."] : Loc.Board["Session target set to '{0}'.", trimmed];
             await _notifier.NotifyAsync(label, Severity.Info);
         }
     }
@@ -116,7 +116,7 @@ internal sealed partial class TimerPaletteCommands
             _timer.PomodoroModeEnabled = false;
             _timer.FocusAlertAfter = duration;
             var label = duration.HasValue ? GlobalTimerService.FormatTimeSpan(duration.Value) : KwContinuous;
-            await _notifier.NotifyAsync($"Focus duration milestone set to {label}.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Focus duration milestone set to {0}.", label], Severity.Info);
         }
     }
 
@@ -125,10 +125,10 @@ internal sealed partial class TimerPaletteCommands
         return Task.FromResult<List<CommandItem>>([
             new(
                 Id: "mode-stopwatch",
-                Title: !_timer.PomodoroModeEnabled ? "Stopwatch session, active mode" : "Stopwatch session",
+                Title: !_timer.PomodoroModeEnabled ? Loc.Board["Stopwatch session, active mode"] : Loc.Board["Stopwatch session"],
                 Subtitle: !_timer.PomodoroModeEnabled
-                    ? "Currently active mode. Open count-up focus with optional duration milestone"
-                    : "Open count-up focus with optional duration milestone",
+                    ? Loc.Board["Currently active mode. Open count-up focus with optional duration milestone"]
+                    : Loc.Board["Open count-up focus with optional duration milestone"],
                 Category: ModeCategory,
                 Icon: !_timer.PomodoroModeEnabled ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Timer,
                 ChildrenProvider: () => GetTargetsForModeAsync(isPomodoro: false),
@@ -136,10 +136,10 @@ internal sealed partial class TimerPaletteCommands
 
             new(
                 Id: "mode-pomodoro",
-                Title: _timer.PomodoroModeEnabled ? "Pomodoro session, active mode" : "Pomodoro session",
+                Title: _timer.PomodoroModeEnabled ? Loc.Board["Pomodoro session, active mode"] : Loc.Board["Pomodoro session"],
                 Subtitle: _timer.PomodoroModeEnabled
-                    ? "Currently active mode. Interval focus with scheduled work and break periods"
-                    : "Interval focus with scheduled work and break periods",
+                    ? Loc.Board["Currently active mode. Interval focus with scheduled work and break periods"]
+                    : Loc.Board["Interval focus with scheduled work and break periods"],
                 Category: ModeCategory,
                 Icon: _timer.PomodoroModeEnabled ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Timelapse,
                 ChildrenProvider: () => GetTargetsForModeAsync(isPomodoro: true),
@@ -149,13 +149,13 @@ internal sealed partial class TimerPaletteCommands
 
     private async Task<List<CommandItem>> GetTargetsForModeAsync(bool isPomodoro)
     {
-        var modeName = isPomodoro ? "Pomodoro" : "Stopwatch";
+        var modeName = isPomodoro ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"];
         var targets = new List<CommandItem>
         {
             new(
                 Id: "timer-target-empty",
-                Title: "Untargeted session",
-                Subtitle: $"Start {modeName} session without an item target",
+                Title: Loc.Board["Untargeted session"],
+                Subtitle: Loc.Board["Start {0} session without an item target", modeName],
                 Category: "Session Target",
                 Icon: Icons.Material.Outlined.HourglassEmpty,
                 ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, null, null, null, GeneralSessionLabel)),
@@ -163,8 +163,8 @@ internal sealed partial class TimerPaletteCommands
 
             new(
                 Id: "timer-target-custom",
-                Title: "Custom target label…",
-                Subtitle: $"Type a custom session label and choose duration for {modeName}",
+                Title: Loc.Board["Custom target label…"],
+                Subtitle: Loc.Board["Type a custom session label and choose duration for {0}", modeName],
                 Category: "Session Target",
                 Icon: Icons.Material.Filled.Edit,
                 Action: () => PromptCustomTargetAndDurationFlowAsync(isPomodoro),
@@ -180,7 +180,7 @@ internal sealed partial class TimerPaletteCommands
                 targets.Add(new CommandItem(
                     Id: $"timer-target-habit-{h.Id}",
                     Title: h.Title,
-                    Subtitle: $"Habit, +{h.Counter}, -{h.NegativeCounter}",
+                    Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
                     Category: "Habits",
                     Icon: Icons.Material.Filled.Repeat,
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Habit", h.Title, h.Id, h.Title)),
@@ -190,7 +190,7 @@ internal sealed partial class TimerPaletteCommands
             foreach (var d in snapshot.Dailies)
             {
                 var isDone = d.IsCompleted;
-                var dailySub = isDone ? $"Daily, completed today, streak: {d.Counter}" : $"Daily, streak: {d.Counter}";
+                var dailySub = isDone ? Loc.Board["Daily, completed today, streak: {0}", d.Counter] : Loc.Board["Daily, streak: {0}", d.Counter];
                 targets.Add(new CommandItem(
                     Id: $"timer-target-daily-{d.Id}",
                     Title: d.Title,
@@ -203,11 +203,11 @@ internal sealed partial class TimerPaletteCommands
 
             foreach (var t in snapshot.Todos.Where(todo => !todo.IsCompleted))
             {
-                var due = t.TodoDueDate.HasValue ? $"Due {t.TodoDueDate.Value:MMM d}" : "Open";
+                var due = t.TodoDueDate.HasValue ? Loc.Board["Due {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)] : Loc.Board["Open"];
                 targets.Add(new CommandItem(
                     Id: $"timer-target-todo-{t.Id}",
                     Title: t.Title,
-                    Subtitle: $"To-do, {due}",
+                    Subtitle: Loc.Board["To-do, {0}", due],
                     Category: "To-dos",
                     Icon: Icons.Material.Filled.CheckBoxOutlineBlank,
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Todo", t.Title, t.Id, t.Title)),
@@ -234,16 +234,16 @@ internal sealed partial class TimerPaletteCommands
     [
         new(
             Id: $"start-{targetSlug}-custom",
-            Title: "Custom work duration and start…",
-            Subtitle: "Enter custom minutes like 35m and start immediately",
+            Title: Loc.Board["Custom work duration and start…"],
+            Subtitle: Loc.Board["Enter custom minutes like 35m and start immediately"],
             Category: DurationCategory,
             Icon: Icons.Material.Filled.EditCalendar,
             Action: () => PromptCustomPomodoroDurationAndStartAsync(targetType, targetTitle, boardItemId, displayLabel),
             Keywords: [KwCustom, KwDuration, KwPomodoro, KwMinutes]),
         new(
             Id: $"start-{targetSlug}-pomodoro",
-            Title: $"Default interval, {_timer.WorkDuration.TotalMinutes:0}m work",
-            Subtitle: $"Currently configured. Start standard {GlobalTimerService.FormatTimeSpan(_timer.WorkDuration)} work session",
+            Title: Loc.Board["Default interval, {0}m work", _timer.WorkDuration.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture)],
+            Subtitle: Loc.Board["Currently configured. Start standard {0} work session", GlobalTimerService.FormatTimeSpan(_timer.WorkDuration)],
             Category: DurationCategory,
             Icon: Icons.Material.Filled.CheckCircle,
             Action: () => StartPomodoroWithWorkDurationAsync(targetType, targetTitle, boardItemId, displayLabel, _timer.WorkDuration),
@@ -262,10 +262,10 @@ internal sealed partial class TimerPaletteCommands
         var isCurrent = _timer.WorkDuration == workDuration;
         return new(
             Id: $"start-{targetSlug}-pomo-{minutes}m",
-            Title: $"{minutes}-minute work interval",
+            Title: Loc.Board["{0}-minute work interval", minutes],
             Subtitle: isCurrent
-                ? $"Currently configured. Start {minutes}-minute Pomodoro work session"
-                : $"Start {minutes}-minute Pomodoro work session",
+                ? Loc.Board["Currently configured. Start {0}-minute Pomodoro work session", minutes]
+                : Loc.Board["Start {0}-minute Pomodoro work session", minutes],
             Category: DurationCategory,
             Icon: isCurrent ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Timer,
             Action: () => StartPomodoroWithWorkDurationAsync(targetType, targetTitle, boardItemId, displayLabel, workDuration),
@@ -278,18 +278,18 @@ internal sealed partial class TimerPaletteCommands
         [
             new(
                 Id: $"start-{targetSlug}-custom",
-                Title: "Custom duration and start…",
-                Subtitle: "Enter custom minutes or mm:ss and start immediately",
+                Title: Loc.Board["Custom duration and start…"],
+                Subtitle: Loc.Board["Enter custom minutes or mm:ss and start immediately"],
                 Category: DurationCategory,
                 Icon: Icons.Material.Filled.EditCalendar,
                 Action: () => PromptCustomDurationAndStartAsync(targetType, targetTitle, boardItemId, displayLabel),
                 Keywords: [KwCustom, KwDuration, "time", KwMinutes]),
             new(
                 Id: $"start-{targetSlug}-open",
-                Title: "Continuous count-up without limit",
+                Title: Loc.Board["Continuous count-up without limit"],
                 Subtitle: _timer.FocusAlertAfter is null
-                    ? "Currently selected. Run stopwatch with no time alert"
-                    : "Run stopwatch with no time alert",
+                    ? Loc.Board["Currently selected. Run stopwatch with no time alert"]
+                    : Loc.Board["Run stopwatch with no time alert"],
                 Category: DurationCategory,
                 Icon: _timer.FocusAlertAfter is null
                     ? Icons.Material.Filled.CheckCircle
@@ -309,13 +309,13 @@ internal sealed partial class TimerPaletteCommands
     {
         var duration = TimeSpan.FromMinutes(minutes);
         var isCurrent = _timer.FocusAlertAfter == duration;
-        var title = minutes == 60 ? "60 minutes, 1 hour" : $"{minutes} minutes";
+        var title = minutes == 60 ? Loc.Board["60 minutes, 1 hour"] : Loc.Board["{0} minutes", minutes];
         return new(
             Id: $"start-{targetSlug}-{minutes}m",
             Title: title,
             Subtitle: isCurrent
-                ? $"Currently selected. Start stopwatch with alert after {minutes} minutes"
-                : $"Start stopwatch with alert after {minutes} minutes",
+                ? Loc.Board["Currently selected. Start stopwatch with alert after {0} minutes", minutes]
+                : Loc.Board["Start stopwatch with alert after {0} minutes", minutes],
             Category: DurationCategory,
             Icon: isCurrent ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Timer,
             Action: () => StartStopwatchWithDurationAsync(targetType, targetTitle, boardItemId, displayLabel, duration),
@@ -329,7 +329,7 @@ internal sealed partial class TimerPaletteCommands
         _timer.FocusAlertAfter = null;
         ApplyTarget(targetType, targetTitle, boardItemId, displayLabel);
         _timer.Start();
-        await _notifier.NotifyAsync($"Started open stopwatch session for '{displayLabel}'.", Severity.Info);
+        await _notifier.NotifyAsync(Loc.Board["Started open stopwatch session for '{0}'.", displayLabel], Severity.Info);
     }
 
     private void ApplyTarget(string? targetType, string? targetTitle, Guid? boardItemId, string displayLabel)
@@ -356,7 +356,7 @@ internal sealed partial class TimerPaletteCommands
         _timer.FocusAlertAfter = workDuration;
         ApplyTarget(targetType, targetTitle, boardItemId, displayLabel);
         _timer.Start();
-        await _notifier.NotifyAsync($"Pomodoro work session of {GlobalTimerService.FormatTimeSpan(workDuration)} started for '{displayLabel}'.", Severity.Info);
+        await _notifier.NotifyAsync(Loc.Board["Pomodoro work session of {0} started for '{1}'.", GlobalTimerService.FormatTimeSpan(workDuration), displayLabel], Severity.Info);
     }
 
     private async Task StartStopwatchWithDurationAsync(string? targetType, string? targetTitle, Guid? boardItemId, string displayLabel, TimeSpan duration)
@@ -366,6 +366,6 @@ internal sealed partial class TimerPaletteCommands
         _timer.FocusAlertAfter = duration;
         ApplyTarget(targetType, targetTitle, boardItemId, displayLabel);
         _timer.Start();
-        await _notifier.NotifyAsync($"Started {GlobalTimerService.FormatTimeSpan(duration)} focus session for '{displayLabel}'.", Severity.Info);
+        await _notifier.NotifyAsync(Loc.Board["Started {0} focus session for '{1}'.", GlobalTimerService.FormatTimeSpan(duration), displayLabel], Severity.Info);
     }
 }

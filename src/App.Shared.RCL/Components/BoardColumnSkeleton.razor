@@ -109,10 +109,10 @@
 
     private string GetTitle() => Section switch
     {
-        BoardSection.Habit => "Habits",
-        BoardSection.Daily => "Dailies",
-        BoardSection.Todo => "To-dos",
-        _ => "Board"
+        BoardSection.Habit => Loc.Board["Habits"],
+        BoardSection.Daily => Loc.Board["Dailies"],
+        BoardSection.Todo => Loc.Board["To-dos"],
+        _ => Loc.Board["Board"]
     };
 
     private string GetRowClass() => Section switch

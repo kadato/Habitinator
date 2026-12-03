@@ -160,17 +160,22 @@ public partial class BoardColumn : IAsyncDisposable
     {
         BoardSection.Habit => _habitFilter switch
         {
-            HabitListFilter.Weak => "1-2 logs",
-            HabitListFilter.Strong => "3+ logs",
-            _ => "All"
+            HabitListFilter.Weak => Loc.Board["1-2 logs"],
+            HabitListFilter.Strong => Loc.Board["3+ logs"],
+            _ => Loc.Board["All"]
         },
         BoardSection.Daily => _dailyFilter switch
         {
-            DailyListFilter.Due => "Due now",
-            DailyListFilter.NotDue => "Later",
-            _ => "All"
+            DailyListFilter.Due => Loc.Board["Due now"],
+            DailyListFilter.NotDue => Loc.Board["Later"],
+            _ => Loc.Board["All"]
         },
-        _ => _todoFilter.ToString()
+        _ => _todoFilter switch
+        {
+            TodoListFilter.Scheduled => Loc.Board["Scheduled"],
+            TodoListFilter.Done => Loc.Board["Done"],
+            _ => Loc.Board["Active"]
+        }
     };
 
     private sealed record ColumnFilterChoice(string Label, bool IsActive, Action Select);
@@ -179,21 +184,21 @@ public partial class BoardColumn : IAsyncDisposable
     {
         BoardSection.Habit =>
         [
-            new("All", _habitFilter == HabitListFilter.All, () => SetHabitFilter(HabitListFilter.All)),
-            new("1-2 logs", _habitFilter == HabitListFilter.Weak, () => SetHabitFilter(HabitListFilter.Weak)),
-            new("3+ logs", _habitFilter == HabitListFilter.Strong, () => SetHabitFilter(HabitListFilter.Strong))
+            new(Loc.Board["All"], _habitFilter == HabitListFilter.All, () => SetHabitFilter(HabitListFilter.All)),
+            new(Loc.Board["1-2 logs"], _habitFilter == HabitListFilter.Weak, () => SetHabitFilter(HabitListFilter.Weak)),
+            new(Loc.Board["3+ logs"], _habitFilter == HabitListFilter.Strong, () => SetHabitFilter(HabitListFilter.Strong))
         ],
         BoardSection.Daily =>
         [
-            new("All", _dailyFilter == DailyListFilter.All, () => SetDailyFilter(DailyListFilter.All)),
-            new("Due now", _dailyFilter == DailyListFilter.Due, () => SetDailyFilter(DailyListFilter.Due)),
-            new("Later", _dailyFilter == DailyListFilter.NotDue, () => SetDailyFilter(DailyListFilter.NotDue))
+            new(Loc.Board["All"], _dailyFilter == DailyListFilter.All, () => SetDailyFilter(DailyListFilter.All)),
+            new(Loc.Board["Due now"], _dailyFilter == DailyListFilter.Due, () => SetDailyFilter(DailyListFilter.Due)),
+            new(Loc.Board["Later"], _dailyFilter == DailyListFilter.NotDue, () => SetDailyFilter(DailyListFilter.NotDue))
         ],
         _ =>
         [
-            new("Active", _todoFilter == TodoListFilter.Active, () => SetTodoFilter(TodoListFilter.Active)),
-            new("Scheduled", _todoFilter == TodoListFilter.Scheduled, () => SetTodoFilter(TodoListFilter.Scheduled)),
-            new("Done", _todoFilter == TodoListFilter.Done, () => SetTodoFilter(TodoListFilter.Done))
+            new(Loc.Board["Active"], _todoFilter == TodoListFilter.Active, () => SetTodoFilter(TodoListFilter.Active)),
+            new(Loc.Board["Scheduled"], _todoFilter == TodoListFilter.Scheduled, () => SetTodoFilter(TodoListFilter.Scheduled)),
+            new(Loc.Board["Done"], _todoFilter == TodoListFilter.Done, () => SetTodoFilter(TodoListFilter.Done))
         ]
     };
 
@@ -211,28 +216,28 @@ public partial class BoardColumn : IAsyncDisposable
 
     private string GetResetFilterLabel() => Section switch
     {
-        BoardSection.Habit => "Show all habits",
-        BoardSection.Daily => "Show all dailies",
-        _ => "Show all to-dos"
+        BoardSection.Habit => Loc.Board["Show all habits"],
+        BoardSection.Daily => Loc.Board["Show all dailies"],
+        _ => Loc.Board["Show all to-dos"]
     };
 
     private string? GetFilterHint() => Section switch
     {
         BoardSection.Habit => _habitFilter switch
         {
-            HabitListFilter.Weak => "Fewer than 3 logs in this period.",
-            HabitListFilter.Strong => "3 or more logs in this period.",
+            HabitListFilter.Weak => Loc.Board["Fewer than 3 logs in this period."],
+            HabitListFilter.Strong => Loc.Board["3 or more logs in this period."],
             _ => null
         },
         BoardSection.Daily => _dailyFilter switch
         {
-            DailyListFilter.NotDue => "Not due today.",
+            DailyListFilter.NotDue => Loc.Board["Not due today."],
             _ => null
         },
         BoardSection.Todo => _todoFilter switch
         {
-            TodoListFilter.Scheduled => "With a due date.",
-            TodoListFilter.Done => "Done.",
+            TodoListFilter.Scheduled => Loc.Board["With a due date."],
+            TodoListFilter.Done => Loc.Board["Done."],
             _ => null
         },
         _ => null
@@ -282,10 +287,10 @@ public partial class BoardColumn : IAsyncDisposable
     {
         return Section switch
         {
-            BoardSection.Habit => "Habits",
-            BoardSection.Daily => "Dailies",
-            BoardSection.Todo => "To-dos",
-            _ => "Board"
+            BoardSection.Habit => Loc.Board["Habits"],
+            BoardSection.Daily => Loc.Board["Dailies"],
+            BoardSection.Todo => Loc.Board["To-dos"],
+            _ => Loc.Board["Board"]
         };
     }
 
@@ -293,10 +298,10 @@ public partial class BoardColumn : IAsyncDisposable
     {
         return Section switch
         {
-            BoardSection.Habit => "Add habit",
-            BoardSection.Daily => "Add daily",
-            BoardSection.Todo => "Add todo",
-            _ => "Add"
+            BoardSection.Habit => Loc.Board["Add habit"],
+            BoardSection.Daily => Loc.Board["Add daily"],
+            BoardSection.Todo => Loc.Board["Add todo"],
+            _ => Loc.Board["Add"]
         };
     }
 
@@ -317,10 +322,10 @@ public partial class BoardColumn : IAsyncDisposable
     {
         return Section switch
         {
-            BoardSection.Habit => "No habits yet",
-            BoardSection.Daily => "No dailies yet",
-            BoardSection.Todo => "No to-dos yet",
-            _ => "No items here yet"
+            BoardSection.Habit => Loc.Board["No habits yet"],
+            BoardSection.Daily => Loc.Board["No dailies yet"],
+            BoardSection.Todo => Loc.Board["No to-dos yet"],
+            _ => Loc.Board["No items here yet"]
         };
     }
 
@@ -328,9 +333,9 @@ public partial class BoardColumn : IAsyncDisposable
     {
         return Section switch
         {
-            BoardSection.Habit => "Long-term goals. Log with + or -.",
-            BoardSection.Daily => "Repeats on schedule. Check off each period.",
-            BoardSection.Todo => "One-time tasks with due dates.",
+            BoardSection.Habit => Loc.Board["Long-term goals. Log with + or -."],
+            BoardSection.Daily => Loc.Board["Repeats on schedule. Check off each period."],
+            BoardSection.Todo => Loc.Board["One-time tasks with due dates."],
             _ => string.Empty
         };
     }

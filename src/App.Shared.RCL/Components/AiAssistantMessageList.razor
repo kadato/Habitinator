@@ -9,7 +9,7 @@
         <div class="d-flex align-center justify-space-between">
             <div>
                 <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
-                    AI is off
+                    @Loc.Ai["AI is off"]
                 </MudText>
             </div>
             <MudButton Variant="Variant.Filled"
@@ -17,7 +17,7 @@
                        Size="Size.Medium"
                        StartIcon="@Icons.Material.Filled.Settings"
                        OnClick="() => OnNavigateSettings.InvokeAsync()">
-                Settings
+                @Loc.Ai["Settings"]
             </MudButton>
         </div>
     </div>
@@ -28,10 +28,10 @@ else if (!HasApiKey)
         <div class="d-flex align-center justify-space-between">
             <div>
                 <MudText Typo="Typo.subtitle2" HtmlTag="h2" Class="font-weight-bold mb-1">
-                    No API key saved
+                    @Loc.Ai["No API key saved"]
                 </MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Server key is used when set.
+                    @Loc.Ai["Server key is used when set."]
                 </MudText>
             </div>
             <MudButton Variant="Variant.Outlined"
@@ -39,7 +39,7 @@ else if (!HasApiKey)
                        Size="Size.Medium"
                        StartIcon="@Icons.Material.Filled.Settings"
                        OnClick="() => OnNavigateSettings.InvokeAsync()">
-                Settings
+                @Loc.Ai["Settings"]
             </MudButton>
         </div>
     </div>
@@ -49,7 +49,7 @@ else if (!HasApiKey)
 {
     <div class="ai-empty-state mb-4">
         <MudText Typo="Typo.h6" HtmlTag="h2" Class="font-weight-bold mb-3">
-            Ask about your board
+            @Loc.Ai["Ask about your board"]
         </MudText>
 
         <div class="ai-prompts-grid">
@@ -103,7 +103,7 @@ else if (!HasApiKey)
                                         style="font-size: 0.75rem; padding: 2px 8px;"
                                         @onclick="() => OnQuickAdd.InvokeAsync(s)">
                                     <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" Class="ai-prompt-pill__icon" />
-                                    <span class="ai-prompt-pill__text">+ Add @s.Section: @s.Title</span>
+                                    <span class="ai-prompt-pill__text">@Loc.Ai["+ Add {0}: {1}", s.Section, s.Title]</span>
                                 </button>
                             }
                         </div>
@@ -122,20 +122,20 @@ else if (!HasApiKey)
                 }
             </div>
             <div class="ai-message-actions">
-                <div class="ai-message-actions-row" role="toolbar" aria-label="Message actions">
+                <div class="ai-message-actions-row" role="toolbar" aria-label="@Loc.Ai["Message actions"]">
                     @if (!isUser)
                     {
                         <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
                                        Size="Size.Medium"
                                        Color="Color.Default"
-                                       aria-label="Copy response"
+                                       aria-label="@Loc.Ai["Copy response"]"
                                        OnClick="() => OnCopy.InvokeAsync(entry.Message.Content)" />
                         @if (isLast && !IsSending)
                         {
                             <MudIconButton Icon="@Icons.Material.Filled.Refresh"
                                            Size="Size.Medium"
                                            Color="Color.Default"
-                                           aria-label="Regenerate response"
+                                           aria-label="@Loc.Ai["Regenerate response"]"
                                            OnClick="() => OnRegenerate.InvokeAsync()" />
                         }
                         @if (isError)
@@ -143,7 +143,7 @@ else if (!HasApiKey)
                             <MudIconButton Icon="@Icons.Material.Filled.Replay"
                                            Size="Size.Medium"
                                            Color="Color.Warning"
-                                           aria-label="Retry request"
+                                           aria-label="@Loc.Ai["Retry request"]"
                                            OnClick="() => OnRetry.InvokeAsync()" />
                         }
                     }
@@ -152,12 +152,12 @@ else if (!HasApiKey)
                         <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
                                        Size="Size.Medium"
                                        Color="Color.Default"
-                                       aria-label="Copy message"
+                                       aria-label="@Loc.Ai["Copy message"]"
                                        OnClick="() => OnCopy.InvokeAsync(entry.Message.Content)" />
                         <MudIconButton Icon="@Icons.Material.Filled.Edit"
                                        Size="Size.Medium"
                                        Color="Color.Default"
-                                       aria-label="Edit and resend"
+                                       aria-label="@Loc.Ai["Edit and resend"]"
                                        Disabled="@IsSending"
                                        OnClick="() => OnEditUserMessage.InvokeAsync(editIndex)" />
                     }
@@ -170,7 +170,7 @@ else if (!HasApiKey)
     {
         <div class="ai-message ai-message--assistant d-flex flex-column">
             <div class="ai-message-bubble ai-message-bubble--pending pa-3 rounded-lg" role="status">
-                <span class="ai-visually-hidden">Working on your request…</span>
+                <span class="ai-visually-hidden">@Loc.Ai["Working on your request…"]</span>
                 <span class="ai-typing-dots" aria-hidden="true">
                     <span class="ai-dot"></span>
                     <span class="ai-dot"></span>

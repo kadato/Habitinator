@@ -1,5 +1,5 @@
 <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
-    <span class="hab-modal__section-label">Priority</span>
+    <span class="hab-modal__section-label">@Loc.Dialogs["Priority"]</span>
     <MudSelect T="BoardPriority"
                Value="Value"
                ValueChanged="OnValueChanged"
@@ -9,7 +9,7 @@
                Dense="true"
                AnchorOrigin="Origin.BottomLeft"
                TransformOrigin="Origin.TopLeft"
-               aria-label="Priority">
+               aria-label="@Loc.Dialogs["Priority"]">
         @foreach (var priority in BoardPriorityRules.All)
         {
             <MudSelectItem T="BoardPriority" Value="priority">@BoardPriorityRules.Label(priority)</MudSelectItem>

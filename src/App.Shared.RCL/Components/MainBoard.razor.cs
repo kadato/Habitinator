@@ -460,7 +460,7 @@ public partial class MainBoard : IAsyncDisposable
         {
             _loadError = ex is InvalidOperationException
                 ? ex.Message
-                : "Couldn't load board. Try again.";
+                : Loc.Board["Couldn't load board. Try again."];
             await Notifier.NotifyAsync(_loadError, MudBlazor.Severity.Error);
         }
         finally

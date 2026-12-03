@@ -515,7 +515,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         }
 
         // Treat any InvalidOperationException that is not auth-related as offline
-        if (ex is InvalidOperationException ioe2 && !ioe2.Message.Contains("Sign in required", StringComparison.Ordinal))
+        if (ex is InvalidOperationException ioe2 && ioe2 is not SignInRequiredException)
         {
             return true;
         }
@@ -588,7 +588,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         catch (Exception ex) when (IsOfflineException(ex))
         {
             // Do not fallback for auth failures
-            if (ex is InvalidOperationException ioe && ioe.Message.Contains("Sign in required", StringComparison.Ordinal))
+            if (ex is SignInRequiredException)
             {
                 throw;
             }
@@ -613,7 +613,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         using var res = await Client.GetAsync(requestUri, cancellationToken);
         if (res.StatusCode == HttpStatusCode.Unauthorized)
         {
-            throw new InvalidOperationException("Sign in first, then try again.");
+            throw new SignInRequiredException(Loc.System["Sign in first, then try again."]);
         }
 
         res.EnsureSuccessStatusCode();

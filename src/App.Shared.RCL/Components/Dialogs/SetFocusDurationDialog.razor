@@ -5,18 +5,18 @@
 <MudDialog Class="hab-modal-dialog"
            ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Set focus duration" aria-label="Set focus duration" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Set focus duration" aria-label="@Loc.Dialogs["Set focus duration"]" role="group">
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
                 </div>
                 <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">
-                    @(StartSession ? "Start focus session" : "Set focus duration")
+                    @(StartSession ? Loc.Dialogs["Start focus session"] : Loc.Dialogs["Set focus duration"])
                 </MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
                     @if (!string.IsNullOrWhiteSpace(TargetTitle))
                     {
-                        <span>Target: <strong>@TargetTitle</strong></span>
+                        <span>@Loc.Dialogs["Target:"] <strong>@TargetTitle</strong></span>
                     }
                 </MudText>
             </div>
@@ -25,8 +25,8 @@
                               T="string"
                               @bind-Value="_durationText"
                               AutoFocus="false"
-                              Label="Alert after"
-                              Placeholder="25m, 1:15, 90s"
+                              Label="@Loc.Dialogs["Alert after"]"
+                              Placeholder="@Loc.Dialogs["25m, 1:15, 90s"]"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"
@@ -41,7 +41,7 @@
                     <div class="d-flex align-center gap-1 mb-2 px-1">
                         <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Primary" Size="Size.Small"  aria-hidden="true" />
                         <MudText Typo="Typo.caption" Color="Color.Primary" Class="font-weight-medium">
-                            Time's up alert at: @FocusDurationInput.FormatForAlertLabel(parsedDuration.Value)
+                            @Loc.Dialogs["Time's up alert at: {0}", FocusDurationInput.FormatForAlertLabel(parsedDuration.Value)]
                         </MudText>
                     </div>
                 }
@@ -50,13 +50,13 @@
                 <MudButton Variant="Variant.Text"
                            Color="Color.Default"
                            OnClick="() => MudDialog.Cancel()">
-                    Cancel
+                    @Loc.Dialogs["Cancel"]
                 </MudButton>
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            StartIcon="@(StartSession ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Check)"
                            OnClick="Submit">
-                    @(StartSession ? "Start session" : "Apply duration")
+                    @(StartSession ? Loc.Dialogs["Start session"] : Loc.Dialogs["Apply duration"])
                 </MudButton>
             </div>
         </div>

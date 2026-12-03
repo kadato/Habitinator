@@ -15,8 +15,8 @@ internal sealed partial class BoardPaletteCommands
         {
             new(
                 Id: $"habit-{h.Id}-plus",
-                Title: "+1 Increment count",
-                Subtitle: "Log positive completion",
+                Title: Loc.Board["+1 Increment count"],
+                Subtitle: Loc.Board["Log positive completion"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Add,
                 Action: async () =>
@@ -28,8 +28,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: ["plus", "increment", "+1", KwAdd]),
             new(
                 Id: $"habit-{h.Id}-minus",
-                Title: "-1 Decrement count",
-                Subtitle: "Log setback count",
+                Title: Loc.Board["-1 Decrement count"],
+                Subtitle: Loc.Board["Log setback count"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Remove,
                 Action: async () =>
@@ -41,8 +41,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: ["minus", "decrement", "-1", "subtract"]),
             new(
                 Id: $"habit-{h.Id}-reset",
-                Title: "Reset counters",
-                Subtitle: "Set positive and negative counters back to 0",
+                Title: Loc.Board["Reset counters"],
+                Subtitle: Loc.Board["Set positive and negative counters back to 0"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.RestartAlt,
                 Action: async () =>
@@ -50,12 +50,12 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.UpdateHabitAsync(h.Id, UpdateHabitArgs.From(h) with { Counter = 0, NegativeCounter = 0 });
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Counters for '{h.Title}' reset to 0.", Severity.Info);
+                    await _notifier.NotifyAsync(Loc.Board["Counters for '{0}' reset to 0.", h.Title], Severity.Info);
                 },
                 Keywords: ["reset", "clear", "zero"]),
             new(
                 Id: $"habit-{h.Id}-timer",
-                Title: "Start focus timer on this habit",
+                Title: Loc.Board["Start focus timer on this habit"],
                 Subtitle: StartTimerSubtitle,
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Timer,
@@ -68,8 +68,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwTimer, KwStart, KwFocus, KwStopwatch]),
             new(
                 Id: $"habit-{h.Id}-edit",
-                Title: "Edit habit details",
-                Subtitle: "Open editor for title, notes, and checklist",
+                Title: Loc.Board["Edit habit details"],
+                Subtitle: Loc.Board["Open editor for title, notes, and checklist"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Edit,
                 Action: async () =>
@@ -83,7 +83,7 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwEdit, KwRename, KwChange, "modify", KwNotes, KwChecklist]),
             new(
                 Id: $"habit-{h.Id}-archive",
-                Title: "Archive habit",
+                Title: Loc.Board["Archive habit"],
                 Subtitle: MoveToArchiveSubtitle,
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Archive,
@@ -96,8 +96,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwArchive, KwHide]),
             new(
                 Id: $"habit-{h.Id}-delete",
-                Title: "Delete habit",
-                Subtitle: "Permanently delete this habit",
+                Title: Loc.Board["Delete habit"],
+                Subtitle: Loc.Board["Permanently delete this habit"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Delete,
                 IsDanger: true,
@@ -118,8 +118,8 @@ internal sealed partial class BoardPaletteCommands
         {
             new(
                 Id: $"daily-{d.Id}-toggle",
-                Title: isDone ? "Unmark completed" : "Mark completed today",
-                Subtitle: isDone ? "Reopen this daily for today" : "Record daily streak progression",
+                Title: isDone ? Loc.Board["Unmark completed"] : Loc.Board["Mark completed today"],
+                Subtitle: isDone ? Loc.Board["Reopen this daily for today"] : Loc.Board["Record daily streak progression"],
                 Category: ActionsCategory,
                 Icon: isDone ? Icons.Material.Filled.RadioButtonUnchecked : Icons.Material.Filled.CheckCircle,
                 Action: async () =>
@@ -131,8 +131,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: ["toggle", KwDone, KwComplete, "check"]),
             new(
                 Id: $"daily-{d.Id}-yesterday",
-                Title: "Mark completed for yesterday",
-                Subtitle: "Backdate completion to yesterday",
+                Title: Loc.Board["Mark completed for yesterday"],
+                Subtitle: Loc.Board["Backdate completion to yesterday"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.History,
                 Action: async () =>
@@ -141,13 +141,13 @@ internal sealed partial class BoardPaletteCommands
                     var yesterday = GetLocalToday().AddDays(-1);
                     await _boardData.CompleteDailyForDateAsync(d.Id, yesterday);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Marked '{d.Title}' completed for yesterday.", Severity.Success);
+                    await _notifier.NotifyAsync(Loc.Board["Marked '{0}' completed for yesterday.", d.Title], Severity.Success);
                 },
                 Keywords: ["yesterday", "retro", "backdate", KwComplete]),
             new(
                 Id: $"daily-{d.Id}-heatmap",
-                Title: "View completion heatmap",
-                Subtitle: "Show historical completions and streak calendar",
+                Title: Loc.Board["View completion heatmap"],
+                Subtitle: Loc.Board["Show historical completions and streak calendar"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.CalendarMonth,
                 Action: async () =>
@@ -163,7 +163,7 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: ["heatmap", "history", "streak", "calendar", "stats"]),
             new(
                 Id: $"daily-{d.Id}-timer",
-                Title: "Start focus timer on this daily",
+                Title: Loc.Board["Start focus timer on this daily"],
                 Subtitle: StartTimerSubtitle,
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Timer,
@@ -176,8 +176,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwTimer, KwStart, KwFocus, KwStopwatch]),
             new(
                 Id: $"daily-{d.Id}-edit",
-                Title: "Edit daily details",
-                Subtitle: "Open editor for schedule, checklist, and repeat settings",
+                Title: Loc.Board["Edit daily details"],
+                Subtitle: Loc.Board["Open editor for schedule, checklist, and repeat settings"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Edit,
                 Action: async () =>
@@ -191,7 +191,7 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwEdit, KwRename, KwChange, "schedule", "repeat", KwNotes, KwChecklist]),
             new(
                 Id: $"daily-{d.Id}-archive",
-                Title: "Archive daily",
+                Title: Loc.Board["Archive daily"],
                 Subtitle: MoveToArchiveSubtitle,
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Archive,
@@ -204,8 +204,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: [KwArchive, KwHide]),
             new(
                 Id: $"daily-{d.Id}-delete",
-                Title: "Delete daily",
-                Subtitle: "Permanently delete this daily",
+                Title: Loc.Board["Delete daily"],
+                Subtitle: Loc.Board["Permanently delete this daily"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Delete,
                 IsDanger: true,
@@ -217,8 +217,8 @@ internal sealed partial class BoardPaletteCommands
         {
             actions.Insert(1, new CommandItem(
                 Id: $"daily-{d.Id}-postpone",
-                Title: "Delay to tomorrow",
-                Subtitle: "Move today's occurrence to tomorrow",
+                Title: Loc.Board["Delay to tomorrow"],
+                Subtitle: Loc.Board["Move today's occurrence to tomorrow"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Schedule,
                 Action: async () =>
@@ -227,7 +227,7 @@ internal sealed partial class BoardPaletteCommands
                     var tomorrow = GetLocalToday().AddDays(1);
                     await _boardData.PostponeDailyAsync(d.Id, tomorrow);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Delayed '{d.Title}' to tomorrow.", Severity.Success);
+                    await _notifier.NotifyAsync(Loc.Board["Delayed '{0}' to tomorrow.", d.Title], Severity.Success);
                 },
                 Keywords: ["delay", "postpone", "tomorrow", "snooze", "skip"]));
         }
@@ -246,8 +246,8 @@ internal sealed partial class BoardPaletteCommands
         {
             new(
                 Id: $"todo-{t.Id}-toggle",
-                Title: t.IsCompleted ? "Mark as incomplete" : "Mark as done",
-                Subtitle: t.IsCompleted ? "Reopen this to-do" : "Complete task",
+                Title: t.IsCompleted ? Loc.Board["Mark as incomplete"] : Loc.Board["Mark as done"],
+                Subtitle: t.IsCompleted ? Loc.Board["Reopen this to-do"] : Loc.Board["Complete task"],
                 Category: ActionsCategory,
                 Icon: t.IsCompleted ? Icons.Material.Filled.RadioButtonUnchecked : Icons.Material.Filled.CheckCircle,
                 Action: async () =>
@@ -259,8 +259,8 @@ internal sealed partial class BoardPaletteCommands
                 Keywords: ["toggle", KwDone, KwComplete, "finish", "reopen"]),
             new(
                 Id: $"todo-{t.Id}-due-today",
-                Title: "Set due date to today",
-                Subtitle: "Set deadline to today",
+                Title: Loc.Board["Set due date to today"],
+                Subtitle: Loc.Board["Set deadline to today"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Today,
                 Action: async () =>
@@ -269,13 +269,13 @@ internal sealed partial class BoardPaletteCommands
                     var today = GetLocalToday();
                     await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(today));
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Due date for '{t.Title}' set to today.", Severity.Success);
+                    await _notifier.NotifyAsync(Loc.Board["Due date for '{0}' set to today.", t.Title], Severity.Success);
                 },
                 Keywords: ["due", "today", "deadline", "date"]),
             new(
                 Id: $"todo-{t.Id}-due-tomorrow",
-                Title: "Set due date to tomorrow",
-                Subtitle: "Set deadline to tomorrow",
+                Title: Loc.Board["Set due date to tomorrow"],
+                Subtitle: Loc.Board["Set deadline to tomorrow"],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.Event,
                 Action: async () =>
@@ -284,7 +284,7 @@ internal sealed partial class BoardPaletteCommands
                     var tomorrow = GetLocalToday().AddDays(1);
                     await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(tomorrow));
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Due date for '{t.Title}' set to tomorrow.", Severity.Success);
+                    await _notifier.NotifyAsync(Loc.Board["Due date for '{0}' set to tomorrow.", t.Title], Severity.Success);
                 },
                 Keywords: ["due", "tomorrow", "deadline", "date"])
         };
@@ -293,8 +293,8 @@ internal sealed partial class BoardPaletteCommands
         {
             actions.Add(new(
                 Id: $"todo-{t.Id}-clear-due",
-                Title: "Clear due date",
-                Subtitle: $"Remove deadline, currently {t.TodoDueDate.Value:MMM d}",
+                Title: Loc.Board["Clear due date"],
+                Subtitle: Loc.Board["Remove deadline, currently {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.EventBusy,
                 Action: async () =>
@@ -302,14 +302,14 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.UpdateTodoAsync(t.Id, UpdateTodoArgs.From(t).WithDueDate(null));
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Cleared due date for '{t.Title}'.", Severity.Info);
+                    await _notifier.NotifyAsync(Loc.Board["Cleared due date for '{0}'.", t.Title], Severity.Info);
                 },
                 Keywords: ["clear due", "remove deadline", "no date"]));
         }
 
         actions.Add(new(
             Id: $"todo-{t.Id}-timer",
-            Title: "Start focus timer on this to-do",
+            Title: Loc.Board["Start focus timer on this to-do"],
             Subtitle: StartTimerSubtitle,
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Timer,
@@ -323,8 +323,8 @@ internal sealed partial class BoardPaletteCommands
 
         actions.Add(new(
             Id: $"todo-{t.Id}-edit",
-            Title: "Edit to-do details",
-            Subtitle: "Open editor for title, notes, and checklist",
+            Title: Loc.Board["Edit to-do details"],
+            Subtitle: Loc.Board["Open editor for title, notes, and checklist"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Edit,
             Action: async () =>
@@ -339,7 +339,7 @@ internal sealed partial class BoardPaletteCommands
 
         actions.Add(new(
             Id: $"todo-{t.Id}-archive",
-            Title: "Archive to-do",
+            Title: Loc.Board["Archive to-do"],
             Subtitle: MoveToArchiveSubtitle,
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Archive,
@@ -353,8 +353,8 @@ internal sealed partial class BoardPaletteCommands
 
         actions.Add(new(
             Id: $"todo-{t.Id}-delete",
-            Title: "Delete to-do",
-            Subtitle: "Permanently delete this to-do",
+            Title: Loc.Board["Delete to-do"],
+            Subtitle: Loc.Board["Permanently delete this to-do"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Delete,
             IsDanger: true,
@@ -379,8 +379,8 @@ internal sealed partial class BoardPaletteCommands
         var truncated = title.Length <= 40 ? title : string.Concat(title.AsSpan(0, 39).ToString(), "…");
         return new CommandItem(
             Id: $"{section}-{id}-ask-ai",
-            Title: $"Ask AI about \"{truncated}\"",
-            Subtitle: "Open the assistant with this item in context",
+            Title: Loc.Board["Ask AI about \"{0}\"", truncated],
+            Subtitle: Loc.Board["Open the assistant with this item in context"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.SmartToy,
             Action: () =>

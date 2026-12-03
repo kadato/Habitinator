@@ -32,7 +32,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             Success = false,
             Source = "catalog",
             Models = [.. AiModelCatalog.GetModelsForProvider(request.Provider)],
-            Error = "Could not reach the server for the provider's model list."
+            Error = Loc.System["Could not reach the server for the provider's model list."]
         };
     }
 
@@ -54,7 +54,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             }
 
             var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiTestConnectionResponse>(), cancellationToken);
-            return result ?? new AiTestConnectionResponse { Success = false, Message = "Empty response from server." };
+            return result ?? new AiTestConnectionResponse { Success = false, Message = Loc.System["Empty response from server."] };
         }
         catch (Exception ex)
         {
@@ -80,7 +80,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             }
 
             var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiChatResponse>(), cancellationToken);
-            return result ?? new AiChatResponse { Success = false, Error = "Empty response from server." };
+            return result ?? new AiChatResponse { Success = false, Error = Loc.System["Empty response from server."] };
         }
         catch (Exception ex)
         {
@@ -114,7 +114,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             var result = await response.Content.ReadFromJsonAsync(
                 SharedJson.Info<AiBulkArchiveConfirmResponse>(),
                 cancellationToken);
-            return result ?? new AiBulkArchiveConfirmResponse { Success = false, Error = "Empty response from server." };
+            return result ?? new AiBulkArchiveConfirmResponse { Success = false, Error = Loc.System["Empty response from server."] };
         }
         catch (Exception ex)
         {

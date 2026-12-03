@@ -19,7 +19,7 @@ internal sealed partial class BoardPaletteCommands
         }
         else
         {
-            await _notifier.NotifyAsync("Nothing to undo.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Nothing to undo."], Severity.Info);
         }
     }
 
@@ -33,7 +33,7 @@ internal sealed partial class BoardPaletteCommands
         }
         else
         {
-            await _notifier.NotifyAsync("Nothing to redo.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Nothing to redo."], Severity.Info);
         }
     }
 
@@ -57,7 +57,7 @@ internal sealed partial class BoardPaletteCommands
         {
             await _boardData.DeleteItemAsync(item.Section, item.Id);
             await _notifyRefresh();
-        }, "Couldn't delete item.");
+        }, Loc.Board["Couldn't delete item."]);
     }
 
     private async Task<bool> TryNotifyAsync(Func<Task> work, string errorMessage)
@@ -83,12 +83,12 @@ internal sealed partial class BoardPaletteCommands
             var completed = snapshot.Todos.Where(t => t.IsCompleted).ToList();
             if (completed.Count == 0)
             {
-                await _notifier.NotifyAsync("No completed to-dos to delete.", Severity.Info);
+                await _notifier.NotifyAsync(Loc.Board["No completed to-dos to delete."], Severity.Info);
                 return;
             }
 
             var deleted = 0;
-            using (_undo.BeginBatch($"Delete {completed.Count} done to-dos"))
+            using (_undo.BeginBatch(Loc.Board["Delete {0} done to-dos", completed.Count]))
             {
                 foreach (var todo in completed)
                 {
@@ -103,15 +103,15 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             if (deleted < completed.Count)
             {
-                var itemWord = completed.Count == 1 ? KwTodoDash : KwTodoDashes;
-                await _notifier.NotifyAsync($"Removed {deleted} of {completed.Count} {itemWord}. Some could not be deleted.", Severity.Warning);
+                var itemWord = completed.Count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                await _notifier.NotifyAsync(Loc.Board["Removed {0} of {1} {2}. Some could not be deleted.", deleted, completed.Count, itemWord], Severity.Warning);
             }
             else
             {
-                var itemWord = deleted == 1 ? KwTodoDash : KwTodoDashes;
-                await _notifier.NotifyAsync($"Deleted {deleted} completed {itemWord}.", Severity.Success);
+                var itemWord = deleted == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                await _notifier.NotifyAsync(Loc.Board["Deleted {0} completed {1}.", deleted, itemWord], Severity.Success);
             }
-        }, "Couldn't delete to-dos.");
+        }, Loc.Board["Couldn't delete to-dos."]);
     }
 
     public async Task ArchiveCompletedTodosAsync()
@@ -123,12 +123,12 @@ internal sealed partial class BoardPaletteCommands
             var completed = snapshot.Todos.Where(t => t.IsCompleted).ToList();
             if (completed.Count == 0)
             {
-                await _notifier.NotifyAsync("No completed to-dos to archive.", Severity.Info);
+                await _notifier.NotifyAsync(Loc.Board["No completed to-dos to archive."], Severity.Info);
                 return;
             }
 
             var archived = 0;
-            using (_undo.BeginBatch($"Archive {completed.Count} done to-dos"))
+            using (_undo.BeginBatch(Loc.Board["Archive {0} done to-dos", completed.Count]))
             {
                 foreach (var todo in completed)
                 {
@@ -143,14 +143,14 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             if (archived < completed.Count)
             {
-                var itemWord = completed.Count == 1 ? KwTodoDash : KwTodoDashes;
-                await _notifier.NotifyAsync($"Archived {archived} of {completed.Count} {itemWord}. Some could not be archived.", Severity.Warning);
+                var itemWord = completed.Count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                await _notifier.NotifyAsync(Loc.Board["Archived {0} of {1} {2}. Some could not be archived.", archived, completed.Count, itemWord], Severity.Warning);
             }
             else
             {
-                var itemWord = archived == 1 ? KwTodoDash : KwTodoDashes;
-                await _notifier.NotifyAsync($"Archived {archived} completed {itemWord}.", Severity.Success);
+                var itemWord = archived == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                await _notifier.NotifyAsync(Loc.Board["Archived {0} completed {1}.", archived, itemWord], Severity.Success);
             }
-        }, "Couldn't archive.");
+        }, Loc.Board["Couldn't archive."]);
     }
 }

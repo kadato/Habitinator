@@ -16,28 +16,28 @@ public static class TodoDueRelativeText
 
         if (days == 0)
         {
-            return "Due today";
+            return Loc.Common["Due today"];
         }
 
         if (days == 1)
         {
-            return "Due tomorrow";
+            return Loc.Common["Due tomorrow"];
         }
 
         return FormatFuture(days);
     }
 
     private static string FormatOverdue(int days) =>
-        days == 1 ? "1 day overdue" : $"{days} days overdue";
+        days == 1 ? Loc.Common["1 day overdue"] : Loc.Common["{0} days overdue", days];
 
     private static string FormatFuture(int days)
     {
         if (days <= 30)
         {
-            return $"{days} days left";
+            return Loc.Common["{0} days left", days];
         }
 
         var months = days / 30;
-        return months == 1 ? "1 month left" : $"{months} months left";
+        return months == 1 ? Loc.Common["1 month left"] : Loc.Common["{0} months left", months];
     }
 }

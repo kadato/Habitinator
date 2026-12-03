@@ -14,10 +14,10 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content" OnBackdropClick="CloseDialog">
     <DialogContent>
-        <div class="hab-modal hab-modal--habit hab-modal--wide hab-modal--heatmap" data-dialog-label="Habit details" aria-label="Habit details" role="group" @onclick:stopPropagation="true">
+        <div class="hab-modal hab-modal--habit hab-modal--wide hab-modal--heatmap" data-dialog-label="Habit details" aria-label="@Loc.Dialogs["Habit details"]" role="group" @onclick:stopPropagation="true">
             @if (BoardSync.IsOffline)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">Offline. Saved heatmap.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Dialogs["Offline. Saved heatmap."]</MudAlert>
             }
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
@@ -31,12 +31,12 @@
                     }
                     @if (_graph is not null && ScheduleLabel(_graph) is { } schedule)
                     {
-                        <span class="habit-detail-schedule" title="Due days: @schedule">@schedule</span>
+                        <span class="habit-detail-schedule" title="@Loc.Dialogs["Due days: {0}", schedule]">@schedule</span>
                     }
                 </div>
                 @if (_periodOptions.Count > 1)
                 {
-                    <div class="stats-segment mt-3" role="group" aria-label="Period">
+                    <div class="stats-segment mt-3" role="group" aria-label="@Loc.Dialogs["Period"]">
                         @foreach (var opt in _periodOptions)
                         {
                             <button type="button" @attributes="GetPeriodTabAttrs(opt.Key)" class="stats-segment__btn @(_selectedPeriodKey == opt.Key ? "stats-segment__btn--active" : string.Empty)" @onclick="() => OnPeriodChangedAsync(opt.Key)">@opt.Label</button>
@@ -57,9 +57,9 @@
                 {
                     <div class="dialog-inline-fallback">
                         <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Size="Size.Large" Class="dialog-inline-fallback__icon"  aria-hidden="true" />
-                        <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">Couldn't load</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Try again.</MudText>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="LoadDataAsync">Retry</MudButton>
+                        <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">@Loc.Dialogs["Couldn't load"]</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Try again."]</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="LoadDataAsync">@Loc.Dialogs["Retry"]</MudButton>
                     </div>
                 }
                 else if (_graph is not null)
@@ -67,25 +67,25 @@
                     <div class="habit-detail-streaks" role="group" aria-label="@StreakSummary">
                         <div class="habit-detail-stat">
                             <span class="habit-detail-stat__value">@_graph.CurrentStreak</span>
-                            <span class="habit-detail-stat__label">Current streak</span>
+                            <span class="habit-detail-stat__label">@Loc.Dialogs["Current streak"]</span>
                         </div>
                         <div class="habit-detail-stat">
                             <span class="habit-detail-stat__value">@_graph.PreviousStreak</span>
-                            <span class="habit-detail-stat__label">Previous</span>
+                            <span class="habit-detail-stat__label">@Loc.Dialogs["Previous"]</span>
                         </div>
                         <div class="habit-detail-stat">
                             <span class="habit-detail-stat__value">@_graph.LongestStreak</span>
-                            <span class="habit-detail-stat__label">Longest</span>
+                            <span class="habit-detail-stat__label">@Loc.Dialogs["Longest"]</span>
                         </div>
                         <div class="habit-detail-stat">
                             <span class="habit-detail-stat__value">@_graph.PeriodsMet<span class="habit-detail-stat__of"> / @_graph.PeriodsElapsed</span></span>
-                            <span class="habit-detail-stat__label">Goals met</span>
+                            <span class="habit-detail-stat__label">@Loc.Dialogs["Goals met"]</span>
                         </div>
                     </div>
                     <p class="habit-detail-note">@StreakNote</p>
                     <div class="hab-heatmap-grid-container">
                         <StatsHeatmapGrid Columns="_graph.GridWeekColumns"
-                                           RegionLabel="@($"Activity heatmap for {DisplayTitle}")"
+                                           RegionLabel="@Loc.Dialogs["Activity heatmap for {0}", DisplayTitle]"
                                            ContainerClass="stats-heatmap-container--large"
                                            ShowMonthLabels="false"
                                            Cells="_cellIndex"
@@ -96,20 +96,20 @@
                                            OnCellClick="OnCellClickAsync"/>
                     </div>
                     <div class="hab-heatmap-legend" aria-hidden="true">
-                        <span class="hab-heatmap-legend__label">Less</span>
+                        <span class="hab-heatmap-legend__label">@Loc.Dialogs["Less"]</span>
                         @for (var level = 0; level <= 4; level++)
                         {
                             <span class="hab-heatmap-legend__cell stats-lvl-@level"></span>
                         }
-                        <span class="hab-heatmap-legend__label">More</span>
+                        <span class="hab-heatmap-legend__label">@Loc.Dialogs["More"]</span>
                     </div>
                 }
                 else
                 {
                     <div class="stats-empty">
                         <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Size="Size.Large" Class="stats-empty__icon"  aria-hidden="true" />
-                        <MudText Typo="Typo.subtitle2" Class="font-weight-bold">Nothing yet</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Log this habit to begin.</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="font-weight-bold">@Loc.Dialogs["Nothing yet"]</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Log this habit to begin."]</MudText>
                     </div>
                 }
             </div>
@@ -121,7 +121,7 @@
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
 
     [Parameter] [EditorRequired] public Guid BoardItemId { get; set; }
-    [Parameter] public string Title { get; set; } = "Habit";
+    [Parameter] public string Title { get; set; } = Loc.Dialogs["Habit"];
     [Parameter] public HabitResetPeriod ResetPeriod { get; set; } = HabitResetPeriod.Daily;
     [Parameter] public int? TargetCount { get; set; }
 
@@ -135,12 +135,13 @@
     private DateOnly _heatmapToday;
     private int _loadVersion;
 
-    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Habit" : Title;
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Loc.Dialogs["Habit"] : Title;
 
     private string StreakSummary => _graph is null
         ? string.Empty
-        : $"Current streak {_graph.CurrentStreak}, previous {_graph.PreviousStreak}, longest {_graph.LongestStreak} {UnitPlural}. " +
-          $"Goals met {_graph.PeriodsMet} of {_graph.PeriodsElapsed} {UnitPlural}.";
+        : Loc.Dialogs["Current streak {0}, previous {1}, longest {2} {3}. Goals met {4} of {5} {6}.",
+            _graph.CurrentStreak, _graph.PreviousStreak, _graph.LongestStreak, UnitPlural,
+            _graph.PeriodsMet, _graph.PeriodsElapsed, UnitPlural];
 
     private string StreakNote
     {
@@ -159,13 +160,13 @@
 
             var unit = UnitSingular;
             var goal = target == 1
-                ? "at least one log"
-                : $"at least {target} logs";
+                ? Loc.Dialogs["at least one log"]
+                : Loc.Dialogs["at least {0} logs", target];
             var schedule = _graph is { ResetPeriod: HabitResetPeriod.Daily } graph
                            && HabitSchedule.HasSchedule(graph.Weekdays)
-                ? $" Only scheduled days ({HabitSchedule.Label(graph.Weekdays)}) count."
+                ? " " + Loc.Dialogs["Only scheduled days ({0}) count.", HabitSchedule.Label(graph.Weekdays)]
                 : string.Empty;
-            return $"A {unit} counts toward the streak when it has {goal}.{schedule} The current {unit} stays open until it ends.";
+            return Loc.Dialogs["A {0} counts toward the streak when it has {1}.{2} The current {0} stays open until it ends.", unit, goal, schedule];
         }
     }
 
@@ -234,7 +235,7 @@
             }
 
             _error = ex.Message;
-            await NotifySafeAsync("Couldn't load habit history.", Severity.Error);
+            await NotifySafeAsync(Loc.Dialogs["Couldn't load habit history."], Severity.Error);
         }
         finally
         {
@@ -341,9 +342,9 @@
 
     private string HabitHeatmapDayTitle(DateOnly date, int count)
     {
-        var logs = count == 1 ? "1 log" : $"{count} logs";
-        var baseTitle = $"{DateFormatService.Format(date)}: {logs} - view details";
-        return IsHeatmapToday(date) ? $"Today, {baseTitle}" : baseTitle;
+        var logs = count == 1 ? Loc.Dialogs["1 log"] : Loc.Dialogs["{0} logs", count];
+        var baseTitle = Loc.Dialogs["{0}: {1} - view details", DateFormatService.Format(date), logs];
+        return IsHeatmapToday(date) ? Loc.Dialogs["Today, {0}", baseTitle] : baseTitle;
     }
 
     private bool IsHeatmapToday(DateOnly date) => date == _heatmapToday;

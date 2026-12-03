@@ -1,18 +1,18 @@
 @* Register: email, password, hint. Web form POST only. MAUI inlines its own fields. *@
 
 <div class="mb-3">
-    <label for="reg-email">Email</label>
+    <label for="reg-email">@Loc.Common["Email"]</label>
     <input class="form-control" id="reg-email" name="Email" type="email" required autocomplete="email" inputmode="email" enterkeyhint="next"
            value="@FormEmail"
            aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
 </div>
 <div class="mb-3">
-    <label for="reg-password">Password</label>
+    <label for="reg-password">@Loc.Common["Password"]</label>
     <input class="form-control" id="reg-password" name="Password" type="password" required minlength="8"
-           title="At least 8 characters." autocomplete="new-password" enterkeyhint="go" value=""
+           title="@Loc.Auth["At least 8 characters."]" autocomplete="new-password" enterkeyhint="go" value=""
            aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
 </div>
-<p class="auth-form-hint">8+ characters.</p>
+<p class="auth-form-hint">@Loc.Auth["8+ characters."]</p>
 
 @code {
     /// <summary>Pre-filled email from the query string for the web form POST.</summary>

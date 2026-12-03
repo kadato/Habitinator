@@ -7,21 +7,21 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Pending sync" aria-label="Pending sync" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Pending sync" aria-label="@Loc.Dialogs["Pending sync"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="Close" />
                 </div>
-                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Pending</MudText>
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@Loc.Dialogs["Pending"]</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
                     @if (Pending.Count > 0)
                     {
-                        <span>@Pending.Count @(Pending.Count == 1 ? "change" : "changes") saved on this device. Will sync automatically when connected.</span>
+                        <span>@(Loc.Dialogs["{0} {1} saved on this device. Will sync automatically when connected.", Pending.Count, Pending.Count == 1 ? Loc.Dialogs["change"] : Loc.Dialogs["changes"]])</span>
                     }
                     else
                     {
-                        <span>All changes are synced with the server.</span>
+                        <span>@Loc.Dialogs["All changes are synced with the server."]</span>
                     }
                 </MudText>
             </div>
@@ -36,35 +36,35 @@
                                 @if (op.AttemptCount >= LocalFirstBoardDataService.QuarantineAfterAttempts)
                                 {
                                     <MudText Typo="Typo.caption" Style="color: var(--hab-type-todo-ink);">
-                                        Stuck after @op.AttemptCount tries. Retry or discard it.
+                                        @Loc.Dialogs["Stuck after {0} tries. Retry or discard it.", op.AttemptCount]
                                     </MudText>
                                 }
                                 else
                                 {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Queued</MudText>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Queued"]</MudText>
                                 }
                                 <MudStack Row="true" Spacing="1" Class="mt-1">
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="RetryNow">Retry</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="RetryNow">@Loc.Dialogs["Retry"]</MudButton>
                                     @if (_confirmDiscardId == op.OperationId)
                                     {
-                                        <MudButton Variant="Variant.Filled" Size="Size.Medium" Color="Color.Error" OnClick="@(() => DiscardAsync(op.OperationId))">Confirm discard</MudButton>
-                                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="@(() => _confirmDiscardId = null)">Keep</MudButton>
+                                        <MudButton Variant="Variant.Filled" Size="Size.Medium" Color="Color.Error" OnClick="@(() => DiscardAsync(op.OperationId))">@Loc.Dialogs["Confirm discard"]</MudButton>
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="@(() => _confirmDiscardId = null)">@Loc.Dialogs["Keep"]</MudButton>
                                     }
                                     else
                                     {
-                                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Error" OnClick="@(() => _confirmDiscardId = op.OperationId)">Discard</MudButton>
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Error" OnClick="@(() => _confirmDiscardId = op.OperationId)">@Loc.Dialogs["Discard"]</MudButton>
                                     }
                                 </MudStack>
                             </li>
                         }
                     </ul>
                     <div class="mt-3 d-flex justify-end">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" OnClick="RetryNow">Sync all now</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" OnClick="RetryNow">@Loc.Dialogs["Sync all now"]</MudButton>
                     </div>
                 }
                 @if (Conflicts.Count > 0)
                 {
-                    <MudText Typo="Typo.subtitle2" Class="mt-3 font-weight-bold">Resolved conflicts</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="mt-3 font-weight-bold">@Loc.Dialogs["Resolved conflicts"]</MudText>
                     <ul class="sync-conflict-list">
                         @foreach (var conflict in Conflicts)
                         {
@@ -140,25 +140,25 @@
             title = found;
         }
 
-        var label = string.IsNullOrWhiteSpace(title) ? "item" : $"\"{title}\"";
+        var label = string.IsNullOrWhiteSpace(title) ? Loc.Dialogs["item"] : $"\"{title}\"";
 
         return op.Kind switch
         {
-            BoardOutboxOperationKind.Create => $"Created {label}",
-            BoardOutboxOperationKind.Rename => $"Renamed {label}",
-            BoardOutboxOperationKind.Delete => $"Deleted {label}",
-            BoardOutboxOperationKind.Toggle => $"Completed {label}",
-            BoardOutboxOperationKind.CompleteDailyForDate => $"Completed daily {label}",
-            BoardOutboxOperationKind.SkipDailyForDate => $"Skipped daily {label}",
-            BoardOutboxOperationKind.PostponeDaily => $"Delayed daily {label}",
-            BoardOutboxOperationKind.HabitIncrement => $"Habit +1: {label}",
-            BoardOutboxOperationKind.HabitDecrement => $"Habit -1: {label}",
-            BoardOutboxOperationKind.UpdateHabit => $"Updated habit {label}",
-            BoardOutboxOperationKind.UpdateDaily => $"Updated daily {label}",
-            BoardOutboxOperationKind.UpdateTodo => $"Updated to-do {label}",
-            BoardOutboxOperationKind.Archive => $"Archived {label}",
-            BoardOutboxOperationKind.Unarchive => $"Restored {label}",
-            _ => $"Updated {label}"
+            BoardOutboxOperationKind.Create => Loc.Dialogs["Created {0}", label],
+            BoardOutboxOperationKind.Rename => Loc.Dialogs["Renamed {0}", label],
+            BoardOutboxOperationKind.Delete => Loc.Dialogs["Deleted {0}", label],
+            BoardOutboxOperationKind.Toggle => Loc.Dialogs["Completed {0}", label],
+            BoardOutboxOperationKind.CompleteDailyForDate => Loc.Dialogs["Completed daily {0}", label],
+            BoardOutboxOperationKind.SkipDailyForDate => Loc.Dialogs["Skipped daily {0}", label],
+            BoardOutboxOperationKind.PostponeDaily => Loc.Dialogs["Delayed daily {0}", label],
+            BoardOutboxOperationKind.HabitIncrement => Loc.Dialogs["Habit +1: {0}", label],
+            BoardOutboxOperationKind.HabitDecrement => Loc.Dialogs["Habit -1: {0}", label],
+            BoardOutboxOperationKind.UpdateHabit => Loc.Dialogs["Updated habit {0}", label],
+            BoardOutboxOperationKind.UpdateDaily => Loc.Dialogs["Updated daily {0}", label],
+            BoardOutboxOperationKind.UpdateTodo => Loc.Dialogs["Updated to-do {0}", label],
+            BoardOutboxOperationKind.Archive => Loc.Dialogs["Archived {0}", label],
+            BoardOutboxOperationKind.Unarchive => Loc.Dialogs["Restored {0}", label],
+            _ => Loc.Dialogs["Updated {0}", label]
         };
     }
 

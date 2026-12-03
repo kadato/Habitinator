@@ -4,13 +4,13 @@
 <MudDialog Class="hab-modal-dialog"
            ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Set session target" aria-label="Set session target" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Set session target" aria-label="@Loc.Dialogs["Set session target"]" role="group">
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="() => MudDialog.Cancel()" />
                 </div>
                 <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">
-                    Set session target
+                    @Loc.Dialogs["Set session target"]
                 </MudText>
             </div>
             <div class="hab-modal__body">
@@ -18,8 +18,8 @@
                               T="string"
                               @bind-Value="_targetText"
                               AutoFocus="false"
-                              Label="Target label"
-                              Placeholder="e.g. Study, Workout"
+                              Label="@Loc.Dialogs["Target label"]"
+                              Placeholder="@Loc.Dialogs["e.g. Study, Workout"]"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"
@@ -31,13 +31,13 @@
                 <MudButton Variant="Variant.Text"
                            Color="Color.Default"
                            OnClick="() => MudDialog.Cancel()">
-                    Cancel
+                    @Loc.Dialogs["Cancel"]
                 </MudButton>
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            StartIcon="@Icons.Material.Filled.Check"
                            OnClick="Submit">
-                    Set target
+                    @Loc.Dialogs["Set target"]
                 </MudButton>
             </div>
         </div>

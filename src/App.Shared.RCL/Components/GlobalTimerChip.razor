@@ -31,14 +31,14 @@
 
     private string GetTooltip()
     {
-        var target = TargetLabel is null ? string.Empty : $" - {TargetLabel}";
-        return $"{TimerService.StatusLabel}: {TimerService.GetDisplayTime()}{target}.";
+        var target = TargetLabel is null ? string.Empty : Loc.Board[" - {0}", TargetLabel];
+        return Loc.Board["{0}: {1}{2}.", TimerService.StatusLabel, TimerService.GetDisplayTime(), target];
     }
 
     private string GetAriaLabel()
     {
-        var target = TargetLabel is null ? string.Empty : $" Target: {TargetLabel}.";
-        return $"Focus timer {TimerService.GetDisplayTime()}. {TimerService.StatusLabel}.{target}";
+        var target = TargetLabel is null ? string.Empty : Loc.Board[" Target: {0}.", TargetLabel];
+        return Loc.Board["Focus timer {0}. {1}.{2}", TimerService.GetDisplayTime(), TimerService.StatusLabel, target];
     }
 
     private void OpenTimer() => Nav.NavigateTo("/");

@@ -157,10 +157,10 @@ public static class TodoRepeatSchedule
         var step = NormalizeInterval(interval);
         return Normalize(repeat) switch
         {
-            TodoRepeatType.Daily => step == 1 ? "Daily" : $"Every {step} days",
-            TodoRepeatType.Weekly => step == 1 ? "Weekly" : $"Every {step} weeks",
-            TodoRepeatType.Monthly => step == 1 ? "Monthly" : $"Every {step} months",
-            TodoRepeatType.Yearly => step == 1 ? "Yearly" : $"Every {step} years",
+            TodoRepeatType.Daily => step == 1 ? Loc.Common["Daily"] : Loc.Common["Every {0} days", step],
+            TodoRepeatType.Weekly => step == 1 ? Loc.Common["Weekly"] : Loc.Common["Every {0} weeks", step],
+            TodoRepeatType.Monthly => step == 1 ? Loc.Common["Monthly"] : Loc.Common["Every {0} months", step],
+            TodoRepeatType.Yearly => step == 1 ? Loc.Common["Yearly"] : Loc.Common["Every {0} years", step],
             _ => string.Empty
         };
     }
@@ -171,11 +171,11 @@ public static class TodoRepeatSchedule
         var single = NormalizeInterval(interval) == 1;
         return Normalize(repeat) switch
         {
-            TodoRepeatType.Daily => single ? "day" : "days",
-            TodoRepeatType.Weekly => single ? "week" : "weeks",
-            TodoRepeatType.Monthly => single ? "month" : "months",
-            TodoRepeatType.Yearly => single ? "year" : "years",
-            _ => "days"
+            TodoRepeatType.Daily => single ? Loc.Common["day"] : Loc.Common["days"],
+            TodoRepeatType.Weekly => single ? Loc.Common["week"] : Loc.Common["weeks"],
+            TodoRepeatType.Monthly => single ? Loc.Common["month"] : Loc.Common["months"],
+            TodoRepeatType.Yearly => single ? Loc.Common["year"] : Loc.Common["years"],
+            _ => Loc.Common["days"]
         };
     }
 

@@ -41,8 +41,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "nav-board",
-            Title: "Board",
-            Subtitle: "Overview of habits, dailies, and to-dos",
+            Title: Loc.Board["Board"],
+            Subtitle: Loc.Board["Overview of habits, dailies, and to-dos"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.SpaceDashboard,
             ShortcutBadge: "G B",
@@ -51,8 +51,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-stats",
-            Title: "Statistics",
-            Subtitle: "Activity heatmap, history, and completions",
+            Title: Loc.Board["Statistics"],
+            Subtitle: Loc.Board["Activity heatmap, history, and completions"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.BarChart,
             ShortcutBadge: "G S",
@@ -61,8 +61,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-upcoming",
-            Title: "Upcoming",
-            Subtitle: "Dailies and to-dos due over the next 7 days",
+            Title: Loc.Board["Upcoming"],
+            Subtitle: Loc.Board["Dailies and to-dos due over the next 7 days"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.CalendarMonth,
             ShortcutBadge: "G U",
@@ -71,8 +71,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-upcoming-today",
-            Title: "Upcoming today",
-            Subtitle: "Open Upcoming on today's agenda",
+            Title: Loc.Board["Upcoming today"],
+            Subtitle: Loc.Board["Open Upcoming on today's agenda"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Today,
             Action: OpenUpcomingTodayAsync,
@@ -80,8 +80,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-upcoming-overdue",
-            Title: "Upcoming overdue",
-            Subtitle: "Open Upcoming to catch up on overdue to-dos",
+            Title: Loc.Board["Upcoming overdue"],
+            Subtitle: Loc.Board["Open Upcoming to catch up on overdue to-dos"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.WarningAmber,
             Action: () => NavigateAsync("/upcoming#upcoming-overdue"),
@@ -91,8 +91,8 @@ internal sealed class NavigationPaletteCommands(
         {
             list.Add(new(
                 Id: "nav-ai-assistant",
-                Title: "AI assistant",
-                Subtitle: "Chat with your board helper and habit coach",
+                Title: Loc.Board["AI assistant"],
+                Subtitle: Loc.Board["Chat with your board helper and habit coach"],
                 Category: NavigationCategory,
                 Icon: Icons.Material.Filled.SmartToy,
                 Action: () =>
@@ -106,8 +106,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-settings",
-            Title: "Settings",
-            Subtitle: "Preferences, appearance, notifications",
+            Title: Loc.Board["Settings"],
+            Subtitle: Loc.Board["Preferences, appearance, notifications"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Settings,
             ShortcutBadge: "G P",
@@ -116,8 +116,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-settings-timer",
-            Title: "Timer settings",
-            Subtitle: "Work and break lengths for the focus timer",
+            Title: Loc.Board["Timer settings"],
+            Subtitle: Loc.Board["Work and break lengths for the focus timer"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Timer,
             Action: () => NavigateToSettingsAsync(SettingsSections.Timer),
@@ -125,8 +125,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-settings-account",
-            Title: "Account and data settings",
-            Subtitle: "Session, password, export, import, and account deletion",
+            Title: Loc.Board["Account and data settings"],
+            Subtitle: Loc.Board["Session, password, export, import, and account deletion"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.ManageAccounts,
             Action: () => NavigateToSettingsAsync(SettingsSections.Account),
@@ -134,8 +134,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-settings-notifications",
-            Title: "Notification settings",
-            Subtitle: "Reminders, alerts, and quiet hours",
+            Title: Loc.Board["Notification settings"],
+            Subtitle: Loc.Board["Reminders, alerts, and quiet hours"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Notifications,
             Action: () => NavigateToSettingsAsync(SettingsSections.Notifications),
@@ -143,8 +143,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "nav-mcp-setup",
-            Title: "Connect external AI (MCP)",
-            Subtitle: "Get a token and configs for Claude, OpenCode, Hermes",
+            Title: Loc.Board["Connect external AI (MCP)"],
+            Subtitle: Loc.Board["Get a token and configs for Claude, OpenCode, Hermes"],
             Category: NavigationCategory,
             Icon: Icons.Material.Filled.Hub,
             Action: () => NavigateToMcpSetupAsync(),
@@ -155,8 +155,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "action-archive",
-            Title: "Open archive",
-            Subtitle: "Browse and restore archived board items",
+            Title: Loc.Board["Open archive"],
+            Subtitle: Loc.Board["Browse and restore archived board items"],
             Category: "Actions",
             Icon: Icons.Material.Filled.Archive,
             Action: OpenArchiveAsync,
@@ -167,8 +167,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "action-tags",
-            Title: "Manage tags",
-            Subtitle: "Rename, merge, or delete tags across the board",
+            Title: Loc.Board["Manage tags"],
+            Subtitle: Loc.Board["Rename, merge, or delete tags across the board"],
             Category: "Actions",
             Icon: Icons.Material.Filled.Label,
             Action: OpenTagManagerAsync,
@@ -179,8 +179,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "nav-help",
-            Title: "Keyboard shortcuts and quick add",
-            Subtitle: "See every shortcut and the inline add syntax",
+            Title: Loc.Board["Keyboard shortcuts and quick add"],
+            Subtitle: Loc.Board["See every shortcut and the inline add syntax"],
             Category: "Help",
             Icon: Icons.Material.Filled.Keyboard,
             ShortcutBadge: "?",
@@ -198,8 +198,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "action-yesterday-retro",
-            Title: "Yesterday's dailies check-in",
-            Subtitle: "Review and backdate unfinished dailies from yesterday",
+            Title: Loc.Board["Yesterday's dailies check-in"],
+            Subtitle: Loc.Board["Review and backdate unfinished dailies from yesterday"],
             Category: "Actions",
             Icon: Icons.Material.Filled.History,
             Action: OpenYesterdayRetroAsync,
@@ -210,8 +210,8 @@ internal sealed class NavigationPaletteCommands(
     {
         list.Add(new(
             Id: "theme-dark",
-            Title: "Dark theme",
-            Subtitle: "Switch app appearance to dark mode",
+            Title: Loc.Board["Dark theme"],
+            Subtitle: Loc.Board["Switch app appearance to dark mode"],
             Category: AppearanceCategory,
             Icon: Icons.Material.Filled.DarkMode,
             Action: () => SetThemeAsync(AppTheme.Dark),
@@ -219,8 +219,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "theme-light",
-            Title: "Light theme",
-            Subtitle: "Switch app appearance to light mode",
+            Title: Loc.Board["Light theme"],
+            Subtitle: Loc.Board["Switch app appearance to light mode"],
             Category: AppearanceCategory,
             Icon: Icons.Material.Filled.LightMode,
             Action: () => SetThemeAsync(AppTheme.Light),
@@ -228,8 +228,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "theme-system",
-            Title: "System theme",
-            Subtitle: "Sync app appearance with operating system",
+            Title: Loc.Board["System theme"],
+            Subtitle: Loc.Board["Sync app appearance with operating system"],
             Category: AppearanceCategory,
             Icon: Icons.Material.Filled.SettingsBrightness,
             Action: () => SetThemeAsync(AppTheme.System),
@@ -237,8 +237,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "pref-toggle-shortcuts",
-            Title: "Toggle keyboard shortcuts",
-            Subtitle: "Enable or disable global hotkeys across the app",
+            Title: Loc.Board["Toggle keyboard shortcuts"],
+            Subtitle: Loc.Board["Enable or disable global hotkeys across the app"],
             Category: AppearanceCategory,
             Icon: Icons.Material.Filled.Keyboard,
             Action: ToggleKeyboardShortcutsAsync,
@@ -254,8 +254,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "ai-prompt-plan",
-            Title: "Ask AI to plan my day",
-            Subtitle: "Open the assistant with a day-planning prompt",
+            Title: Loc.Board["Ask AI to plan my day"],
+            Subtitle: Loc.Board["Open the assistant with a day-planning prompt"],
             Category: "AI assistant",
             Icon: Icons.Material.Filled.WbSunny,
             Action: () =>
@@ -269,8 +269,8 @@ internal sealed class NavigationPaletteCommands(
 
         list.Add(new(
             Id: "ai-prompt-review",
-            Title: "Ask AI for overdue review",
-            Subtitle: "Open the assistant with overdue and pending review",
+            Title: Loc.Board["Ask AI for overdue review"],
+            Subtitle: Loc.Board["Open the assistant with overdue and pending review"],
             Category: "AI assistant",
             Icon: Icons.Material.Filled.Checklist,
             Action: () =>
@@ -331,7 +331,7 @@ internal sealed class NavigationPaletteCommands(
             {
                 prefs.Theme = theme;
                 await _preferences.SaveAsync(prefs);
-                await _notifier.NotifyAsync($"Theme set to {theme}.", Severity.Success);
+                await _notifier.NotifyAsync(Loc.Board["Theme set to {0}.", theme], Severity.Success);
             }
         }
         catch
@@ -358,7 +358,7 @@ internal sealed class NavigationPaletteCommands(
 
             if (missed.Count == 0)
             {
-                await _notifier.NotifyAsync("No uncompleted dailies found for yesterday.", Severity.Info);
+                await _notifier.NotifyAsync(Loc.Board["No uncompleted dailies found for yesterday."], Severity.Info);
                 return;
             }
 
@@ -374,7 +374,7 @@ internal sealed class NavigationPaletteCommands(
         }
         catch
         {
-            await _notifier.NotifyAsync("Couldn't open yesterday's dailies check-in.", Severity.Error);
+            await _notifier.NotifyAsync(Loc.Board["Couldn't open yesterday's dailies check-in."], Severity.Error);
         }
     }
 
@@ -387,7 +387,7 @@ internal sealed class NavigationPaletteCommands(
             prefs.EnableKeyboardShortcuts = !prefs.EnableKeyboardShortcuts;
             await _preferences.SaveAsync(prefs);
             await _notifier.NotifyAsync(
-                prefs.EnableKeyboardShortcuts ? "Keyboard shortcuts enabled." : "Keyboard shortcuts disabled.",
+                prefs.EnableKeyboardShortcuts ? Loc.Board["Keyboard shortcuts enabled."] : Loc.Board["Keyboard shortcuts disabled."],
                 Severity.Info);
         }
         catch

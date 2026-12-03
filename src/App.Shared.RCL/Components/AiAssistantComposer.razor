@@ -27,7 +27,7 @@
                       Sizing="InputSizing.Auto"
                       MaxLines="4"
                       Immediate="true"
-                      aria-label="Message AI assistant"
+                      aria-label="@Loc.Ai["Message AI assistant"]"
                       OnKeyDown="OnKeyDown"
                       Disabled="@(!AiEnabled || Offline || IsSending || IsStreaming)"
                       Class="ai-text-field flex-grow-1"
@@ -58,13 +58,13 @@
     <div class="ai-input-hint mt-2 d-flex align-center justify-space-between px-1">
         <span class="ai-hint-shortcuts">
             <kbd class="ai-kbd">Enter</kbd>
-            <span class="ai-hint-sep">send</span>
+            <span class="ai-hint-sep">@Loc.Ai["send"]</span>
             <span class="ai-hint-dot">,</span>
             
         </span>
-        <span class="ai-capability-note" title="The assistant reads your board and changes items you mention. It has no delete tool.">
+        <span class="ai-capability-note" title="@Loc.Ai["The assistant reads your board and changes items you mention. It has no delete tool."]">
             <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" Class="ai-capability-icon" />
-            Reads your board and edits only what you ask. Never deletes.
+            @Loc.Ai["Reads your board and edits only what you ask. Never deletes."]
         </span>
     </div>
 </div>
@@ -96,10 +96,10 @@
         {
             if (!AiEnabled)
             {
-                return "Turn on AI in Settings";
+                return Loc.Ai["Turn on AI in Settings"];
             }
 
-            return Offline ? "AI needs internet" : "Ask AI…";
+            return Offline ? Loc.Ai["AI needs internet"] : Loc.Ai["Ask AI…"];
         }
     }
 
@@ -109,10 +109,10 @@
         {
             if (IsStreaming)
             {
-                return "Stop streaming";
+                return Loc.Ai["Stop streaming"];
             }
 
-            return IsSending ? "Sending message…" : "Send message";
+            return IsSending ? Loc.Ai["Sending message…"] : Loc.Ai["Send message"];
         }
     }
 

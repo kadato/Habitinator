@@ -65,7 +65,7 @@ public partial class BoardItemCard
 
     private string CardClass => $"board-card {RowClass}{(IsFocusTarget ? " board-card--focus-target" : string.Empty)}{(SelectionMode ? " board-card--selection" : string.Empty)}{(IsSelected ? " board-card--selected" : string.Empty)}";
     private string PriorityBadgeClass => $"board-priority board-priority--{Item.Priority.ToString().ToLowerInvariant()}";
-    private string PriorityTitle => $"{BoardPriorityRules.Label(Item.Priority)} priority"; private string SelectBoxClass => $"board-check board-check--select{(IsSelected ? " board-check--selected" : string.Empty)}";
+    private string PriorityTitle => Loc.Board["{0} priority", BoardPriorityRules.Label(Item.Priority)]; private string SelectBoxClass => $"board-check board-check--select{(IsSelected ? " board-check--selected" : string.Empty)}";
     private string RowClass => GetRowClass(Item);
     private string CheckClass => GetCheckClass(Item);
     private static string AriaBool(bool condition) => condition ? "true" : "false";
@@ -201,7 +201,7 @@ public partial class BoardItemCard
     private DateOnly? TodoDueDate => Todo?.TodoDueDate;
 
     private string TodoRepeatBadge => Todo is { } todo && TodoRepeatSchedule.HasRepeat(todo)
-        ? $"Repeats {TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()}"
+        ? Loc.Board["Repeats {0}", TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()]
         : string.Empty;
 
     private string TodoRepeatTitle
@@ -215,8 +215,8 @@ public partial class BoardItemCard
 
             var label = TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
             return todo.TodoRepeatEndDate is { } end
-                ? $"Repeats {label} until {DateFormatService.Format(end)}."
-                : $"Repeats {label}.";
+                ? Loc.Board["Repeats {0} until {1}.", label, DateFormatService.Format(end)]
+                : Loc.Board["Repeats {0}.", label];
         }
     }
 
@@ -238,8 +238,8 @@ public partial class BoardItemCard
 
     private string ResetPeriodLabel => HabitResetPeriodValue switch
     {
-        HabitResetPeriod.Weekly => "Weekly",
-        HabitResetPeriod.Monthly => "Monthly",
+        HabitResetPeriod.Weekly => Loc.Board["Weekly"],
+        HabitResetPeriod.Monthly => Loc.Board["Monthly"],
         _ => string.Empty
     };
 
@@ -247,10 +247,10 @@ public partial class BoardItemCard
     {
         return (TrackPlus, TrackMinus) switch
         {
-            (true, true) => $"Positive logs {HabitCounter} and negative logs {HabitNegativeCounter}",
-            (true, false) => $"Positive logs {HabitCounter}",
-            (false, true) => $"Negative logs {HabitNegativeCounter}",
-            _ => "Counters"
+            (true, true) => Loc.Board["Positive logs {0} and negative logs {1}", HabitCounter, HabitNegativeCounter],
+            (true, false) => Loc.Board["Positive logs {0}", HabitCounter],
+            (false, true) => Loc.Board["Negative logs {0}", HabitNegativeCounter],
+            _ => Loc.Board["Counters"]
         };
     }
 
@@ -312,8 +312,8 @@ public partial class BoardItemCard
                 return string.Empty;
             }
 
-            var due = HabitSchedule.IsDueOnDate(habit, BoardToday()) ? "Due today" : "Not due today";
-            return $"{due}. {HabitSchedule.Label(habit.HabitWeekdays)}";
+            var due = HabitSchedule.IsDueOnDate(habit, BoardToday()) ? Loc.Board["Due today"] : Loc.Board["Not due today"];
+            return Loc.Board["{0}. {1}", due, HabitSchedule.Label(habit.HabitWeekdays)];
         }
     }
 
@@ -321,7 +321,7 @@ public partial class BoardItemCard
 
     private string HabitGoalTitle =>
         Habit is { TargetCount: { } target } habit
-            ? $"{habit.Counter} of {target} positive logs {HabitGoal.PeriodWord(habit.ResetPeriod)}"
+            ? Loc.Board["{0} of {1} positive logs {2}", habit.Counter, target, HabitGoal.PeriodWord(habit.ResetPeriod)]
             : string.Empty;
 
     private bool CanDelayTodo()
@@ -335,10 +335,10 @@ public partial class BoardItemCard
         return todo.TodoDueDate is null || todo.TodoDueDate <= today;
     }
 
-    private string TodoDelayLabel => Todo?.TodoDueDate is null ? "Move to tomorrow" : "Delay to tomorrow";
+    private string TodoDelayLabel => Todo?.TodoDueDate is null ? Loc.Board["Move to tomorrow"] : Loc.Board["Delay to tomorrow"];
 
     private string DelayedDateLabel(DateOnly until) =>
-        until.DayNumber == BoardToday().DayNumber + 1 ? "tomorrow" : DateFormatService.Format(until);
+        until.DayNumber == BoardToday().DayNumber + 1 ? Loc.Board["tomorrow"] : DateFormatService.Format(until);
 
     private Task OnTitleActivate() =>
         OnAction.InvokeAsync(SelectionMode ? BoardItemAction.ToggleSelection : BoardItemAction.OpenEditor);
@@ -365,26 +365,26 @@ public partial class BoardItemCard
     {
         if (SelectionMode)
         {
-            return IsSelected ? $"Deselect {Item.Title}" : $"Select {Item.Title}";
+            return IsSelected ? Loc.Board["Deselect {0}", Item.Title] : Loc.Board["Select {0}", Item.Title];
         }
 
         if (Section == BoardSection.Habit)
         {
             if (TrackPlus && TrackMinus)
             {
-                return $"Open details for {Item.Title}. Press plus to log positive. Press minus to log negative.";
+                return Loc.Board["Open details for {0}. Press plus to log positive. Press minus to log negative.", Item.Title];
             }
             if (TrackPlus)
             {
-                return $"Open details for {Item.Title}. Press plus to log positive.";
+                return Loc.Board["Open details for {0}. Press plus to log positive.", Item.Title];
             }
             if (TrackMinus)
             {
-                return $"Open details for {Item.Title}. Press minus to log negative.";
+                return Loc.Board["Open details for {0}. Press minus to log negative.", Item.Title];
             }
         }
 
-        return $"Open details for {Item.Title}";
+        return Loc.Board["Open details for {0}", Item.Title];
     }
 
     private string? GetTitleKeyShortcuts()

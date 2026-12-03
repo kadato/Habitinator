@@ -17,9 +17,9 @@
                      PopoverClass="ai-model-dropdown-popover">
                 <ActivatorContent Context="modelMenu">
                     <span class="ai-model-pill"
-                          title="Switch AI model: @GetModelFullName(ActiveModel)"
+                          title="@(Loc.Ai["Switch AI model: {0}", GetModelFullName(ActiveModel)])"
                           @onclick="@(e => modelMenu.ToggleAsync(e))">
-                        <span class="hab-visually-hidden">Select AI model: </span>
+                        <span class="hab-visually-hidden">@Loc.Ai["Select AI model:"] </span>
                         <span class="ai-model-pill__name">@GetActiveModelShortName()</span>
                         <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" aria-hidden="true" />
                     </span>
@@ -27,7 +27,7 @@
                 <ChildContent>
                     <div class="px-3 py-1-5 border-bottom ai-dropdown-header">
                         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block font-weight-bold text-truncate">
-                            Provider: @Preferences?.Ai.Provider
+                            @Loc.Ai["Provider: {0}", Preferences?.Ai.Provider]
                         </MudText>
                     </div>
                     <div class="ai-model-menu-list" role="presentation">
@@ -78,15 +78,15 @@
                  Size="Size.Small"
                  Color="Color.Inherit"
                  Class="ai-header-btn"
-                 AriaLabel="View all chat threads"
+                 AriaLabel="@Loc.Ai["View all chat threads"]"
                  Dense="true"
                  AnchorOrigin="Origin.BottomRight"
                  TransformOrigin="Origin.TopRight"
                  PopoverClass="ai-model-menu-popover"
                  PopoverFixed="true">
             <div class="px-3 py-2 border-bottom d-flex align-center justify-space-between ai-threads-header" style="min-width: 240px;">
-                <MudText Typo="Typo.caption" Class="font-weight-bold">Chat Threads (@Threads.Count)</MudText>
-                <MudButton Size="Size.Medium" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Text" OnClick="() => OnNewThread.InvokeAsync()">New</MudButton>
+                <MudText Typo="Typo.caption" Class="font-weight-bold">@Loc.Ai["Chat Threads ({0})", Threads.Count]</MudText>
+                <MudButton Size="Size.Medium" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Text" OnClick="() => OnNewThread.InvokeAsync()">@Loc.Ai["New"]</MudButton>
             </div>
             <div class="ai-threads-list" role="presentation">
             @foreach (var t in Threads)
@@ -108,8 +108,8 @@
                                                Size="Size.Medium"
                                                Color="Color.Default"
                                                Class="pa-1 ai-thread-delete"
-                                               title="Delete thread"
-                                               aria-label="@($"Delete chat {t.Title}")"
+                                               title="@Loc.Ai["Delete thread"]"
+                                               aria-label="@(Loc.Ai["Delete chat {0}", t.Title])"
                                                OnClick="() => OnDeleteThread.InvokeAsync(t.Id)" />
                             </span>
                         }
@@ -118,48 +118,48 @@
             }
             </div>
             <MudDivider />
-            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">Clear chat history</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">@Loc.Ai["Clear chat history"]</MudMenuItem>
         </MudMenu>
         <MudIconButton Icon="@Icons.Material.Filled.Add"
                        Size="Size.Medium"
                        Color="Color.Inherit"
                        Class="ai-header-btn ai-header-btn--collapse"
-                       aria-label="New chat thread"
+                       aria-label="@Loc.Ai["New chat thread"]"
                        OnClick="() => OnNewThread.InvokeAsync()" />
         <MudIconButton Icon="@Icons.Material.Filled.Delete"
                        Size="Size.Medium"
                        Color="Color.Inherit"
                        Class="ai-header-btn ai-header-btn--collapse"
-                       title="Delete current chat"
-                       aria-label="Delete current chat"
+                       title="@Loc.Ai["Delete current chat"]"
+                       aria-label="@Loc.Ai["Delete current chat"]"
                        Disabled="@(Threads.Count <= 1)"
                        OnClick="() => OnDeleteActiveThread.InvokeAsync()" />
         <MudIconButton Icon="@Icons.Material.Filled.Settings"
                        Size="Size.Medium"
                        Color="Color.Inherit"
                        Class="ai-header-btn ai-header-btn--collapse"
-                       aria-label="AI settings"
+                       aria-label="@Loc.Ai["AI settings"]"
                        OnClick="() => OnNavigateSettings.InvokeAsync()" />
         <MudMenu Icon="@Icons.Material.Filled.MoreVert"
                  Size="Size.Small"
                  Color="Color.Inherit"
                  Class="ai-header-more"
-                 AriaLabel="More assistant actions"
+                 AriaLabel="@Loc.Ai["More assistant actions"]"
                  Dense="true"
                  AnchorOrigin="Origin.BottomRight"
                  TransformOrigin="Origin.TopRight"
                  PopoverClass="ai-model-menu-popover"
                  PopoverFixed="true">
-            <MudMenuItem Icon="@Icons.Material.Filled.Add" OnClick="() => OnNewThread.InvokeAsync()">New chat thread</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Disabled="@(Threads.Count <= 1)" OnClick="() => OnDeleteActiveThread.InvokeAsync()">Delete current chat</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">Clear chat history</MudMenuItem>
-            <MudMenuItem Icon="@Icons.Material.Filled.Settings" OnClick="() => OnNavigateSettings.InvokeAsync()">AI settings</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Add" OnClick="() => OnNewThread.InvokeAsync()">@Loc.Ai["New chat thread"]</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Delete" Disabled="@(Threads.Count <= 1)" OnClick="() => OnDeleteActiveThread.InvokeAsync()">@Loc.Ai["Delete current chat"]</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.DeleteSweep" OnClick="() => OnClearChat.InvokeAsync()">@Loc.Ai["Clear chat history"]</MudMenuItem>
+            <MudMenuItem Icon="@Icons.Material.Filled.Settings" OnClick="() => OnNavigateSettings.InvokeAsync()">@Loc.Ai["AI settings"]</MudMenuItem>
         </MudMenu>
         <MudIconButton Icon="@Icons.Material.Filled.Close"
                        Size="Size.Medium"
                        Color="Color.Inherit"
                        Class="ai-header-btn ai-header-btn--close"
-                       aria-label="Close assistant"
+                       aria-label="@Loc.Ai["Close assistant"]"
                        OnClick="() => OnClose.InvokeAsync()" />
     </div>
 </div>
@@ -178,14 +178,14 @@
                                Size="Size.Small"
                                Color="Color.Default"
                                Class="pa-1 ai-thread-delete ai-thread-chip-delete"
-                               title="@($"Delete {t.Title}")"
-                               aria-label="@($"Delete chat {t.Title}")"
+                               title="@(Loc.Ai["Delete {0}", t.Title])"
+                               aria-label="@(Loc.Ai["Delete chat {0}", t.Title])"
                                OnClick="() => OnDeleteThread.InvokeAsync(t.Id)" />
             </div>
         }
         @if (Threads.Count > 4)
         {
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">+@(Threads.Count - 4) more</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-1">@Loc.Ai["+{0} more", Threads.Count - 4]</MudText>
         }
     </div>
 }

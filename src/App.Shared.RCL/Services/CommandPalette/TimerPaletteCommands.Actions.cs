@@ -14,11 +14,11 @@ internal sealed partial class TimerPaletteCommands
             list.Add(CreateSetupCommand(ActionsCategory));
         }
 
-        var targetDisplay = string.IsNullOrWhiteSpace(_timer.TargetId) ? "None" : _timer.TargetId;
+        var targetDisplay = string.IsNullOrWhiteSpace(_timer.TargetId) ? Loc.Board["None"] : _timer.TargetId;
         list.Add(new(
             Id: "timer-set-target",
-            Title: "Set session target…",
-            Subtitle: $"Target: {targetDisplay} - Assign habit, daily, to-do, or custom label",
+            Title: Loc.Board["Set session target…"],
+            Subtitle: Loc.Board["Target: {0} - Assign habit, daily, to-do, or custom label", targetDisplay],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.AdsClick,
             ChildrenProvider: GetTimerTargetConfigurationCommandsAsync,
@@ -27,20 +27,20 @@ internal sealed partial class TimerPaletteCommands
         string durationSubtitle;
         if (_timer.PomodoroModeEnabled)
         {
-            durationSubtitle = $"Pomodoro mode active with {GlobalTimerService.FormatTimeSpan(_timer.WorkDuration)} interval. Select to configure.";
+            durationSubtitle = Loc.Board["Pomodoro mode active with {0} interval. Select to configure.", GlobalTimerService.FormatTimeSpan(_timer.WorkDuration)];
         }
         else if (_timer.FocusAlertAfter.HasValue)
         {
-            durationSubtitle = $"Current alert: {GlobalTimerService.FormatTimeSpan(_timer.FocusAlertAfter.Value)}";
+            durationSubtitle = Loc.Board["Current alert: {0}", GlobalTimerService.FormatTimeSpan(_timer.FocusAlertAfter.Value)];
         }
         else
         {
-            durationSubtitle = "Continuous count-up without alert";
+            durationSubtitle = Loc.Board["Continuous count-up without alert"];
         }
 
         list.Add(new(
             Id: "timer-set-duration",
-            Title: "Set focus duration…",
+            Title: Loc.Board["Set focus duration…"],
             Subtitle: durationSubtitle,
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.HourglassTop,
@@ -53,23 +53,23 @@ internal sealed partial class TimerPaletteCommands
         {
             list.Add(new(
                 Id: "timer-clear-target",
-                Title: "Clear timer target",
-                Subtitle: $"Active target: {_timer.TargetId}",
+                Title: Loc.Board["Clear timer target"],
+                Subtitle: Loc.Board["Active target: {0}", _timer.TargetId],
                 Category: ActionsCategory,
                 Icon: Icons.Material.Filled.TimerOff,
                 Action: async () =>
                 {
                     _close();
                     _timer.SetManualTarget(null);
-                    await _notifier.NotifyAsync("Timer target cleared.", Severity.Info);
+                    await _notifier.NotifyAsync(Loc.Board["Timer target cleared."], Severity.Info);
                 },
                 Keywords: [KwTimer, "clear target", KwTarget, KwStop]));
         }
 
         list.Add(new(
             Id: "timer-toggle-pomodoro",
-            Title: _timer.PomodoroModeEnabled ? "Disable Pomodoro mode" : "Enable Pomodoro mode",
-            Subtitle: _timer.PomodoroModeEnabled ? "Switch to open Stopwatch focus mode" : "Switch to interval focus sessions with scheduled breaks",
+            Title: _timer.PomodoroModeEnabled ? Loc.Board["Disable Pomodoro mode"] : Loc.Board["Enable Pomodoro mode"],
+            Subtitle: _timer.PomodoroModeEnabled ? Loc.Board["Switch to open Stopwatch focus mode"] : Loc.Board["Switch to interval focus sessions with scheduled breaks"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Timelapse,
             Action: TogglePomodoroModeAsync,
@@ -81,7 +81,7 @@ internal sealed partial class TimerPaletteCommands
         _close();
         _timer.TogglePomodoroMode();
         await _notifier.NotifyAsync(
-            _timer.PomodoroModeEnabled ? "Pomodoro mode enabled." : "Pomodoro mode disabled. Stopwatch mode enabled.",
+            _timer.PomodoroModeEnabled ? Loc.Board["Pomodoro mode enabled."] : Loc.Board["Pomodoro mode disabled. Stopwatch mode enabled."],
             Severity.Info);
     }
 
@@ -102,13 +102,13 @@ internal sealed partial class TimerPaletteCommands
             }
             else
             {
-                await _notifier.NotifyAsync($"Focus session stopped. Logged {GlobalTimerService.FormatTimeSpan(elapsed)}.", Severity.Success);
+                await _notifier.NotifyAsync(Loc.Board["Focus session stopped. Logged {0}.", GlobalTimerService.FormatTimeSpan(elapsed)], Severity.Success);
             }
             await _notifyRefresh();
         }
         else
         {
-            await _notifier.NotifyAsync("Focus session stopped.", Severity.Info);
+            await _notifier.NotifyAsync(Loc.Board["Focus session stopped."], Severity.Info);
         }
     }
 
@@ -121,6 +121,6 @@ internal sealed partial class TimerPaletteCommands
             _timer.Start();
         }
         var targetName = string.IsNullOrWhiteSpace(_timer.TargetId) ? GeneralSessionLabel : _timer.TargetId;
-        await _notifier.NotifyAsync($"Pomodoro session started for '{targetName}'.", Severity.Info);
+        await _notifier.NotifyAsync(Loc.Board["Pomodoro session started for '{0}'.", targetName], Severity.Info);
     }
 }

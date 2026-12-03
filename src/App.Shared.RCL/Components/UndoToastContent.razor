@@ -20,7 +20,7 @@
     [Parameter] public string Description { get; set; } = string.Empty;
 
     /// <summary>The action the toast offers: Undo for a new change, Redo for an undone one.</summary>
-    [Parameter] public string ActionLabel { get; set; } = "Undo";
+    [Parameter] public string ActionLabel { get; set; } = Loc.Board["Undo"];
 
     [Parameter] public string ActionIcon { get; set; } = Icons.Material.Filled.Undo;
 

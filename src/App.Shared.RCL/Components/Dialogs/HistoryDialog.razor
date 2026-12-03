@@ -7,28 +7,28 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral hab-modal--wide history-dialog" data-dialog-label="Undo history" aria-label="Undo history" role="group">
+        <div class="hab-modal hab-modal--neutral hab-modal--wide history-dialog" data-dialog-label="Undo history" aria-label="@Loc.Dialogs["Undo history"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="Close" />
                 </div>
-                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">Undo history</MudText>
+                <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">@Loc.Dialogs["Undo history"]</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    Undo a change or redo one you undid.
+                    @Loc.Dialogs["Undo a change or redo one you undid."]
                 </MudText>
             </div>
             <div class="hab-modal__body">
                 @if (!UndoService.CanUndo && !UndoService.CanRedo)
                 {
-                    <p class="history-empty">No changes yet.</p>
+                    <p class="history-empty">@Loc.Dialogs["No changes yet."]</p>
                 }
                 else
                 {
                     @if (UndoService.CanUndo)
                     {
                         <section class="history-section" aria-labelledby="history-undo">
-                            <h3 id="history-undo" class="history-section__title">Undo</h3>
+                            <h3 id="history-undo" class="history-section__title">@Loc.Dialogs["Undo"]</h3>
                             <ul class="history-list">
                                 @foreach (var entry in UndoService.UndoHistory)
                                 {
@@ -39,7 +39,7 @@
                                                    Color="Color.Default"
                                                    Disabled="_busy"
                                                    OnClick="() => UndoEntryAsync(entry.Id)">
-                                            Undo
+                                            @Loc.Dialogs["Undo"]
                                         </MudButton>
                                     </li>
                                 }
@@ -49,7 +49,7 @@
                     @if (UndoService.CanRedo)
                     {
                         <section class="history-section" aria-labelledby="history-redo">
-                            <h3 id="history-redo" class="history-section__title">Redo</h3>
+                            <h3 id="history-redo" class="history-section__title">@Loc.Dialogs["Redo"]</h3>
                             <ul class="history-list">
                                 @foreach (var entry in UndoService.RedoHistory)
                                 {
@@ -60,7 +60,7 @@
                                                    Color="Color.Default"
                                                    Disabled="_busy"
                                                    OnClick="() => RedoEntryAsync(entry.Id)">
-                                            Redo
+                                            @Loc.Dialogs["Redo"]
                                         </MudButton>
                                     </li>
                                 }
@@ -70,7 +70,7 @@
                 }
             </div>
             <div class="hab-modal__footer d-flex justify-end">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">Close</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">@Loc.Dialogs["Close"]</MudButton>
             </div>
         </div>
     </DialogContent>

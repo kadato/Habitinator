@@ -207,37 +207,37 @@ public sealed partial class LocalFirstBoardDataService
         List<string> fields = [];
         if (!string.Equals(a.Title, b.Title, StringComparison.Ordinal))
         {
-            fields.Add("title");
+            fields.Add(Loc.System["title"]);
         }
 
         if (!string.Equals(a.Notes ?? string.Empty, b.Notes ?? string.Empty, StringComparison.Ordinal))
         {
-            fields.Add("notes");
+            fields.Add(Loc.System["notes"]);
         }
 
         if (!string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal))
         {
-            fields.Add("tags");
+            fields.Add(Loc.System["tags"]);
         }
 
         if (a.Priority != b.Priority)
         {
-            fields.Add("priority");
+            fields.Add(Loc.System["priority"]);
         }
 
         if (!string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal))
         {
-            fields.Add("checklist");
+            fields.Add(Loc.System["checklist"]);
         }
 
         if (!NullableDoubleEquals(a.SortOrder, b.SortOrder))
         {
-            fields.Add("order");
+            fields.Add(Loc.System["order"]);
         }
 
         if (a.IsArchived != b.IsArchived)
         {
-            fields.Add("archived");
+            fields.Add(Loc.System["archived"]);
         }
 
         switch (a)
@@ -245,34 +245,34 @@ public sealed partial class LocalFirstBoardDataService
             case HabitItem habitA when b is HabitItem habitB:
                 if (habitA.Counter != habitB.Counter || habitA.NegativeCounter != habitB.NegativeCounter)
                 {
-                    fields.Add("counter");
+                    fields.Add(Loc.System["counter"]);
                 }
 
                 if (habitA.TrackPlus != habitB.TrackPlus || habitA.TrackMinus != habitB.TrackMinus)
                 {
-                    fields.Add("tracking");
+                    fields.Add(Loc.System["tracking"]);
                 }
 
                 if (habitA.ResetPeriod != habitB.ResetPeriod || habitA.HabitPeriodStart != habitB.HabitPeriodStart)
                 {
-                    fields.Add("reset schedule");
+                    fields.Add(Loc.System["reset schedule"]);
                 }
 
                 if (HabitSchedule.Normalize(habitA.HabitWeekdays) != HabitSchedule.Normalize(habitB.HabitWeekdays))
                 {
-                    fields.Add("weekday schedule");
+                    fields.Add(Loc.System["weekday schedule"]);
                 }
 
                 if (habitA.TargetCount != habitB.TargetCount)
                 {
-                    fields.Add("goal");
+                    fields.Add(Loc.System["goal"]);
                 }
 
                 break;
             case DailyItem dailyA when b is DailyItem dailyB:
                 if (dailyA.IsCompleted != dailyB.IsCompleted || dailyA.Counter != dailyB.Counter)
                 {
-                    fields.Add("completed");
+                    fields.Add(Loc.System["completed"]);
                 }
 
                 if (dailyA.DailyStartDate != dailyB.DailyStartDate
@@ -284,19 +284,19 @@ public sealed partial class LocalFirstBoardDataService
                     || dailyA.DailyLastCompletedOn != dailyB.DailyLastCompletedOn
                     || dailyA.DailySkippedOn != dailyB.DailySkippedOn)
                 {
-                    fields.Add("daily schedule");
+                    fields.Add(Loc.System["daily schedule"]);
                 }
 
                 break;
             case TodoItem todoA when b is TodoItem todoB:
                 if (todoA.IsCompleted != todoB.IsCompleted)
                 {
-                    fields.Add("completed");
+                    fields.Add(Loc.System["completed"]);
                 }
 
                 if (todoA.TodoDueDate != todoB.TodoDueDate)
                 {
-                    fields.Add("due date");
+                    fields.Add(Loc.System["due date"]);
                 }
 
                 break;

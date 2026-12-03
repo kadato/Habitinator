@@ -99,9 +99,9 @@ public sealed class RemoteBoardDataService : IBoardDataService
             if (!res.IsSuccessStatusCode)
             {
                 var hint = res.StatusCode == HttpStatusCode.Unauthorized
-                    ? " Sign in again if you were logged out."
-                    : " Is App.Web running? On Android emulator use 10.0.2.2 instead of 127.0.0.1 (set Api:BaseUrl or HABITINATOR_API_BASE_URL).";
-                throw new InvalidOperationException($"Board request failed ({(int)res.StatusCode}).{hint}");
+                    ? Loc.System[" Sign in again if you were logged out."]
+                    : Loc.System[" Is App.Web running? On Android emulator use 10.0.2.2 instead of 127.0.0.1 (set Api:BaseUrl or HABITINATOR_API_BASE_URL)."];
+                throw new InvalidOperationException(Loc.System["Board request failed ({0}).{1}", (int)res.StatusCode, hint]);
             }
 
             BoardSnapshot? snapshot;
@@ -127,7 +127,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
         catch (HttpRequestException ex)
         {
             throw new InvalidOperationException(
-                "Couldn't reach the server.",
+                Loc.System["Couldn't reach the server."],
                 ex);
         }
     }

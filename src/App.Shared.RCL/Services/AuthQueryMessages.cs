@@ -11,27 +11,27 @@ public static class AuthQueryMessages
         var query = QueryHelpers.ParseQuery(navigation.ToAbsoluteUri(navigation.Uri).Query);
         if (query.TryGetValue("registered", out var registered) && registered == "1")
         {
-            return "Registration complete. You can sign in now.";
+            return Loc.Auth["Registration complete. You can sign in now."];
         }
 
         if (query.TryGetValue("reset", out var reset) && reset == "1")
         {
-            return "Password has been reset. Sign in with your new password.";
+            return Loc.Auth["Password has been reset. Sign in with your new password."];
         }
 
         if (query.TryGetValue("error", out var error) && error == "1")
         {
-            return "Invalid email or password.";
+            return Loc.Auth["Invalid email or password."];
         }
 
         if (query.TryGetValue("guest", out var guest) && guest == "missing")
         {
-            return "Demo guest is not available.";
+            return Loc.Auth["Demo guest is not available."];
         }
 
         if (query.TryGetValue("guest", out guest) && guest == "offline")
         {
-            return "Can't reach the demo server. Check your connection and try again.";
+            return Loc.Auth["Can't reach the demo server. Check your connection and try again."];
         }
 
         return null;
@@ -44,7 +44,7 @@ public static class AuthQueryMessages
             ? emailValue.ToString()
             : null;
         var message = query.TryGetValue("error", out var error) && error == "1"
-            ? "Registration failed. Try a longer password or another email."
+            ? Loc.Auth["Registration failed. Try a longer password or another email."]
             : null;
 
         return new AuthRegisterQuery(email, message);

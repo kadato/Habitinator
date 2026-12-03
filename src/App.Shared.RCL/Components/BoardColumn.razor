@@ -5,7 +5,7 @@
         <CardHeaderContent>
             <div class="board-column-header-row">
                 <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="board-title-stack">
-                    <span class="board-count-badge">@VisibleItems().Count<span class="hab-visually-hidden"> items</span></span>
+                    <span class="board-count-badge">@VisibleItems().Count<span class="hab-visually-hidden">@Loc.Board[" items"]</span></span>
                     <h2 class="board-title mud-typography mud-typography-subtitle1">@GetTitle()</h2>
                     <MudMenu Icon="@Icons.Material.Outlined.Info"
                              Size="Size.Small"
@@ -14,8 +14,8 @@
                              TransformOrigin="Origin.TopLeft"
                              PopoverClass="board-column-info-popover pa-3"
                              Class="board-column-info-btn"
-                             AriaLabel="@($"About {GetTitle()}")"
-                             title="@($"About {GetTitle()}")">
+                             AriaLabel="@Loc.Board["About {0}", GetTitle()]"
+                             title="@Loc.Board["About {0}", GetTitle()]">
                         <ChildContent>
                             <MudText Typo="Typo.subtitle2" Class="font-weight-bold mb-1" Color="Color.Primary">@GetTitle()</MudText>
                             <MudText Typo="Typo.body2" Class="board-column-info-text">
@@ -31,87 +31,87 @@
     <MudCardContent Class="pt-0">
         @if (!SelectionMode)
         {
-        <div class="board-filter-toolbar mb-2 app-show-desktop-only" role="toolbar" aria-label="@($"{GetTitle()} filters")">
+        <div class="board-filter-toolbar mb-2 app-show-desktop-only" role="toolbar" aria-label="@Loc.Board["{0} filters", GetTitle()]">
             <div class="board-filter-segments">
                 @if (Section == BoardSection.Habit)
                 {
                     <button type="button"
-                            title="Show all habits"
-                            aria-label="All habits"
+                            title="@Loc.Board["Show all habits"]"
+                            aria-label="@Loc.Board["All habits"]"
                             aria-pressed="@(_habitFilter == HabitListFilter.All)"
                             class="@GetFilterBtnClass(_habitFilter == HabitListFilter.All)"
                             @onclick="@(() => SetHabitFilter(HabitListFilter.All))">
-                        All
+                        @Loc.Board["All"]
                     </button>
                     <button type="button"
-                            title="Habits with fewer than 3 logs in this period"
-                            aria-label="1-2 logs: habits with fewer than 3 logs in this period"
+                            title="@Loc.Board["Habits with fewer than 3 logs in this period"]"
+                            aria-label="@Loc.Board["1-2 logs: habits with fewer than 3 logs in this period"]"
                             aria-pressed="@(_habitFilter == HabitListFilter.Weak)"
                             class="@GetFilterBtnClass(_habitFilter == HabitListFilter.Weak)"
                             @onclick="@(() => SetHabitFilter(HabitListFilter.Weak))">
-                        1-2 logs
+                        @Loc.Board["1-2 logs"]
                     </button>
                     <button type="button"
-                            title="Habits with 3 or more logs in this period"
-                            aria-label="3+ logs: habits with 3 or more logs in this period"
+                            title="@Loc.Board["Habits with 3 or more logs in this period"]"
+                            aria-label="@Loc.Board["3+ logs: habits with 3 or more logs in this period"]"
                             aria-pressed="@(_habitFilter == HabitListFilter.Strong)"
                             class="@GetFilterBtnClass(_habitFilter == HabitListFilter.Strong)"
                             @onclick="@(() => SetHabitFilter(HabitListFilter.Strong))">
-                        3+ logs
+                        @Loc.Board["3+ logs"]
                     </button>
                 }
                 else if (Section == BoardSection.Daily)
                 {
                     <button type="button"
-                            title="Show all dailies"
-                            aria-label="All dailies"
+                            title="@Loc.Board["Show all dailies"]"
+                            aria-label="@Loc.Board["All dailies"]"
                             aria-pressed="@(_dailyFilter == DailyListFilter.All)"
                             class="@GetFilterBtnClass(_dailyFilter == DailyListFilter.All)"
                             @onclick="@(() => SetDailyFilter(DailyListFilter.All))">
-                        All
+                        @Loc.Board["All"]
                     </button>
                     <button type="button"
-                            title="Due today or overdue, except delayed dailies"
-                            aria-label="Due now: dailies due today or overdue, except delayed dailies"
+                            title="@Loc.Board["Due today or overdue, except delayed dailies"]"
+                            aria-label="@Loc.Board["Due now: dailies due today or overdue, except delayed dailies"]"
                             aria-pressed="@(_dailyFilter == DailyListFilter.Due)"
                             class="@GetFilterBtnClass(_dailyFilter == DailyListFilter.Due)"
                             @onclick="@(() => SetDailyFilter(DailyListFilter.Due))">
-                        Due now
+                        @Loc.Board["Due now"]
                     </button>
                     <button type="button"
-                            title="Neither due nor overdue"
-                            aria-label="Later: dailies neither due nor overdue"
+                            title="@Loc.Board["Neither due nor overdue"]"
+                            aria-label="@Loc.Board["Later: dailies neither due nor overdue"]"
                             aria-pressed="@(_dailyFilter == DailyListFilter.NotDue)"
                             class="@GetFilterBtnClass(_dailyFilter == DailyListFilter.NotDue)"
                             @onclick="@(() => SetDailyFilter(DailyListFilter.NotDue))">
-                        Later
+                        @Loc.Board["Later"]
                     </button>
                 }
                 else
                 {
                     <button type="button"
-                            title="Open to-dos"
-                            aria-label="Active: open to-dos"
+                            title="@Loc.Board["Open to-dos"]"
+                            aria-label="@Loc.Board["Active: open to-dos"]"
                             aria-pressed="@(_todoFilter == TodoListFilter.Active)"
                             class="@GetFilterBtnClass(_todoFilter == TodoListFilter.Active)"
                             @onclick="@(() => SetTodoFilter(TodoListFilter.Active))">
-                        Active
+                        @Loc.Board["Active"]
                     </button>
                     <button type="button"
-                            title="Open to-dos with a due date"
-                            aria-label="Scheduled: open to-dos with a due date"
+                            title="@Loc.Board["Open to-dos with a due date"]"
+                            aria-label="@Loc.Board["Scheduled: open to-dos with a due date"]"
                             aria-pressed="@(_todoFilter == TodoListFilter.Scheduled)"
                             class="@GetFilterBtnClass(_todoFilter == TodoListFilter.Scheduled)"
                             @onclick="@(() => SetTodoFilter(TodoListFilter.Scheduled))">
-                        Scheduled
+                        @Loc.Board["Scheduled"]
                     </button>
                     <button type="button"
-                            title="Completed to-dos"
-                            aria-label="Done: completed to-dos"
+                            title="@Loc.Board["Completed to-dos"]"
+                            aria-label="@Loc.Board["Done: completed to-dos"]"
                             aria-pressed="@(_todoFilter == TodoListFilter.Done)"
                             class="@GetFilterBtnClass(_todoFilter == TodoListFilter.Done)"
                             @onclick="@(() => SetTodoFilter(TodoListFilter.Done))">
-                        Done
+                        @Loc.Board["Done"]
                     </button>
                 }
             </div>
@@ -130,7 +130,7 @@
                        StartIcon="@Icons.Material.Filled.DeleteSweep"
                        Class="align-self-end mb-2"
                        OnClick="DeleteAllDoneTodosAsync">
-                Delete all done
+                @Loc.Board["Delete all done"]
             </MudButton>
         }
         @if (!SelectionMode)
@@ -149,7 +149,7 @@
                               AdornmentAriaLabel="@GetAddPlaceholder()"
                               OnAdornmentClick="AddFromDraftAsync"
                               Error="@_draftError"
-                              ErrorText="Add a title."
+                              ErrorText="@Loc.Board["Add a title."]"
                               Immediate="true"
                               InputMode="@InputMode.text"
                               enterkeyhint="done"
@@ -159,20 +159,20 @@
                 @if (_duplicateExistingTitle is not null)
                 {
                     <div class="board-duplicate-warning mt-1" role="status">
-                        <MudText Typo="Typo.caption">Already exists: '@_duplicateExistingTitle'.</MudText>
+                        <MudText Typo="Typo.caption">@Loc.Board["Already exists: '{0}'.", _duplicateExistingTitle]</MudText>
                         <div class="d-flex justify-end gap-2 mt-1">
                             <MudButton Size="Size.Medium"
                                        Variant="Variant.Filled"
                                        Color="Color.Primary"
                                        Class="text-transform-none"
                                        OnClick="CreateDuplicateAnywayAsync">
-                                Add anyway
+                                @Loc.Board["Add anyway"]
                             </MudButton>
                             <MudButton Size="Size.Medium"
                                        Variant="Variant.Text"
                                        Class="text-transform-none"
                                        OnClick="CancelDuplicate">
-                                Cancel
+                                @Loc.Board["Cancel"]
                             </MudButton>
                         </div>
                     </div>
@@ -184,10 +184,10 @@
                          PopoverFixed="true">
                     <ActivatorContent Context="filterMenu">
                         <span class="@GetMobileColumnFilterButtonClass()"
-                              title="@($"Filter: {GetColumnFilterName()}")"
+                              title="@Loc.Board["Filter: {0}", GetColumnFilterName()]"
                               @onclick="@(e => filterMenu.ToggleAsync(e))">
                             <MudIcon Icon="@Icons.Material.Filled.FilterList" Class="board-mobile-filter-icon" aria-hidden="true" />
-                            <span class="hab-visually-hidden">Filter @GetTitle(): @GetColumnFilterName()</span>
+                            <span class="hab-visually-hidden">@Loc.Board["Filter {0}: {1}", GetTitle(), GetColumnFilterName()]</span>
                         </span>
                     </ActivatorContent>
                     <ChildContent>
@@ -197,7 +197,7 @@
                                 @choice.Label
                                 @if (choice.IsActive)
                                 {
-                                    <span class="hab-visually-hidden"> (current filter)</span>
+                                    <span class="hab-visually-hidden">@Loc.Board[" (current filter)"]</span>
                                 }
                             </MudMenuItem>
                         }
@@ -220,13 +220,13 @@
                         <div class="empty-state-icon-container empty-state-icon-container--filter">
                             <MudIcon Icon="@Icons.Material.Outlined.SearchOff" Class="empty-state-icon" aria-hidden="true" />
                         </div>
-                        <MudText Typo="Typo.subtitle2" Class="empty-state-title">No matches found</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="empty-state-title">@Loc.Board["No matches found"]</MudText>
                         <MudButton Size="Size.Medium"
                                    Variant="Variant.Text"
                                    Color="Color.Primary"
                                    Class="mt-2 text-transform-none"
                                    OnClick="OnClearBoardFilter">
-                            Clear filters
+                            @Loc.Board["Clear filters"]
                         </MudButton>
                     }
                     else if (IsColumnFilterHidingAll)
@@ -234,8 +234,8 @@
                         <div class="empty-state-icon-container empty-state-icon-container--filter">
                             <MudIcon Icon="@Icons.Material.Outlined.FilterListOff" Class="empty-state-icon" aria-hidden="true" />
                         </div>
-                        <MudText Typo="Typo.subtitle2" Class="empty-state-title">No matches for this filter</MudText>
-                        <MudText Typo="Typo.caption" Class="empty-state-desc">"@GetColumnFilterName()" hides @EffectiveCount.</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="empty-state-title">@Loc.Board["No matches for this filter"]</MudText>
+                        <MudText Typo="Typo.caption" Class="empty-state-desc">@Loc.Board["\"{0}\" hides {1}.", GetColumnFilterName(), EffectiveCount]</MudText>
                         <MudButton Size="Size.Medium"
                                    Variant="Variant.Text"
                                    Color="Color.Primary"
@@ -255,7 +255,7 @@
             }
             else if (canReorder)
             {
-                <div @ref="_containerRef" class="board-sortable-list mud-width-full" role="list" aria-label="@($"{GetTitle()} items. Drag to reorder, or use Options menu Move commands for keyboard reorder.")">
+                <div @ref="_containerRef" class="board-sortable-list mud-width-full" role="list" aria-label="@Loc.Board["{0} items. Drag to reorder, or use Options menu Move commands for keyboard reorder.", GetTitle()]">
                     @foreach (var item in visibleItems)
                     {
                         <div @key="item.Id" data-id="@item.Id" class="board-sortable-item" role="listitem">
@@ -266,7 +266,7 @@
             }
             else
             {
-                <div class="board-list" role="list" aria-label="@($"{GetTitle()} items")">
+                <div class="board-list" role="list" aria-label="@Loc.Board["{0} items", GetTitle()]">
                     @foreach (var item in visibleItems)
                     {
                         <div @key="item.Id" class="board-list-item" role="listitem">

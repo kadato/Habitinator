@@ -51,8 +51,8 @@ public partial class BoardColumn
     }
 
     private string GetAddHint() => Section == BoardSection.Todo
-        ? "Use #health for a tag and due:tomorrow for a date."
-        : "Use #health for a tag.";
+        ? Loc.Board["Use #health for a tag and due:tomorrow for a date."]
+        : Loc.Board["Use #health for a tag."];
 
     private async Task SetChecklistItemDoneAsync(BoardItem item, Guid lineId, bool done)
     {
@@ -184,7 +184,7 @@ public partial class BoardColumn
             };
             _draft = string.Empty;
 
-            using var undoBatch = UndoService.BeginBatch($"Added \"{title}\"");
+            using var undoBatch = UndoService.BeginBatch(Loc.Board["Added \"{0}\"", title]);
             await ApplyCreationAsync(newId, tempItem, async () =>
             {
                 await BoardQuickAdd.CreateWithDetailsAsync(BoardData, Section, title, tags, todoDueDate, newId, priority: priority);
@@ -213,13 +213,13 @@ public partial class BoardColumn
     {
         if (TimerService.IsRunning)
         {
-            await Notifier.NotifyAsync("A focus session is already running.", Severity.Info);
+            await Notifier.NotifyAsync(Loc.Board["A focus session is already running."], Severity.Info);
             return;
         }
 
         TimerService.SelectTarget(Section.ToString(), item.Title, item.Id);
         TimerService.Start();
-        await Notifier.NotifyAsync($"Focusing on '{item.Title}'.", Severity.Success);
+        await Notifier.NotifyAsync(Loc.Board["Focusing on '{0}'.", item.Title], Severity.Success);
     }
 
     private async Task SkipTodayAsync(BoardItem item)
@@ -229,16 +229,16 @@ public partial class BoardColumn
             var updated = await BoardData.SkipDailyForDateAsync(item.Id, BoardToday());
             if (updated is null)
             {
-                await Notifier.NotifyAsync("This daily can't be skipped.", Severity.Error);
+                await Notifier.NotifyAsync(Loc.Board["This daily can't be skipped."], Severity.Error);
                 return;
             }
 
-            await Notifier.NotifyAsync($"Skipped '{item.Title}'. The streak is safe.", Severity.Success);
+            await Notifier.NotifyAsync(Loc.Board["Skipped '{0}'. The streak is safe.", item.Title], Severity.Success);
             await OnChanged.InvokeAsync();
         }
         catch
         {
-            await Notifier.NotifyAsync("Couldn't skip this daily. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't skip this daily. Try again."], Severity.Error);
         }
     }
 
@@ -311,7 +311,7 @@ public partial class BoardColumn
         };
         if (await ApplyOverrideAsync(item.Id, optimistic, () => BoardData.PostponeDailyAsync(item.Id, tomorrow)))
         {
-            await Notifier.NotifyAsync($"Delayed '{item.Title}' to tomorrow.", Severity.Success);
+            await Notifier.NotifyAsync(Loc.Board["Delayed '{0}' to tomorrow.", item.Title], Severity.Success);
         }
     }
 
@@ -358,11 +358,11 @@ public partial class BoardColumn
         }
 
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Delete all done to-dos?",
-            $"This will remove {toDelete.Count} {(toDelete.Count == 1 ? "done to-do" : "done to-dos")}. You can undo this.",
-            "Delete all",
+            Loc.Board["Delete all done to-dos?"],
+            Loc.Board["This will remove {0}. You can undo this.", Loc.Board["{0} {1}", toDelete.Count, toDelete.Count == 1 ? Loc.Board["done to-do"] : Loc.Board["done to-dos"]]],
+            Loc.Board["Delete all"],
             null,
-            "Cancel");
+            Loc.Board["Cancel"]);
 
         if (confirmed != true)
         {
@@ -372,7 +372,7 @@ public partial class BoardColumn
         var deleted = 0;
         try
         {
-            using (UndoService.BeginBatch($"Delete {toDelete.Count} done to-dos"))
+            using (UndoService.BeginBatch(Loc.Board["Delete {0} done to-dos", toDelete.Count]))
             {
                 foreach (var item in toDelete)
                 {
@@ -388,13 +388,13 @@ public partial class BoardColumn
             if (deleted < toDelete.Count)
             {
                 await Notifier.NotifyAsync(
-                    $"Removed {deleted} of {toDelete.Count} to-dos. Some to-dos stayed. Try again.",
+                    Loc.Board["Removed {0} of {1} to-dos. Some to-dos stayed. Try again.", deleted, toDelete.Count],
                     Severity.Warning);
             }
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't delete. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't delete. Try again."], Severity.Error);
         }
     }
 }

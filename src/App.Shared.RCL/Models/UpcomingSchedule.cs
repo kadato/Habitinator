@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace App.Shared.RCL.Models;
 
 /// <summary>One calendar day in the upcoming view.</summary>
@@ -113,18 +115,9 @@ public static class UpcomingSchedule
     {
         var names = DailyWeekdays.ToDays(mask).Select(ShortName);
         var days = string.Join(", ", names);
-        return interval == 1 ? days : $"{days}, every {interval} weeks";
+        return interval == 1 ? days : Loc.Common["{0}, every {1} weeks", days, interval];
     }
 
-    private static string ShortName(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "Mon",
-        DayOfWeek.Tuesday => "Tue",
-        DayOfWeek.Wednesday => "Wed",
-        DayOfWeek.Thursday => "Thu",
-        DayOfWeek.Friday => "Fri",
-        DayOfWeek.Saturday => "Sat",
-        DayOfWeek.Sunday => "Sun",
-        _ => day.ToString(),
-    };
+    private static string ShortName(DayOfWeek day) =>
+        CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(day);
 }

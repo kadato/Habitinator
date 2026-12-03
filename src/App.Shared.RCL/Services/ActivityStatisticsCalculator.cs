@@ -43,7 +43,7 @@ public static class ActivityStatisticsCalculator
 
         var list = new List<DailyGraphPeriodOption>
         {
-            new(DailyGraphPeriods.Rolling370Days, $"Last {HeatmapDataDays} days")
+            new(DailyGraphPeriods.Rolling370Days, Loc.Stats["Last {0} days", HeatmapDataDays])
         };
         for (var y = maxYear; y >= minYear; y--)
         {

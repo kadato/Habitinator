@@ -10,7 +10,7 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral hab-modal--wide" data-dialog-label="Archive" aria-label="Archive" role="group">
+        <div class="hab-modal hab-modal--neutral hab-modal--wide" data-dialog-label="Archive" aria-label="@Loc.Dialogs["Archive"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header" @ref="_headerRef">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
@@ -18,7 +18,7 @@
                 </div>
                 <div class="archived-title">
                     <div class="archived-title__label">
-                        <span>Archive</span>
+                        <span>@Loc.Dialogs["Archive"]</span>
                         @if (!_loading && TotalCount > 0)
                         {
                             <span class="archived-title-count">@TotalCount</span>
@@ -30,7 +30,7 @@
         @if (_loading)
         {
             <div class="dialog-body" aria-busy="true">
-                <span class="hab-visually-hidden" role="status">Loading archive…</span>
+                <span class="hab-visually-hidden" role="status">@Loc.Dialogs["Loading archive…"]</span>
                 <div aria-hidden="true">
                 @for (var i = 0; i < 5; i++)
                 {
@@ -46,9 +46,9 @@
                 {
                     <div class="search-container">
                         <MudTextField @ref="_searchField" @bind-Value="_searchQuery"
-                                      Placeholder="Search archive…"
-                                      aria-label="Search archive"
-                                      AdornmentAriaLabel="Search archive"
+                                      Placeholder="@Loc.Dialogs["Search archive…"]"
+                                      aria-label="@Loc.Dialogs["Search archive"]"
+                                      AdornmentAriaLabel="@Loc.Dialogs["Search archive"]"
                                       Adornment="Adornment.Start"
                                       AdornmentIcon="@Icons.Material.Filled.Search"
                                       Variant="Variant.Outlined"
@@ -57,18 +57,18 @@
                                       Immediate="true" />
                     </div>
 
-                    <div class="filter-tabs" role="group" aria-label="Filter archived items">
+                    <div class="filter-tabs" role="group" aria-label="@Loc.Dialogs["Filter archived items"]">
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == null)" class="@FilterTabClass(null)" @onclick="() => SetFilter(null)">
-                            All <span class="filter-tab-count">@TotalCount</span>
+                            @Loc.Dialogs["All"] <span class="filter-tab-count">@TotalCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Habit)" class="@FilterTabClass(BoardSection.Habit)" @onclick="() => SetFilter(BoardSection.Habit)">
-                            Habits <span class="filter-tab-count">@HabitsCount</span>
+                            @Loc.Dialogs["Habits"] <span class="filter-tab-count">@HabitsCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Daily)" class="@FilterTabClass(BoardSection.Daily)" @onclick="() => SetFilter(BoardSection.Daily)">
-                            Dailies <span class="filter-tab-count">@DailiesCount</span>
+                            @Loc.Dialogs["Dailies"] <span class="filter-tab-count">@DailiesCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Todo)" class="@FilterTabClass(BoardSection.Todo)" @onclick="() => SetFilter(BoardSection.Todo)">
-                            To-dos <span class="filter-tab-count">@TodosCount</span>
+                            @Loc.Dialogs["To-dos"] <span class="filter-tab-count">@TodosCount</span>
                         </button>
                     </div>
                 }
@@ -78,8 +78,8 @@
                     {
                         <div class="empty-state">
                             <MudIcon Icon="@Icons.Material.Filled.Inbox" Class="empty-icon"  aria-hidden="true" />
-                            <div class="empty-text">Empty</div>
-                            <div class="empty-subtext">@(string.IsNullOrWhiteSpace(_searchQuery) ? "Nothing here." : "Try another search.")</div>
+                            <div class="empty-text">@Loc.Dialogs["Empty"]</div>
+                            <div class="empty-subtext">@(string.IsNullOrWhiteSpace(_searchQuery) ? Loc.Dialogs["Nothing here."] : Loc.Dialogs["Try another search."])</div>
                         </div>
                     }
                     else
@@ -104,9 +104,9 @@
                             };
                             var metaText = item switch
                             {
-                                HabitItem habit => $"Resets {habit.ResetPeriod}, {habit.Counter} logged, {habit.NegativeCounter} negative logs",
-                                DailyItem daily => $"Streak {daily.Counter} days",
-                                TodoItem todo => todo.TodoDueDate is { } due ? $"Due {DateFormatService.Format(due)}" : "No due date",
+                                HabitItem habit => Loc.Dialogs["Resets {0}, {1} logged, {2} negative logs", ResetPeriodLabel(habit.ResetPeriod), habit.Counter, habit.NegativeCounter],
+                                DailyItem daily => Loc.Dialogs["Streak {0} days", daily.Counter],
+                                TodoItem todo => todo.TodoDueDate is { } due ? Loc.Dialogs["Due {0}", DateFormatService.Format(due)] : Loc.Dialogs["No due date"],
                                 _ => string.Empty
                             };
 
@@ -123,7 +123,7 @@
                                                Size="Size.Medium"
                                                OnClick="@(() => UnarchiveAsync(item))"
                                                Disabled="_isClosing">
-                                        Restore
+                                        @Loc.Dialogs["Restore"]
                                     </MudButton>
                                     <MudButton StartIcon="@Icons.Material.Filled.DeleteForever"
                                                Color="Color.Error"
@@ -131,7 +131,7 @@
                                                Size="Size.Medium"
                                                OnClick="@(() => DeletePermanentlyAsync(item))"
                                                Disabled="_isClosing">
-                                        Delete
+                                        @Loc.Dialogs["Delete"]
                                     </MudButton>
                                 </div>
                             </div>
@@ -299,7 +299,7 @@
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Could not load archived items.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Dialogs["Could not load archived items."], Severity.Error);
         }
         finally
         {
@@ -374,22 +374,30 @@
 
     private static string AriaPressed(bool condition) => condition ? "true" : "false";
 
+    private static string ResetPeriodLabel(HabitResetPeriod period) => period switch
+    {
+        HabitResetPeriod.Daily => Loc.Dialogs["Daily"],
+        HabitResetPeriod.Weekly => Loc.Dialogs["Weekly"],
+        HabitResetPeriod.Monthly => Loc.Dialogs["Monthly"],
+        _ => period.ToString()
+    };
+
     private delegate Task<bool> AsyncPredicate();
 
     private Task UnarchiveAsync(BoardItem item) =>
         ExecuteWithOptimisticRemovalAsync(
             item,
             async () => (await BoardData.UnarchiveItemAsync(item.Section, item.Id)) is not null,
-            "restore");
+            Loc.Dialogs["restore"]);
 
     private async Task DeletePermanentlyAsync(BoardItem item)
     {
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Delete permanently?",
-            $"Delete \"{item.Title}\" forever? You cannot undo the delete.",
-            "Delete",
+            Loc.Dialogs["Delete permanently?"],
+            Loc.Dialogs["Delete \"{0}\" forever? You cannot undo the delete.", item.Title],
+            Loc.Dialogs["Delete"],
             null,
-            "Cancel");
+            Loc.Dialogs["Cancel"]);
         if (confirmed != true)
         {
             return;
@@ -398,7 +406,7 @@
         await ExecuteWithOptimisticRemovalAsync(
             item,
             () => BoardData.DeleteItemAsync(item.Section, item.Id),
-            "delete");
+            Loc.Dialogs["delete"]);
     }
 
     private Task ExecuteWithOptimisticRemovalAsync(
@@ -426,13 +434,13 @@
                 var success = await operation();
                 if (!success)
                 {
-                    await Notifier.NotifyAsync($"Failed to {failureActionName} \"{item.Title}\".", Severity.Error);
+                    await Notifier.NotifyAsync(Loc.Dialogs["Failed to {0} \"{1}\".", failureActionName, item.Title], Severity.Error);
                     RestoreEntry(entry);
                 }
             }
             catch (Exception)
             {
-                await Notifier.NotifyAsync("Could not complete request. Check connection and try again.", Severity.Error);
+                await Notifier.NotifyAsync(Loc.Dialogs["Could not complete request. Check connection and try again."], Severity.Error);
                 RestoreEntry(entry);
             }
             finally

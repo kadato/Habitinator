@@ -14,4 +14,5 @@ public sealed record CommandItem(
     Func<Task<List<CommandItem>>>? ChildrenProvider = null,
     IReadOnlyList<string>? Keywords = null,
     bool IsDanger = false,
-    Func<Task>? PrimaryAction = null);
+    Func<Task>? PrimaryAction = null,
+    bool IsUrgent = false);

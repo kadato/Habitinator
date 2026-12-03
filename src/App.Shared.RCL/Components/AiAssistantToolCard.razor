@@ -8,7 +8,7 @@
             <div class="d-flex align-center gap-2">
                 <MudIcon Icon="@Icons.Material.Filled.Bolt" Size="Size.Small" Color="Color.Primary" />
                 <MudText Typo="Typo.caption" Class="font-weight-bold">
-                    Board actions (@Tools.Count)
+                    @Loc.Ai["Board actions ({0})", Tools.Count]
                 </MudText>
             </div>
             <MudButton Variant="Variant.Text"
@@ -16,7 +16,7 @@
                        Color="Color.Default"
                        Class="ai-details-toggle-btn"
                        OnClick="() => OnToggle.InvokeAsync()">
-                @(ShowDetails ? "Hide details" : "Show details")
+                @(ShowDetails ? Loc.Ai["Hide details"] : Loc.Ai["Show details"])
             </MudButton>
         </div>
         <div class="d-flex flex-column gap-2">
@@ -48,14 +48,14 @@
                 {
                     <div class="ai-tool-confirm d-flex align-center justify-space-between flex-wrap gap-2 pa-2 rounded">
                         <MudText Typo="Typo.caption" Class="font-weight-bold">
-                            @(tool.ConfirmationPrompt ?? "This action needs your confirmation.")
+                            @(tool.ConfirmationPrompt ?? Loc.Ai["This action needs your confirmation."])
                         </MudText>
                         <MudButton Variant="Variant.Filled"
                                    Color="Color.Warning"
                                    Size="Size.Small"
                                    StartIcon="@Icons.Material.Filled.Archive"
                                    OnClick="() => OnConfirmArchive.InvokeAsync(tool)">
-                            Confirm archive
+                            @Loc.Ai["Confirm archive"]
                         </MudButton>
                     </div>
                 }
@@ -101,37 +101,37 @@
     {
         if (!string.IsNullOrWhiteSpace(tool.ConfirmationToken))
         {
-            return "Confirm";
+            return Loc.Ai["Confirm"];
         }
 
-        return tool.IsSuccess ? "Success" : "Failed";
+        return tool.IsSuccess ? Loc.Ai["Success"] : Loc.Ai["Failed"];
     }
 
     private static string GetFriendlyToolTitle(string toolName) => toolName switch    {
-        "create_item" => "Created item",
-        "create_items" => "Created items",
-        "toggle_item" => "Toggled status",
-        "habit_plus" => "Habit +1",
-        "habit_minus" => "Habit -1",
-        "rename_item" => "Renamed item",
-        "set_due_date" => "Updated due date or repeat",
-        "archive_item" => "Archived item",
-        "unarchive_item" => "Restored item",
-        "bulk_archive" => "Archived items",
-        "bulk_unarchive" => "Restored items",
-        "batch_toggle_items" => "Toggled items",
-        "reorder_item" => "Reordered item",
-        "rename_tag" => "Renamed tag",
-        "update_tags" => "Updated tags",
-        "append_notes" => "Updated notes",
-        "set_daily_weekdays" => "Updated schedule",
-        "get_board_summary" => "Inspected board status",
-        "get_snapshot" => "Read board snapshot",
-        "get_archived" => "Read archived items",
-        "get_timer_summary" => "Checked focus timer",
-        "get_activity_overview" => "Read activity history",
-        "list_activity_events" => "Read activity events",
-        "log_past_activity" => "Logged past activity",
+        "create_item" => Loc.Ai["Created item"],
+        "create_items" => Loc.Ai["Created items"],
+        "toggle_item" => Loc.Ai["Toggled status"],
+        "habit_plus" => Loc.Ai["Habit +1"],
+        "habit_minus" => Loc.Ai["Habit -1"],
+        "rename_item" => Loc.Ai["Renamed item"],
+        "set_due_date" => Loc.Ai["Updated due date or repeat"],
+        "archive_item" => Loc.Ai["Archived item"],
+        "unarchive_item" => Loc.Ai["Restored item"],
+        "bulk_archive" => Loc.Ai["Archived items"],
+        "bulk_unarchive" => Loc.Ai["Restored items"],
+        "batch_toggle_items" => Loc.Ai["Toggled items"],
+        "reorder_item" => Loc.Ai["Reordered item"],
+        "rename_tag" => Loc.Ai["Renamed tag"],
+        "update_tags" => Loc.Ai["Updated tags"],
+        "append_notes" => Loc.Ai["Updated notes"],
+        "set_daily_weekdays" => Loc.Ai["Updated schedule"],
+        "get_board_summary" => Loc.Ai["Inspected board status"],
+        "get_snapshot" => Loc.Ai["Read board snapshot"],
+        "get_archived" => Loc.Ai["Read archived items"],
+        "get_timer_summary" => Loc.Ai["Checked focus timer"],
+        "get_activity_overview" => Loc.Ai["Read activity history"],
+        "list_activity_events" => Loc.Ai["Read activity events"],
+        "log_past_activity" => Loc.Ai["Logged past activity"],
         _ => toolName
     };
 

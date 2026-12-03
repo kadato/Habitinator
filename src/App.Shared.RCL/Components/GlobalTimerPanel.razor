@@ -6,7 +6,7 @@
     <button type="button"
          class="@MobileHeaderClass"
          @onclick="ToggleExpanded"
-         aria-label="Toggle timer panel"
+         aria-label="@Loc.Board["Toggle timer panel"]"
          @attributes="MobileHeaderAttributes">
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="w-100 px-3 py-2">
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="min-w-0 flex-grow-1">
@@ -32,7 +32,7 @@
                             }
                             else
                             {
-                                <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? "Pomodoro" : "Stopwatch")</span>
+                                <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
                             }
                         }
                         else
@@ -48,7 +48,7 @@
                 else
                 {
                     <span class="timer-mobile-header-text">
-                        <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? "Pomodoro" : "Stopwatch")</span>
+                        <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
                     </span>
                 }
             </MudStack>
@@ -74,22 +74,22 @@
                                 <GlobalTimerTime />
                             </MudText>
                         </div>
-                        <div class="custom-timer-toggle" role="group" aria-label="Timer mode selection">
+                        <div class="custom-timer-toggle" role="group" aria-label="@Loc.Board["Timer mode selection"]">
                             <button type="button"
                                     class="@StopwatchToggleClass"
                                     @onclick="() => OnPomodoroModeToggleChanged(false)"
                                     @attributes="GetModeToggleAttributes(false)"
-                                    aria-label="Stopwatch mode">
+                                    aria-label="@Loc.Board["Stopwatch mode"]">
                                 <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" aria-hidden="true" />
-                                <span class="toggle-btn-label">Stopwatch</span>
+                                <span class="toggle-btn-label">@Loc.Board["Stopwatch"]</span>
                             </button>
                             <button type="button"
                                     class="@PomodoroToggleClass"
                                     @onclick="() => OnPomodoroModeToggleChanged(true)"
                                     @attributes="GetModeToggleAttributes(true)"
-                                    aria-label="Pomodoro mode">
+                                    aria-label="@Loc.Board["Pomodoro mode"]">
                                 <PomodoroIcon Size="Size.Small" Plain="true" />
-                                <span class="toggle-btn-label">Pomodoro</span>
+                                <span class="toggle-btn-label">@Loc.Board["Pomodoro"]</span>
                             </button>
                         </div>
                     </div>
@@ -105,7 +105,7 @@
                                                Icon="@Icons.Material.Filled.SkipNext"
                                                Class="timer-icon-btn"
                                                OnClick="SkipBreak"
-                                               aria-label="Skip break" />
+                                               aria-label="@Loc.Board["Skip break"]" />
                             }
                             @if (TimerService.IsRunning)
                             {
@@ -114,15 +114,15 @@
                                            StartIcon="@Icons.Material.Filled.Pause"
                                            Class="timer-primary-action timer-start--text"
                                            OnClick="Pause"
-                                           aria-label="Pause timer">
-                                    Pause
+                                           aria-label="@Loc.Board["Pause timer"]">
+                                    @Loc.Board["Pause"]
                                 </MudButton>
                                 <MudIconButton Variant="Variant.Filled"
                                                Color="Color.Primary"
                                                Icon="@Icons.Material.Filled.Pause"
                                                Class="timer-icon-btn timer-icon-btn--primary timer-start--icon"
                                                OnClick="Pause"
-                                               aria-label="Pause timer" />
+                                               aria-label="@Loc.Board["Pause timer"]" />
                             }
                             else
                             {
@@ -132,8 +132,8 @@
                                            Class="timer-primary-action timer-start--text"
                                            OnClick="Start"
                                            Disabled="@(!CanStart)"
-                                           aria-label="@(TimerService.Elapsed > TimeSpan.Zero ? "Resume timer" : "Start timer")">
-                                    @(TimerService.Elapsed > TimeSpan.Zero ? "Resume" : "Start")
+                                           aria-label="@(TimerService.Elapsed > TimeSpan.Zero ? Loc.Board["Resume timer"] : Loc.Board["Start timer"])">
+                                    @(TimerService.Elapsed > TimeSpan.Zero ? Loc.Board["Resume"] : Loc.Board["Start"])
                                 </MudButton>
                                 <MudIconButton Variant="Variant.Filled"
                                                Color="Color.Primary"
@@ -141,7 +141,7 @@
                                                Class="timer-icon-btn timer-icon-btn--primary timer-start--icon"
                                                OnClick="Start"
                                                Disabled="@(!CanStart)"
-                                               aria-label="@(TimerService.Elapsed > TimeSpan.Zero ? "Resume timer" : "Start timer")" />
+                                               aria-label="@(TimerService.Elapsed > TimeSpan.Zero ? Loc.Board["Resume timer"] : Loc.Board["Start timer"])" />
                             }
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Default"
@@ -149,8 +149,8 @@
                                        Class="timer-secondary-action timer-stop--text"
                                        OnClick="StopAndLog"
                                        Disabled="@(!IsSessionActive)"
-                                       aria-label="Stop and log session">
-                                Stop
+                                       aria-label="@Loc.Board["Stop and log session"]">
+                                @Loc.Board["Stop"]
                             </MudButton>
                             <MudIconButton Variant="Variant.Outlined"
                                            Color="Color.Default"
@@ -158,14 +158,14 @@
                                            Class="timer-icon-btn timer-stop--icon"
                                            OnClick="StopAndLog"
                                            Disabled="@(!IsSessionActive)"
-                                           aria-label="Stop and log session" />
+                                           aria-label="@Loc.Board["Stop and log session"]" />
                             <MudIconButton Variant="Variant.Outlined"
                                            Color="Color.Default"
                                            Icon="@Icons.Material.Filled.Refresh"
                                            Class="timer-icon-btn"
                                            OnClick="Reset"
                                            Disabled="@(!CanReset)"
-                                           aria-label="Reset timer" />
+                                           aria-label="@Loc.Board["Reset timer"]" />
                         </div>
                     </div>
                 </div>
@@ -247,8 +247,8 @@
     /// <summary>Live preview of the parsed alert, shown in the field label. Empty input keeps the default label.</summary>
     private string AlertLabel =>
         FocusDurationInput.TryParse(_focusDurationText, out var parsed) && parsed.HasValue && parsed.Value > TimeSpan.Zero
-            ? $"Alert at {FocusDurationInput.FormatForAlertLabel(parsed.Value)}"
-            : "Alert (optional)";
+            ? Loc.Board["Alert at {0}", FocusDurationInput.FormatForAlertLabel(parsed.Value)]
+            : Loc.Board["Alert (optional)"];
 
     private void ToggleFocusHelp() => _showFocusHelp = !_showFocusHelp;
 
@@ -263,9 +263,10 @@
     }
 
     private string GetPomodoroCycleHint() =>
-        $"{GlobalTimerService.FormatTimeSpan(TimerService.WorkDuration)} work, " +
-        $"{GlobalTimerService.FormatTimeSpan(TimerService.ShortBreakDuration)} short, " +
-        $"long every {TimerService.IntervalsBeforeLongBreak}";
+        Loc.Board["{0} work, {1} short, long every {2}",
+            GlobalTimerService.FormatTimeSpan(TimerService.WorkDuration),
+            GlobalTimerService.FormatTimeSpan(TimerService.ShortBreakDuration),
+            TimerService.IntervalsBeforeLongBreak];
 
     /// <summary>
     ///     You can start with no target. If you leave the target empty, the timer runs an open session.
@@ -299,13 +300,13 @@
      private RenderFragment RenderTimerInputs => __builder =>
      {
           <div class="timer-inputs-pair">
-             <div class="timer-target-input-row" title="Empty = open session.">
+             <div class="timer-target-input-row" title="@Loc.Board["Empty = open session."]">
                  <MudAutocomplete T="string"
                                   Value="@_sessionTargetText"
                                   ValueChanged="OnSessionTargetValueChanged"
                                   SearchFunc="SearchSessionTargetsAsync"
-                                  Label="Session target"
-                                  Placeholder="Search board or custom label"
+                                  Label="@Loc.Board["Session target"]"
+                                  Placeholder="@Loc.Board["Search board or custom label"]"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Class="timer-target-field flex-grow-1"
@@ -316,7 +317,7 @@
                                   Clearable="true"
                                   Adornment="Adornment.Start"
                                   AdornmentIcon="@GetTimerTargetLeadIcon()"
-                                  AdornmentAriaLabel="Session target"
+                                  AdornmentAriaLabel="@Loc.Board["Session target"]"
                                   ResetValueOnEmptyText="true">
                      <ItemTemplate Context="rowKey">
                          @{
@@ -349,7 +350,7 @@
                                     Immediate="true"
                                     Adornment="Adornment.End"
                                     AdornmentIcon="@Icons.Material.Outlined.Info"
-                                    AdornmentAriaLabel="About alert timing"
+                                    AdornmentAriaLabel="@Loc.Board["About alert timing"]"
                                     OnAdornmentClick="ToggleFocusHelp"
                                     Error="@_focusDurationParseError"
                                     ErrorText="@_focusDurationErrorText"/>
@@ -359,13 +360,13 @@
                                   Class="timer-focus-help-popover pa-3"
                                   Elevation="4">
                           <MudStack Spacing="1">
-                          <div role="dialog" aria-label="Alert timing help" @onkeydown="OnFocusHelpKeyDown">
+                          <div role="dialog" aria-label="@Loc.Board["Alert timing help"]" @onkeydown="OnFocusHelpKeyDown">
                               <div class="d-flex justify-space-between align-center">
-                                  <MudText Typo="Typo.subtitle2" Class="font-weight-bold" Color="Color.Primary">Alert timing</MudText>
+                                  <MudText Typo="Typo.subtitle2" Class="font-weight-bold" Color="Color.Primary">@Loc.Board["Alert timing"]</MudText>
                                   <MudIconButton Icon="@Icons.Material.Filled.Close"
                                                  Size="Size.Small"
                                                  OnClick="CloseFocusHelp"
-                                                 aria-label="Close help" />
+                                                 aria-label="@Loc.Board["Close help"]" />
                               </div>
                               <MudText Typo="Typo.body2" Class="timer-focus-help-text">
                                   @FocusDurationInput.HelpTooltip
@@ -378,7 +379,7 @@
              else
              {
                   <div class="timer-pomodoro-info-field" title="@GetPomodoroCycleHint()">
-                      <MudField Label="Pomodoro session" Variant="Variant.Outlined" Margin="Margin.Dense" Class="timer-pomodoro-field-control">
+                      <MudField Label="@Loc.Board["Pomodoro session"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="timer-pomodoro-field-control">
                           <div class="timer-pomodoro-info-container" title="@GetPomodoroCycleTitle()">
                               <span class="timer-pomodoro-info-item timer-pomodoro-info-item--next">
                                   <MudIcon Icon="@Icons.Material.Filled.ArrowCircleRight" Size="Size.Small" Class="next-icon"  aria-hidden="true" />

@@ -55,7 +55,7 @@ public sealed class RemoteCalendarFeedService(IHttpClientFactory http) : ICalend
 
         if (res.StatusCode == HttpStatusCode.Unauthorized)
         {
-            throw new InvalidOperationException("Sign in first, then try again.");
+            throw new InvalidOperationException(Loc.System["Sign in first, then try again."]);
         }
 
         var body = await res.Content.ReadAsStringAsync(cancellationToken);

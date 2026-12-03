@@ -3,14 +3,14 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral" data-dialog-label="Conflicts" aria-label="Conflicts" role="group">
+        <div class="hab-modal hab-modal--neutral" data-dialog-label="Conflicts" aria-label="@Loc.Dialogs["Conflicts"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="Close" />
                 </div>
-                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Conflicts</MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">Newest kept.</MudText>
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@Loc.Dialogs["Conflicts"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Newest kept."]</MudText>
             </div>
             <div class="hab-modal__body">
                 <ul class="sync-conflict-list">
@@ -38,11 +38,11 @@
 
     private static string OutcomeText(BoardSyncConflictOutcome outcome) => outcome switch
     {
-        BoardSyncConflictOutcome.KeptDevice => "Kept this device",
-        BoardSyncConflictOutcome.KeptServer => "Kept server",
-        _ => "Same on both sides"
+        BoardSyncConflictOutcome.KeptDevice => Loc.Dialogs["Kept this device"],
+        BoardSyncConflictOutcome.KeptServer => Loc.Dialogs["Kept server"],
+        _ => Loc.Dialogs["Same on both sides"]
     };
 
     private static string FieldsText(string changedFields) =>
-        string.IsNullOrWhiteSpace(changedFields) ? "No field differences" : $"Changed: {changedFields}";
+        string.IsNullOrWhiteSpace(changedFields) ? Loc.Dialogs["No field differences"] : Loc.Dialogs["Changed: {0}", changedFields];
 }

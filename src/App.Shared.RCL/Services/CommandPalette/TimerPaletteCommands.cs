@@ -38,12 +38,12 @@ internal sealed partial class TimerPaletteCommands(
     private const string TimerCategory = "Timer";
     private const string DurationCategory = "Duration";
     private const string ModeCategory = "Mode";
-    private const string GeneralSessionLabel = "General Session";
-    private const string ResetFocusTimerTitle = "Reset focus timer";
-    private const string ResetPomodoroIdleSubtitle = "Reset Pomodoro intervals and return to idle";
-    private const string ResetSessionZeroSubtitle = "Reset session timer to zero";
-    private const string PomodoroResetIdleMessage = "Pomodoro session reset to idle.";
-    private const string StopwatchResetZeroMessage = "Stopwatch timer reset to zero.";
+    private static string GeneralSessionLabel => Loc.Board["General Session"];
+    private static string ResetFocusTimerTitle => Loc.Board["Reset focus timer"];
+    private static string ResetPomodoroIdleSubtitle => Loc.Board["Reset Pomodoro intervals and return to idle"];
+    private static string ResetSessionZeroSubtitle => Loc.Board["Reset session timer to zero"];
+    private static string PomodoroResetIdleMessage => Loc.Board["Pomodoro session reset to idle."];
+    private static string StopwatchResetZeroMessage => Loc.Board["Stopwatch timer reset to zero."];
     private const string KwTimer = "timer";
     private const string KwSession = "session";
     private const string KwVirtualSession = "virtual session";
@@ -127,7 +127,7 @@ internal sealed partial class TimerPaletteCommands(
 
         if (IsOnBreak())
         {
-            AddSkipBreakCommand(list, "Skip break and resume work", "End break early and start next Pomodoro work interval");
+            AddSkipBreakCommand(list, Loc.Board["Skip break and resume work"], Loc.Board["End break early and start next Pomodoro work interval"]);
         }
     }
 
@@ -135,8 +135,8 @@ internal sealed partial class TimerPaletteCommands(
     {
         list.Add(new(
             Id: "timer-start-break",
-            Title: "Start break countdown",
-            Subtitle: $"Begin {_timer.StatusLabel}, {GlobalTimerService.FormatTimeSpan(_timer.FocusAlertAfter ?? _timer.ShortBreakDuration)}",
+            Title: Loc.Board["Start break countdown"],
+            Subtitle: Loc.Board["Begin {0}, {1}", _timer.StatusLabel, GlobalTimerService.FormatTimeSpan(_timer.FocusAlertAfter ?? _timer.ShortBreakDuration)],
             Category: SuggestedCategory,
             Icon: Icons.Material.Filled.Coffee,
             ShortcutBadge: ShortcutS,
@@ -148,9 +148,9 @@ internal sealed partial class TimerPaletteCommands(
             },
             Keywords: [KwBreak, KwStart, KwTimer, "coffee", "rest"]));
 
-        AddSkipBreakCommand(list, "Skip break and start work", "Skip break and start next Pomodoro work interval immediately");
+        AddSkipBreakCommand(list, Loc.Board["Skip break and start work"], Loc.Board["Skip break and start next Pomodoro work interval immediately"]);
 
-        list.Add(CreateStopCommand(SuggestedCategory, subtitle: "Reset and end the active Pomodoro cycle"));
+        list.Add(CreateStopCommand(SuggestedCategory, subtitle: Loc.Board["Reset and end the active Pomodoro cycle"]));
         list.Add(CreateResetCommand(SuggestedCategory));
     }
 
@@ -164,15 +164,15 @@ internal sealed partial class TimerPaletteCommands(
     private void AddIdleTimerCommands(List<CommandItem> list)
     {
         var targetDesc = string.IsNullOrWhiteSpace(_timer.TargetId)
-            ? "empty session"
-            : $"target: {_timer.TargetId}";
+            ? Loc.Board["empty session"]
+            : Loc.Board["target: {0}", _timer.TargetId];
 
         list.Add(CreateSetupCommand(SuggestedCategory));
 
         list.Add(new(
             Id: "timer-start-pomodoro",
-            Title: "Quick start Pomodoro",
-            Subtitle: $"Start {_timer.WorkDuration.TotalMinutes:0}m Pomodoro work interval, {targetDesc}",
+            Title: Loc.Board["Quick start Pomodoro"],
+            Subtitle: Loc.Board["Start {0}m Pomodoro work interval, {1}", _timer.WorkDuration.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture), targetDesc],
             Category: SuggestedCategory,
             Icon: Icons.Material.Filled.Timelapse,
             ShortcutBadge: "P",
@@ -181,8 +181,8 @@ internal sealed partial class TimerPaletteCommands(
 
         list.Add(new(
             Id: "timer-start",
-            Title: "Start Stopwatch session",
-            Subtitle: $"Start open stopwatch focus session, {targetDesc}",
+            Title: Loc.Board["Start Stopwatch session"],
+            Subtitle: Loc.Board["Start open stopwatch focus session, {0}", targetDesc],
             Category: SuggestedCategory,
             Icon: Icons.Material.Filled.PlayArrow,
             ShortcutBadge: ShortcutS,
@@ -192,7 +192,7 @@ internal sealed partial class TimerPaletteCommands(
                 _timer.PomodoroModeEnabled = false;
                 _timer.Start();
                 var tName = string.IsNullOrWhiteSpace(_timer.TargetId) ? GeneralSessionLabel : _timer.TargetId;
-                await _notifier.NotifyAsync($"Stopwatch session started for '{tName}'.", Severity.Info);
+                await _notifier.NotifyAsync(Loc.Board["Stopwatch session started for '{0}'.", tName], Severity.Info);
             },
             Keywords: [KwTimer, KwStart, KwStopwatch, KwOpen, KwFocus, KwSession]));
     }
@@ -211,7 +211,7 @@ internal sealed partial class TimerPaletteCommands(
                 _timer.TransitionToWork();
                 _timer.Start();
                 var targetName = string.IsNullOrWhiteSpace(_timer.TargetId) ? GeneralSessionLabel : _timer.TargetId;
-                await _notifier.NotifyAsync($"Break skipped. Work started for '{targetName}'.", Severity.Info);
+                await _notifier.NotifyAsync(Loc.Board["Break skipped. Work started for '{0}'.", targetName], Severity.Info);
             },
             Keywords: ["skip", KwBreak, KwWork, KwPomodoro]));
     }

@@ -32,8 +32,8 @@ internal sealed partial class BoardPaletteCommands
             {
                 results.Add(new CommandItem(
                     Id: $"direct-delete-habit-{h.Id}",
-                    Title: $"Delete habit: {h.Title}",
-                    Subtitle: "Permanently delete this habit",
+                    Title: Loc.Board["Delete habit: {0}", h.Title],
+                    Subtitle: Loc.Board["Permanently delete this habit"],
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
@@ -44,8 +44,8 @@ internal sealed partial class BoardPaletteCommands
             {
                 results.Add(new CommandItem(
                     Id: $"direct-delete-daily-{d.Id}",
-                    Title: $"Delete daily: {d.Title}",
-                    Subtitle: "Permanently delete this daily",
+                    Title: Loc.Board["Delete daily: {0}", d.Title],
+                    Subtitle: Loc.Board["Permanently delete this daily"],
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
@@ -56,8 +56,8 @@ internal sealed partial class BoardPaletteCommands
             {
                 results.Add(new CommandItem(
                     Id: $"direct-delete-todo-{t.Id}",
-                    Title: $"Delete to-do: {t.Title}",
-                    Subtitle: "Permanently delete this to-do",
+                    Title: Loc.Board["Delete to-do: {0}", t.Title],
+                    Subtitle: Loc.Board["Permanently delete this to-do"],
                     Category: DeleteItemsCategory,
                     Icon: Icons.Material.Filled.Delete,
                     IsDanger: true,
@@ -81,7 +81,7 @@ internal sealed partial class BoardPaletteCommands
             results.Add(new CommandItem(
                 Id: $"habit-{h.Id}",
                 Title: h.Title,
-                Subtitle: $"Habit, +{h.Counter}, -{h.NegativeCounter}",
+                Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
                 Category: "Habits",
                 Icon: Icons.Material.Filled.Repeat,
                 PrimaryAction: async () =>
@@ -89,7 +89,7 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.IncrementHabitPlusAsync(h.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync($"Logged '{h.Title}'.", Severity.Success);
+                    await _notifier.NotifyAsync(Loc.Board["Logged '{0}'.", h.Title], Severity.Success);
                 },
                 ChildrenProvider: () => Task.FromResult(GetHabitSubActions(h))));
         }
@@ -105,7 +105,7 @@ internal sealed partial class BoardPaletteCommands
             results.Add(new CommandItem(
                 Id: $"daily-{d.Id}",
                 Title: d.Title,
-                Subtitle: isDone ? $"Daily, completed today, streak: {d.Counter}" : $"Daily, streak: {d.Counter}",
+                Subtitle: isDone ? Loc.Board["Daily, completed today, streak: {0}", d.Counter] : Loc.Board["Daily, streak: {0}", d.Counter],
                 Category: "Dailies",
                 Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                 PrimaryAction: async () =>
@@ -113,9 +113,10 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.ToggleItemAsync(BoardSection.Daily, d.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync(isDone ? $"Reopened '{d.Title}'." : $"Completed '{d.Title}'.", Severity.Success);
+                    await _notifier.NotifyAsync(isDone ? Loc.Board["Reopened '{0}'.", d.Title] : Loc.Board["Completed '{0}'.", d.Title], Severity.Success);
                 },
-                ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone))));
+                ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone)),
+                IsUrgent: !isDone));
         }
 
         // To-dos
@@ -128,21 +129,21 @@ internal sealed partial class BoardPaletteCommands
             string status;
             if (t.IsCompleted)
             {
-                status = "Completed";
+                status = Loc.Board["Completed"];
             }
             else if (t.TodoDueDate.HasValue)
             {
-                status = $"Due {t.TodoDueDate.Value:MMM d}";
+                status = Loc.Board["Due {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)];
             }
             else
             {
-                status = "Open";
+                status = Loc.Board["Open"];
             }
 
             results.Add(new CommandItem(
                 Id: $"todo-{t.Id}",
                 Title: t.Title,
-                Subtitle: $"To-do, {status}",
+                Subtitle: Loc.Board["To-do, {0}", status],
                 Category: "To-dos",
                 Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
                 PrimaryAction: async () =>
@@ -150,9 +151,10 @@ internal sealed partial class BoardPaletteCommands
                     _close();
                     await _boardData.ToggleItemAsync(BoardSection.Todo, t.Id);
                     await _notifyRefresh();
-                    await _notifier.NotifyAsync(t.IsCompleted ? $"Reopened '{t.Title}'." : $"Completed '{t.Title}'.", Severity.Success);
+                    await _notifier.NotifyAsync(t.IsCompleted ? Loc.Board["Reopened '{0}'.", t.Title] : Loc.Board["Completed '{0}'.", t.Title], Severity.Success);
                 },
-                ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t))));
+                ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t)),
+                IsUrgent: !t.IsCompleted && t.TodoDueDate.HasValue));
         }
     }
 
@@ -168,7 +170,7 @@ internal sealed partial class BoardPaletteCommands
                 items.Add(new CommandItem(
                     Id: $"manage-habit-{h.Id}",
                     Title: h.Title,
-                    Subtitle: $"Habit, +{h.Counter}, -{h.NegativeCounter}",
+                    Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
                     Category: "Habits",
                     Icon: Icons.Material.Filled.Repeat,
                     ChildrenProvider: () => Task.FromResult(GetHabitSubActions(h))));
@@ -180,7 +182,7 @@ internal sealed partial class BoardPaletteCommands
                 items.Add(new CommandItem(
                     Id: $"manage-daily-{d.Id}",
                     Title: d.Title,
-                    Subtitle: isDone ? $"Daily, completed today, streak: {d.Counter}" : $"Daily, streak: {d.Counter}",
+                    Subtitle: isDone ? Loc.Board["Daily, completed today, streak: {0}", d.Counter] : Loc.Board["Daily, streak: {0}", d.Counter],
                     Category: "Dailies",
                     Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                     ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone))));
@@ -191,24 +193,25 @@ internal sealed partial class BoardPaletteCommands
                 string status;
                 if (t.IsCompleted)
                 {
-                    status = "Completed";
+                    status = Loc.Board["Completed"];
                 }
                 else if (t.TodoDueDate.HasValue)
                 {
-                    status = $"Due {t.TodoDueDate.Value:MMM d}";
+                    status = Loc.Board["Due {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)];
                 }
                 else
                 {
-                    status = "Open";
+                    status = Loc.Board["Open"];
                 }
 
                 items.Add(new CommandItem(
                     Id: $"manage-todo-{t.Id}",
                     Title: t.Title,
-                    Subtitle: $"To-do, {status}",
+                    Subtitle: Loc.Board["To-do, {0}", status],
                     Category: "To-dos",
                     Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
-                    ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t))));
+                    ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t)),
+                IsUrgent: !t.IsCompleted && t.TodoDueDate.HasValue));
             }
         }
         catch

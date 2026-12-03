@@ -8,14 +8,14 @@
          @onclick="ToggleTagPicker"
          @onkeydown="OnControlKeydown"
          aria-haspopup="listbox"
-         aria-label="Tags"
+         aria-label="@Loc.Dialogs["Tags"]"
          aria-controls="@ListboxId"
          @attributes="TagTriggerAria"
          id="@TriggerId">
         <div class="habit-tag-picker__chips">
             @if (_selectedTags.Count == 0)
             {
-                <span class="habit-tag-picker__placeholder">Add tag</span>
+                <span class="habit-tag-picker__placeholder">@Loc.Dialogs["Add tag"]</span>
             }
             else
             {
@@ -27,7 +27,7 @@
                                 class="habit-tag-chip__remove"
                                 @onclick="() => RemoveTag(tag)"
                                 @onclick:stopPropagation="true"
-                                aria-label="@($"Remove {tag}")">
+                                aria-label="@Loc.Dialogs["Remove {0}", tag]">
                             <svg aria-hidden="true" viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -51,10 +51,10 @@
                @onkeydown="OnTagSearchKeydown"
                @onkeydown:stopPropagation="true"
                @ref="_tagSearchField"
-               aria-label="Search or add a tag"
+               aria-label="@Loc.Dialogs["Search or add a tag"]"
                aria-autocomplete="list"
                aria-activedescendant="@(_activeOptionIndex >= 0 ? OptionId(_activeOptionIndex) : null)"
-               placeholder="Tag"/>
+               placeholder="@Loc.Dialogs["Tag"]"/>
         <div class="habit-tag-picker__list">
             @{
                 var options = VisibleOptions();
@@ -64,11 +64,11 @@
                 <div class="habit-tag-picker__empty">
                     @if (string.IsNullOrWhiteSpace(_tagSearch))
                     {
-                        <text>Search or type, Enter to add</text>
+                        <text>@Loc.Dialogs["Search or type, Enter to add"]</text>
                     }
                     else
                     {
-                        <text>No matches</text>
+                        <text>@Loc.Dialogs["No matches"]</text>
                     }
                 </div>
             }
@@ -84,7 +84,7 @@
                         @onclick="() => ChooseOption(option)">
                     @if (option.IsAdd)
                     {
-                        <text>Add "@option.Label"</text>
+                        <text>@Loc.Dialogs["Add \"{0}\"", option.Label]</text>
                     }
                     else
                     {

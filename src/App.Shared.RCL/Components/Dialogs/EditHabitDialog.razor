@@ -4,9 +4,9 @@
            ContentClass="edit-daily-dialog__content"
            Style="width: min(26rem, calc(100vw - 1rem));">
 <DialogContent>
-<div class="hab-modal hab-modal--habit edit-daily-shell edit-daily-shell--habit" data-dialog-label="Edit habit" aria-label="Edit habit" role="group" @onclick="OnShellClick">
-    <EditDialogHeader TitleText="Edit habit"
-                      TitlePlaceholder="Habit title"
+<div class="hab-modal hab-modal--habit edit-daily-shell edit-daily-shell--habit" data-dialog-label="Edit habit" aria-label="@Loc.Dialogs["Edit habit"]" role="group" @onclick="OnShellClick">
+    <EditDialogHeader TitleText="@Loc.Dialogs["Edit habit"]"
+                      TitlePlaceholder="@Loc.Dialogs["Habit title"]"
                       @bind-Title="_title"
                       @bind-Title:after="() => ScheduleSave()"
                       OnClose="CloseAsync"
@@ -20,29 +20,29 @@
         <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
 
         <div class="hab-modal__section habit-metrics">
-            <span class="hab-modal__section-label">Counters and goal</span>
+            <span class="hab-modal__section-label">@Loc.Dialogs["Counters and goal"]</span>
 
             <div class="habit-metric-row">
-                <span class="habit-metric-row__label">Positive logs</span>
+                <span class="habit-metric-row__label">@Loc.Dialogs["Positive logs"]</span>
                 <div class="counter-adjust habit-metric-control">
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="Decrease positive logs" @onclick="DecrementPlusLocal" disabled="@(_counter < 1)">
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="@Loc.Dialogs["Decrease positive logs"]" @onclick="DecrementPlusLocal" disabled="@(_counter < 1)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <MudNumericField @bind-Value="_counter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Positive log count"/>
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="Increase positive logs" @onclick="IncrementPlusLocal">
+                    <MudNumericField @bind-Value="_counter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" HideSpinButtons="true" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Positive log count"]"/>
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="@Loc.Dialogs["Increase positive logs"]" @onclick="IncrementPlusLocal">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
             </div>
 
             <div class="habit-metric-row">
-                <span class="habit-metric-row__label">Negative logs</span>
+                <span class="habit-metric-row__label">@Loc.Dialogs["Negative logs"]</span>
                 <div class="counter-adjust habit-metric-control">
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="Decrease negative logs" @onclick="DecrementMinusLocal" disabled="@(_negativeCounter < 1)">
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="@Loc.Dialogs["Decrease negative logs"]" @onclick="DecrementMinusLocal" disabled="@(_negativeCounter < 1)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <MudNumericField @bind-Value="_negativeCounter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Negative log count"/>
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="Increase negative logs" @onclick="IncrementMinusLocal">
+                    <MudNumericField @bind-Value="_negativeCounter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" HideSpinButtons="true" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Negative log count"]"/>
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="@Loc.Dialogs["Increase negative logs"]" @onclick="IncrementMinusLocal">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
@@ -50,35 +50,35 @@
 
             <div class="habit-metric-row">
                 <span class="habit-metric-row__label">
-                    Goal
+                    @Loc.Dialogs["Goal"]
                     <span class="habit-metric-row__unit">@GoalUnitLabel</span>
                 </span>
                 <div class="counter-adjust habit-metric-control">
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="Decrease goal" @onclick="DecrementTargetLocal" disabled="@(_targetCount < 1)">
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--bad" aria-label="@Loc.Dialogs["Decrease goal"]" @onclick="DecrementTargetLocal" disabled="@(_targetCount < 1)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <MudNumericField @bind-Value="_targetCount" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" Max="1000000" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Goal target count"/>
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="Increase goal" @onclick="IncrementTargetLocal">
+                    <MudNumericField @bind-Value="_targetCount" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field habit-metric-field" Min="0" Max="1000000" HideSpinButtons="true" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Goal target count"]"/>
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--good" aria-label="@Loc.Dialogs["Increase goal"]" @onclick="IncrementTargetLocal">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
             </div>
 
             <div class="habit-metric-row habit-metric-row--select">
-                <span class="habit-metric-row__label">Resets</span>
+                <span class="habit-metric-row__label">@Loc.Dialogs["Resets"]</span>
                 <MudSelect T="HabitResetPeriod"
                            @bind-Value="_resetPeriod"
                            @bind-Value:after="() => { _ = SaveNowAsync(); }"
                            Variant="Variant.Outlined"
                            Class="habit-metric-select"
                            Margin="Margin.Dense"
-                           aria-label="Reset period"
+                           aria-label="@Loc.Dialogs["Reset period"]"
                            AnchorOrigin="Origin.BottomLeft"
                            TransformOrigin="Origin.TopLeft"
                            Dense="true">
-                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Daily">Daily</MudSelectItem>
-                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Weekly">Weekly</MudSelectItem>
-                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Monthly">Monthly</MudSelectItem>
+                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Daily">@Loc.Dialogs["Daily"]</MudSelectItem>
+                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Weekly">@Loc.Dialogs["Weekly"]</MudSelectItem>
+                    <MudSelectItem T="HabitResetPeriod" Value="HabitResetPeriod.Monthly">@Loc.Dialogs["Monthly"]</MudSelectItem>
                 </MudSelect>
             </div>
 
@@ -86,7 +86,7 @@
         </div>
 
         <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
-            <span class="hab-modal__section-label" id="edit-habit-weekdays-label">Due days</span>
+            <span class="hab-modal__section-label" id="edit-habit-weekdays-label">@Loc.Dialogs["Due days"]</span>
             <div class="edit-daily-weekdays" role="group" aria-labelledby="edit-habit-weekdays-label" title="@WeekdayHint">
                 @foreach (var day in HabitSchedule.AllDays)
                 {
@@ -96,16 +96,16 @@
                                Size="Size.Medium"
                                Class="edit-daily-weekdays__chip"
                                aria-pressed="@(selected ? "true" : "false")"
-                               aria-label="@day.ToString()"
-                               OnClick="@(() => ToggleWeekday(day))">@HabitSchedule.ShortName(day)</MudButton>
+                               aria-label="@WeekdayFull(day)"
+                               OnClick="@(() => ToggleWeekday(day))">@WeekdayShort(day)</MudButton>
                 }
             </div>
             <p class="habit-metric-hint">@WeekdayHint</p>
         </div>
 
         <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
-            <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")" aria-label="@($"Checklist, {_checklistRows.Count(x => x.IsDone)} of {_checklistRows.Count} done")">
-                <span>Checklist@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
+            <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")" aria-label="@(Loc.Dialogs["Checklist, {0} of {1} done", _checklistRows.Count(x => x.IsDone), _checklistRows.Count])">
+                <span>@Loc.Dialogs["Checklist"]@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
                 <span class="hab-advanced__chevron" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                 </span>
@@ -125,7 +125,7 @@
 
         <div class="hab-advanced @(_tagsOpen ? "hab-advanced--open" : string.Empty)">
             <button type="button" class="hab-advanced__trigger" @onclick="() => _tagsOpen = !_tagsOpen" aria-expanded="@(_tagsOpen ? "true" : "false")">
-                <span>Tags@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
+                <span>@Loc.Dialogs["Tags"]@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
                 <span class="hab-advanced__chevron" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                 </span>
@@ -142,7 +142,7 @@
 
         <div class="hab-advanced @(_advancedOpen ? "hab-advanced--open" : string.Empty)">
             <button type="button" class="hab-advanced__trigger" @onclick="() => _advancedOpen = !_advancedOpen" aria-expanded="@(_advancedOpen ? "true" : "false")">
-                <span>Log buttons</span>
+                <span>@Loc.Dialogs["Log buttons"]</span>
                 <span class="hab-advanced__chevron" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                 </span>
@@ -153,7 +153,7 @@
                     <div class="hab-modal__section">
                         <span class="hab-modal__section-label">
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-                            Show on card
+                            @Loc.Dialogs["Show on card"]
                         </span>
                         <div class="habit-track">
                             <button type="button"
@@ -166,7 +166,7 @@
                                         <line x1="5" y1="12" x2="19" y2="12"></line>
                                     </svg>
                                 </span>
-                                <span class="habit-track__label">Plus</span>
+                                <span class="habit-track__label">@Loc.Dialogs["Plus"]</span>
                             </button>
                             <button type="button"
                                     class="habit-track__option @(_trackMinus ? "habit-track__option--on-bad" : string.Empty)"
@@ -177,7 +177,7 @@
                                         <line x1="5" y1="12" x2="19" y2="12"></line>
                                     </svg>
                                 </span>
-                                <span class="habit-track__label">Minus</span>
+                                <span class="habit-track__label">@Loc.Dialogs["Minus"]</span>
                             </button>
                         </div>
                     </div>
@@ -212,7 +212,7 @@
     private bool _tagsOpen;
     private bool _advancedOpen;
 
-    protected override string BatchDescription => $"Edit \"{Item.Title}\"";
+    protected override string BatchDescription => Loc.Dialogs["Edit \"{0}\"", Item.Title];
 
     protected override void OnInitialized()
     {
@@ -248,15 +248,39 @@
         _ = SaveNowAsync();
     }
 
-    private string GoalUnitLabel => $"per {HabitGoal.PeriodUnit(_resetPeriod)}";
+    private string GoalUnitLabel => Loc.Dialogs["per {0}", HabitGoal.PeriodUnit(_resetPeriod)];
 
     private string GoalHint => _targetCount > 0
-        ? $"The card shows progress toward {_targetCount} logs {HabitGoal.PeriodWord(_resetPeriod)}."
-        : "Set 0 for no goal.";
+        ? Loc.Dialogs["The card shows progress toward {0} logs {1}.", _targetCount, HabitGoal.PeriodWord(_resetPeriod)]
+        : Loc.Dialogs["Set 0 for no goal."];
 
     private string WeekdayHint => _weekdays == HabitSchedule.EveryDay
-        ? "Every day."
-        : $"Due {HabitSchedule.Label(_weekdays)}. A goal that is already met hides the habit from Due now.";
+        ? Loc.Dialogs["Every day."]
+        : Loc.Dialogs["Due {0}. A goal that is already met hides the habit from Due now.", HabitSchedule.Label(_weekdays)];
+
+    private static string WeekdayShort(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => Loc.Dialogs["Mon"],
+        DayOfWeek.Tuesday => Loc.Dialogs["Tue"],
+        DayOfWeek.Wednesday => Loc.Dialogs["Wed"],
+        DayOfWeek.Thursday => Loc.Dialogs["Thu"],
+        DayOfWeek.Friday => Loc.Dialogs["Fri"],
+        DayOfWeek.Saturday => Loc.Dialogs["Sat"],
+        DayOfWeek.Sunday => Loc.Dialogs["Sun"],
+        _ => day.ToString(),
+    };
+
+    private static string WeekdayFull(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => Loc.Dialogs["Monday"],
+        DayOfWeek.Tuesday => Loc.Dialogs["Tuesday"],
+        DayOfWeek.Wednesday => Loc.Dialogs["Wednesday"],
+        DayOfWeek.Thursday => Loc.Dialogs["Thursday"],
+        DayOfWeek.Friday => Loc.Dialogs["Friday"],
+        DayOfWeek.Saturday => Loc.Dialogs["Saturday"],
+        DayOfWeek.Sunday => Loc.Dialogs["Sunday"],
+        _ => day.ToString(),
+    };
 
     private Task ToggleWeekday(DayOfWeek day)
     {

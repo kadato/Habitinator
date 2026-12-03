@@ -1,21 +1,21 @@
 @inject NavigationManager Nav
 
-<AuthPageShell Title="Welcome to Habitinator"
-               Subtitle="Habits, dailies, and to-dos in one place."
+<AuthPageShell Title="@Loc.Auth["Welcome to Habitinator"]"
+               Subtitle="@Loc.Auth["Habits, dailies, and to-dos in one place."]"
                Class="auth-landing">
     <ChildContent>
         @if (_showDeletedMessage)
         {
-            <div class="alert alert-info" role="alert">Your account has been deleted. Thanks for using Habitinator.</div>
+            <div class="alert alert-info" role="alert">@Loc.Auth["Your account has been deleted. Thanks for using Habitinator."]</div>
         }
-        <div class="auth-landing__benefits" aria-label="What Habitinator does">
+        <div class="auth-landing__benefits" aria-label="@Loc.Auth["What Habitinator does"]">
             <div class="auth-landing__benefit">
                 <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
-                <span>Focus timer with Pomodoro and session targets.</span>
+                <span>@Loc.Auth["Focus timer with Pomodoro and session targets."]</span>
             </div>
             <div class="auth-landing__benefit">
                 <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
-                <span>Streaks, stats, and local-first offline sync.</span>
+                <span>@Loc.Auth["Streaks, stats, and local-first offline sync."]</span>
             </div>
         </div>
 
@@ -29,9 +29,9 @@
                                    Color="Color.Primary"
                                    FullWidth="true"
                                    Size="Size.Large">
-                            <span class="guest-login-label">Try the demo board</span>
+                            <span class="guest-login-label">@Loc.Auth["Try the demo board"]</span>
                         </MudButton>
-                        <p class="guest-login-status" role="status" hidden>Loading demo…</p>
+                        <p class="guest-login-status" role="status" hidden>@Loc.Auth["Loading demo…"]</p>
                     </form>
                 }
                 else
@@ -42,14 +42,14 @@
                                Size="Size.Large"
                                Disabled="@_guestBusy"
                                OnClick="ContinueAsGuestAsync">
-                        @(_guestBusy ? "Loading demo board…" : "Try the demo board")
+                        @(_guestBusy ? Loc.Auth["Loading demo board…"] : Loc.Auth["Try the demo board"])
                     </MudButton>
                 }
-                <p class="auth-landing__guest-hint">No account needed. Your copy is removed automatically.</p>
+                <p class="auth-landing__guest-hint">@Loc.Auth["No account needed. Your copy is removed automatically."]</p>
             </div>
         </div>
 
-        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">or</div>
+        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">@Loc.Common["or"]</div>
         <div class="auth-landing__actions">
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Primary"
@@ -58,7 +58,7 @@
                        Href="/auth/login"
                        Target="_self"
                        data-enhance-nav="false">
-                Sign in
+                @Loc.Common["Sign in"]
             </MudButton>
             <MudButton Variant="Variant.Text"
                        Color="Color.Primary"
@@ -67,7 +67,7 @@
                        Href="/auth/register"
                        Target="_self"
                        data-enhance-nav="false">
-                Create an account
+                @Loc.Auth["Create an account"]
             </MudButton>
         </div>
     </ChildContent>

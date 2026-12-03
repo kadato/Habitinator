@@ -40,8 +40,8 @@ internal sealed partial class BoardPaletteCommands(
     private const string SuggestedCategory = "Suggested";
     private const string ActionsCategory = "Actions";
     private const string DeleteItemsCategory = "Delete Items";
-    private const string StartTimerSubtitle = "Set timer target and start stopwatch";
-    private const string MoveToArchiveSubtitle = "Move item to archive";
+    private static string StartTimerSubtitle => Loc.Board["Set timer target and start stopwatch"];
+    private static string MoveToArchiveSubtitle => Loc.Board["Move item to archive"];
     private const string KwDelete = "delete";
     private const string KwRemove = "remove";
     private const string KwTrash = "trash";
@@ -54,8 +54,6 @@ internal sealed partial class BoardPaletteCommands(
     private const string KwCreate = "create";
     private const string KwNew = "new";
     private const string KwTodos = "todos";
-    private const string KwTodoDash = "to-do";
-    private const string KwTodoDashes = "to-dos";
     private const string KwTimer = "timer";
     private const string KwStart = "start";
     private const string KwFocus = "focus";
@@ -70,8 +68,8 @@ internal sealed partial class BoardPaletteCommands(
     [
             new(
                 Id: "create-todo",
-                Title: "New to-do",
-                Subtitle: "Add a single task to your board",
+                Title: Loc.Board["New to-do"],
+                Subtitle: Loc.Board["Add a single task to your board"],
                 Category: SuggestedCategory,
                 Icon: Icons.Material.Filled.CheckBoxOutlineBlank,
                 ShortcutBadge: "Alt+T",
@@ -80,8 +78,8 @@ internal sealed partial class BoardPaletteCommands(
 
             new(
                 Id: "create-habit",
-                Title: "New habit",
-                Subtitle: "Add a countable positive or negative habit",
+                Title: Loc.Board["New habit"],
+                Subtitle: Loc.Board["Add a countable positive or negative habit"],
                 Category: SuggestedCategory,
                 Icon: Icons.Material.Filled.Repeat,
                 ShortcutBadge: "Ctrl+H",
@@ -90,8 +88,8 @@ internal sealed partial class BoardPaletteCommands(
 
             new(
                 Id: "create-daily",
-                Title: "New daily",
-                Subtitle: "Add a recurring daily habit",
+                Title: Loc.Board["New daily"],
+                Subtitle: Loc.Board["Add a recurring daily habit"],
                 Category: SuggestedCategory,
                 Icon: Icons.Material.Filled.CalendarToday,
                 ShortcutBadge: "Ctrl+D",
@@ -103,8 +101,8 @@ internal sealed partial class BoardPaletteCommands(
     {
         list.Add(new(
             Id: "action-delete-completed-todos",
-            Title: "Delete completed to-dos",
-            Subtitle: "Permanently remove all completed to-do items",
+            Title: Loc.Board["Delete completed to-dos"],
+            Subtitle: Loc.Board["Permanently remove all completed to-do items"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.DeleteSweep,
             IsDanger: true,
@@ -113,8 +111,8 @@ internal sealed partial class BoardPaletteCommands(
 
         list.Add(new(
             Id: "action-archive-completed-todos",
-            Title: "Archive completed to-dos",
-            Subtitle: "Move all completed to-do tasks to archive",
+            Title: Loc.Board["Archive completed to-dos"],
+            Subtitle: Loc.Board["Move all completed to-do tasks to archive"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Archive,
             Action: ArchiveCompletedTodosAsync,
@@ -122,8 +120,8 @@ internal sealed partial class BoardPaletteCommands(
 
         list.Add(new(
             Id: "action-manage-items",
-            Title: "Manage and delete items",
-            Subtitle: "Browse active items to quickly delete, archive, or edit",
+            Title: Loc.Board["Manage and delete items"],
+            Subtitle: Loc.Board["Browse active items to quickly delete, archive, or edit"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.DeleteOutline,
             ChildrenProvider: GetManageItemsSubActionsAsync,
@@ -134,8 +132,8 @@ internal sealed partial class BoardPaletteCommands(
     {
         list.Add(new(
             Id: "action-undo",
-            Title: "Undo last action",
-            Subtitle: "Revert the most recent change",
+            Title: Loc.Board["Undo last action"],
+            Subtitle: Loc.Board["Revert the most recent change"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Undo,
             ShortcutBadge: "Ctrl+Z",
@@ -144,8 +142,8 @@ internal sealed partial class BoardPaletteCommands(
 
         list.Add(new(
             Id: "action-redo",
-            Title: "Redo last action",
-            Subtitle: "Reapply the change you just undid",
+            Title: Loc.Board["Redo last action"],
+            Subtitle: Loc.Board["Reapply the change you just undid"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.Redo,
             ShortcutBadge: "Ctrl+Shift+Z",
@@ -154,8 +152,8 @@ internal sealed partial class BoardPaletteCommands(
 
         list.Add(new(
             Id: "action-undo-history",
-            Title: "Show undo history",
-            Subtitle: "Browse recent changes and undo or redo any of them",
+            Title: Loc.Board["Show undo history"],
+            Subtitle: Loc.Board["Browse recent changes and undo or redo any of them"],
             Category: ActionsCategory,
             Icon: Icons.Material.Filled.History,
             Action: ShowHistoryAsync,

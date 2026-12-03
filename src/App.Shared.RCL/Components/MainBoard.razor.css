@@ -338,6 +338,7 @@
 }
 
 .board-section-switcher__label {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1129,5 +1130,26 @@
     .board-selection-action,
     .board-selection-close {
         border-color: ButtonBorder;
+    }
+}
+
+/* Phones: long translations wrap under the count instead of clipping.
+   Hungarian "Napi teendők" does not fit the three-way tab row on a 390px screen. */
+@media (max-width: 599.98px) {
+    .board-section-switcher__btn {
+        height: auto;
+        min-height: var(--board-segment-height);
+        padding-top: var(--space-1);
+        padding-bottom: var(--space-1);
+    }
+
+    .board-section-switcher__label {
+        white-space: normal;
+        line-height: 1.15;
+        text-overflow: clip;
+    }
+
+    .board-section-switcher__count {
+        flex-shrink: 0;
     }
 }

@@ -26,12 +26,12 @@
         var timeStr = TimerService.GetDisplayTime();
         var statusStr = TimerService.CurrentPomodoroState switch
         {
-            PomodoroState.Work => "Work",
-            PomodoroState.ShortBreak => "Break",
-            PomodoroState.LongBreak => "Break",
-            _ => TimerService.PomodoroModeEnabled ? "Ready" : "Focus"
+            PomodoroState.Work => Loc.Board["Work"],
+            PomodoroState.ShortBreak => Loc.Board["Break"],
+            PomodoroState.LongBreak => Loc.Board["Break"],
+            _ => TimerService.PomodoroModeEnabled ? Loc.Board["Ready"] : Loc.Board["Focus"]
         };
-        return $"{timeStr} {statusStr} - Habitinator";
+        return Loc.Board["{0} {1} - Habitinator", timeStr, statusStr];
     }
 
     private void OnTimerTicked()
@@ -97,9 +97,9 @@
         }
         else
         {
-            var label = string.IsNullOrEmpty(TimerService.TargetId) ? "Open session" : TimerService.TargetId;
+            var label = string.IsNullOrEmpty(TimerService.TargetId) ? Loc.Board["Open session"] : TimerService.TargetId;
             var dur = FocusDurationInput.FormatForAlertLabel(TimerService.FocusAlertAfter ?? TimeSpan.Zero);
-            var message = $"Time's up - {dur}: {label}";
+            var message = Loc.Board["Time's up - {0}: {1}", dur, label];
             TimerService.PauseForFocusTimeUp();
             _ = InvokeAsync(async () =>
             {
@@ -122,13 +122,13 @@
 
     private async Task OnPomodoroWorkDurationReachedAsync(CancellationToken cancellationToken)
     {
-        var label = string.IsNullOrEmpty(TimerService.TargetId) ? "Focus Session" : TimerService.TargetId;
+        var label = string.IsNullOrEmpty(TimerService.TargetId) ? Loc.Board["Focus Session"] : TimerService.TargetId;
         var durLabel = FocusDurationInput.FormatForAlertLabel(TimerService.FocusAlertAfter ?? TimeSpan.Zero);
-        var message = $"Focus session complete - {durLabel}: {label}";
+        var message = Loc.Board["Focus session complete - {0}: {1}", durLabel, label];
 
         try
         {
-            await FocusClientAlerts.NotifyTimeUpAsync("Focus Complete", message, cancellationToken);
+            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Focus Complete"], message, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -140,14 +140,14 @@
         try
         {
             confirmed = await DialogService.ShowMessageBoxAsync(
-                "Focus complete",
-                $"Focus session complete for \"{label}\".\nLog this session to the board?",
-                "Yes, log session",
-                "No");
+                Loc.Board["Focus complete"],
+                Loc.Board["Focus session complete for \"{0}\".", label] + "\n" + Loc.Board["Log this session to the board?"],
+                Loc.Board["Yes, log session"],
+                Loc.Board["No"]);
         }
         catch (Exception)
         {
-            await UserNotifier.NotifyAsync("Focus complete. Open the board to log it.", Severity.Info, cancellationToken);
+            await UserNotifier.NotifyAsync(Loc.Board["Focus complete. Open the board to log it."], Severity.Info, cancellationToken);
             TimerService.ResumeAfterFocusPromptNotDone();
             return;
         }
@@ -178,10 +178,10 @@
 
     private async Task OnPomodoroBreakDurationReachedAsync(CancellationToken cancellationToken)
     {
-        var message = "Break complete.";
+        var message = Loc.Board["Break complete."];
         try
         {
-            await FocusClientAlerts.NotifyBreakTimeUpAsync("Break Complete", message, cancellationToken);
+            await FocusClientAlerts.NotifyBreakTimeUpAsync(Loc.Board["Break Complete"], message, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -192,9 +192,9 @@
         try
         {
             await DialogService.ShowMessageBoxAsync(
-                "Break complete",
+                Loc.Board["Break complete"],
                 message,
-                "OK");
+                Loc.Board["OK"]);
         }
         catch (Exception)
         {
@@ -212,7 +212,7 @@
     {
         try
         {
-            await FocusClientAlerts.NotifyTimeUpAsync("Time's up", notifyMessage, cancellationToken);
+            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Time's up"], notifyMessage, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -224,15 +224,15 @@
         try
         {
             confirmed = await DialogService.ShowMessageBoxAsync(
-                "Time's up",
-                durationLabel + " complete for \"" + targetLabel + "\".\nLog this session to the board?",
-                "Yes, log session",
-                "Don't log");
+                Loc.Board["Time's up"],
+                Loc.Board["{0} complete for \"{1}\".", durationLabel, targetLabel] + "\n" + Loc.Board["Log this session to the board?"],
+                Loc.Board["Yes, log session"],
+                Loc.Board["Don't log"]);
         }
         catch (Exception)
         {
             await UserNotifier.NotifyAsync(
-                "Time's up. Open the board to log it.",
+                Loc.Board["Time's up. Open the board to log it."],
                 Severity.Info,
                 cancellationToken);
             TimerService.ResumeAfterFocusPromptNotDone();

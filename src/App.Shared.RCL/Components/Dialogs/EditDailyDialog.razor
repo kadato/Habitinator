@@ -7,9 +7,9 @@
            ContentClass="edit-daily-dialog__content"
            Style="width: min(26rem, calc(100vw - 1rem));">
 <DialogContent>
-    <div class="hab-modal hab-modal--daily edit-daily-shell edit-daily-shell--daily" data-dialog-label="Edit daily" aria-label="Edit daily" role="group" @onclick="OnShellClick">
-        <EditDialogHeader TitleText="Edit daily"
-                          TitlePlaceholder="Daily title"
+    <div class="hab-modal hab-modal--daily edit-daily-shell edit-daily-shell--daily" data-dialog-label="Edit daily" aria-label="@Loc.Dialogs["Edit daily"]" role="group" @onclick="OnShellClick">
+        <EditDialogHeader TitleText="@Loc.Dialogs["Edit daily"]"
+                          TitlePlaceholder="@Loc.Dialogs["Daily title"]"
                           @bind-Title="_title"
                           @bind-Title:after="() => ScheduleSave()"
                           OnClose="CloseAsync"
@@ -24,7 +24,7 @@
 
             <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
                 <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")">
-                    <span>Checklist@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
+                    <span>@Loc.Dialogs["Checklist"]@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
                     <span class="hab-advanced__chevron" aria-hidden="true">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </span>
@@ -44,29 +44,29 @@
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                 <span class="hab-modal__section-label">
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    Start date
+                    @Loc.Dialogs["Start date"]
                 </span>
-                <MudDatePicker @bind-Date="_startDate" @bind-Date:after="() => { _ = SaveNowAsync(); }" Variant="Variant.Outlined" Editable="true" Class="hab-modal__field" DateFormat="@DateFormatService.DateFormat" Margin="Margin.Dense" aria-label="Start date"/>
+                <MudDatePicker @bind-Date="_startDate" @bind-Date:after="() => { _ = SaveNowAsync(); }" Variant="Variant.Outlined" Editable="true" Class="hab-modal__field" DateFormat="@DateFormatService.DateFormat" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Start date"]"/>
             </div>
 
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
-                <span class="hab-modal__section-label">Repeats</span>
-                <MudSelect T="DailyRepeatType" @bind-Value="_repeat" @bind-Value:after="() => SaveNowAsync()" Variant="Variant.Outlined" Class="hab-modal__field" Margin="Margin.Dense" Dense="true" aria-label="Repeats" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Daily">Daily</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Weekly">Weekly</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Monthly">Monthly</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Yearly">Yearly</MudSelectItem>
+                <span class="hab-modal__section-label">@Loc.Dialogs["Repeats"]</span>
+                <MudSelect T="DailyRepeatType" @bind-Value="_repeat" @bind-Value:after="() => SaveNowAsync()" Variant="Variant.Outlined" Class="hab-modal__field" Margin="Margin.Dense" Dense="true" aria-label="@Loc.Dialogs["Repeats"]" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Daily">@Loc.Dialogs["Daily"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Weekly">@Loc.Dialogs["Weekly"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Monthly">@Loc.Dialogs["Monthly"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Yearly">@Loc.Dialogs["Yearly"]</MudSelectItem>
                 </MudSelect>
             </div>
 
             <div class="hab-modal__section">
-                <span class="hab-modal__section-label">Repeat every</span>
+                <span class="hab-modal__section-label">@Loc.Dialogs["Repeat every"]</span>
                 <div class="edit-daily-repeat-every">
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-minus" aria-label="Decrease repeat interval" @onclick="DecrementRepeatLocal" disabled="@(_repeatInterval < 2)">
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-minus" aria-label="@Loc.Dialogs["Decrease repeat interval"]" @onclick="DecrementRepeatLocal" disabled="@(_repeatInterval < 2)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <MudNumericField @bind-Value="_repeatInterval" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="edit-daily-repeat-every__n" Min="1" Max="999" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Repeat every" Adornment="Adornment.End" AdornmentText="@RepeatUnitLabel()"/>
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-plus" aria-label="Increase repeat interval" @onclick="IncrementRepeatLocal" disabled="@(_repeatInterval > 998)">
+                    <MudNumericField @bind-Value="_repeatInterval" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="edit-daily-repeat-every__n" Min="1" Max="999" HideSpinButtons="true" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Repeat every"]" Adornment="Adornment.End" AdornmentText="@RepeatUnitLabel()"/>
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-plus" aria-label="@Loc.Dialogs["Increase repeat interval"]" @onclick="IncrementRepeatLocal" disabled="@(_repeatInterval > 998)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
@@ -75,7 +75,7 @@
             @if (_repeat == DailyRepeatType.Weekly)
             {
                 <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
-                    <span class="hab-modal__section-label" id="edit-daily-weekdays-label">Weekdays</span>
+                    <span class="hab-modal__section-label" id="edit-daily-weekdays-label">@Loc.Dialogs["Weekdays"]</span>
                     <div class="edit-daily-weekdays" role="group" aria-labelledby="edit-daily-weekdays-label" title="@WeekdayHint()">
                         @foreach (var day in WeekdayOrder)
                         {
@@ -85,7 +85,7 @@
                                        Size="Size.Medium"
                                        Class="edit-daily-weekdays__chip"
                                        aria-pressed="@(selected ? "true" : "false")"
-                                       aria-label="@day.ToString()"
+                                       aria-label="@WeekdayFull(day)"
                                        OnClick="@(() => ToggleWeekday(day))">@WeekdayShort(day)</MudButton>
                         }
                     </div>
@@ -94,7 +94,7 @@
 
             <div class="hab-advanced @(_tagsOpen ? "hab-advanced--open" : string.Empty)">
                 <button type="button" class="hab-advanced__trigger" @onclick="() => _tagsOpen = !_tagsOpen" aria-expanded="@(_tagsOpen ? "true" : "false")">
-                    <span>Tags@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
+                    <span>@Loc.Dialogs["Tags"]@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
                     <span class="hab-advanced__chevron" aria-hidden="true">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </span>
@@ -110,7 +110,7 @@
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                 <span class="hab-modal__section-label">
                     <MudIcon Icon="@Icons.Material.Filled.Whatshot" Size="Size.Small" Style="color:var(--hab-accent-streak); margin-right: 4px;" aria-hidden="true" />
-                    Streaks
+                    @Loc.Dialogs["Streaks"]
                 </span>
                 <div class="edit-daily-streak-stats" aria-live="polite" title="@StreakTooltip">
                     @if (_streaksLoading)
@@ -121,45 +121,45 @@
                     {
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">@_currentStreak</span>
-                            <span class="edit-daily-streak-stat__label">Current</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Current"]</span>
                         </div>
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">@_previousStreak</span>
-                            <span class="edit-daily-streak-stat__label">Previous</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Previous"]</span>
                         </div>
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">@_longestStreak</span>
-                            <span class="edit-daily-streak-stat__label">Longest</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Longest"]</span>
                         </div>
                     }
                     else
                     {
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">@_counter</span>
-                            <span class="edit-daily-streak-stat__label">Current</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Current"]</span>
                         </div>
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">-</span>
-                            <span class="edit-daily-streak-stat__label">Previous</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Previous"]</span>
                         </div>
                         <div class="edit-daily-streak-stat">
                             <span class="edit-daily-streak-stat__value">-</span>
-                            <span class="edit-daily-streak-stat__label">Longest</span>
+                            <span class="edit-daily-streak-stat__label">@Loc.Dialogs["Longest"]</span>
                         </div>
                     }
                 </div>
                 <div class="counter-adjust">
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-minus" aria-label="Decrease streak" @onclick="DecrementStreakLocal" disabled="@(_counter < 1)">
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-minus" aria-label="@Loc.Dialogs["Decrease streak"]" @onclick="DecrementStreakLocal" disabled="@(_counter < 1)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
-                    <MudNumericField @bind-Value="_counter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field" Min="0" Max="9999" HideSpinButtons="true" Margin="Margin.Dense" aria-label="Streak"/>
-                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-plus" aria-label="Increase streak" @onclick="IncrementStreakLocal" disabled="@(_counter > 9998)">
+                    <MudNumericField @bind-Value="_counter" @bind-Value:after="() => ScheduleSave(400)" Variant="Variant.Outlined" Class="counter-adjust__field" Min="0" Max="9999" HideSpinButtons="true" Margin="Margin.Dense" aria-label="@Loc.Dialogs["Streak"]"/>
+                    <button type="button" class="counter-adjust__btn counter-adjust__btn--step-plus" aria-label="@Loc.Dialogs["Increase streak"]" @onclick="IncrementStreakLocal" disabled="@(_counter > 9998)">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>
                 </div>
                 <button type="button" class="edit-daily-heatmap-btn" style="margin-top:0.6rem;" @onclick="OpenHeatmapDialogAsync">
                     <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" Class="edit-daily-heatmap-btn__icon" aria-hidden="true" />
-                    <span>Heatmap</span>
+                    <span>@Loc.Dialogs["Heatmap"]</span>
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" style="margin-left:auto; opacity:0.55;"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
             </div>
@@ -205,17 +205,29 @@
 
     private static string WeekdayShort(DayOfWeek day) => day switch
     {
-        DayOfWeek.Monday => "Mon",
-        DayOfWeek.Tuesday => "Tue",
-        DayOfWeek.Wednesday => "Wed",
-        DayOfWeek.Thursday => "Thu",
-        DayOfWeek.Friday => "Fri",
-        DayOfWeek.Saturday => "Sat",
-        DayOfWeek.Sunday => "Sun",
+        DayOfWeek.Monday => Loc.Dialogs["Mon"],
+        DayOfWeek.Tuesday => Loc.Dialogs["Tue"],
+        DayOfWeek.Wednesday => Loc.Dialogs["Wed"],
+        DayOfWeek.Thursday => Loc.Dialogs["Thu"],
+        DayOfWeek.Friday => Loc.Dialogs["Fri"],
+        DayOfWeek.Saturday => Loc.Dialogs["Sat"],
+        DayOfWeek.Sunday => Loc.Dialogs["Sun"],
         _ => day.ToString(),
     };
 
-    protected override string BatchDescription => $"Edit \"{Item.Title}\"";
+    private static string WeekdayFull(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => Loc.Dialogs["Monday"],
+        DayOfWeek.Tuesday => Loc.Dialogs["Tuesday"],
+        DayOfWeek.Wednesday => Loc.Dialogs["Wednesday"],
+        DayOfWeek.Thursday => Loc.Dialogs["Thursday"],
+        DayOfWeek.Friday => Loc.Dialogs["Friday"],
+        DayOfWeek.Saturday => Loc.Dialogs["Saturday"],
+        DayOfWeek.Sunday => Loc.Dialogs["Sunday"],
+        _ => day.ToString(),
+    };
+
+    protected override string BatchDescription => Loc.Dialogs["Edit \"{0}\"", Item.Title];
 
     protected override async Task OnInitializedAsync()
     {
@@ -237,7 +249,7 @@
     }
 
     private string StreakTooltip =>
-        $"Current streak: {_currentStreak} days. Previous streak: {_previousStreak} days. Longest streak: {_longestStreak} days.";
+        Loc.Dialogs["Current streak: {0} days. Previous streak: {1} days. Longest streak: {2} days.", _currentStreak, _previousStreak, _longestStreak];
 
     private async Task LoadStreaksAsync()
     {
@@ -273,26 +285,26 @@
     private void OnShellClick() => _tagPicker?.Dismiss();
     private string RepeatUnitLabel() => _repeat switch
     {
-        DailyRepeatType.Daily => _repeatInterval == 1 ? "day" : "days",
-        DailyRepeatType.Weekly => _repeatInterval == 1 ? "week" : "weeks",
-        DailyRepeatType.Monthly => _repeatInterval == 1 ? "month" : "months",
-        DailyRepeatType.Yearly => _repeatInterval == 1 ? "year" : "years",
-        _ => "days"
+        DailyRepeatType.Daily => _repeatInterval == 1 ? Loc.Dialogs["day"] : Loc.Dialogs["days"],
+        DailyRepeatType.Weekly => _repeatInterval == 1 ? Loc.Dialogs["week"] : Loc.Dialogs["weeks"],
+        DailyRepeatType.Monthly => _repeatInterval == 1 ? Loc.Dialogs["month"] : Loc.Dialogs["months"],
+        DailyRepeatType.Yearly => _repeatInterval == 1 ? Loc.Dialogs["year"] : Loc.Dialogs["years"],
+        _ => Loc.Dialogs["days"]
     };
 
     private string WeekdayHint()
     {
         if (_weekdays == 0)
         {
-            return "Uses start date weekday.";
+            return Loc.Dialogs["Uses start date weekday."];
         }
 
         if (_repeatInterval == 1)
         {
-            return "Every week on these days.";
+            return Loc.Dialogs["Every week on these days."];
         }
 
-        return $"Every {_repeatInterval} weeks.";
+        return Loc.Dialogs["Every {0} weeks.", _repeatInterval];
     }
     private Task ToggleWeekday(DayOfWeek day)
     {

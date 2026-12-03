@@ -67,8 +67,8 @@ internal sealed partial class TimerPaletteCommands
         var targetName = string.IsNullOrWhiteSpace(_timer.TargetId) ? GeneralSessionLabel : _timer.TargetId;
         results.Add(new CommandItem(
             Id: "quick-start-pomodoro-search",
-            Title: "Start Pomodoro session",
-            Subtitle: $"Start {_timer.WorkDuration.TotalMinutes:0}m work interval for {targetName}",
+            Title: Loc.Board["Start Pomodoro session"],
+            Subtitle: Loc.Board["Start {0}m work interval for {1}", _timer.WorkDuration.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture), targetName],
             Category: TimerCategory,
             Icon: Icons.Material.Filled.Timelapse,
             Action: StartPomodoroSessionAsync));
@@ -89,8 +89,8 @@ internal sealed partial class TimerPaletteCommands
         var targetName = string.IsNullOrWhiteSpace(_timer.TargetId) ? GeneralSessionLabel : _timer.TargetId;
         results.Add(new CommandItem(
             Id: $"quick-start-duration-{parsedMinutes}",
-            Title: $"Start {parsedMinutes}-minute focus session",
-            Subtitle: $"Start focus timer immediately with alert after {parsedMinutes} minutes for '{targetName}'",
+            Title: Loc.Board["Start {0}-minute focus session", parsedMinutes],
+            Subtitle: Loc.Board["Start focus timer immediately with alert after {0} minutes for '{1}'", parsedMinutes, targetName],
             Category: TimerCategory,
             Icon: Icons.Material.Filled.PlayArrow,
             Action: async () =>
@@ -99,13 +99,13 @@ internal sealed partial class TimerPaletteCommands
                 _timer.PomodoroModeEnabled = false;
                 _timer.FocusAlertAfter = TimeSpan.FromMinutes(parsedMinutes);
                 _timer.Start();
-                await _notifier.NotifyAsync($"Started {parsedMinutes}-minute focus session for '{targetName}'.", Severity.Info, CancellationToken.None);
+                await _notifier.NotifyAsync(Loc.Board["Started {0}-minute focus session for '{1}'.", parsedMinutes, targetName], Severity.Info, CancellationToken.None);
             }));
 
         results.Add(new CommandItem(
             Id: $"quick-set-alert-{parsedMinutes}",
-            Title: $"Set alert milestone to {parsedMinutes} minutes",
-            Subtitle: "Configure time's up alert milestone without starting timer",
+            Title: Loc.Board["Set alert milestone to {0} minutes", parsedMinutes],
+            Subtitle: Loc.Board["Configure time's up alert milestone without starting timer"],
             Category: TimerCategory,
             Icon: Icons.Material.Filled.HourglassTop,
             Action: async () =>
@@ -113,7 +113,7 @@ internal sealed partial class TimerPaletteCommands
                 _close();
                 _timer.PomodoroModeEnabled = false;
                 _timer.FocusAlertAfter = TimeSpan.FromMinutes(parsedMinutes);
-                await _notifier.NotifyAsync($"Focus duration set to {parsedMinutes} minutes.", Severity.Info, CancellationToken.None);
+                await _notifier.NotifyAsync(Loc.Board["Focus duration set to {0} minutes.", parsedMinutes], Severity.Info, CancellationToken.None);
             }));
     }
 

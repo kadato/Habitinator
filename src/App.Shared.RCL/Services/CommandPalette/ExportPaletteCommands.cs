@@ -27,8 +27,8 @@ internal sealed class ExportPaletteCommands(
     {
         list.Add(new(
             Id: "action-export-data",
-            Title: "Export data",
-            Subtitle: "Download a backup of your board and activity data",
+            Title: Loc.Board["Export data"],
+            Subtitle: Loc.Board["Download a backup of your board and activity data"],
             Category: "Actions",
             Icon: Icons.Material.Filled.FileDownload,
             Action: ExportDataAsync,
@@ -72,19 +72,19 @@ internal sealed class ExportPaletteCommands(
 
             if (downloaded)
             {
-                await _notifier.NotifyAsync("Export downloaded.", Severity.Success);
+                await _notifier.NotifyAsync(Loc.Board["Export downloaded."], Severity.Success);
             }
             else
             {
                 await _dialogs.ShowAsync<ExportDataDialog>(
-                    "Your data export",
+                    Loc.Board["Your data export"],
                     new DialogParameters<ExportDataDialog> { { x => x.JsonText, json } },
                     DialogDefaults.Wide);
             }
         }
         catch (Exception ex)
         {
-            await _notifier.NotifyAsync($"Export failed: {ex.Message}", Severity.Error);
+            await _notifier.NotifyAsync(Loc.Board["Export failed: {0}", ex.Message], Severity.Error);
         }
     }
 }

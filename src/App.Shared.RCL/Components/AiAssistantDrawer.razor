@@ -24,7 +24,7 @@
            ClipMode="DrawerClipMode.Never">
     @if (_contentMounted)
     {
-    <div class="ai-drawer-container d-flex flex-column h-100" role="dialog" aria-modal="true" aria-label="AI assistant" tabindex="-1" @onkeydown="OnDrawerKeyDown">
+    <div class="ai-drawer-container d-flex flex-column h-100" role="dialog" aria-modal="true" aria-label="@Loc.Ai["AI assistant"]" tabindex="-1" @onkeydown="OnDrawerKeyDown">
         <div class="hab-visually-hidden" role="status" aria-live="polite">@_announcement</div>
         <div class="ai-drawer-grabber" aria-hidden="true"></div>
         <AiAssistantHeader @ref="_headerComponent"
@@ -43,7 +43,7 @@
                            OnClose="CloseDrawer" />
         @if (BoardSync.IsOffline)
         {
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mx-3 mt-2" role="status">Offline. AI needs internet.</MudAlert>
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Ai["Offline. AI needs internet."]</MudAlert>
         }
 
         <div id="ai-messages-scroll-area" class="ai-drawer-body flex-grow-1 px-4 py-3 overflow-y-auto">
@@ -81,10 +81,10 @@
 @code {
     private readonly List<AiChatQuickPrompt> _quickPrompts =
     [
-        new("Plan my day", "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny),
-        new("What is pending?", "What dailies and todos do I have left for today?", Icons.Material.Filled.Checklist),
-        new("Suggest habits", "Suggest 3 positive daily habits for better focus and health", Icons.Material.Filled.Lightbulb),
-        new("Focus stats", "Show my timer summary and focus minutes", Icons.Material.Filled.Timer),
+        new(Loc.Ai["Plan my day"], "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny),
+        new(Loc.Ai["What is pending?"], "What dailies and todos do I have left for today?", Icons.Material.Filled.Checklist),
+        new(Loc.Ai["Suggest habits"], "Suggest 3 positive daily habits for better focus and health", Icons.Material.Filled.Lightbulb),
+        new(Loc.Ai["Focus stats"], "Show my timer summary and focus minutes", Icons.Material.Filled.Timer),
     ];
 
     private readonly List<AiChatMention> _mentionItems = [];
@@ -435,7 +435,7 @@
             try
             {
                 await PreferencesService.SaveAsync(_preferences);
-                Snackbar.Add($"Switched model to {modelId}", Severity.Info, o => o.VisibleStateDuration = 1500);
+                Snackbar.Add(Loc.Ai["Switched model to {0}", modelId], Severity.Info, o => o.VisibleStateDuration = 1500);
             }
             catch
             {
@@ -476,18 +476,18 @@
             _quickPrompts.Clear();
             if (overdue > 0)
             {
-                _quickPrompts.Add(new($"Catch up ({overdue} overdue)", $"I have {overdue} overdue todos. Help me catch up, starting with the oldest.", Icons.Material.Filled.Warning));
+                _quickPrompts.Add(new(Loc.Ai["Catch up ({0} overdue)", overdue], $"I have {overdue} overdue todos. Help me catch up, starting with the oldest.", Icons.Material.Filled.Warning));
             }
             if (pendingDailies > 0)
             {
-                _quickPrompts.Add(new("Plan my day", "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny));
+                _quickPrompts.Add(new(Loc.Ai["Plan my day"], "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny));
             }
             else
             {
-                _quickPrompts.Add(new("Suggest habits", "Suggest 3 positive daily habits for better focus and health", Icons.Material.Filled.Lightbulb));
+                _quickPrompts.Add(new(Loc.Ai["Suggest habits"], "Suggest 3 positive daily habits for better focus and health", Icons.Material.Filled.Lightbulb));
             }
-            _quickPrompts.Add(new("What is pending?", "What dailies and todos do I have left for today?", Icons.Material.Filled.Checklist));
-            _quickPrompts.Add(new("Focus stats", "Show my timer summary and focus minutes", Icons.Material.Filled.Timer));
+            _quickPrompts.Add(new(Loc.Ai["What is pending?"], "What dailies and todos do I have left for today?", Icons.Material.Filled.Checklist));
+            _quickPrompts.Add(new(Loc.Ai["Focus stats"], "Show my timer summary and focus minutes", Icons.Material.Filled.Timer));
             while (_quickPrompts.Count > 4)
             {
                 _quickPrompts.RemoveAt(_quickPrompts.Count - 1);
@@ -522,9 +522,9 @@
         {
             _boardSnapshot ??= await BoardData.GetSnapshotAsync();
             var q = query.Trim();
-            var matches = _boardSnapshot.Habits.Select(h => new AiChatMention(h.Title, "Habit"))
-                .Concat(_boardSnapshot.Dailies.Select(d => new AiChatMention(d.Title, "Daily")))
-                .Concat(_boardSnapshot.Todos.Select(t => new AiChatMention(t.Title, "To-do")))
+            var matches = _boardSnapshot.Habits.Select(h => new AiChatMention(h.Title, Loc.Ai["Habit"]))
+                .Concat(_boardSnapshot.Dailies.Select(d => new AiChatMention(d.Title, Loc.Ai["Daily"])))
+                .Concat(_boardSnapshot.Todos.Select(t => new AiChatMention(t.Title, Loc.Ai["To-do"])))
                 .Where(m => string.IsNullOrEmpty(q) || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .Take(6)
                 .ToList();
@@ -689,7 +689,7 @@
         {
             _inputText = string.Empty;
             thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(raw) });
-            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant("Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title.", _activeModel) });
+            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title."], _activeModel) });
             await ThreadStore.PersistAsync(_threadsStorageKey);
             StateHasChanged();
             await ScrollToBottomAsync();
@@ -734,7 +734,7 @@
                 if (evt.Type == "tool_end" && evt.ToolExecution is not null)
                 {
                     assistantEntry.Tools.Add(evt.ToolExecution);
-                    _announcement = $"Board action finished: {evt.ToolExecution.ToolName}.";
+                    _announcement = Loc.Ai["Board action finished: {0}.", evt.ToolExecution.ToolName];
                     if (!refreshedBoard)
                     {
                         refreshedBoard = true;
@@ -754,11 +754,11 @@
                         assistantEntry.Message.Model = evt.Model;
                     }
 
-                    _announcement = "Assistant reply ready.";
+                    _announcement = Loc.Ai["Assistant reply ready."];
                 }
                 else if (evt.Type == "error")
                 {
-                    var errorMsg = evt.Error ?? "Failed to receive response from AI provider.";
+                    var errorMsg = evt.Error ?? Loc.Ai["Failed to receive response from AI provider."];
                     assistantEntry.Message.Content = $"⚠️ {errorMsg}";
                     _announcement = errorMsg;
                     Snackbar.Add(errorMsg, Severity.Error);
@@ -773,13 +773,13 @@
         {
             if (string.IsNullOrWhiteSpace(assistantEntry.Message.Content))
             {
-                assistantEntry.Message.Content = "Stopped. The board was not changed.";
+                assistantEntry.Message.Content = Loc.Ai["Stopped. The board was not changed."];
             }
         }
         catch (Exception ex)
         {
-            assistantEntry.Message.Content = $"⚠️ Request failed: {ex.Message}";
-            _announcement = "Assistant request failed.";
+            assistantEntry.Message.Content = Loc.Ai["⚠️ Request failed: {0}", ex.Message];
+            _announcement = Loc.Ai["Assistant request failed."];
             Snackbar.Add(ex.Message, Severity.Error);
         }
         finally
@@ -814,15 +814,15 @@
             tool.ConfirmationPrompt = null;
             tool.IsSuccess = response.Success;
             tool.Result = response.Success
-                ? $"Archived {response.ArchivedCount} items: {string.Join(", ", response.Titles.Select(title => $"'{title}'"))}."
-                : response.Error ?? "Could not archive these items.";
+                ? Loc.Ai["Archived {0} items: {1}.", response.ArchivedCount, string.Join(", ", response.Titles.Select(title => $"'{title}'"))]
+                : response.Error ?? Loc.Ai["Could not archive these items."];
             _announcement = response.Success
-                ? $"Archived {response.ArchivedCount} items."
+                ? Loc.Ai["Archived {0} items.", response.ArchivedCount]
                 : tool.Result;
             if (response.Success)
             {
                 _ = NotifyBoardRefreshInBackgroundAsync();
-                Snackbar.Add($"Archived {response.ArchivedCount} items.", Severity.Success);
+                Snackbar.Add(Loc.Ai["Archived {0} items.", response.ArchivedCount], Severity.Success);
             }
             else
             {
@@ -835,7 +835,7 @@
         catch (Exception ex)
         {
             tool.IsSuccess = false;
-            tool.Result = $"Could not archive these items: {ex.Message}";
+            tool.Result = Loc.Ai["Could not archive these items: {0}", ex.Message];
             _announcement = tool.Result;
             Snackbar.Add(tool.Result, Severity.Error);
             StateHasChanged();
@@ -896,12 +896,12 @@
                 // other subscribers in the background so the toast does not wait
                 // on the refresh.
                 _ = NotifyBoardRefreshInBackgroundAsync();
-                Snackbar.Add($"Added {item.Section} '{item.Title}' to your board.", Severity.Success);
+                Snackbar.Add(Loc.Ai["Added {0} '{1}' to your board.", item.Section, item.Title], Severity.Success);
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Could not add item: {ex.Message}", Severity.Error);
+            Snackbar.Add(Loc.Ai["Could not add item: {0}", ex.Message], Severity.Error);
         }
     }
 
@@ -961,16 +961,16 @@
             var ok = await JS.InvokeAsync<bool>("habitinatorCopyText", CancellationToken.None, new object?[] { content });
             if (ok)
             {
-                Snackbar.Add("Copied to clipboard.", Severity.Success, o => o.VisibleStateDuration = 1200);
+                Snackbar.Add(Loc.Ai["Copied to clipboard."], Severity.Success, o => o.VisibleStateDuration = 1200);
             }
             else
             {
-                Snackbar.Add("Copy failed.", Severity.Warning);
+                Snackbar.Add(Loc.Ai["Copy failed."], Severity.Warning);
             }
         }
         catch
         {
-            Snackbar.Add("Copy failed.", Severity.Warning);
+            Snackbar.Add(Loc.Ai["Copy failed."], Severity.Warning);
         }
     }
 

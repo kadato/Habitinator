@@ -17,10 +17,10 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content" OnBackdropClick="CloseDialog">
     <DialogContent>
-        <div class="hab-modal hab-modal--daily hab-modal--wide hab-modal--heatmap" data-dialog-label="Daily heatmap" aria-label="Daily heatmap" role="group" @onclick:stopPropagation="true">
+        <div class="hab-modal hab-modal--daily hab-modal--wide hab-modal--heatmap" data-dialog-label="Daily heatmap" aria-label="@Loc.Dialogs["Daily heatmap"]" role="group" @onclick:stopPropagation="true">
             @if (BoardSync.IsOffline)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">Offline. Saved heatmap.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Dialogs["Offline. Saved heatmap."]</MudAlert>
             }
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
@@ -35,7 +35,7 @@
                 </div>
                 @if (_periodOptions.Count > 1)
                 {
-                    <div class="stats-segment mt-3" role="group" aria-label="Period">
+                    <div class="stats-segment mt-3" role="group" aria-label="@Loc.Dialogs["Period"]">
                         @foreach (var opt in _periodOptions)
                         {
                             <button type="button" @attributes="GetPeriodTabAttrs(opt.Key)" class="stats-segment__btn @(_selectedPeriodKey == opt.Key ? "stats-segment__btn--active" : string.Empty)" @onclick="() => OnPeriodChangedAsync(opt.Key)">@opt.Label</button>
@@ -56,16 +56,16 @@
                 {
                     <div class="dialog-inline-fallback">
                         <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Large" Class="dialog-inline-fallback__icon"  aria-hidden="true" />
-                        <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">Couldn't load</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Try again.</MudText>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="LoadDataAsync">Retry</MudButton>
+                        <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">@Loc.Dialogs["Couldn't load"]</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Try again."]</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="LoadDataAsync">@Loc.Dialogs["Retry"]</MudButton>
                     </div>
                 }
                 else if (_graph is not null)
                 {
                     <div class="hab-heatmap-grid-container">
                         <StatsHeatmapGrid Columns="_graph.GridWeekColumns"
-                                           RegionLabel="@($"Activity heatmap for {DisplayTitle}")"
+                                           RegionLabel="@Loc.Dialogs["Activity heatmap for {0}", DisplayTitle]"
                                            ContainerClass="stats-heatmap-container--large"
                                            ShowMonthLabels="false"
                                            Cells="_cellIndex"
@@ -76,17 +76,17 @@
                                            OnCellClick="OnCellClickAsync"/>
                     </div>
                     <div class="daily-heatmap-legend">
-                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--done"></span>Done</span>
-                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--due"></span>Due</span>
-                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--open"></span>Not scheduled</span>
+                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--done"></span>@Loc.Dialogs["Done"]</span>
+                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--due"></span>@Loc.Dialogs["Due"]</span>
+                        <span class="daily-heatmap-legend__item"><span class="daily-heatmap-legend__sw daily-heatmap-legend__sw--open"></span>@Loc.Dialogs["Not scheduled"]</span>
                     </div>
                 }
                 else
                 {
                     <div class="stats-empty">
                         <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Large" Class="stats-empty__icon"  aria-hidden="true" />
-                        <MudText Typo="Typo.subtitle2" Class="font-weight-bold">Nothing yet</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">Complete this daily to begin.</MudText>
+                        <MudText Typo="Typo.subtitle2" Class="font-weight-bold">@Loc.Dialogs["Nothing yet"]</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Complete this daily to begin."]</MudText>
                     </div>
                 }
             </div>
@@ -97,7 +97,7 @@
 @code {
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
     [Parameter] [EditorRequired] public Guid BoardItemId { get; set; }
-    [Parameter] public string Title { get; set; } = "Daily";
+    [Parameter] public string Title { get; set; } = Loc.Dialogs["Daily"];
     [Parameter] public Action? OnMutated { get; set; }
 
     private string _selectedPeriodKey = DailyGraphPeriods.Rolling370Days;
@@ -114,7 +114,7 @@
     private int _reloadVersion;
     private int _loadVersion;
 
-    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? "Daily" : Title;
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Loc.Dialogs["Daily"] : Title;
 
     /// <summary>Repeat cadence for non scheduled day labels, like weekly. Null when the item cannot be loaded.</summary>
     private string? ScheduleCadence
@@ -128,10 +128,10 @@
 
             return _scheduleItem.DailyRepeat switch
             {
-                DailyRepeatType.Weekly => "weekly",
-                DailyRepeatType.Monthly => "monthly",
-                DailyRepeatType.Yearly => "yearly",
-                _ => _scheduleItem.DailyRepeatInterval <= 1 ? "daily" : $"every {_scheduleItem.DailyRepeatInterval} days"
+                DailyRepeatType.Weekly => Loc.Dialogs["weekly"],
+                DailyRepeatType.Monthly => Loc.Dialogs["monthly"],
+                DailyRepeatType.Yearly => Loc.Dialogs["yearly"],
+                _ => _scheduleItem.DailyRepeatInterval <= 1 ? Loc.Dialogs["daily"] : Loc.Dialogs["every {0} days", _scheduleItem.DailyRepeatInterval]
             };
         }
     }
@@ -150,7 +150,7 @@
                 if (c.Count > 0) active++;
             }
             var pct = total == 0 ? 0 : (int)Math.Round(100.0 * active / total);
-            _ratioCache = (Label: $"{active} of {total}, {pct}%", Tooltip: $"{active} active of {total} in this period");
+            _ratioCache = (Label: Loc.Dialogs["{0} of {1}, {2}%", active, total, pct], Tooltip: Loc.Dialogs["{0} active of {1} in this period", active, total]);
             return _ratioCache.Value.Label;
         }
     }
@@ -244,7 +244,7 @@
             }
 
             _error = ex.Message;
-            await NotifySafeAsync("Couldn't load daily history.", MudBlazor.Severity.Error);
+            await NotifySafeAsync(Loc.Dialogs["Couldn't load daily history."], MudBlazor.Severity.Error);
         }
         finally
         {
@@ -299,7 +299,7 @@
 
             ApplyContributionData(data);
             _error = null;
-            await NotifySafeAsync("Offline: showing locally computed heatmap.", MudBlazor.Severity.Warning);
+            await NotifySafeAsync(Loc.Dialogs["Offline: showing locally computed heatmap."], MudBlazor.Severity.Warning);
             return true;
         }
         catch
@@ -357,21 +357,21 @@
         string status;
         if (cell.Count > 0)
         {
-            status = cell.Due ? "Done" : NotScheduledLabel("Done, not scheduled");
+            status = cell.Due ? Loc.Dialogs["Done"] : NotScheduledLabel(Loc.Dialogs["Done, not scheduled"]);
         }
         else
         {
-            status = cell.Due ? "Due, not done" : NotScheduledLabel("Not scheduled");
+            status = cell.Due ? Loc.Dialogs["Due, not done"] : NotScheduledLabel(Loc.Dialogs["Not scheduled"]);
         }
 
         var dateStr = DateFormatService.Format(cell.Date);
-        var baseTitle = $"{dateStr}, {status}";
-        return IsHeatmapToday(cell.Date) ? $"Today, {baseTitle}" : baseTitle;
+        var baseTitle = Loc.Dialogs["{0}, {1}", dateStr, status];
+        return IsHeatmapToday(cell.Date) ? Loc.Dialogs["Today, {0}", baseTitle] : baseTitle;
     }
 
     private string NotScheduledLabel(string plain)
     {
-        return ScheduleCadence is { } cadence ? $"{plain} ({cadence})" : plain;
+        return ScheduleCadence is { } cadence ? Loc.Dialogs["{0} ({1})", plain, cadence] : plain;
     }
     private void MarkMutated()
     {

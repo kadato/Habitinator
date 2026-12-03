@@ -65,7 +65,7 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
                 status.UpdateOffline(true);
                 if (string.IsNullOrEmpty(status.SyncProblemMessage))
                 {
-                    status.SetProblem("You're offline.");
+                    status.SetProblem(Loc.System["You're offline."]);
                 }
             }
         }

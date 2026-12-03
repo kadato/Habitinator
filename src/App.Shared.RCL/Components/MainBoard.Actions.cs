@@ -113,7 +113,7 @@ public partial class MainBoard
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't add item. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't add item. Try again."], Severity.Error);
         }
         finally
         {

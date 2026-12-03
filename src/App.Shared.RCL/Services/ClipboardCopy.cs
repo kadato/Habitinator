@@ -27,12 +27,12 @@ public static class ClipboardCopy
             }
             else
             {
-                snackbar.Add("Copy failed.", Severity.Warning);
+                snackbar.Add(Loc.System["Copy failed."], Severity.Warning);
             }
         }
         catch
         {
-            snackbar.Add("Copy failed.", Severity.Warning);
+            snackbar.Add(Loc.System["Copy failed."], Severity.Warning);
         }
     }
 }

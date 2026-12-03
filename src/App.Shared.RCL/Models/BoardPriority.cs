@@ -33,11 +33,11 @@ public static class BoardPriorityRules
 
     public static string Label(BoardPriority value) => Normalize(value) switch
     {
-        BoardPriority.Low => "Low",
-        BoardPriority.Medium => "Medium",
-        BoardPriority.High => "High",
-        BoardPriority.Urgent => "Urgent",
-        _ => "None"
+        BoardPriority.Low => Loc.Common["Low"],
+        BoardPriority.Medium => Loc.Common["Medium"],
+        BoardPriority.High => Loc.Common["High"],
+        BoardPriority.Urgent => Loc.Common["Urgent"],
+        _ => Loc.Common["None"]
     };
 
     /// <summary>

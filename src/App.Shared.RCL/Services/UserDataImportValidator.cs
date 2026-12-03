@@ -17,27 +17,27 @@ public static class UserDataImportValidator
     {
         if (data is null)
         {
-            return "The file is empty or is not a Habitinator export.";
+            return Loc.System["The file is empty or is not a Habitinator export."];
         }
 
         if (data.Items is null)
         {
-            return "The file has no items list. Export again from Settings.";
+            return Loc.System["The file has no items list. Export again from Settings."];
         }
 
         if (data.Items.Count > MaxItems)
         {
-            return $"The file holds {data.Items.Count} items, above the {MaxItems} limit.";
+            return Loc.System["The file holds {0} items, above the {1} limit.", data.Items.Count, MaxItems];
         }
 
         if (data.Events is null)
         {
-            return "The file has no activity list. Export again from Settings.";
+            return Loc.System["The file has no activity list. Export again from Settings."];
         }
 
         if (data.Events.Count > MaxEvents)
         {
-            return $"The file holds {data.Events.Count} activity events, above the {MaxEvents} limit.";
+            return Loc.System["The file holds {0} activity events, above the {1} limit.", data.Events.Count, MaxEvents];
         }
 
         var ids = new HashSet<Guid>();
@@ -46,12 +46,12 @@ public static class UserDataImportValidator
             var entry = data.Items[i];
             if (entry?.Item is null)
             {
-                return $"Item {i + 1} is missing data. Export again from Settings.";
+                return Loc.System["Item {0} is missing data. Export again from Settings.", i + 1];
             }
 
             if (!ids.Add(entry.Item.Id))
             {
-                return $"Item {i + 1} reuses an id already in the file.";
+                return Loc.System["Item {0} reuses an id already in the file.", i + 1];
             }
 
             if (ValidateItem(entry, i) is { } itemError)
@@ -77,48 +77,48 @@ public static class UserDataImportValidator
         var item = entry.Item;
         if (!Enum.IsDefined(entry.Section))
         {
-            return $"Item {n} has an unknown section.";
+            return Loc.System["Item {0} has an unknown section.", n];
         }
 
         if (entry.Section != item.Section)
         {
-            return $"Item {n} says it is a {entry.Section} but holds {item.Section} data.";
+            return Loc.System["Item {0} says it is a {1} but holds {2} data.", n, entry.Section, item.Section];
         }
 
         var title = item.Title?.Trim();
         if (string.IsNullOrEmpty(title))
         {
-            return $"Item {n} has no title.";
+            return Loc.System["Item {0} has no title.", n];
         }
 
         if (title.Length > 200)
         {
-            return $"Item {n} has a title above the 200 character limit.";
+            return Loc.System["Item {0} has a title above the 200 character limit.", n];
         }
 
         if (item.Notes is { Length: > 4000 })
         {
-            return $"Item {n} has notes above the 4000 character limit.";
+            return Loc.System["Item {0} has notes above the 4000 character limit.", n];
         }
 
         if (item.Tags is { Length: > 500 })
         {
-            return $"Item {n} has tags above the 500 character limit.";
+            return Loc.System["Item {0} has tags above the 500 character limit.", n];
         }
 
         if (item.ChecklistJson is { Length: > 8000 })
         {
-            return $"Item {n} has a checklist above the 8000 character limit.";
+            return Loc.System["Item {0} has a checklist above the 8000 character limit.", n];
         }
 
         if (item is DailyItem daily && !Enum.IsDefined(daily.DailyRepeat))
         {
-            return $"Item {n} has an unknown repeat type.";
+            return Loc.System["Item {0} has an unknown repeat type.", n];
         }
 
         if (item is HabitItem habit && !Enum.IsDefined(habit.ResetPeriod))
         {
-            return $"Item {n} has an unknown reset period.";
+            return Loc.System["Item {0} has an unknown reset period.", n];
         }
 
         return null;
@@ -129,17 +129,17 @@ public static class UserDataImportValidator
         var n = index + 1;
         if (!Enum.IsDefined(record.EventType))
         {
-            return $"Activity {n} has an unknown event type.";
+            return Loc.System["Activity {0} has an unknown event type.", n];
         }
 
         if (record.OccurredAtUtc == default)
         {
-            return $"Activity {n} has no timestamp.";
+            return Loc.System["Activity {0} has no timestamp.", n];
         }
 
         if (record.DurationSeconds is < 0)
         {
-            return $"Activity {n} has a negative duration.";
+            return Loc.System["Activity {0} has a negative duration.", n];
         }
 
         return null;

@@ -26,7 +26,7 @@ public sealed class RemoteUserDataImportService(
                 cancellationToken);
             if (res.StatusCode == HttpStatusCode.Unauthorized)
             {
-                throw new InvalidOperationException("Sign in first, then try again.");
+                throw new InvalidOperationException(Loc.System["Sign in first, then try again."]);
             }
 
             if (res.StatusCode == HttpStatusCode.BadRequest)
@@ -53,7 +53,7 @@ public sealed class RemoteUserDataImportService(
         catch (HttpRequestException ex)
         {
             SavePendingImport(json);
-            throw new InvalidOperationException("You are offline. The client saved the backup here. The backup restores on reconnect.", ex);
+            throw new InvalidOperationException(Loc.System["You are offline. The client saved the backup here. The backup restores on reconnect."], ex);
         }
     }
 
@@ -90,7 +90,7 @@ public sealed class RemoteUserDataImportService(
 
         if (string.IsNullOrEmpty(raw))
         {
-            throw new InvalidOperationException("No pending import.");
+            throw new InvalidOperationException(Loc.System["No pending import."]);
         }
 
         var result = await ImportAsync(raw, cancellationToken);
@@ -138,7 +138,7 @@ public sealed class RemoteUserDataImportService(
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
             if (doc.RootElement.TryGetProperty("detail", out var detail))
             {
-                return detail.GetString() ?? "The export file failed validation.";
+                return detail.GetString() ?? Loc.System["The export file failed validation."];
             }
         }
         catch
@@ -146,6 +146,6 @@ public sealed class RemoteUserDataImportService(
             // Fall through to the default message.
         }
 
-        return "The export file failed validation.";
+        return Loc.System["The export file failed validation."];
     }
 }

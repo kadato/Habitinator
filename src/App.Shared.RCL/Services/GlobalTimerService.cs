@@ -813,13 +813,13 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
                 {
                     return _currentPomodoroState switch
                     {
-                        PomodoroState.Work => "Focusing",
-                        PomodoroState.ShortBreak => "Short Break",
-                        PomodoroState.LongBreak => "Long Break",
-                        _ => "Get Ready"
+                        PomodoroState.Work => Loc.System["Focusing"],
+                        PomodoroState.ShortBreak => Loc.System["Short Break"],
+                        PomodoroState.LongBreak => Loc.System["Long Break"],
+                        _ => Loc.System["Get Ready"]
                     };
                 }
-                return "Focusing";
+                return Loc.System["Focusing"];
             }
         }
     }

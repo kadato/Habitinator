@@ -24,7 +24,7 @@ public partial class MainBoard
     private readonly HashSet<int> _mountedMobileSections = [];
     private ColumnSpec[] _cachedBoardColumns = [];
     private List<string> _cachedTagMenu = [];
-    private string _cachedTagsTriggerTitle = "Filter by tags";
+    private string _cachedTagsTriggerTitle = Loc.Board["Filter by tags"];
     private int _cachedDailiesDueOpenCount;
     private int _cachedOpenTodoCount;
     private CancellationTokenSource? _searchDebounceCts;
@@ -156,16 +156,16 @@ public partial class MainBoard
 
     private static string GetQuickFilterLabel(BoardQuickFilter filter) => filter switch
     {
-        BoardQuickFilter.DueNow => "Due now",
-        BoardQuickFilter.Overdue => "Overdue",
-        BoardQuickFilter.ThisWeek => "This week",
-        BoardQuickFilter.HighPriority => "Priority",
-        _ => "All"
+        BoardQuickFilter.DueNow => Loc.Board["Due now"],
+        BoardQuickFilter.Overdue => Loc.Board["Overdue"],
+        BoardQuickFilter.ThisWeek => Loc.Board["This week"],
+        BoardQuickFilter.HighPriority => Loc.Board["Priority"],
+        _ => Loc.Board["All"]
     };
 
     private static string GetQuickFilterTitle(BoardQuickFilter filter) => filter switch
     {
-        BoardQuickFilter.HighPriority => "Show only high and urgent items",
+        BoardQuickFilter.HighPriority => Loc.Board["Show only high and urgent items"],
         _ => GetQuickFilterLabel(filter)
     };
 
@@ -251,8 +251,8 @@ public partial class MainBoard
             .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
             .ToList();
         _cachedTagsTriggerTitle = SelectedFilterTagCount == 0
-            ? "Filter by tags"
-            : $"Tags: {string.Join(", ", _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))}";
+            ? Loc.Board["Filter by tags"]
+            : Loc.Board["Tags: {0}", string.Join(", ", _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))];
         _cachedBoardColumns =
         [
             new ColumnSpec(BoardSection.Habit, _filteredHabits, IsFilteredOut(BoardSection.Habit)),

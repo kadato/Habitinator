@@ -17,7 +17,7 @@
 
 @if (IconOnly)
 {
-    <button type="button" class="sync-icon-btn @stateClass" title="@tooltip" aria-label="@($"{label}. Show sync details.")" @onclick="ShowDetailsAsync">
+    <button type="button" class="sync-icon-btn @stateClass" title="@tooltip" aria-label="@Loc.Board["{0}. Show sync details.", label]" @onclick="ShowDetailsAsync">
         <MudIcon Icon="@icon" Class="sync-icon" aria-hidden="true" />
     </button>
 }
@@ -142,34 +142,34 @@ else
     private string GetSyncStatusTooltip()
     {
         if (BoardSync.IsPaused)
-            return "Auto-sync is off.";
+            return Loc.Board["Auto-sync is off."];
         if (BoardSync.IsOffline)
-            return "You're offline.";
+            return Loc.Board["You're offline."];
         if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
-            return "Couldn't sync. Try again.";
+            return Loc.Board["Couldn't sync. Try again."];
         if (BoardSync.IsSyncing)
-            return "Syncing…";
-        return "Up to date.";
+            return Loc.Board["Syncing…"];
+        return Loc.Board["Up to date."];
     }
 
     private string GetSyncStatusText()
     {
         if (BoardSync.IsPaused)
-            return "Paused";
+            return Loc.Board["Paused"];
         if (BoardSync.IsOffline)
-            return "Offline";
+            return Loc.Board["Offline"];
         if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
-            return "Couldn't sync";
+            return Loc.Board["Couldn't sync"];
         if (BoardSync.IsSyncing)
-            return "Syncing";
-        return "Up to date";
+            return Loc.Board["Syncing"];
+        return Loc.Board["Up to date"];
     }
 
     private bool CanRetry(SyncState state) =>
         !BoardSync.IsSyncing && state is SyncState.Offline or SyncState.Paused or SyncState.Error;
 
     private static string GetRetryLabel(SyncState state) =>
-        state is SyncState.Paused ? "Sync now" : "Retry";
+        state is SyncState.Paused ? Loc.Board["Sync now"] : Loc.Board["Retry"];
 
     private async Task RetryNow()
     {

@@ -22,8 +22,8 @@ internal sealed partial class TimerPaletteCommands
 
         return new CommandItem(
             Id: id,
-            Title: sessionActive ? "Start new focus session…" : "Start focus session…",
-            Subtitle: "Choose Stopwatch or Pomodoro mode, then select target and duration",
+            Title: sessionActive ? Loc.Board["Start new focus session…"] : Loc.Board["Start focus session…"],
+            Subtitle: Loc.Board["Choose Stopwatch or Pomodoro mode, then select target and duration"],
             Category: category,
             Icon: Icons.Material.Filled.PlayCircleOutline,
             ChildrenProvider: GetTimerModeSelectionCommandsAsync,
@@ -37,10 +37,10 @@ internal sealed partial class TimerPaletteCommands
     private CommandItem CreatePauseCommand(string category, string id = "timer-pause") =>
         new(
             Id: id,
-            Title: "Pause focus timer",
+            Title: Loc.Board["Pause focus timer"],
             Subtitle: _timer.PomodoroModeEnabled
-                ? $"Pause active {_timer.StatusLabel}"
-                : "Temporarily pause the running session",
+                ? Loc.Board["Pause active {0}", _timer.StatusLabel]
+                : Loc.Board["Temporarily pause the running session"],
             Category: category,
             Icon: Icons.Material.Filled.Pause,
             Action: () =>
@@ -54,10 +54,10 @@ internal sealed partial class TimerPaletteCommands
     private CommandItem CreateResumeCommand(string category, string id = "timer-resume") =>
         new(
             Id: id,
-            Title: "Resume focus session",
+            Title: Loc.Board["Resume focus session"],
             Subtitle: _timer.PomodoroModeEnabled
-                ? $"Resume Pomodoro, {_timer.GetDisplayTime()} remaining"
-                : $"Resume focus session, {GlobalTimerService.FormatTimeSpan(_timer.Elapsed)} elapsed",
+                ? Loc.Board["Resume Pomodoro, {0} remaining", _timer.GetDisplayTime()]
+                : Loc.Board["Resume focus session, {0} elapsed", GlobalTimerService.FormatTimeSpan(_timer.Elapsed)],
             Category: category,
             Icon: Icons.Material.Filled.PlayArrow,
             ShortcutBadge: ShortcutS,
@@ -75,11 +75,11 @@ internal sealed partial class TimerPaletteCommands
         string? subtitle = null) =>
         new(
             Id: id,
-            Title: "Stop and log focus session",
+            Title: Loc.Board["Stop and log focus session"],
             Subtitle: subtitle ??
                       (IsOnBreak()
-                          ? "Reset and end the active Pomodoro cycle"
-                          : $"Stop and log session of {GlobalTimerService.FormatTimeSpan(_timer.Elapsed)}"),
+                          ? Loc.Board["Reset and end the active Pomodoro cycle"]
+                          : Loc.Board["Stop and log session of {0}", GlobalTimerService.FormatTimeSpan(_timer.Elapsed)]),
             Category: category,
             Icon: Icons.Material.Filled.Stop,
             Action: StopTimerSessionAsync,

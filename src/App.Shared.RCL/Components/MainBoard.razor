@@ -24,11 +24,11 @@
 
 
 <MudStack Class="board-shell w-100" Spacing="1">
-    <h1 class="hab-visually-hidden" tabindex="-1">Board</h1>
+    <h1 class="hab-visually-hidden" tabindex="-1">@Loc.Board["Board"]</h1>
     @if (BoardSync.IsOffline)
     {
         <MudAlert Severity="Severity.Info" Dense="true" Class="my-1" role="status">
-            You're offline.
+            @Loc.Board["You're offline."]
         </MudAlert>
     }
     else if (BoardSync.IsPaused)
@@ -36,9 +36,9 @@
         <MudAlert Severity="Severity.Warning" Dense="true" Class="my-1" role="status">
             <div class="d-flex align-center flex-wrap gap-2">
                 <span>
-                    Auto-sync is off.
+                    @Loc.Board["Auto-sync is off."]
                 </span>
-                <MudButton Variant="Variant.Outlined" Size="Size.Medium" Disabled="@BoardSync.IsSyncing" OnClick="() => BoardSyncRequestor.RequestSync()">Sync now</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Medium" Disabled="@BoardSync.IsSyncing" OnClick="() => BoardSyncRequestor.RequestSync()">@Loc.Board["Sync now"]</MudButton>
             </div>
         </MudAlert>
     }
@@ -47,16 +47,16 @@
         <MudAlert Severity="Severity.Warning" Dense="true" Class="my-1" role="status">
             <div class="d-flex align-center flex-wrap gap-2">
                 <span>
-                    Couldn't sync.
+                    @Loc.Board["Couldn't sync."]
                 </span>
-                <MudButton Variant="Variant.Outlined" Size="Size.Medium" Disabled="@BoardSync.IsSyncing" OnClick="() => BoardSyncRequestor.RequestSync()">Retry</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Medium" Disabled="@BoardSync.IsSyncing" OnClick="() => BoardSyncRequestor.RequestSync()">@Loc.Board["Retry"]</MudButton>
             </div>
         </MudAlert>
     }
     @if (!ClientSession.IsLoggedIn && _initialLoadComplete && HasBoardItems())
     {
         <MudAlert Severity="Severity.Info" Dense="true" Class="my-1" role="status">
-            Signed out. Showing saved board data. Reconnect to sign in.
+            @Loc.Board["Signed out. Showing saved board data. Reconnect to sign in."]
         </MudAlert>
     }
     @if (_isLoading && _initialLoadComplete)
@@ -68,15 +68,15 @@
     {
         <div class="board-load-fallback" role="alert">
             <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Large" Class="board-load-fallback__icon"  aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="board-load-fallback__title">Couldn't load board</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="board-load-fallback__hint">Check connection and try again.</MudText>
+            <MudText Typo="Typo.subtitle2" Class="board-load-fallback__title">@Loc.Board["Couldn't load board"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="board-load-fallback__hint">@Loc.Board["Check connection and try again."]</MudText>
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
                        Disabled="@_isLoading"
                        OnClick="RetryLoadAsync"
                        Size="Size.Medium"
                        Class="mt-2">
-                Retry
+                @Loc.Board["Retry"]
             </MudButton>
         </div>
     }
@@ -85,15 +85,15 @@
     {
         <div class="board-load-fallback" role="status">
             <MudIcon Icon="@Icons.Material.Filled.CloudOff" Size="Size.Large" Class="board-load-fallback__icon" aria-hidden="true" />
-            <MudText Typo="Typo.subtitle2" Class="board-load-fallback__title">You're offline</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="board-load-fallback__hint">Connect once to load.</MudText>
+            <MudText Typo="Typo.subtitle2" Class="board-load-fallback__title">@Loc.Board["You're offline"]</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="board-load-fallback__hint">@Loc.Board["Connect once to load."]</MudText>
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
                        Disabled="@_isLoading"
                        OnClick="RetryLoadAsync"
                        Size="Size.Medium"
                        Class="mt-2">
-                Retry
+                @Loc.Board["Retry"]
             </MudButton>
         </div>
     }
@@ -115,9 +115,9 @@
                     @if (TodayDailyScheduled > 0)
                     {
                         <div class="board-today-block">
-                            <span class="board-today-block__label">Dailies</span>
+                            <span class="board-today-block__label">@Loc.Board["Dailies"]</span>
                             <span class="board-today-block__value">@TodayDailyDone / @TodayDailyScheduled</span>
-                            <span class="board-today-track" role="progressbar" aria-label="@($"Dailies today: {TodayDailyDone} of {TodayDailyScheduled} done")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
+                            <span class="board-today-track" role="progressbar" aria-label="@Loc.Board["Dailies today: {0} of {1} done", TodayDailyDone, TodayDailyScheduled]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
                                 <span class="board-today-track__fill" style="width: @(TodayDailyPct)%"></span>
                             </span>
                         </div>
@@ -125,18 +125,18 @@
                     @if (TodayTodoTotal > 0)
                     {
                         <div class="board-today-block">
-                            <span class="board-today-block__label">To-dos</span>
+                            <span class="board-today-block__label">@Loc.Board["To-dos"]</span>
                             <span class="board-today-block__value">@TodayTodoDone / @TodayTodoTotal</span>
-                            <span class="board-today-track board-today-track--todo" role="progressbar" aria-label="@($"To-dos due today: {TodayTodoDone} of {TodayTodoTotal} done")" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
+                            <span class="board-today-track board-today-track--todo" role="progressbar" aria-label="@Loc.Board["To-dos due today: {0} of {1} done", TodayTodoDone, TodayTodoTotal]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
                                 <span class="board-today-track__fill" style="width: @(TodayTodoPct)%"></span>
                             </span>
                         </div>
                     }
                     @if (TodayOverdueCount > 0)
                     {
-                        <button type="button" class="board-today-overdue" @onclick="() => SetQuickFilter(BoardQuickFilter.Overdue)" aria-label="@($"Show {TodayOverdueCount} overdue {(TodayOverdueCount == 1 ? "item" : "items")}")">
+                        <button type="button" class="board-today-overdue" @onclick="() => SetQuickFilter(BoardQuickFilter.Overdue)" aria-label="@(TodayOverdueCount == 1 ? Loc.Board["Show {0} overdue item", TodayOverdueCount] : Loc.Board["Show {0} overdue items", TodayOverdueCount])">
                             <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" aria-hidden="true" />
-                            <span>@TodayOverdueCount overdue</span>
+                            <span>@Loc.Board["{0} overdue", TodayOverdueCount]</span>
                         </button>
                     }
                 }
@@ -144,10 +144,10 @@
                 {
                     <span class="board-today-clear">
                         <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
-                        <span>No dailies or to-dos today</span>
+                        <span>@Loc.Board["No dailies or to-dos today"]</span>
                     </span>
                 }
-                <div class="board-quick-filters" role="group" aria-label="Quick filters">
+                <div class="board-quick-filters" role="group" aria-label="@Loc.Board["Quick filters"]">
                     @foreach (var filter in QuickFilterOptions)
                     {
                         <button type="button"
@@ -165,11 +165,11 @@
         <MudPaper Class="px-3 py-2 board-stat-strip" Outlined="false" Elevation="0">
             @if (_selectionMode)
             {
-                <div class="board-selection-bar" role="toolbar" aria-label="Selected items">
+                <div class="board-selection-bar" role="toolbar" aria-label="@Loc.Board["Selected items"]">
                     <button type="button"
                             class="board-selection-close"
-                            aria-label="Stop selecting"
-                            title="Stop selecting"
+                            aria-label="@Loc.Board["Stop selecting"]"
+                            title="@Loc.Board["Stop selecting"]"
                             @onclick="EndSelection">
                         <MudIcon Icon="@Icons.Material.Filled.Close" aria-hidden="true" />
                     </button>
@@ -177,59 +177,59 @@
                     <div class="board-selection-actions">
                         <button type="button"
                                 class="board-selection-action board-selection-action--select-all"
-                                aria-label="Select all visible items"
-                                title="Select all visible items"
+                                aria-label="@Loc.Board["Select all visible items"]"
+                                title="@Loc.Board["Select all visible items"]"
                                 disabled="@SelectAllDisabled"
                                 @onclick="SelectAllVisible">
                             <MudIcon Icon="@Icons.Material.Filled.DoneAll" aria-hidden="true" />
-                            <span class="board-selection-action__label app-show-desktop-only">Select all</span>
+                            <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Select all"]</span>
                         </button>
                         <button type="button"
                                 class="board-selection-action"
-                                aria-label="Archive selected items"
-                                title="Archive selected items. Restore them from the archive."
+                                aria-label="@Loc.Board["Archive selected items"]"
+                                title="@Loc.Board["Archive selected items. Restore them from the archive."]"
                                 disabled="@(SelectedCount == 0)"
                                 @onclick="ArchiveSelectedAsync">
                             <MudIcon Icon="@Icons.Material.Filled.Archive" aria-hidden="true" />
-                            <span class="board-selection-action__label app-show-desktop-only">Archive</span>
+                            <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Archive"]</span>
                         </button>
                         <button type="button"
                                 class="board-selection-action"
-                                aria-label="Tag selected items"
-                                title="Add or remove tags"
+                                aria-label="@Loc.Board["Tag selected items"]"
+                                title="@Loc.Board["Add or remove tags"]"
                                 disabled="@(SelectedCount == 0)"
                                 @onclick="OpenBulkTagDialogAsync">
                             <MudIcon Icon="@Icons.Material.Filled.Label" aria-hidden="true" />
-                            <span class="board-selection-action__label app-show-desktop-only">Tag</span>
+                            <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Tag"]</span>
                         </button>
                         <button type="button"
                                 class="board-selection-action"
-                                aria-label="Move selected items to another section"
-                                title="Move to habits, dailies, or to-dos"
+                                aria-label="@Loc.Board["Move selected items to another section"]"
+                                title="@Loc.Board["Move to habits, dailies, or to-dos"]"
                                 disabled="@(SelectedCount == 0)"
                                 @onclick="OpenBulkMoveDialogAsync">
                             <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" aria-hidden="true" />
-                            <span class="board-selection-action__label app-show-desktop-only">Move</span>
+                            <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Move"]</span>
                         </button>
                         @if (CanBulkReschedule)
                         {
                             <button type="button"
                                     class="board-selection-action"
-                                    aria-label="Set the due date for the selected to-dos"
-                                    title="Set or clear the due date"
+                                    aria-label="@Loc.Board["Set the due date for the selected to-dos"]"
+                                    title="@Loc.Board["Set or clear the due date"]"
                                     @onclick="OpenBulkDueDateDialogAsync">
                                 <MudIcon Icon="@Icons.Material.Filled.CalendarToday" aria-hidden="true" />
-                                <span class="board-selection-action__label app-show-desktop-only">Due date</span>
+                                <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Due date"]</span>
                             </button>
                         }
                         <button type="button"
                                 class="board-selection-action board-selection-action--danger"
-                                aria-label="Delete selected items"
-                                title="Delete selected items. You can undo this."
+                                aria-label="@Loc.Board["Delete selected items"]"
+                                title="@Loc.Board["Delete selected items. You can undo this."]"
                                 disabled="@(SelectedCount == 0)"
                                 @onclick="DeleteSelectedAsync">
                             <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" aria-hidden="true" />
-                            <span class="board-selection-action__label app-show-desktop-only">Delete</span>
+                            <span class="board-selection-action__label app-show-desktop-only">@Loc.Board["Delete"]</span>
                         </button>
                     </div>
                 </div>
@@ -242,9 +242,9 @@
                     <div class="board-search-wrapper flex-grow-1" style="position: relative; display: flex; align-items: center;">
                         <MudTextField @bind-Value="_searchText"
                                       @bind-Value:after="OnSearchTextChanged"
-                                      Placeholder="Search"
-                                      aria-label="Search board items"
-                                      AdornmentAriaLabel="Search"
+                                      Placeholder="@Loc.Board["Search"]"
+                                      aria-label="@Loc.Board["Search board items"]"
+                                      AdornmentAriaLabel="@Loc.Board["Search"]"
                                       Variant="Variant.Outlined"
                                       Margin="Margin.Dense"
                                       Adornment="Adornment.Start"
@@ -271,20 +271,20 @@
                                       title="@GetTagsTriggerTitle()"
                                       @onclick="@(e => tagMenu.ToggleAsync(e))">
                                     <MudIcon Icon="@Icons.Material.Filled.Tune" Class="board-trigger-icon" aria-hidden="true" />
-                                    <span class="board-trigger-label">@(SelectedFilterTagCount > 0 ? $"Tags ({SelectedFilterTagCount})" : "Tags")</span>
+                                    <span class="board-trigger-label">@(SelectedFilterTagCount > 0 ? Loc.Board["Tags ({0})", SelectedFilterTagCount] : Loc.Board["Tags"])</span>
                                     <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="board-trigger-chevron" aria-hidden="true" />
                                 </span>
                             </ActivatorContent>
                             <ChildContent>
                                 <MudPaper Class="board-tags-menu-panel pa-3" Elevation="0">
-                                    <MudText Typo="Typo.subtitle1" Class="mb-1">Tags</MudText>
-                                    <div class="board-tag-match" role="group" aria-label="Tag matching">
-                                        <button type="button" class="@GetTagMatchButtonClass(false)" aria-pressed="@((!RequireAllFilterTags).ToString().ToLowerInvariant())" @onclick="() => SetRequireAllFilterTags(false)">Match any</button>
-                                        <button type="button" class="@GetTagMatchButtonClass(true)" aria-pressed="@(RequireAllFilterTags.ToString().ToLowerInvariant())" @onclick="() => SetRequireAllFilterTags(true)">Match all</button>
+                                    <MudText Typo="Typo.subtitle1" Class="mb-1">@Loc.Board["Tags"]</MudText>
+                                    <div class="board-tag-match" role="group" aria-label="@Loc.Board["Tag matching"]">
+                                        <button type="button" class="@GetTagMatchButtonClass(false)" aria-pressed="@((!RequireAllFilterTags).ToString().ToLowerInvariant())" @onclick="() => SetRequireAllFilterTags(false)">@Loc.Board["Match any"]</button>
+                                        <button type="button" class="@GetTagMatchButtonClass(true)" aria-pressed="@(RequireAllFilterTags.ToString().ToLowerInvariant())" @onclick="() => SetRequireAllFilterTags(true)">@Loc.Board["Match all"]</button>
                                     </div>
                                     @if (GetAllTagNamesForMenu().Count == 0)
                                     {
-                                        <MudText Typo="Typo.caption" Color="Color.Secondary">No tags yet.</MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Board["No tags yet."]</MudText>
                                     }
                                     else
                                     {
@@ -306,49 +306,49 @@
                                                    Size="Size.Medium"
                                                    StartIcon="@Icons.Material.Filled.Label"
                                                    OnClick="OpenTagManagerAsync">
-                                            Manage tags
+                                            @Loc.Board["Manage tags"]
                                         </MudButton>
                                         <MudButton Variant="Variant.Text"
                                                    Color="Color.Error"
                                                    Size="Size.Medium"
                                                    OnClick="ClearBoardFilters"
                                                    Disabled="@(string.IsNullOrWhiteSpace(_searchText) && SelectedFilterTagCount == 0 && QuickFilter == BoardQuickFilter.All)">
-                                            Clear all filters
+                                            @Loc.Board["Clear all filters"]
                                         </MudButton>
                                     </MudStack>
                                 </MudPaper>
-                                <MudMenuItem OnClick="OpenArchivedItemsDialogAsync" Icon="@Icons.Material.Filled.Archive">Open archive</MudMenuItem>
-                                <MudMenuItem OnClick="StartSelection" Icon="@Icons.Material.Filled.Checklist">Select items</MudMenuItem>
+                                <MudMenuItem OnClick="OpenArchivedItemsDialogAsync" Icon="@Icons.Material.Filled.Archive">@Loc.Board["Open archive"]</MudMenuItem>
+                                <MudMenuItem OnClick="StartSelection" Icon="@Icons.Material.Filled.Checklist">@Loc.Board["Select items"]</MudMenuItem>
                             </ChildContent>
                         </MudMenu>
                     </div>
                     <button type="button"
                             class="board-trigger-btn board-archive-trigger"
-                            aria-label="Open archive"
-                            title="Open archive"
+                            aria-label="@Loc.Board["Open archive"]"
+                            title="@Loc.Board["Open archive"]"
                             @onclick="OpenArchivedItemsDialogAsync">
                         <MudIcon Icon="@Icons.Material.Filled.Archive" Class="board-trigger-icon" aria-hidden="true" />
-                        <span class="board-trigger-label app-show-desktop-only">Archive</span>
+                        <span class="board-trigger-label app-show-desktop-only">@Loc.Board["Archive"]</span>
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-select-trigger"
-                            aria-label="Select items"
-                            title="Select items to archive, tag, reschedule, or delete"
+                            aria-label="@Loc.Board["Select items"]"
+                            title="@Loc.Board["Select items to archive, tag, reschedule, or delete"]"
                             @onclick="StartSelection">
                         <MudIcon Icon="@Icons.Material.Filled.Checklist" Class="board-trigger-icon" aria-hidden="true" />
-                        <span class="board-trigger-label">Select</span>
+                        <span class="board-trigger-label">@Loc.Board["Select"]</span>
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-bar-extra board-bar-extra--command"
-                            aria-label="Command palette (Ctrl+K)"
-                            title="Open command palette (Ctrl+K)"
+                            aria-label="@Loc.Board["Command palette (Ctrl+K)"]"
+                            title="@Loc.Board["Open command palette (Ctrl+K)"]"
                             @onclick="() => CommandPalette.Toggle()">
                         <MudIcon Icon="@Icons.Material.Filled.Keyboard" Class="board-trigger-icon" aria-hidden="true" />
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-bar-extra board-bar-extra--ai"
-                            aria-label="AI assistant"
-                            title="Open AI assistant"
+                            aria-label="@Loc.Board["AI assistant"]"
+                            title="@Loc.Board["Open AI assistant"]"
                             @onclick="() => UiSessionState.ToggleAiDrawer()">
                         <MudIcon Icon="@Icons.Material.Filled.SmartToy" Class="board-trigger-icon" aria-hidden="true" />
                     </button>
@@ -356,8 +356,8 @@
                     {
                         <button type="button"
                                 class="board-shortcuts-hint mud-text-secondary app-show-desktop-only"
-                                title="Press Ctrl+K or Cmd+K to open command palette"
-                                aria-label="Ctrl+K to open command palette"
+                                title="@Loc.Board["Press Ctrl+K or Cmd+K to open command palette"]"
+                                aria-label="@Loc.Board["Ctrl+K to open command palette"]"
                                 @onclick="() => CommandPalette.Toggle()">
                             <kbd class="board-kbd">Ctrl</kbd><span class="board-shortcuts-hint__plus">+</span><kbd class="board-kbd">K</kbd>
                         </button>
@@ -370,7 +370,7 @@
     else if (_isLoading && !_initialLoadComplete)
     {
         <MudPaper Class="px-3 py-2 board-stat-strip" Outlined="false" Elevation="0">
-            <span class="hab-visually-hidden" role="status">Loading board…</span>
+            <span class="hab-visually-hidden" role="status">@Loc.Board["Loading board…"]</span>
             <div class="board-stat-strip-row" aria-hidden="true">
 
                 <div class="board-stat-filters d-flex gap-2 w-100">
@@ -399,7 +399,7 @@
             @if (_isMobileViewport is null || _isMobileViewport is true)
             {
                 <div class="board-columns-mobile" @ref="_swipeAreaRef">
-                <div class="board-section-switcher" role="tablist" aria-label="Board sections">
+                <div class="board-section-switcher" role="tablist" aria-label="@Loc.Board["Board sections"]">
                     <button type="button"
                             @ref="_sectionTab0Ref"
                             role="tab"
@@ -410,7 +410,7 @@
                             class="@GetSectionSwitcherClass(0)"
                             @onclick="() => SetMobileSectionIndex(0)"
                             @onkeydown="OnMobileSectionKeyDownAsync">
-                        <span class="board-section-switcher__label">Habits</span>
+                        <span class="board-section-switcher__label">@Loc.Board["Habits"]</span>
                         <span class="board-section-switcher__count">@FilteredHabits.Count</span>
                     </button>
                     <button type="button"
@@ -423,7 +423,7 @@
                             class="@GetSectionSwitcherClass(1)"
                             @onclick="() => SetMobileSectionIndex(1)"
                             @onkeydown="OnMobileSectionKeyDownAsync">
-                        <span class="board-section-switcher__label">Dailies</span>
+                        <span class="board-section-switcher__label">@Loc.Board["Dailies"]</span>
                         <span class="board-section-switcher__count">@DailiesDueOpenCount</span>
                     </button>
                     <button type="button"
@@ -436,7 +436,7 @@
                             class="@GetSectionSwitcherClass(2)"
                             @onclick="() => SetMobileSectionIndex(2)"
                             @onkeydown="OnMobileSectionKeyDownAsync">
-                        <span class="board-section-switcher__label">To-dos</span>
+                        <span class="board-section-switcher__label">@Loc.Board["To-dos"]</span>
                         <span class="board-section-switcher__count">@OpenTodoCount</span>
                     </button>
                 </div>
@@ -500,22 +500,22 @@
     }
     else if (_isLoading && !_initialLoadComplete)
     {
-        <span class="hab-visually-hidden" role="status">Loading board…</span>
+        <span class="hab-visually-hidden" role="status">@Loc.Board["Loading board…"]</span>
         <div class="board-columns-stage" aria-hidden="true">
             @if (_isMobileViewport is null || _isMobileViewport is true)
             {
                 <div class="board-columns-mobile">
-                    <div class="board-section-switcher" role="group" aria-label="Loading board sections" aria-busy="true">
+                    <div class="board-section-switcher" role="group" aria-label="@Loc.Board["Loading board sections"]" aria-busy="true">
                         <button type="button" class="board-section-switcher__btn board-section-switcher__btn--active" disabled aria-pressed="true">
-                            <span class="board-section-switcher__label">Habits</span>
+                            <span class="board-section-switcher__label">@Loc.Board["Habits"]</span>
                             <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
                         </button>
                         <button type="button" class="board-section-switcher__btn" disabled aria-pressed="false">
-                            <span class="board-section-switcher__label">Dailies</span>
+                            <span class="board-section-switcher__label">@Loc.Board["Dailies"]</span>
                             <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
                         </button>
                         <button type="button" class="board-section-switcher__btn" disabled aria-pressed="false">
-                            <span class="board-section-switcher__label">To-dos</span>
+                            <span class="board-section-switcher__label">@Loc.Board["To-dos"]</span>
                             <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
                         </button>
                     </div>

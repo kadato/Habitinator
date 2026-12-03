@@ -7,22 +7,22 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral tag-manager" data-dialog-label="Manage tags" aria-label="Manage tags" role="group">
+        <div class="hab-modal hab-modal--neutral tag-manager" data-dialog-label="Manage tags" aria-label="@Loc.Dialogs["Manage tags"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="Close" Disabled="_busy" />
                 </div>
-                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Manage tags</MudText>
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@Loc.Dialogs["Manage tags"]</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Rename to fix a typo or merge. Delete removes the tag everywhere. Undo restores it.
+                    @Loc.Dialogs["Rename to fix a typo or merge. Delete removes the tag everywhere. Undo restores it."]
                 </MudText>
             </div>
             <div class="hab-modal__body">
                 @if (_loading)
                 {
                     <div class="tag-manager__loading" aria-busy="true">
-                        <span class="hab-visually-hidden" role="status">Loading tags…</span>
+                        <span class="hab-visually-hidden" role="status">@Loc.Dialogs["Loading tags…"]</span>
                         @for (var i = 0; i < 4; i++)
                         {
                             <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="2.5rem" Class="mb-2 rounded" />
@@ -33,23 +33,23 @@
                 {
                     <div class="tag-manager__message" role="alert">
                         <MudText Typo="Typo.body2">@_loadError</MudText>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReloadAsync">Retry</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ReloadAsync">@Loc.Dialogs["Retry"]</MudButton>
                     </div>
                 }
                 else if (_tags.Count == 0)
                 {
                     <div class="tag-manager__message">
                         <MudIcon Icon="@Icons.Material.Filled.LabelOff" Size="Size.Large" aria-hidden="true" />
-                        <MudText Typo="Typo.body1">No tags yet.</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">Add tags while editing a habit, daily, or to-do.</MudText>
+                        <MudText Typo="Typo.body1">@Loc.Dialogs["No tags yet."]</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">@Loc.Dialogs["Add tags while editing a habit, daily, or to-do."]</MudText>
                     </div>
                 }
                 else
                 {
                     <div class="tag-manager__search">
                         <MudTextField @bind-Value="_search"
-                                      Placeholder="Search tags"
-                                      aria-label="Search tags"
+                                      Placeholder="@Loc.Dialogs["Search tags"]"
+                                      aria-label="@Loc.Dialogs["Search tags"]"
                                       Adornment="Adornment.Start"
                                       AdornmentIcon="@Icons.Material.Filled.Search"
                                       Variant="Variant.Outlined"
@@ -65,7 +65,7 @@
 
                     @if (GetFilteredTags().Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">No tags match "@_search".</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">@Loc.Dialogs["No tags match \"{0}\".", _search]</MudText>
                     }
                     else
                     {
@@ -79,25 +79,25 @@
                                         <span class="tag-manager__actions">
                                             <button type="button"
                                                     class="tag-manager__action"
-                                                    aria-label="@($"Rename tag {tag.Name}")"
+                                                    aria-label="@Loc.Dialogs["Rename tag {0}", tag.Name]"
                                                     disabled="@_busy"
-                                                    @onclick="() => BeginRename(tag.Name)">Rename</button>
+                                                    @onclick="() => BeginRename(tag.Name)">@Loc.Dialogs["Rename"]</button>
                                             <button type="button"
                                                     class="tag-manager__action tag-manager__action--danger"
-                                                    aria-label="@($"Delete tag {tag.Name}")"
+                                                    aria-label="@Loc.Dialogs["Delete tag {0}", tag.Name]"
                                                     disabled="@_busy"
-                                                    @onclick="() => BeginDelete(tag.Name)">Delete</button>
+                                                    @onclick="() => BeginDelete(tag.Name)">@Loc.Dialogs["Delete"]</button>
                                         </span>
                                     </div>
 
                                     @if (IsRenaming(tag.Name))
                                     {
                                         <div class="tag-manager__editor">
-                                            <label class="tag-manager__label" for="tag-manager-rename">New tag name</label>
+                                            <label class="tag-manager__label" for="tag-manager-rename">@Loc.Dialogs["New tag name"]</label>
                                             <input id="tag-manager-rename"
                                                    class="tag-manager__input"
                                                    type="text"
-                                                   aria-label="@($"New name for tag {tag.Name}")"
+                                                   aria-label="@Loc.Dialogs["New name for tag {0}", tag.Name]"
                                                    aria-invalid="@AriaBool(_renameError is not null)"
                                                    aria-describedby="@(_renameError is null ? null : "tag-manager-rename-error")"
                                                    @bind="_renameValue"
@@ -111,19 +111,19 @@
                                             }
                                             else if (MergeTarget is { } mergeTarget)
                                             {
-                                                <span class="tag-manager__hint">Saves as a merge into "@mergeTarget".</span>
+                                                <span class="tag-manager__hint">@Loc.Dialogs["Saves as a merge into \"{0}\".", mergeTarget]</span>
                                             }
                                             <span class="tag-manager__editor-actions">
                                                 <MudButton Variant="Variant.Filled"
                                                            Color="Color.Primary"
                                                            Size="Size.Small"
                                                            Disabled="@_busy"
-                                                           OnClick="ApplyRenameAsync">Save</MudButton>
+                                                           OnClick="ApplyRenameAsync">@Loc.Dialogs["Save"]</MudButton>
                                                 <MudButton Variant="Variant.Text"
                                                            Color="Color.Default"
                                                            Size="Size.Small"
                                                            Disabled="@_busy"
-                                                           OnClick="CancelEdit">Cancel</MudButton>
+                                                           OnClick="CancelEdit">@Loc.Dialogs["Cancel"]</MudButton>
                                             </span>
                                         </div>
                                     }
@@ -132,7 +132,7 @@
                                     {
                                         <div class="tag-manager__editor tag-manager__editor--danger">
                                             <span class="tag-manager__hint">
-                                                Remove "@tag.Name" from @ItemCountLabel(tag.Count)? The change is one undo step.
+                                                @Loc.Dialogs["Remove \"{0}\" from {1}? The change is one undo step.", tag.Name, ItemCountLabel(tag.Count)]
                                             </span>
                                             <span class="tag-manager__editor-actions">
                                                 <MudButton Variant="Variant.Filled"
@@ -140,12 +140,12 @@
                                                            Size="Size.Small"
                                                            Class="tag-manager__delete-confirm"
                                                            Disabled="@_busy"
-                                                           OnClick="ApplyDeleteAsync">Delete tag</MudButton>
+                                                           OnClick="ApplyDeleteAsync">@Loc.Dialogs["Delete tag"]</MudButton>
                                                 <MudButton Variant="Variant.Text"
                                                            Color="Color.Default"
                                                            Size="Size.Small"
                                                            Disabled="@_busy"
-                                                           OnClick="CancelEdit">Cancel</MudButton>
+                                                           OnClick="CancelEdit">@Loc.Dialogs["Cancel"]</MudButton>
                                             </span>
                                         </div>
                                     }
@@ -156,7 +156,7 @@
                 }
             </div>
             <div class="hab-modal__footer">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close" Disabled="_busy">Close</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close" Disabled="_busy">@Loc.Dialogs["Close"]</MudButton>
             </div>
         </div>
     </DialogContent>
@@ -249,7 +249,7 @@
             var archived = await TryGetArchivedAsync();
             if (active.Truncated || archived.Truncated)
             {
-                _loadError = "The board is still loading.";
+                _loadError = Loc.Dialogs["The board is still loading."];
                 return;
             }
 
@@ -259,7 +259,7 @@
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Could not load tags for the tag manager.");
-            _loadError = "Couldn't load tags.";
+            _loadError = Loc.Dialogs["Couldn't load tags."];
         }
         finally
         {
@@ -395,7 +395,7 @@
         var affected = ItemsWithTag(oldTag);
         if (affected.Count == 0)
         {
-            _renameError = "No items use this tag anymore.";
+            _renameError = Loc.Dialogs["No items use this tag anymore."];
             await LoadAsync(showLoading: false);
             return;
         }
@@ -406,28 +406,28 @@
         var (updated, failed) = await ApplyToItemsAsync(
             affected,
             item => ReplaceTag(item.Tags, oldTag, newTag),
-            $"Rename tag \"{oldTag}\"");
+            Loc.Dialogs["Rename tag \"{0}\"", oldTag]);
         _busy = false;
 
         await LoadAsync(showLoading: false);
         if (updated == 0)
         {
-            _renameError = "Couldn't rename the tag.";
+            _renameError = Loc.Dialogs["Couldn't rename the tag."];
             return;
         }
 
         _renamingTag = null;
         if (failed > 0)
         {
-            _statusMessage = $"Renamed \"{oldTag}\" on {updated} of {affected.Count} items. Retry the rest.";
+            _statusMessage = Loc.Dialogs["Renamed \"{0}\" on {1} of {2} items. Retry the rest.", oldTag, updated, affected.Count];
         }
         else if (merged)
         {
-            _statusMessage = $"Merged \"{oldTag}\" into \"{newTag}\" on {ItemCountLabel(updated)}.";
+            _statusMessage = Loc.Dialogs["Merged \"{0}\" into \"{1}\" on {2}.", oldTag, newTag, ItemCountLabel(updated)];
         }
         else
         {
-            _statusMessage = $"Renamed \"{oldTag}\" to \"{newTag}\" on {ItemCountLabel(updated)}.";
+            _statusMessage = Loc.Dialogs["Renamed \"{0}\" to \"{1}\" on {2}.", oldTag, newTag, ItemCountLabel(updated)];
         }
     }
 
@@ -435,17 +435,17 @@
     {
         if (newTag.Length == 0)
         {
-            return "Enter a tag name.";
+            return Loc.Dialogs["Enter a tag name."];
         }
 
         if (newTag.Contains(','))
         {
-            return "Tags cannot contain commas.";
+            return Loc.Dialogs["Tags cannot contain commas."];
         }
 
         if (newTag.Length > BoardTagUtil.MaxTagsLength)
         {
-            return $"Tags are limited to {BoardTagUtil.MaxTagsLength} characters.";
+            return Loc.Dialogs["Tags are limited to {0} characters.", BoardTagUtil.MaxTagsLength];
         }
 
         return null;
@@ -471,20 +471,20 @@
         var (updated, failed) = await ApplyToItemsAsync(
             affected,
             item => RemoveTag(item.Tags, tag),
-            $"Delete tag \"{tag}\"");
+            Loc.Dialogs["Delete tag \"{0}\"", tag]);
         _busy = false;
 
         await LoadAsync(showLoading: false);
         if (updated == 0)
         {
-            _statusMessage = "Couldn't delete the tag.";
+            _statusMessage = Loc.Dialogs["Couldn't delete the tag."];
             return;
         }
 
         _deletingTag = null;
         _statusMessage = failed == 0
-            ? $"Removed \"{tag}\" from {ItemCountLabel(updated)}."
-            : $"Removed \"{tag}\" from {updated} of {affected.Count} items. Retry the rest.";
+            ? Loc.Dialogs["Removed \"{0}\" from {1}.", tag, ItemCountLabel(updated)]
+            : Loc.Dialogs["Removed \"{0}\" from {1} of {2} items. Retry the rest.", tag, updated, affected.Count];
     }
 
     private List<ManagedItem> ItemsWithTag(string tag) =>
@@ -575,7 +575,7 @@
         return result.Count == 0 ? null : BoardTagUtil.Canonicalize(string.Join(",", result));
     }
 
-    private static string ItemCountLabel(int count) => count == 1 ? "1 item" : $"{count} items";
+    private static string ItemCountLabel(int count) => count == 1 ? Loc.Dialogs["1 item"] : Loc.Dialogs["{0} items", count];
 
     private static string AriaBool(bool condition) => condition ? "true" : "false";
 

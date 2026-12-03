@@ -24,7 +24,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
             return;
         }
 
-        var detail = "Password change failed. Check your current password.";
+        var detail = Loc.System["Password change failed. Check your current password."];
         try
         {
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
@@ -44,7 +44,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
                 // Model validation runs before the endpoint, so a short new password
                 // never reaches Identity. Give the user a plain sentence instead of
                 // the framework's field-name message.
-                detail = "New password must be at least 8 characters.";
+                detail = Loc.System["New password must be at least 8 characters."];
             }
         }
         catch
@@ -67,7 +67,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
             return;
         }
 
-        var detail = "Account deletion failed. Check your current password.";
+        var detail = Loc.System["Account deletion failed. Check your current password."];
         try
         {
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
@@ -84,7 +84,7 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
                 && passwordErrors.ValueKind == JsonValueKind.Array
                 && passwordErrors.GetArrayLength() > 0)
             {
-                detail = "Enter your current password.";
+                detail = Loc.System["Enter your current password."];
             }
         }
         catch

@@ -35,7 +35,7 @@
                       Immediate="true"
                       AutoFocus="false"
                       Margin="Margin.Dense"
-                      aria-label="@(string.IsNullOrWhiteSpace(TitlePlaceholder) ? "Title" : TitlePlaceholder)"/>
+                      aria-label="@(string.IsNullOrWhiteSpace(TitlePlaceholder) ? Loc.Dialogs["Title"] : TitlePlaceholder)"/>
     </div>
 </div>
 
@@ -128,9 +128,9 @@
 
     private string SaveStatusText => SaveStatus switch
     {
-        "saving" => "Saving…",
-        "error" => "Save failed",
-        "saved" => "Saved",
+        "saving" => Loc.Dialogs["Saving…"],
+        "error" => Loc.Dialogs["Save failed"],
+        "saved" => Loc.Dialogs["Saved"],
         _ => string.Empty
     };
 

@@ -139,7 +139,7 @@ public sealed partial class LocalFirstBoardDataService
                 return null;
             }
 
-            return "Couldn't sync.";
+            return Loc.System["Couldn't sync."];
         }
         finally
         {

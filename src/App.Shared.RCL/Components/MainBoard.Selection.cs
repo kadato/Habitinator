@@ -20,7 +20,7 @@ public partial class MainBoard
 
     private int SelectedCount => SelectedEntries().Count;
 
-    private string SelectionLabel => $"{SelectedCount} selected";
+    private string SelectionLabel => Loc.Board["{0} selected", SelectedCount];
 
     private IEnumerable<ColumnSpec> SelectAllColumns =>
         _isMobileViewport is true
@@ -125,7 +125,7 @@ public partial class MainBoard
         entries.AddRange(items.Where(item => _selectedIds.Contains(item.Id)));
     }
 
-    private static string ItemNoun(int count) => count == 1 ? "item" : "items";
+    private static string ItemNoun(int count) => count == 1 ? Loc.Board["item"] : Loc.Board["items"];
 
     private async Task ArchiveSelectedAsync()
     {
@@ -140,7 +140,7 @@ public partial class MainBoard
         var archived = 0;
         try
         {
-            using (UndoService.BeginBatch($"Archive {count} {noun}"))
+            using (UndoService.BeginBatch(Loc.Board["Archive {0} {1}", count, noun]))
             {
                 foreach (var item in entries)
                 {
@@ -155,13 +155,13 @@ public partial class MainBoard
             await OnBoardChanged();
             await Notifier.NotifyAsync(
                 archived == count
-                    ? $"Archived {count} {noun}."
-                    : $"Archived {archived} of {count} {noun}. The rest could not be archived.",
+                    ? Loc.Board["Archived {0} {1}.", count, noun]
+                    : Loc.Board["Archived {0} of {1} {2}. The rest could not be archived.", archived, count, noun],
                 archived == count ? Severity.Success : Severity.Warning);
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't archive the selected items. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't archive the selected items. Try again."], Severity.Error);
         }
     }
 
@@ -176,11 +176,11 @@ public partial class MainBoard
         var count = entries.Count;
         var noun = ItemNoun(count);
         var confirmed = await DialogService.ShowMessageBoxAsync(
-            $"Delete {count} {noun}?",
-            $"This removes {count} {noun} from the board. You can undo this.",
-            "Delete",
+            Loc.Board["Delete {0} {1}?", count, noun],
+            Loc.Board["This removes {0} {1} from the board. You can undo this.", count, noun],
+            Loc.Board["Delete"],
             null,
-            "Cancel");
+            Loc.Board["Cancel"]);
         if (confirmed != true)
         {
             return;
@@ -189,7 +189,7 @@ public partial class MainBoard
         var deleted = 0;
         try
         {
-            using (UndoService.BeginBatch($"Delete {count} {noun}"))
+            using (UndoService.BeginBatch(Loc.Board["Delete {0} {1}", count, noun]))
             {
                 foreach (var item in entries)
                 {
@@ -204,13 +204,13 @@ public partial class MainBoard
             await OnBoardChanged();
             await Notifier.NotifyAsync(
                 deleted == count
-                    ? $"Deleted {count} {noun}."
-                    : $"Deleted {deleted} of {count} {noun}. The rest could not be deleted.",
+                    ? Loc.Board["Deleted {0} {1}.", count, noun]
+                    : Loc.Board["Deleted {0} of {1} {2}. The rest could not be deleted.", deleted, count, noun],
                 deleted == count ? Severity.Success : Severity.Warning);
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't delete the selected items. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't delete the selected items. Try again."], Severity.Error);
         }
     }
 
@@ -281,7 +281,7 @@ public partial class MainBoard
         var moved = 0;
         try
         {
-            using (UndoService.BeginBatch($"Move {count} {noun} to {target}"))
+            using (UndoService.BeginBatch(Loc.Board["Move {0} {1} to {2}", count, noun, target]))
             {
                 foreach (var item in movable)
                 {
@@ -296,21 +296,21 @@ public partial class MainBoard
             await OnBoardChanged();
             await Notifier.NotifyAsync(
                 moved == count
-                    ? $"Moved {count} {noun} to {target}."
-                    : $"Moved {moved} of {count} {noun} to {target}. The rest could not be moved.",
+                    ? Loc.Board["Moved {0} {1} to {2}.", count, noun, target]
+                    : Loc.Board["Moved {0} of {1} {2} to {3}. The rest could not be moved.", moved, count, noun, target],
                 moved == count ? Severity.Success : Severity.Warning);
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't move the selected items. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't move the selected items. Try again."], Severity.Error);
         }
     }
 
     private static string SectionName(BoardSection section) => section switch
     {
-        BoardSection.Habit => "habits",
-        BoardSection.Daily => "dailies",
-        _ => "to-dos"
+        BoardSection.Habit => Loc.Board["habits"],
+        BoardSection.Daily => Loc.Board["dailies"],
+        _ => Loc.Board["to-dos"]
     };
 
     private async Task ApplyBulkTagsAsync(
@@ -319,12 +319,12 @@ public partial class MainBoard
     {
         var count = entries.Count;
         var noun = ItemNoun(count);
-        var verb = choice.Mode == BulkTagMode.Add ? "Add tags to" : "Remove tags from";
+        var verb = choice.Mode == BulkTagMode.Add ? Loc.Board["Add tags to {0} {1}", count, noun] : Loc.Board["Remove tags from {0} {1}", count, noun];
         var changed = 0;
         var skipped = 0;
         try
         {
-            using (UndoService.BeginBatch($"{verb} {count} {noun}"))
+            using (UndoService.BeginBatch(verb))
             {
                 foreach (var item in entries)
                 {
@@ -360,7 +360,7 @@ public partial class MainBoard
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't update the tags. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't update the tags. Try again."], Severity.Error);
         }
     }
 
@@ -401,17 +401,18 @@ public partial class MainBoard
         {
             await Notifier.NotifyAsync(
                 skipped > 0
-                    ? "No tags changed. The selected items already match, or the tags are too long."
-                    : "No tags changed.",
+                    ? Loc.Board["No tags changed. The selected items already match, or the tags are too long."]
+                    : Loc.Board["No tags changed."],
                 Severity.Info);
             return;
         }
 
-        var action = mode == BulkTagMode.Add ? "Tagged" : "Removed tags from";
-        var message = $"{action} {changed} {noun}.";
+        var message = mode == BulkTagMode.Add
+            ? Loc.Board["Tagged {0} {1}.", changed, noun]
+            : Loc.Board["Removed tags from {0} {1}.", changed, noun];
         if (skipped > 0)
         {
-            message += $" {skipped} stayed the same or could not be updated.";
+            message += " " + Loc.Board["{0} stayed the same or could not be updated.", skipped];
         }
 
         await Notifier.NotifyAsync(message, skipped > 0 ? Severity.Warning : Severity.Success);
@@ -448,7 +449,7 @@ public partial class MainBoard
         var changed = 0;
         try
         {
-            using (UndoService.BeginBatch($"Reschedule {count} {noun}"))
+            using (UndoService.BeginBatch(Loc.Board["Reschedule {0} {1}", count, noun]))
             {
                 foreach (var item in entries)
                 {
@@ -472,20 +473,20 @@ public partial class MainBoard
 
             EndSelection();
             await OnBoardChanged();
-            var todoNoun = count == 1 ? "to-do" : "to-dos";
+            var todoNoun = count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
             var target = changed == count
-                ? $"on {count} {todoNoun}"
-                : $"on {changed} of {count} {todoNoun}";
+                ? Loc.Board["on {0} {1}", count, todoNoun]
+                : Loc.Board["on {0} of {1} {2}", changed, count, todoNoun];
             var message = choice.DueDate is { } due
-                ? $"Set the due date to {DateFormatService.Format(due)} {target}."
-                : $"Cleared the due date {target}.";
+                ? Loc.Board["Set the due date to {0} {1}.", DateFormatService.Format(due), target]
+                : Loc.Board["Cleared the due date {0}.", target];
             await Notifier.NotifyAsync(
                 message,
                 changed == count ? Severity.Success : Severity.Warning);
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync("Couldn't reschedule the selected to-dos. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't reschedule the selected to-dos. Try again."], Severity.Error);
         }
     }
 }

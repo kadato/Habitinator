@@ -2,20 +2,20 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral hab-modal--wide help-dialog" data-dialog-label="Keyboard shortcuts and quick add" aria-label="Keyboard shortcuts and quick add" role="group">
+        <div class="hab-modal hab-modal--neutral hab-modal--wide help-dialog" data-dialog-label="Keyboard shortcuts and quick add" aria-label="@Loc.Dialogs["Keyboard shortcuts and quick add"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="Close" />
                 </div>
-                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Keyboard shortcuts and quick add</MudText>
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@Loc.Dialogs["Keyboard shortcuts and quick add"]</MudText>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Shortcuts work when focus is not in a text field. Press <kbd class="help-kbd">?</kbd> to open this list again.
+                    @Loc.Dialogs["Shortcuts work when focus is not in a text field. Press"] <kbd class="help-kbd">?</kbd> @Loc.Dialogs["to open this list again."]
                 </MudText>
             </div>
-            <div class="hab-modal__body" tabindex="0" role="region" aria-label="Shortcuts and quick add">
+            <div class="hab-modal__body" tabindex="0" role="region" aria-label="@Loc.Dialogs["Shortcuts and quick add"]">
                 <section class="help-section" aria-labelledby="help-navigation">
-                    <h3 id="help-navigation" class="help-section__title">Navigation</h3>
+                    <h3 id="help-navigation" class="help-section__title">@Loc.Dialogs["Navigation"]</h3>
                     <dl class="help-list">
                         @foreach (var shortcut in NavigationShortcuts)
                         {
@@ -25,7 +25,7 @@
                 </section>
 
                 <section class="help-section" aria-labelledby="help-creating">
-                    <h3 id="help-creating" class="help-section__title">Creating and editing</h3>
+                    <h3 id="help-creating" class="help-section__title">@Loc.Dialogs["Creating and editing"]</h3>
                     <dl class="help-list">
                         @foreach (var shortcut in EditingShortcuts)
                         {
@@ -35,7 +35,7 @@
                 </section>
 
                 <section class="help-section" aria-labelledby="help-board">
-                    <h3 id="help-board" class="help-section__title">Board and timer</h3>
+                    <h3 id="help-board" class="help-section__title">@Loc.Dialogs["Board and timer"]</h3>
                     <dl class="help-list">
                         @foreach (var shortcut in BoardShortcuts)
                         {
@@ -45,17 +45,17 @@
                 </section>
 
                 <section class="help-section" aria-labelledby="help-bulk">
-                    <h3 id="help-bulk" class="help-section__title">Bulk actions</h3>
+                    <h3 id="help-bulk" class="help-section__title">@Loc.Dialogs["Bulk actions"]</h3>
                     <p class="help-section__intro">
-                        Choose <strong>Select</strong> in the board toolbar, or <strong>Select items</strong> in the Tags menu on a phone.
-                        Select the cards you want, then archive, tag, reschedule, or delete them in one step. Undo restores them.
+                        @Loc.Dialogs["Choose"] <strong>@Loc.Dialogs["Select"]</strong> @Loc.Dialogs["in the board toolbar, or"] <strong>@Loc.Dialogs["Select items"]</strong> @Loc.Dialogs["in the Tags menu on a phone."]
+                        @Loc.Dialogs["Select the cards you want, then archive, tag, reschedule, or delete them in one step. Undo restores them."]
                     </p>
                 </section>
 
                 <section class="help-section" aria-labelledby="help-quick-add">
-                    <h3 id="help-quick-add" class="help-section__title">Quick add</h3>
+                    <h3 id="help-quick-add" class="help-section__title">@Loc.Dialogs["Quick add"]</h3>
                     <p class="help-section__intro">
-                        Type these in the add field on a board column or in Upcoming. The hints are removed from the title.
+                        @Loc.Dialogs["Type these in the add field on a board column or in Upcoming. The hints are removed from the title."]
                     </p>
                     <dl class="help-list">
                         @foreach (var hint in QuickAddHints)
@@ -67,13 +67,13 @@
                         }
                     </dl>
                     <p class="help-section__example">
-                        Example: <code class="help-code">Call the dentist due:friday #health</code> creates "Call the dentist" with a due date and the health tag.
+                        @Loc.Dialogs["Example:"] <code class="help-code">@Loc.Dialogs["Call the dentist due:friday #health"]</code> @Loc.Dialogs["creates \"Call the dentist\" with a due date and the health tag."]
                     </p>
                 </section>
             </div>
             <div class="hab-modal__footer">
-                <MudText Typo="Typo.caption" Color="Color.Secondary">Shortcuts can be turned off in Settings.</MudText>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">Close</MudButton>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Shortcuts can be turned off in Settings."]</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">@Loc.Dialogs["Close"]</MudButton>
             </div>
         </div>
     </DialogContent>
@@ -84,49 +84,49 @@
 
     private static readonly Shortcut[] NavigationShortcuts =
     [
-        new(["G", "B"], "Board"),
-        new(["G", "U"], "Upcoming"),
-        new(["G", "S"], "Statistics"),
-        new(["G", "P"], "Settings"),
-        new(["Ctrl+K"], "Open the command palette"),
-        new(["?"], "Open this help")
+        new(["G", "B"], Loc.Dialogs["Board"]),
+        new(["G", "U"], Loc.Dialogs["Upcoming"]),
+        new(["G", "S"], Loc.Dialogs["Statistics"]),
+        new(["G", "P"], Loc.Dialogs["Settings"]),
+        new(["Ctrl+K"], Loc.Dialogs["Open the command palette"]),
+        new(["?"], Loc.Dialogs["Open this help"])
     ];
 
     private static readonly Shortcut[] EditingShortcuts =
     [
-        new(["N"], "Focus the first add field on the board"),
-        new(["C", "H"], "New habit"),
-        new(["C", "D"], "New daily"),
-        new(["C", "T"], "New to-do"),
-        new(["H"], "New habit"),
-        new(["D"], "New daily"),
-        new(["T"], "New to-do"),
-        new(["Alt+T"], "New to-do"),
-        new(["Ctrl+Z"], "Undo the last change"),
-        new(["Ctrl+Shift+Z"], "Redo the last undone change")
+        new(["N"], Loc.Dialogs["Focus the first add field on the board"]),
+        new(["C", "H"], Loc.Dialogs["New habit"]),
+        new(["C", "D"], Loc.Dialogs["New daily"]),
+        new(["C", "T"], Loc.Dialogs["New to-do"]),
+        new(["H"], Loc.Dialogs["New habit"]),
+        new(["D"], Loc.Dialogs["New daily"]),
+        new(["T"], Loc.Dialogs["New to-do"]),
+        new(["Alt+T"], Loc.Dialogs["New to-do"]),
+        new(["Ctrl+Z"], Loc.Dialogs["Undo the last change"]),
+        new(["Ctrl+Shift+Z"], Loc.Dialogs["Redo the last undone change"])
     ];
 
     private static readonly Shortcut[] BoardShortcuts =
     [
-        new(["/"], "Search the board"),
-        new(["1"], "Show habits on phones"),
-        new(["2"], "Show dailies on phones"),
-        new(["3"], "Show to-dos on phones"),
-        new(["S"], "Start or pause the focus timer"),
-        new(["J"], "Scroll down"),
-        new(["K"], "Scroll up"),
-        new(["Esc"], "Close a dialog, menu, or overlay")
+        new(["/"], Loc.Dialogs["Search the board"]),
+        new(["1"], Loc.Dialogs["Show habits on phones"]),
+        new(["2"], Loc.Dialogs["Show dailies on phones"]),
+        new(["3"], Loc.Dialogs["Show to-dos on phones"]),
+        new(["S"], Loc.Dialogs["Start or pause the focus timer"]),
+        new(["J"], Loc.Dialogs["Scroll down"]),
+        new(["K"], Loc.Dialogs["Scroll up"]),
+        new(["Esc"], Loc.Dialogs["Close a dialog, menu, or overlay"])
     ];
 
     private static readonly (string Syntax, string Description)[] QuickAddHints =
     [
-        ("#tag", "Add a tag, for example Read #health"),
-        ("due:today", "Due today"),
-        ("due:tomorrow", "Due tomorrow"),
-        ("due:friday", "Due the next Friday, or another weekday name"),
-        ("due:2026-12-01", "Due on a specific date"),
-        ("@today / @tomorrow", "Shorthand for a due date"),
-        ("!urgent / !p1 / !high", "Set the item priority to urgent or high")
+        ("#tag", Loc.Dialogs["Add a tag, for example Read #health"]),
+        ("due:today", Loc.Dialogs["Due today"]),
+        ("due:tomorrow", Loc.Dialogs["Due tomorrow"]),
+        ("due:friday", Loc.Dialogs["Due the next Friday, or another weekday name"]),
+        ("due:2026-12-01", Loc.Dialogs["Due on a specific date"]),
+        ("@today / @tomorrow", Loc.Dialogs["Shorthand for a due date"]),
+        ("!urgent / !p1 / !high", Loc.Dialogs["Set the item priority to urgent or high"])
     ];
 
     private static RenderFragment RenderShortcut(Shortcut shortcut) => builder =>
@@ -140,7 +140,7 @@
             {
                 builder.OpenElement(3, "span");
                 builder.AddAttribute(4, "class", "help-row__then");
-                builder.AddContent(5, "then");
+                builder.AddContent(5, Loc.Dialogs["then"]);
                 builder.CloseElement();
             }
 

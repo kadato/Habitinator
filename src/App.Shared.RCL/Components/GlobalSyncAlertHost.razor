@@ -59,11 +59,11 @@
         {
             if (alertsEnabled && isOffline && !_wasOffline && !isPaused)
             {
-                await UserNotifier.NotifyAsync("You're offline", Severity.Warning);
+                await UserNotifier.NotifyAsync(Loc.Board["You're offline"], Severity.Warning);
             }
             else if (alertsEnabled && !isOffline && !isPaused && !string.IsNullOrEmpty(problem) && !string.Equals(problem, _lastProblem, StringComparison.Ordinal))
             {
-                await UserNotifier.NotifyAsync("Couldn't sync", Severity.Error);
+                await UserNotifier.NotifyAsync(Loc.Board["Couldn't sync"], Severity.Error);
             }
 
             // Auto-resolved conflicts stay silent. Details live in the sync dialog.

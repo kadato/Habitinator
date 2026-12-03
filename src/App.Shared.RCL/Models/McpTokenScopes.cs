@@ -27,8 +27,8 @@ public static class McpTokenScopes
 
     public static string DisplayName(string? scope) => Normalize(scope) switch
     {
-        ReadOnly => "Read only",
-        TrackingOnly => "Tracking only",
-        _ => "Full access",
+        ReadOnly => Loc.Common["Read only"],
+        TrackingOnly => Loc.Common["Tracking only"],
+        _ => Loc.Common["Full access"],
     };
 }

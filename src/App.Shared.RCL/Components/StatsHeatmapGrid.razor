@@ -4,16 +4,16 @@
 
 <div class="stats-heatmap-container @ContainerClass">
     <div class="stats-heatmap-rowlabels" aria-hidden="true">
-        <span>Mon</span>
+        <span>@Loc.Stats["Mon"]</span>
         <span></span>
-        <span>Wed</span>
+        <span>@Loc.Stats["Wed"]</span>
         <span></span>
-        <span>Fri</span>
+        <span>@Loc.Stats["Fri"]</span>
         <span></span>
-        <span>Sun</span>
+        <span>@Loc.Stats["Sun"]</span>
     </div>
     <div class="stats-heatmap-wrap" role="region" aria-label="@RegionLabel">
-        <span class="hab-visually-hidden">Rows are Monday to Sunday, columns are weeks. Press Tab to reach days, then use arrow keys to move between days.</span>
+        <span class="hab-visually-hidden">@Loc.Stats["Rows are Monday to Sunday, columns are weeks. Press Tab to reach days, then use arrow keys to move between days."]</span>
         @if (ShowMonthLabels)
         {
             <div class="stats-heatmap-months" aria-hidden="true" style="--stats-cols: @Columns;">
@@ -94,7 +94,7 @@
     [Parameter] public Func<int, int, Task>? OnCellClick { get; set; }
 
     /// <summary>Accessible name for the scrollable heatmap region. Pass a unique label per grid.</summary>
-    [Parameter] public string RegionLabel { get; set; } = "Activity heatmap";
+    [Parameter] public string RegionLabel { get; set; } = Loc.Stats["Activity heatmap"];
 
     private string[]? _monthLabels;
     private readonly string _gridId = Guid.NewGuid().ToString("N");

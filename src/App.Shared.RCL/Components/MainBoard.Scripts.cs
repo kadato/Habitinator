@@ -148,7 +148,7 @@ public partial class MainBoard
 
         try
         {
-            using var batch = UndoService.BeginBatch($"Added {template.Name} template");
+            using var batch = UndoService.BeginBatch(Loc.Board["Added {0} template", template.Name]);
             foreach (var spec in template.Items)
             {
                 var created = await BoardDataService.CreateItemAsync(spec.Section, spec.Title);
@@ -177,11 +177,11 @@ public partial class MainBoard
             }
 
             await OnBoardChanged();
-            await Notifier.NotifyAsync($"Added the {template.Name} starter board.", MudBlazor.Severity.Success);
+            await Notifier.NotifyAsync(Loc.Board["Added the {0} starter board.", template.Name], MudBlazor.Severity.Success);
         }
         catch
         {
-            await Notifier.NotifyAsync("Couldn't add the starter board. Try again.", MudBlazor.Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't add the starter board. Try again."], MudBlazor.Severity.Error);
         }
     }
 
@@ -275,7 +275,7 @@ public partial class MainBoard
         }
         catch
         {
-            await Notifier.NotifyAsync("Couldn't load demo. Try again.", MudBlazor.Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Couldn't load demo. Try again."], MudBlazor.Severity.Error);
             return;
         }
 

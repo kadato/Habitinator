@@ -16,24 +16,24 @@
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content" OnBackdropClick="CloseDialog">
     <DialogContent>
-        <div class="hab-modal hab-modal--neutral hab-modal--wide hab-modal--day-details" data-dialog-label="Day details" aria-label="Day details" role="group">
+        <div class="hab-modal hab-modal--neutral hab-modal--wide hab-modal--day-details" data-dialog-label="Day details" aria-label="@Loc.Dialogs["Day details"]" role="group">
             @if (BoardSync.IsOffline)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">Offline. Saved details.</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Dialogs["Offline. Saved details."]</MudAlert>
             }
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header" @ref="_headerRef">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
                     <DialogCloseButton OnClose="CloseDialog" />
                 </div>
-                <div class="day-stepper" role="group" aria-label="Change day">
+                <div class="day-stepper" role="group" aria-label="@Loc.Dialogs["Change day"]">
                     <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
-                                   aria-label="Previous day"
+                                   aria-label="@Loc.Dialogs["Previous day"]"
                                    OnClick="() => StepDayAsync(-1)"
                                    Class="day-stepper__btn" />
-                    <div class="day-stepper__date" aria-live="polite" aria-atomic="true" title="Scroll to change the day" @onwheel="OnDateWheelAsync" @onwheel:preventDefault="true">@_shownDateLabel</div>
+                    <div class="day-stepper__date" aria-live="polite" aria-atomic="true" title="@Loc.Dialogs["Scroll to change the day"]" @onwheel="OnDateWheelAsync" @onwheel:preventDefault="true">@_shownDateLabel</div>
                     <MudIconButton Icon="@Icons.Material.Filled.ChevronRight"
-                                   aria-label="Next day"
+                                   aria-label="@Loc.Dialogs["Next day"]"
                                    Disabled="@IsNextDisabled"
                                    OnClick="() => StepDayAsync(1)"
                                    Class="day-stepper__btn" />
@@ -56,9 +56,9 @@
         {
             <div class="dialog-inline-fallback">
                 <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Large" Class="dialog-inline-fallback__icon"  aria-hidden="true" />
-                <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">Couldn't load</MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">Check connection and try again.</MudText>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ReloadAsync">Retry</MudButton>
+                <MudText Typo="Typo.subtitle2" Class="dialog-inline-fallback__title">@Loc.Dialogs["Couldn't load"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Check connection and try again."]</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ReloadAsync">@Loc.Dialogs["Retry"]</MudButton>
             </div>
         }
         else if (_detail is { Events.Count: 0 })
@@ -74,7 +74,7 @@
             }
             <div class="stats-day-empty">
                 <MudIcon Icon="@Icons.Material.Filled.EventBusy" Size="Size.Large" Class="stats-day-empty__icon"  aria-hidden="true" />
-                <MudText Typo="Typo.subtitle2" Class="font-weight-bold">Nothing here</MudText>
+                <MudText Typo="Typo.subtitle2" Class="font-weight-bold">@Loc.Dialogs["Nothing here"]</MudText>
             </div>
         }
         else if (_detail is not null)
@@ -88,7 +88,7 @@
                     }
                 </div>
             }
-            <div class="stats-day-timeline" tabindex="0" role="group" aria-label="@($"Events for {_shownDateLabel}")">
+            <div class="stats-day-timeline" tabindex="0" role="group" aria-label="@Loc.Dialogs["Events for {0}", _shownDateLabel]">
                 @foreach (var ev in _detail.Events)
                 {
                     <div class="stats-day-event">
@@ -118,7 +118,7 @@
                                        Disabled="@_completing"
                                        StartIcon="@Icons.Material.Filled.Close"
                                        OnClick="ToggleTodayAsync">
-                                Mark not done
+                                @Loc.Dialogs["Mark not done"]
                             </MudButton>
                         }
                         else
@@ -129,7 +129,7 @@
                                        Disabled="@(_completing || !_canToggleToday)"
                                        StartIcon="@Icons.Material.Filled.Check"
                                        OnClick="ToggleTodayAsync">
-                                Done today
+                                @Loc.Dialogs["Done today"]
                             </MudButton>
                         }
                     }
@@ -141,7 +141,7 @@
                                    Disabled="@_completing"
                                    StartIcon="@Icons.Material.Filled.NextPlan"
                                    OnClick="SkipShownDateAsync">
-                            Skip
+                            @Loc.Dialogs["Skip"]
                         </MudButton>
                         <MudButton Variant="Variant.Filled"
                                    Color="Color.Primary"
@@ -149,7 +149,7 @@
                                    Disabled="@(_completing || !_canCompleteShownDate)"
                                    StartIcon="@Icons.Material.Filled.Check"
                                    OnClick="CompleteShownDateAsync">
-                            Done
+                            @Loc.Dialogs["Done"]
                         </MudButton>
                     }
                 </div>
@@ -365,7 +365,7 @@
                     _detail = detail;
                     try
                     {
-                        await Notifier.NotifyAsync("Offline: showing locally computed details.", MudBlazor.Severity.Warning);
+                        await Notifier.NotifyAsync(Loc.Dialogs["Offline: showing locally computed details."], MudBlazor.Severity.Warning);
                     }
                     catch (Exception notifyEx)
                     {
@@ -388,7 +388,7 @@
             _error = ex.Message;
             try
             {
-                await Notifier.NotifyAsync("Couldn't load day details.", MudBlazor.Severity.Error);
+                await Notifier.NotifyAsync(Loc.Dialogs["Couldn't load day details."], MudBlazor.Severity.Error);
             }
             catch (Exception notifyEx)
             {
@@ -453,8 +453,13 @@
     {
         var today = Today();
         var due = DailySchedule.IsScheduledOn(item.DailyStartDate, item.DailyRepeat, item.DailyRepeatInterval, _shownDate, item.DailyWeekdays);
-        var when = _shownDate == today ? "today" : "this day";
-        return $"{(due ? "Due" : "Not due")} {when}, {UpcomingSchedule.DescribeDaily(item)}";
+        var schedule = UpcomingSchedule.DescribeDaily(item);
+        if (_shownDate == today)
+        {
+            return due ? Loc.Dialogs["Due today, {0}", schedule] : Loc.Dialogs["Not due today, {0}", schedule];
+        }
+
+        return due ? Loc.Dialogs["Due this day, {0}", schedule] : Loc.Dialogs["Not due this day, {0}", schedule];
     }
 
     private DateOnly Today() => UserDay.Today;
@@ -473,16 +478,16 @@
             if (result is not null)
             {
                 MarkMutated();
-                await Notifier.NotifyAsync($"Marked done for {_shownDateLabel}.", MudBlazor.Severity.Success);
+                await Notifier.NotifyAsync(Loc.Dialogs["Marked done for {0}.", _shownDateLabel], MudBlazor.Severity.Success);
             }
             else
             {
-                await Notifier.NotifyAsync("This day can't be marked done.", MudBlazor.Severity.Error);
+                await Notifier.NotifyAsync(Loc.Dialogs["This day can't be marked done."], MudBlazor.Severity.Error);
             }
         }
         catch
         {
-            await Notifier.NotifyAsync("Could not mark this day done. Try again.", MudBlazor.Severity.Error);
+            await Notifier.NotifyAsync(Loc.Dialogs["Could not mark this day done. Try again."], MudBlazor.Severity.Error);
         }
         finally
         {
@@ -507,7 +512,7 @@
         }
         catch
         {
-            await Notifier.NotifyAsync("Could not update this daily. Try again.", MudBlazor.Severity.Error);
+            await Notifier.NotifyAsync(Loc.Dialogs["Could not update this daily. Try again."], MudBlazor.Severity.Error);
         }
         finally
         {
@@ -531,16 +536,16 @@
             if (result is not null)
             {
                 MarkMutated();
-                await Notifier.NotifyAsync($"Skipped {_shownDateLabel}. Streak continues.", MudBlazor.Severity.Success);
+                await Notifier.NotifyAsync(Loc.Dialogs["Skipped {0}. Streak continues.", _shownDateLabel], MudBlazor.Severity.Success);
             }
             else
             {
-                await Notifier.NotifyAsync("This day can't be skipped.", MudBlazor.Severity.Error);
+                await Notifier.NotifyAsync(Loc.Dialogs["This day can't be skipped."], MudBlazor.Severity.Error);
             }
         }
         catch
         {
-            await Notifier.NotifyAsync("Could not skip this day. Try again.", MudBlazor.Severity.Error);
+            await Notifier.NotifyAsync(Loc.Dialogs["Could not skip this day. Try again."], MudBlazor.Severity.Error);
         }
         finally
         {
@@ -681,7 +686,7 @@
     {
         if (e.EventType != ActivityEventType.TimerSession || e.DurationSeconds is not int s || s <= 0) return string.Empty;
         var m = (s + 30) / 60;
-        return m < 1 ? ", under 1 min" : $", {m} min";
+        return m < 1 ? Loc.Dialogs[", under 1 min"] : Loc.Dialogs[", {0} min", m];
     }
 
     private static string GetEventIcon(ActivityEventType t) => t switch
@@ -707,12 +712,12 @@
 
     private static string GetEventMeta(ActivityDayEventDto e) => e.EventType switch
     {
-        ActivityEventType.DailyComplete => "Daily completed",
-        ActivityEventType.DailySkip => "Daily skipped",
-        ActivityEventType.TodoComplete => "To-do completed",
-        ActivityEventType.HabitPlus => "Habit plus",
-        ActivityEventType.HabitMinus => "Habit minus",
-        ActivityEventType.TimerSession => "Focus session",
+        ActivityEventType.DailyComplete => Loc.Dialogs["Daily completed"],
+        ActivityEventType.DailySkip => Loc.Dialogs["Daily skipped"],
+        ActivityEventType.TodoComplete => Loc.Dialogs["To-do completed"],
+        ActivityEventType.HabitPlus => Loc.Dialogs["Habit plus"],
+        ActivityEventType.HabitMinus => Loc.Dialogs["Habit minus"],
+        ActivityEventType.TimerSession => Loc.Dialogs["Focus session"],
         _ => e.EventType.ToString()
     };
 
@@ -722,12 +727,12 @@
         if (!string.IsNullOrWhiteSpace(name)) return name;
         return e.EventType switch
         {
-            ActivityEventType.DailyComplete => "Daily task completed",
-            ActivityEventType.DailySkip => "Daily skipped",
-            ActivityEventType.TodoComplete => "To-do completed",
-            ActivityEventType.HabitPlus => "Habit logged +",
-            ActivityEventType.HabitMinus => "Habit logged -",
-            ActivityEventType.TimerSession => "Focus session completed",
+            ActivityEventType.DailyComplete => Loc.Dialogs["Daily task completed"],
+            ActivityEventType.DailySkip => Loc.Dialogs["Daily skipped"],
+            ActivityEventType.TodoComplete => Loc.Dialogs["To-do completed"],
+            ActivityEventType.HabitPlus => Loc.Dialogs["Habit logged +"],
+            ActivityEventType.HabitMinus => Loc.Dialogs["Habit logged -"],
+            ActivityEventType.TimerSession => Loc.Dialogs["Focus session completed"],
             _ => e.EventType.ToString()
         };
     }

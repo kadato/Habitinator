@@ -13,7 +13,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 {
     private const int StuckAfterAttempts = 8;
 
-    public const string PausedProblemMessage = "Auto-sync is off.";
+    public static string PausedProblemMessage => Loc.System["Auto-sync is off."];
 
     private readonly LocalFirstBoardDataService _board;
     private readonly ICurrentUserKeyProvider _users;
@@ -145,7 +145,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             _status.RefreshConnectivity(_isOfflineProbe);
             if (_status.IsOffline)
             {
-                _status.SetProblem("You're offline.");
+                _status.SetProblem(Loc.System["You're offline."]);
                 await RefreshPendingCountAsync(cancellationToken);
                 return;
             }
@@ -236,7 +236,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "Board sync tick failed.");
-            _status.SetProblem("Couldn't sync.");
+            _status.SetProblem(Loc.System["Couldn't sync."]);
         }
         finally
         {

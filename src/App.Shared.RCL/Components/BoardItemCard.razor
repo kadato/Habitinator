@@ -6,7 +6,7 @@
                     class="@SelectBoxClass"
                     role="checkbox"
                     aria-checked="@AriaBool(IsSelected)"
-                    aria-label="@($"{(IsSelected ? "Deselect" : "Select")} {Item.Title}")"
+                    aria-label="@(IsSelected ? Loc.Board["Deselect {0}", Item.Title] : Loc.Board["Select {0}", Item.Title])"
                     draggable="false"
                     @onclick="() => OnAction.InvokeAsync(BoardItemAction.ToggleSelection)"
                     @onclick:stopPropagation="true">
@@ -34,21 +34,21 @@
         <div class="board-card__habit-btns board-card__left">
             @if (TrackPlus)
             {
-                <button type="button" class="@($"board-sq board-sq--good{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@($"Log positive for {Item.Title}{(IsBusy ? ", saving" : string.Empty)}")" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitUp)" @onclick:stopPropagation="true">
+                <button type="button" class="@($"board-sq board-sq--good{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@(IsBusy ? Loc.Board["Log positive for {0}, saving", Item.Title] : Loc.Board["Log positive for {0}", Item.Title])" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitUp)" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
-                    <span class="hab-visually-hidden">Log positive</span>
+                    <span class="hab-visually-hidden">@Loc.Board["Log positive"]</span>
                 </button>
             }
             @if (TrackMinus)
             {
-                <button type="button" class="@($"board-sq board-sq--bad{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@($"Log negative for {Item.Title}{(IsBusy ? ", saving" : string.Empty)}")" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitDown)" @onclick:stopPropagation="true">
+                <button type="button" class="@($"board-sq board-sq--bad{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@(IsBusy ? Loc.Board["Log negative for {0}, saving", Item.Title] : Loc.Board["Log negative for {0}", Item.Title])" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitDown)" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
-                    <span class="hab-visually-hidden">Log negative</span>
+                    <span class="hab-visually-hidden">@Loc.Board["Log negative"]</span>
                 </button>
             }
         </div>
@@ -58,7 +58,7 @@
         <div class="board-card__check-col board-card__left">
             <button type="button"
                     class="board-check @CheckClass"
-                    aria-label="@($"Toggle complete for {Item.Title}")"
+                    aria-label="@Loc.Board["Toggle complete for {0}", Item.Title]"
                     draggable="false"
                     @onclick="() => OnAction.InvokeAsync(BoardItemAction.Toggle)"
                     @onclick:stopPropagation="true"
@@ -101,14 +101,14 @@
             {
                 <div class="board-streak board-streak--active">
                     <MudIcon Icon="@Icons.Material.Filled.Whatshot" Size="Size.Small" Class="streak-flame-icon" aria-hidden="true" />
-                    <span class="hab-visually-hidden">Daily streak @DailyStreak days: </span><span class="board-streak__text" aria-hidden="true">@DailyStreak</span>
+                    <span class="hab-visually-hidden">@Loc.Board["Daily streak {0} days: ", DailyStreak]</span><span class="board-streak__text" aria-hidden="true">@DailyStreak</span>
                 </div>
             }
             @if (IsFocusTarget)
             {
-                <span class="board-focus-chip" title="Focus timer is running on this item">
+                <span class="board-focus-chip" title="@Loc.Board["Focus timer is running on this item"]">
                     <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" aria-hidden="true" />
-                    <span>Focus</span>
+                    <span>@Loc.Board["Focus"]</span>
                 </span>
             }
             @if (!SelectionMode)
@@ -118,18 +118,18 @@
                      Dense="true">
                 <ActivatorContent Context="itemMenu">
                     <span class="board-card__delete board-card__menu-trigger"
-                          title="@($"Options for {Item.Title}")"
+                          title="@Loc.Board["Options for {0}", Item.Title]"
                           @onclick="@(e => itemMenu.ToggleAsync(e))"
                           @onclick:stopPropagation="true">
                         <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
-                        <span class="hab-visually-hidden">Options for @Item.Title</span>
+                        <span class="hab-visually-hidden">@Loc.Board["Options for {0}", Item.Title]</span>
                     </span>
                 </ActivatorContent>
                 <ChildContent>
                     <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.OpenEditor))">
                         <div class="d-flex align-center gap-2">
                             <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-hidden="true" />
-                            <MudText Typo="Typo.body2">Edit</MudText>
+                            <MudText Typo="Typo.body2">@Loc.Board["Edit"]</MudText>
                         </div>
                     </MudMenuItem>
                     @if (!IsFocusTarget)
@@ -137,7 +137,7 @@
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.StartFocus))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Start focus</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Start focus"]</MudText>
                             </div>
                         </MudMenuItem>
                     }
@@ -146,7 +146,7 @@
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.Postpone))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Delay to tomorrow</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Delay to tomorrow"]</MudText>
                             </div>
                         </MudMenuItem>
                     }
@@ -164,7 +164,7 @@
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.SkipToday))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.SkipNext" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Skip today</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Skip today"]</MudText>
                             </div>
                         </MudMenuItem>
                     }
@@ -173,32 +173,32 @@
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.MoveUp))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Move up</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Move up"]</MudText>
                             </div>
                         </MudMenuItem>
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.MoveDown))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Move down</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Move down"]</MudText>
                             </div>
                         </MudMenuItem>
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.MoveToTop))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.VerticalAlignTop" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Move to top</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Move to top"]</MudText>
                             </div>
                         </MudMenuItem>
                         <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.MoveToBottom))">
                             <div class="d-flex align-center gap-2">
                                 <MudIcon Icon="@Icons.Material.Filled.VerticalAlignBottom" Size="Size.Small" aria-hidden="true" />
-                                <MudText Typo="Typo.body2">Move to bottom</MudText>
+                                <MudText Typo="Typo.body2">@Loc.Board["Move to bottom"]</MudText>
                             </div>
                         </MudMenuItem>
                     }
                     <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.Delete))">
                         <div class="d-flex align-center gap-2">
                             <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" Color="Color.Error" aria-hidden="true" />
-                            <MudText Typo="Typo.body2" Color="Color.Error">Delete</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Error">@Loc.Board["Delete"]</MudText>
                         </div>
                     </MudMenuItem>
                 </ChildContent>
@@ -225,9 +225,9 @@
                             <button type="button"
                                     class="board-card__tag-badge board-card__tag-badge--more"
                                     aria-expanded="true"
-                                    aria-label="@($"Show less, {TagsList.Count} tags")"
+                                    aria-label="@Loc.Board["Show less, {0} tags", TagsList.Count]"
                                     @onclick="ToggleTagsExpand"
-                                    @onclick:stopPropagation="true">Show less</button>
+                                    @onclick:stopPropagation="true">@Loc.Board["Show less"]</button>
                         }
                     }
                     else
@@ -241,7 +241,7 @@
                         <button type="button"
                                 class="board-card__tag-badge board-card__tag-badge--more"
                                 aria-expanded="false"
-                                aria-label="@($"Show all {TagsList.Count} tags, +{TagsList.Count - 2} more: {string.Join(", ", TagsList)}")"
+                                aria-label="@Loc.Board["Show all {0} tags, +{1} more: {2}", TagsList.Count, TagsList.Count - 2, string.Join(", ", TagsList)]"
                                 @onclick="ToggleTagsExpand"
                                 @onclick:stopPropagation="true">+@(TagsList.Count - 2)</button>
                     }
@@ -258,7 +258,7 @@
                         @onclick="ToggleSubtasksExpand"
                         @onclick:stopPropagation="true"
                         aria-expanded="@AriaBool(_subtasksExpanded)"
-                        aria-label="@($"{SubDone} / {SubTotal} subtasks completed")">
+                        aria-label="@Loc.Board["{0} / {1} subtasks completed", SubDone, SubTotal]">
                     <MudIcon Icon="@Icons.Material.Filled.List" Size="Size.Small" aria-hidden="true"/>
                     <span class="board-subtask-pill__count">@SubDone / @SubTotal</span>
                     <MudIcon Icon="@(_subtasksExpanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" aria-hidden="true"/>
@@ -301,7 +301,7 @@
                 {
                     @if (SelectionMode)
                     {
-                        <span class="@TodoDueCssClass(due)" title="Due date">
+                        <span class="@TodoDueCssClass(due)" title="@Loc.Board["Due date"]">
                             <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
                             <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
                             <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
@@ -309,7 +309,7 @@
                     }
                     else
                     {
-                        <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="Open this date in Upcoming." aria-label="@($"Open {DateFormatService.Format(due)}, {TodoDueRelativeLabel(due)}, in Upcoming.")">
+                        <a href="@($"/upcoming?date={due:yyyy-MM-dd}")" class="@TodoDueCssClass(due)" title="@Loc.Board["Open this date in Upcoming."]" aria-label="@Loc.Board["Open {0}, {1}, in Upcoming.", DateFormatService.Format(due), TodoDueRelativeLabel(due)]">
                             <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Size="Size.Small" aria-hidden="true" />
                             <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
                             <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
@@ -327,21 +327,21 @@
                 {
                     <div class="board-daily-delayed">
                         <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" aria-hidden="true" />
-                        <span>Delayed to @DelayedDateLabel(postponedUntil)</span>
+                        <span>@Loc.Board["Delayed to {0}", DelayedDateLabel(postponedUntil)]</span>
                     </div>
                 }
                 @if (Section == BoardSection.Daily && DailySkippedOn == BoardToday())
                 {
                     <div class="board-daily-skipped">
                         <MudIcon Icon="@Icons.Material.Filled.SkipNext" Size="Size.Small" aria-hidden="true" />
-                        <span>Skipped today</span>
+                        <span>@Loc.Board["Skipped today"]</span>
                     </div>
                 }
                 else if (Section == BoardSection.Daily && OverdueSince is { } overdueSince)
                 {
                     <div class="board-daily-overdue">
                         <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" aria-hidden="true" />
-                        <span>Overdue since @DateFormatService.Format(overdueSince)</span>
+                        <span>@Loc.Board["Overdue since {0}", DateFormatService.Format(overdueSince)]</span>
                     </div>
                 }
                 @if (Section == BoardSection.Habit)

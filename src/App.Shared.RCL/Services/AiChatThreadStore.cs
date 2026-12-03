@@ -22,7 +22,7 @@ public sealed class AiChatThread
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
-    public string Title { get; set; } = "New chat";
+    public string Title { get; set; } = Loc.Ai["New chat"];
 
     public List<AiChatEntry> Entries { get; set; } = [];
 
@@ -81,10 +81,10 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         {
             var thread = new AiChatThread
             {
-                Title = "New chat",
+                Title = Loc.Ai["New chat"],
                 Entries =
                 [
-                    new AiChatEntry { Message = AiChatMessage.Assistant("Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?", model) }
+                    new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?"], model) }
                 ]
             };
             _threads.Add(thread);
@@ -242,7 +242,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
             Title = $"Chat {_threads.Count + 1}",
             Entries =
             [
-                new AiChatEntry { Message = AiChatMessage.Assistant("New chat started. How can I help you today?", model) }
+                new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["New chat started. How can I help you today?"], model) }
             ]
         };
         _threads.Insert(0, thread);
@@ -295,7 +295,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         }
 
         thread.Entries.Clear();
-        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant("Chat history cleared. How can I help you today?", model) });
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["Chat history cleared. How can I help you today?"], model) });
         thread.UpdatedAt = DateTime.UtcNow;
     }
 

@@ -44,13 +44,13 @@ public static class DailyReminderText
 
         if (dailies.Count == 0 && deadlineTodos.Count == 0 && tomorrowDailies.Count == 0 && tomorrowTodos.Count == 0)
         {
-            return (DefaultTitle, "Nothing due today.");
+            return (DefaultTitle, Loc.System["Nothing due today."]);
         }
 
         StringBuilder sb = new(256);
         if (dailies.Count > 0)
         {
-            sb.Append("Dailies due: ");
+            sb.Append(Loc.System["Dailies due: "]);
             sb.Append(string.Join(", ", dailies));
         }
 
@@ -75,15 +75,15 @@ public static class DailyReminderText
             List<string> parts = [];
             if (tomorrowDailies.Count > 0)
             {
-                parts.Add(Count(tomorrowDailies.Count, "daily", "dailies"));
+                parts.Add(Count(tomorrowDailies.Count, Loc.System["{0} daily"], Loc.System["{0} dailies"]));
             }
 
             if (tomorrowTodos.Count > 0)
             {
-                parts.Add(Count(tomorrowTodos.Count, "to-do", "to-dos"));
+                parts.Add(Count(tomorrowTodos.Count, Loc.System["{0} to-do"], Loc.System["{0} to-dos"]));
             }
 
-            sb.Append("Tomorrow: ");
+            sb.Append(Loc.System["Tomorrow: "]);
             sb.Append(string.Join(", ", parts));
             sb.Append('.');
         }
@@ -152,7 +152,10 @@ public static class DailyReminderText
         [.. snapshot.Dailies.Where(d => DailySchedule.IsDueOnDate(d, todayUtc))];
 
     private static string Count(int count, string singular, string plural) =>
-        $"{count} {(count == 1 ? singular : plural)}";
+        string.Format(
+            CultureInfo.CurrentCulture,
+            count == 1 ? singular : plural,
+            count);
 
     private static List<TodoItem> DeadlineTodos(BoardSnapshot snapshot, DateOnly todayUtc) =>
         [.. snapshot.Todos
@@ -166,7 +169,7 @@ public static class DailyReminderText
         DateOnly todayUtc,
         string? dateFormat)
     {
-        sb.Append("To-dos: ");
+        sb.Append(Loc.System["To-dos: "]);
         for (var i = 0; i < deadlineTodos.Count; i++)
         {
             if (i > 0)
@@ -177,7 +180,7 @@ public static class DailyReminderText
             var t = deadlineTodos[i];
             var due = t.TodoDueDate ?? todayUtc;
             var suffix = due < todayUtc
-                ? " (overdue)"
+                ? Loc.System[" (overdue)"]
                 : string.Empty;
             sb.Append(t.Title);
             if (due != todayUtc)

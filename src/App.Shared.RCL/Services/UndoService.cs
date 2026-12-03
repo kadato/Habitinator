@@ -696,7 +696,7 @@ public sealed class UndoService(
             var ms = _notificationRules.VisibleStateDurationMs(settings.ToastDuration);
             AppSnackbar.AddMessage(
                 _snackbar,
-                "That change can no longer be undone.",
+                Loc.System["That change can no longer be undone."],
                 ms,
                 Severity.Info);
         }

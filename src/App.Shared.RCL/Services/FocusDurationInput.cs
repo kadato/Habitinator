@@ -7,12 +7,12 @@ namespace App.Shared.RCL.Services;
 public static partial class FocusDurationInput
 {
     /// <summary>Help copy for the UI tooltip. Plain text, can include line breaks.</summary>
-    public const string HelpTooltip =
-        "Optional alert when timer reaches this length. Empty = no alert.\n"
-        + "Examples: 25, 25m, 1:15, 1h 30m. Max 23:59:59.";
+    public static string HelpTooltip =>
+        Loc.System["Optional alert when timer reaches this length. Empty = no alert."]
+        + "\n"
+        + Loc.System["Examples: 25, 25m, 1:15, 1h 30m. Max 23:59:59."];
 
-    public const string ParseErrorHint =
-        "Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59.";
+    public static string ParseErrorHint => Loc.System["Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59."];
 
     public static TimeSpan MaxFocusDuration { get; } = new(23, 59, 59);
 

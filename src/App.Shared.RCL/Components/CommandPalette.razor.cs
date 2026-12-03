@@ -249,25 +249,25 @@ public partial class CommandPalette : IDisposable
         // AI Mode
         if (isAiMode)
         {
-            if (PaletteService.BuildAskAiCommand(string.IsNullOrWhiteSpace(q) ? "Help me plan today" : q) is { } askAiCmd)
+            if (PaletteService.BuildAskAiCommand(string.IsNullOrWhiteSpace(q) ? Loc.Board["Help me plan today"] : q) is { } askAiCmd)
             {
                 items.Add(askAiCmd);
             }
             var quickAiPrompts = new[]
             {
-                ("Plan my day", "Plan my day based on today dailies and active todos"),
-                ("What is pending?", "What dailies and todos do I have left for today?"),
-                ("Suggest habits", "Suggest 3 positive daily habits for better focus and health"),
-                ("Focus stats", "Show my timer summary and focus minutes")
+                ("Plan my day", "Plan my day based on today dailies and active todos", Loc.Board["Plan my day"], Loc.Board["Plan my day based on today dailies and active todos"]),
+                ("What is pending?", "What dailies and todos do I have left for today?", Loc.Board["What is pending?"], Loc.Board["What dailies and todos do I have left for today?"]),
+                ("Suggest habits", "Suggest 3 positive daily habits for better focus and health", Loc.Board["Suggest habits"], Loc.Board["Suggest 3 positive daily habits for better focus and health"]),
+                ("Focus stats", "Show my timer summary and focus minutes", Loc.Board["Focus stats"], Loc.Board["Show my timer summary and focus minutes"])
             };
-            foreach (var (title, prompt) in quickAiPrompts)
+            foreach (var (title, prompt, titleText, promptText) in quickAiPrompts)
             {
                 if (string.IsNullOrWhiteSpace(q) || title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 {
                     items.Add(new CommandItem(
                         Id: $"quick-ai-{title.GetHashCode(StringComparison.Ordinal):x}",
-                        Title: title,
-                        Subtitle: prompt,
+                        Title: titleText,
+                        Subtitle: promptText,
                         Category: "AI assistant",
                         Icon: Icons.Material.Filled.SmartToy,
                         Action: () =>
@@ -321,9 +321,8 @@ public partial class CommandPalette : IDisposable
             }
             else if (isUrgentMode)
             {
-                items.AddRange(boardResults.Where(b => b.Subtitle?.Contains("Due", StringComparison.OrdinalIgnoreCase) == true ||
-                                                       b.Subtitle?.Contains("Daily", StringComparison.OrdinalIgnoreCase) == true && !b.Subtitle.Contains("completed today", StringComparison.OrdinalIgnoreCase) ||
-                                                       b.Title.Contains(q, StringComparison.OrdinalIgnoreCase)));
+                items.AddRange(boardResults.Where(b =>
+                    b.IsUrgent || b.Title.Contains(q, StringComparison.OrdinalIgnoreCase)));
             }
             else if (isSectionMode && targetSection is not null)
             {
@@ -410,14 +409,36 @@ public partial class CommandPalette : IDisposable
             var shown = _groupedItems.FirstOrDefault(g => g.Key == category)?.Count() ?? 0;
             if (total > shown)
             {
-                return $"{category} ({shown} of {total})";
+                return Loc.Board["{0} ({1} of {2})", GetCategoryLabel(category), shown, total];
             }
 
-            return $"{category} ({total})";
+            return Loc.Board["{0} ({1})", GetCategoryLabel(category), total];
         }
 
-        return category;
+        return GetCategoryLabel(category);
     }
+
+    public static string GetCategoryLabel(string category) => category switch
+    {
+        "Suggested" => Loc.Board["Suggested"],
+        "Actions" => Loc.Board["Actions"],
+        "Delete Items" => Loc.Board["Delete Items"],
+        "Recent" => Loc.Board["Recent"],
+        "Quick add" => Loc.Board["Quick add"],
+        "Navigation" => Loc.Board["Navigation"],
+        "Appearance" => Loc.Board["Appearance"],
+        "Help" => Loc.Board["Help"],
+        "AI assistant" => Loc.Board["AI assistant"],
+        "Timer" => Loc.Board["Timer"],
+        "Duration" => Loc.Board["Duration"],
+        "Mode" => Loc.Board["Mode"],
+        "Target" => Loc.Board["Target"],
+        "Session Target" => Loc.Board["Session Target"],
+        "Habits" => Loc.Board["Habits"],
+        "Dailies" => Loc.Board["Dailies"],
+        "To-dos" => Loc.Board["To-dos"],
+        _ => category
+    };
 
     public CommandItem? SelectedItem =>
         _selectedIndex >= 0 && _selectedIndex < _flatVisibleItems.Count
@@ -634,13 +655,13 @@ public partial class CommandPalette : IDisposable
         {
             _query = string.Empty;
             _selectedIndex = 0;
-            _escapeNotice = "Search cleared.";
+            _escapeNotice = Loc.Board["Search cleared."];
             await RecomputeVisibleItemsAsync();
         }
         else if (_breadcrumbStack.Count > 0)
         {
             await PopBreadcrumbAsync();
-            _escapeNotice = _breadcrumbs.Count > 0 ? $"Back to {_breadcrumbs[^1]}." : "Back to all commands.";
+            _escapeNotice = _breadcrumbs.Count > 0 ? Loc.Board["Back to {0}.", _breadcrumbs[^1]] : Loc.Board["Back to all commands."];
         }
         else
         {
@@ -730,50 +751,50 @@ public partial class CommandPalette : IDisposable
     {
         if (_breadcrumbs.Count > 0)
         {
-            return $"Search actions for {_breadcrumbs[^1]}…";
+            return Loc.Board["Search actions for {0}…", _breadcrumbs[^1]];
         }
 
         if (_pendingChord)
         {
-            return "G pressed. Press B, S, U, or P…";
+            return Loc.Board["G pressed. Press B, S, U, or P…"];
         }
 
         if (_query.StartsWith('>'))
         {
-            return "Commands mode (e.g. navigation, export, appearance)…";
+            return Loc.Board["Commands mode (e.g. navigation, export, appearance)…"];
         }
 
         if (_query.StartsWith('?') || _query.StartsWith('/'))
         {
-            return "Ask AI assistant anything…";
+            return Loc.Board["Ask AI assistant anything…"];
         }
 
         if (_query.StartsWith('#'))
         {
-            return "Filtering by tag (e.g. #work, #health)…";
+            return Loc.Board["Filtering by tag (e.g. #work, #health)…"];
         }
 
         if (_query.StartsWith('!'))
         {
-            return "Showing urgent and overdue items…";
+            return Loc.Board["Showing urgent and overdue items…"];
         }
 
         if (_query.StartsWith('@'))
         {
-            return "Filter by section (@habits, @dailies, @todos)…";
+            return Loc.Board["Filter by section (@habits, @dailies, @todos)…"];
         }
 
-        return "Search…";
+        return Loc.Board["Search…"];
     }
 
     public string GetSearchResultsStatus()
     {
         var results = _flatVisibleItems.Count == 0
-            ? "No matches"
-            : $"{_flatVisibleItems.Count} commands and items found";
+            ? Loc.Board["No matches"]
+            : Loc.Board["{0} commands and items found", _flatVisibleItems.Count];
         var notice = _escapeNotice;
         _escapeNotice = null;
-        return notice is null ? results : $"{notice} {results}";
+        return notice is null ? results : Loc.Board["{0} {1}", notice, results];
     }
 
     private string? GetActiveDescendantId()

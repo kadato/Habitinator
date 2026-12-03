@@ -135,7 +135,7 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
 
     protected virtual async Task OnSaveErrorAsync(Exception exception)
     {
-        await Notifier.NotifyAsync("Couldn't save. Try again.", Severity.Warning, CancellationToken.None);
+        await Notifier.NotifyAsync(Loc.Dialogs["Couldn't save. Try again."], Severity.Warning, CancellationToken.None);
     }
 
     /// <summary>

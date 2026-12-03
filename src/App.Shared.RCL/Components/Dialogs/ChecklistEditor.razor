@@ -10,39 +10,49 @@
                          Class="ma-0"
                          Color="Color.Primary"
                          Dense="true"
-                         aria-label="@(string.IsNullOrWhiteSpace(row.Text) ? "Mark checklist item done" : $"Mark \"{row.Text.Trim()}\" done")"/>
+                         aria-label="@ChecklistDoneAriaLabel(row)"/>
             <MudTextField Value="row.Text"
                           ValueChanged="@((string v) => SetChecklistText(idx, v))"
                           Variant="Variant.Text"
                           Class="edit-daily-checklist__input flex-grow-1"
-                          Placeholder="Checklist item"
-                          aria-label="@($"Checklist item {idx + 1} of {Value.Count}{(string.IsNullOrWhiteSpace(row.Text) ? ", empty" : $": {row.Text.Trim()}")}")"
+                          Placeholder="@Loc.Dialogs["Checklist item"]"
+                          aria-label="@ChecklistItemAriaLabel(idx, row)"
                           Margin="Margin.Dense"
                           Immediate="true"/>
             <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline"
                            Size="Size.Small"
-                           title="Remove checklist item"
-                           aria-label="@($"Remove checklist item {idx + 1}")"
+                           title="@Loc.Dialogs["Remove checklist item"]"
+                           aria-label="@Loc.Dialogs["Remove checklist item {0}", idx + 1]"
                            Class="ma-0 edit-daily-checklist__remove"
                            OnClick="@(() => RemoveChecklistLine(idx))"/>
         </div>
     }
     @if (Value.Count == 0)
     {
-        <div style="padding:0.7rem 0.85rem; font-size:0.8rem; color:var(--mud-palette-text-secondary); text-align:center;">No steps yet.</div>
+        <div style="padding:0.7rem 0.85rem; font-size:0.8rem; color:var(--mud-palette-text-secondary); text-align:center;">@Loc.Dialogs["No steps yet."]</div>
     }
     <button type="button" class="edit-daily-checklist__add" @onclick="AddChecklistLine">
         <svg class="edit-daily-checklist__add-icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block;">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        <span class="edit-daily-checklist__add-text">Add step</span>
+        <span class="edit-daily-checklist__add-text">@Loc.Dialogs["Add step"]</span>
     </button>
 </div>
 
 @code {
     [Parameter] public List<ChecklistRow> Value { get; set; } = [];
     [Parameter] public EventCallback<List<ChecklistRow>> ValueChanged { get; set; }
+
+    private static string ChecklistDoneAriaLabel(ChecklistRow row) =>
+        string.IsNullOrWhiteSpace(row.Text)
+            ? Loc.Dialogs["Mark checklist item done"]
+            : Loc.Dialogs["Mark \"{0}\" done", row.Text.Trim()];
+
+    private string ChecklistItemAriaLabel(int index, ChecklistRow row) =>
+        string.IsNullOrWhiteSpace(row.Text)
+            ? Loc.Dialogs["Checklist item {0} of {1}, empty", index + 1, Value.Count]
+            : Loc.Dialogs["Checklist item {0} of {1}: {2}", index + 1, Value.Count, row.Text.Trim()];
 
     private void AddChecklistLine()
     {

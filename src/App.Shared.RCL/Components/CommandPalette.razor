@@ -11,13 +11,13 @@
              @onclick:stopPropagation="true"
              role="dialog"
              aria-modal="true"
-             aria-label="Command palette">
+             aria-label="@Loc.Board["Command palette"]">
 
             <!-- Search bar with optional breadcrumbs -->
             <div class="cmd-palette-header">
                 @if (_breadcrumbs.Count > 0)
                 {
-                    <nav class="cmd-palette-breadcrumbs" aria-label="Current path"><ol class="cmd-palette-breadcrumbs__list">
+                    <nav class="cmd-palette-breadcrumbs" aria-label="@Loc.Board["Current path"]"><ol class="cmd-palette-breadcrumbs__list">
                         @foreach (var crumb in _breadcrumbs)
                         {
                             <li class="cmd-palette-crumb">@crumb</li>
@@ -35,7 +35,7 @@
                        autocorrect="off"
                        spellcheck="false"
                        placeholder="@GetSearchPlaceholder()"
-                       aria-label="Search commands and board items"
+                       aria-label="@Loc.Board["Search commands and board items"]"
                        value="@_query"
                        @oninput="OnQueryInput"
                        @onkeydown="HandleKeyDown"
@@ -44,7 +44,7 @@
                        aria-autocomplete="list"
                        aria-controls="cmd-palette-results"
                        aria-activedescendant="@GetActiveDescendantId()" />
-                <button type="button" class="cmd-palette-close-btn" @onclick="PaletteService.Close" aria-label="Close command palette">
+                <button type="button" class="cmd-palette-close-btn" @onclick="PaletteService.Close" aria-label="@Loc.Board["Close command palette"]">
                     <kbd class="cmd-palette-kbd">Esc</kbd>
                 </button>
             </div>
@@ -53,16 +53,16 @@
             <div class="hab-visually-hidden" role="status" aria-live="polite">@GetSearchResultsStatus()</div>
 
             <!-- Grouped command results -->
-            <div class="cmd-palette-results" id="cmd-palette-results" role="listbox" aria-label="Commands and search results">
+            <div class="cmd-palette-results" id="cmd-palette-results" role="listbox" aria-label="@Loc.Board["Commands and search results"]">
                 @if (_flatVisibleItems.Count == 0)
                 {
-                    <div class="cmd-palette-empty">No matches</div>
+                    <div class="cmd-palette-empty">@Loc.Board["No matches"]</div>
                 }
                 else
                 {
                     @foreach (var group in _groupedItems)
                     {
-                        <div class="cmd-palette-group" role="group" aria-label="@group.Key">
+                        <div class="cmd-palette-group" role="group" aria-label="@GetCategoryLabel(group.Key)">
                             <div class="cmd-palette-group-title" aria-hidden="true">@GetGroupTitle(group.Key)</div>
                             @foreach (var item in group)
                             {
@@ -90,8 +90,8 @@
                                     {
                                         <button type="button"
                                                 class="cmd-palette-drilldown-btn"
-                                                title="View sub-actions (Right arrow)"
-                                                aria-label="View sub-actions"
+                                                title="@Loc.Board["View sub-actions (Right arrow)"]"
+                                                aria-label="@Loc.Board["View sub-actions"]"
                                                 @onclick:stopPropagation="true"
                                                 @onclick="() => DrillDownAsync(item)">
                                             <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="cmd-palette-item-chevron" aria-hidden="true" />
@@ -113,19 +113,19 @@
                 }
             </div>
 
-            <p class="hab-visually-hidden">Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close.</p>
+            <p class="hab-visually-hidden">@Loc.Board["Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close."]</p>
 
             <!-- Bottom helper bar -->
             <div class="cmd-palette-footer app-show-desktop-only" aria-hidden="true">
-                <span class="cmd-palette-footer-item"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-                <span class="cmd-palette-footer-item"><kbd>↵</kbd> Select</span>
-                <span class="cmd-palette-footer-item"><kbd>→</kbd> Actions</span>
-                <span class="cmd-palette-footer-item"><kbd>G</kbd> then <kbd>B</kbd>/<kbd>S</kbd>/<kbd>U</kbd>/<kbd>P</kbd> Go to</span>
+                <span class="cmd-palette-footer-item"><kbd>↑</kbd><kbd>↓</kbd>@Loc.Board[" Navigate"]</span>
+                <span class="cmd-palette-footer-item"><kbd>↵</kbd>@Loc.Board[" Select"]</span>
+                <span class="cmd-palette-footer-item"><kbd>→</kbd>@Loc.Board[" Actions"]</span>
+                <span class="cmd-palette-footer-item"><kbd>G</kbd>@Loc.Board[" then "]<kbd>B</kbd>/<kbd>S</kbd>/<kbd>U</kbd>/<kbd>P</kbd>@Loc.Board[" Go to"]</span>
                 @if (_breadcrumbs.Count > 0)
                 {
-                    <span class="cmd-palette-footer-item"><kbd>←</kbd><kbd>⌫</kbd> Back</span>
+                    <span class="cmd-palette-footer-item"><kbd>←</kbd><kbd>⌫</kbd>@Loc.Board[" Back"]</span>
                 }
-                <span class="cmd-palette-footer-item"><kbd>Esc</kbd> Close</span>
+                <span class="cmd-palette-footer-item"><kbd>Esc</kbd>@Loc.Board[" Close"]</span>
             </div>
         </div>
     </div>

@@ -297,9 +297,9 @@ public partial class GlobalTimerPanel : IDisposable
 
     private static string? DuplicateDetail(BoardItem item) => item switch
     {
-        TodoItem { TodoDueDate: { } due } => "due " + due.ToString("d", CultureInfo.InvariantCulture),
-        HabitItem habit => "×" + habit.Counter.ToString(CultureInfo.InvariantCulture),
-        DailyItem daily => "streak " + daily.Counter.ToString(CultureInfo.InvariantCulture),
+        TodoItem { TodoDueDate: { } due } => Loc.Board["due {0}", due.ToString("d", CultureInfo.CurrentCulture)],
+        HabitItem habit => "×" + habit.Counter.ToString(CultureInfo.CurrentCulture),
+        DailyItem daily => Loc.Board["streak {0}", daily.Counter.ToString(CultureInfo.CurrentCulture)],
         _ => null
     };
 
@@ -396,11 +396,11 @@ public partial class GlobalTimerPanel : IDisposable
     {
         var nextState = TimerService.CurrentPomodoroState switch
         {
-            PomodoroState.Idle => "Work",
-            PomodoroState.Work => (TimerService.CompletedWorkIntervalsCount + 1) % TimerService.IntervalsBeforeLongBreak == 0 ? "Long Break" : "Short Break",
-            PomodoroState.ShortBreak => "Work",
-            PomodoroState.LongBreak => "Work",
-            _ => "Work"
+            PomodoroState.Idle => Loc.Board["Work"],
+            PomodoroState.Work => (TimerService.CompletedWorkIntervalsCount + 1) % TimerService.IntervalsBeforeLongBreak == 0 ? Loc.Board["Long Break"] : Loc.Board["Short Break"],
+            PomodoroState.ShortBreak => Loc.Board["Work"],
+            PomodoroState.LongBreak => Loc.Board["Work"],
+            _ => Loc.Board["Work"]
         };
 
         var nextDuration = TimerService.CurrentPomodoroState switch
@@ -412,15 +412,15 @@ public partial class GlobalTimerPanel : IDisposable
             _ => TimerService.WorkDuration
         };
 
-        return $"{nextState}: {GlobalTimerService.FormatTimeSpan(nextDuration)}";
+        return Loc.Board["{0}: {1}", nextState, GlobalTimerService.FormatTimeSpan(nextDuration)];
     }
 
     private string GetPomodoroCycleTitle() =>
-        $"Work lasts {GlobalTimerService.FormatTimeSpan(TimerService.WorkDuration)}. " +
-        $"Short break lasts {GlobalTimerService.FormatTimeSpan(TimerService.ShortBreakDuration)}. " +
-        $"Long break lasts {GlobalTimerService.FormatTimeSpan(TimerService.LongBreakDuration)} " +
-        $"every {TimerService.IntervalsBeforeLongBreak}. " +
-        "If you stop a work session, the timer logs the session to the board target.";
+        Loc.Board["Work lasts {0}. Short break lasts {1}. Long break lasts {2} every {3}. If you stop a work session, the timer logs the session to the board target.",
+            GlobalTimerService.FormatTimeSpan(TimerService.WorkDuration),
+            GlobalTimerService.FormatTimeSpan(TimerService.ShortBreakDuration),
+            GlobalTimerService.FormatTimeSpan(TimerService.LongBreakDuration),
+            TimerService.IntervalsBeforeLongBreak];
 
     private int GetCompletedInCurrentCycle()
     {
@@ -459,7 +459,7 @@ public partial class GlobalTimerPanel : IDisposable
     }
 
     private string GetCompletedPomodoroTitle() =>
-        $"Completed: {TimerService.CompletedWorkIntervalsCount} total, {GetCompletedInCurrentCycle()} of {TimerService.IntervalsBeforeLongBreak} in current cycle";
+        Loc.Board["Completed: {0} total, {1} of {2} in current cycle", TimerService.CompletedWorkIntervalsCount, GetCompletedInCurrentCycle(), TimerService.IntervalsBeforeLongBreak];
 
     public void Dispose()
     {

@@ -13,13 +13,13 @@
 
 @if (MobileTopBar)
 {
-    <nav class="@navClass" role="navigation" aria-label="Main navigation">
-        @MobileNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, "Board")
+    <nav class="@navClass" role="navigation" aria-label="@Loc.Common["Main navigation"]">
+        @MobileNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
         @if (Session.IsLoggedIn)
         {
-            @MobileNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, "Upcoming")
-            @MobileNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, "Statistics")
-            @MobileNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, "Settings")
+            @MobileNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
+            @MobileNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
+            @MobileNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
         }
     </nav>
 }
@@ -29,23 +29,23 @@ else if (BottomBar)
        pages get the full viewport instead of a lone Board pill. *@
     @if (Session.IsLoggedIn)
     {
-    <nav class="app-bottom-nav" role="navigation" aria-label="Main navigation">
-        @BottomNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, "Board")
-        @BottomNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, "Upcoming")
-        @BottomNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, "Statistics")
-        @BottomNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, "Settings")
+    <nav class="app-bottom-nav" role="navigation" aria-label="@Loc.Common["Main navigation"]">
+        @BottomNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
+        @BottomNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
+        @BottomNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
+        @BottomNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
     </nav>
     }
 }
 else
 {
     <div class="@navClass">
-        @HeaderNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, "Board")
+        @HeaderNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
         @if (Session.IsLoggedIn)
         {
-            @HeaderNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, "Upcoming")
-            @HeaderNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, "Statistics")
-            @HeaderNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, "Settings")
+            @HeaderNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
+            @HeaderNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
+            @HeaderNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
         }
     </div>
 }

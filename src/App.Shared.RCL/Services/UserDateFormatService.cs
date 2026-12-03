@@ -42,12 +42,12 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
 
     public string Format(DateOnly dateValue)
     {
-        return dateValue.ToString(EffectiveFormat, CultureInfo.InvariantCulture);
+        return dateValue.ToString(EffectiveFormat, CultureInfo.CurrentCulture);
     }
 
     public string Format(DateTime dateTime)
     {
-        return dateTime.ToString($"{EffectiveFormat} HH:mm", CultureInfo.InvariantCulture);
+        return dateTime.ToString($"{EffectiveFormat} HH:mm", CultureInfo.CurrentCulture);
     }
 
     private string EffectiveFormat => _initialized ? _dateFormat : UserPreferences.DefaultDateFormat;

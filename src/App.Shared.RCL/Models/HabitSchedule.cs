@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace App.Shared.RCL.Models;
 
 /// <summary>
@@ -75,7 +77,7 @@ public static class HabitSchedule
         var mask = Normalize(weekdays);
         if (mask == EveryDay)
         {
-            return "Every day";
+            return Loc.Common["Every day"];
         }
 
         return string.Join(", ", OrderedDays(mask).Select(ShortName));
@@ -89,15 +91,6 @@ public static class HabitSchedule
             : [.. AllDays.Where(day => DailyWeekdays.Has(mask, day))];
     }
 
-    public static string ShortName(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "Mon",
-        DayOfWeek.Tuesday => "Tue",
-        DayOfWeek.Wednesday => "Wed",
-        DayOfWeek.Thursday => "Thu",
-        DayOfWeek.Friday => "Fri",
-        DayOfWeek.Saturday => "Sat",
-        DayOfWeek.Sunday => "Sun",
-        _ => day.ToString(),
-    };
+    public static string ShortName(DayOfWeek day) =>
+        CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(day);
 }

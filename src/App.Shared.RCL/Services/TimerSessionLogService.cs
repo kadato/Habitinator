@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using App.Shared.RCL.Models;
 
 using Microsoft.Extensions.Logging;
@@ -61,7 +63,7 @@ public sealed class TimerSessionLogService(
             return new TimerSessionLogResult(
                 true,
                 boardProgressed,
-                $"Timer stopped ({duration:hh\\:mm\\:ss}), but Habitinator could not update the board. Try again.");
+                Loc.System["Timer stopped ({0}), but Habitinator could not update the board. Try again.", duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture)]);
         }
 
         if (string.IsNullOrWhiteSpace(targetId))
@@ -69,13 +71,13 @@ public sealed class TimerSessionLogService(
             return new TimerSessionLogResult(
                 false,
                 false,
-                $"The timer logged {duration:hh\\:mm\\:ss} of focus time. You picked no board target.");
+                Loc.System["The timer logged {0} of focus time. You picked no board target.", duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture)]);
         }
 
         return new TimerSessionLogResult(
             false,
             boardProgressed,
-            $"The timer saved {targetType ?? "Unassigned"} '{targetId}' with duration {duration:hh\\:mm\\:ss}.");
+            Loc.System["The timer saved {0} '{1}' with duration {2}.", targetType ?? Loc.System["Unassigned"], targetId, duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture)]);
     }
 
     private async Task NotifyRefreshInBackgroundAsync()

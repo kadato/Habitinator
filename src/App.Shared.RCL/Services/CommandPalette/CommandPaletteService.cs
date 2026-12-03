@@ -229,6 +229,15 @@ public sealed class CommandPaletteService : ICommandPaletteService
         }
     }
 
+    private static string SectionLabel(BoardSection section) =>
+        section switch
+        {
+            BoardSection.Habit => Loc.Board["Habit"],
+            BoardSection.Daily => Loc.Board["Daily"],
+            BoardSection.Todo => Loc.Board["To-do"],
+            _ => section.ToString()
+        };
+
     private static string Truncate(string value, int maxLength)
     {
         if (value.Length <= maxLength)
@@ -288,16 +297,16 @@ public sealed class CommandPaletteService : ICommandPaletteService
         }
         if (dueDate.HasValue)
         {
-            parts.Add($"Due: {dueDate.Value:yyyy-MM-dd}");
+            parts.Add(Loc.Board["Due: {0}", dueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)]);
         }
         if (priority != BoardPriority.None)
         {
-            parts.Add($"{BoardPriorityRules.Label(priority)} priority");
+            parts.Add(Loc.Board["{0} priority", BoardPriorityRules.Label(priority)]);
         }
 
         var subtitle = parts.Count > 0
-            ? $"Quick add ({string.Join(", ", parts)})"
-            : "Quick add without opening the editor";
+            ? Loc.Board["Quick add ({0})", string.Join(", ", parts)]
+            : Loc.Board["Quick add without opening the editor"];
 
         var capturedSection = section;
         var capturedTitle = title;
@@ -305,7 +314,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
         [
             new CommandItem(
                 Id: $"quick-add-{capturedSection}-{preview.GetHashCode(StringComparison.Ordinal):x}",
-                Title: $"Add {capturedSection}: {preview}",
+                Title: Loc.Board["Add {0}: {1}", SectionLabel(capturedSection), preview],
                 Subtitle: subtitle,
                 Category: "Quick add",
                 Icon: Icons.Material.Filled.Add,
@@ -330,8 +339,8 @@ public sealed class CommandPaletteService : ICommandPaletteService
         var prompt = q;
         return new CommandItem(
             Id: $"ask-ai-{prompt.GetHashCode(StringComparison.Ordinal):x}",
-            Title: $"Ask AI about \"{Truncate(prompt, 48)}\"",
-            Subtitle: "Open the assistant with this question",
+            Title: Loc.Board["Ask AI about \"{0}\"", Truncate(prompt, 48)],
+            Subtitle: Loc.Board["Open the assistant with this question"],
             Category: "AI assistant",
             Icon: Icons.Material.Filled.SmartToy,
             Action: () =>

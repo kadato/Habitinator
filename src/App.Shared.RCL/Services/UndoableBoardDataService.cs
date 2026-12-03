@@ -134,9 +134,9 @@ public sealed class UndoableBoardDataService : IBoardDataService
 
     private static string SectionName(BoardSection section) => section switch
     {
-        BoardSection.Habit => "Habits",
-        BoardSection.Daily => "Dailies",
-        _ => "To-dos"
+        BoardSection.Habit => Loc.Board["Habits"],
+        BoardSection.Daily => Loc.Board["Dailies"],
+        _ => Loc.Board["To-dos"]
     };
 
     public Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default)

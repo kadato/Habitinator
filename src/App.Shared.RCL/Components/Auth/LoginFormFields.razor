@@ -1,19 +1,19 @@
 @* Login: email, password, remember me. Web form POST only. MAUI inlines its own fields. *@
 
 <div class="mb-3">
-    <label for="email">Email</label>
+    <label for="email">@Loc.Common["Email"]</label>
     <input class="form-control" id="email" name="Email" type="email" required autocomplete="email" inputmode="email" enterkeyhint="next" value=""
            aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
 </div>
 <div class="mb-3">
-    <label for="password">Password</label>
+    <label for="password">@Loc.Common["Password"]</label>
     <input class="form-control" id="password" name="Password" type="password" required
            autocomplete="current-password" enterkeyhint="go" value=""
            aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
 </div>
 <div class="form-check mb-3">
     <input class="form-check-input" id="remember" name="RememberMe" type="checkbox" value="true"/>
-    <label class="form-check-label" for="remember">Remember me</label>
+    <label class="form-check-label" for="remember">@Loc.Auth["Remember me"]</label>
 </div>
 
 @code {

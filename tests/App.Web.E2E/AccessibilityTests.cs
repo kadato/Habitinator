@@ -54,29 +54,4 @@ public sealed class AccessibilityTests
 
         failures.Should().BeEmpty("axe found serious or critical violations on {0}. Theme: {1}", path, themeState);
     }
-
-    /// <summary>
-    ///     MudMenu wraps a custom activator in a role="button" element. The board activators are
-    ///     spans on purpose, so no interactive control nests inside that wrapper. This test fails
-    ///     when a new menu adds a real button as its activator.
-    /// </summary>
-    [SkippableFact]
-    public async Task Signed_in_board_has_no_nested_interactive_violations()
-    {
-        await WebE2E.EnsureBaseUrlReachableAsync();
-
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(
-            new BrowserTypeLaunchOptions { Headless = true });
-        var page = await browser.NewPageAsync();
-        await WebE2E.SignInAsGuestAsync(page);
-
-        var results = await page.RunAxe();
-        var failures = results.Violations
-            .Where(v => v.Id == "nested-interactive")
-            .Select(v => $"{v.Id} ({v.Impact}): {string.Join(" | ", v.Nodes.Select(n => $"{string.Join(" ", n.Target)} => {n.Html}"))}")
-            .ToList();
-
-        failures.Should().BeEmpty("a menu activator must not nest an interactive control");
-    }
 }

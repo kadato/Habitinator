@@ -38,6 +38,7 @@ public partial class StatisticsPanel : IDisposable
     private string? _bestStreakTitle;
     private bool _shouldScrollToEnd;
     private DateOnly _heatmapToday;
+    private bool _lastBoardOffline;
 
     private const int InitialVisibleConsistencyCount = 6;
     private const string OverviewStateKey = "stats_overview_data";
@@ -82,6 +83,7 @@ public partial class StatisticsPanel : IDisposable
         await UserDay.InitializeAsync();
         try
         {
+            _lastBoardOffline = BoardSync.IsOffline;
             BoardSync.Changed += OnBoardSyncChanged;
         }
         catch
@@ -93,8 +95,6 @@ public partial class StatisticsPanel : IDisposable
         if (TryRestoreInitialOverview())
         {
             _loading = false;
-            _loadingDailies = false;
-            _loadingHabits = false;
         }
 
         try
@@ -153,6 +153,15 @@ public partial class StatisticsPanel : IDisposable
 
     private void OnBoardSyncChanged(object? sender, EventArgs e)
     {
+        // The panel reads only IsOffline. Every other sync tick would repaint thousands of
+        // heatmap cells.
+        var offline = BoardSync.IsOffline;
+        if (offline == _lastBoardOffline)
+        {
+            return;
+        }
+
+        _lastBoardOffline = offline;
         _ = InvokeAsync(StateHasChanged);
     }
 

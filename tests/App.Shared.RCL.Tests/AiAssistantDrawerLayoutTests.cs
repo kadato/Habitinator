@@ -61,6 +61,19 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Closed_drawer_mounts_its_content_on_first_open()
+    {
+        _sessionState.IsAiDrawerOpen = false;
+        var cut = _ctx.Render<AiAssistantDrawer>();
+        cut.FindAll(".ai-drawer-container").Should().BeEmpty();
+
+        _sessionState.SetAiDrawer(true);
+
+        cut.WaitForElement(".ai-drawer-container");
+        cut.Find(".ai-text-field textarea").Should().NotBeNull();
+    }
+
+    [Fact]
     public void Header_Pill_Shows_Full_Model_Name_Without_Brand_Label()
     {
         var cut = _ctx.Render<AiAssistantDrawer>();

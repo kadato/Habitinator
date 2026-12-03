@@ -91,13 +91,13 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Revalidates_after_painting_the_persisted_overview()
+    public async Task Revalidates_after_painting_the_persisted_dashboard()
     {
         var overview = BuildOverview();
         _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(overview));
 
-        _persistentState.Persist(OverviewStateKey, overview);
+        _persistentState.Persist(OverviewStateKey, PersistedState(overview));
 
         var cut = _ctx.Render<StatisticsPanel>();
 
@@ -107,6 +107,85 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
             TimeSpan.FromSeconds(5));
 
         cut.Markup.Should().Contain("Activity heatmap");
+    }
+
+    [Fact]
+    public async Task Paints_the_persisted_dashboard_while_the_grids_load()
+    {
+        var overview = BuildOverview();
+        var answer = new TaskCompletionSource<ActivityOverviewDto>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+
+        _persistentState.Persist(OverviewStateKey, PersistedState(overview));
+
+        var cut = _ctx.Render<StatisticsPanel>();
+
+        cut.Markup.Should().Contain("Activity heatmap");
+        cut.Markup.Should().Contain("Loading graphs");
+
+        answer.SetResult(overview);
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().NotContain("Loading graphs"),
+            TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Uses_cached_grids_beside_the_fresh_persisted_dashboard()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var overview = BuildOverviewWithHabit(Guid.NewGuid(), today);
+        var answer = new TaskCompletionSource<ActivityOverviewDto>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+        _stats.TryGetCachedOverview(Arg.Any<string?>(), Arg.Any<string?>(), out Arg.Any<ActivityOverviewDto?>())
+            .Returns(call =>
+            {
+                call[2] = overview;
+                return true;
+            });
+
+        _persistentState.Persist(OverviewStateKey, PersistedState(overview));
+
+        var cut = _ctx.Render<StatisticsPanel>();
+
+        cut.Markup.Should().Contain("Activity heatmap");
+        cut.Markup.Should().Contain("Meditate");
+        cut.Markup.Should().NotContain("Loading graphs");
+
+        answer.SetResult(overview);
+        await cut.WaitForAssertionAsync(
+            () => _ = _stats.Received(1).GetOverviewAsync(
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()),
+            TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Ignores_sync_ticks_that_do_not_change_the_offline_banner()
+    {
+        var overview = BuildOverview();
+        _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(overview));
+
+        var cut = _ctx.Render<StatisticsPanel>();
+        await cut.WaitForAssertionAsync(
+            () => _ = _stats.Received(1).GetOverviewAsync(
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()),
+            TimeSpan.FromSeconds(5));
+
+        var renders = cut.RenderCount;
+        _syncStatus.Changed += Raise.Event<EventHandler>(_syncStatus, EventArgs.Empty);
+        await cut.InvokeAsync(() => { });
+
+        cut.RenderCount.Should().Be(renders);
+
+        _syncStatus.IsOffline.Returns(true);
+        _syncStatus.Changed += Raise.Event<EventHandler>(_syncStatus, EventArgs.Empty);
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Offline. Showing saved stats."),
+            TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -146,6 +225,9 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
                 Arg.Any<DialogOptions>()),
             TimeSpan.FromSeconds(5));
     }
+
+    private static StatisticsDashboardState PersistedState(ActivityOverviewDto overview)
+        => new(overview.Dashboard, overview.DailyContributions.PeriodOptions);
 
     private static ActivityOverviewDto BuildOverviewWithHabit(Guid itemId, DateOnly today)
     {

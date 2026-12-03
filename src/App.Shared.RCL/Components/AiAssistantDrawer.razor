@@ -22,6 +22,8 @@
            Width="min(480px, 100%)"
            Class="ai-assistant-drawer"
            ClipMode="DrawerClipMode.Never">
+    @if (_contentMounted)
+    {
     <div class="ai-drawer-container d-flex flex-column h-100" role="dialog" aria-modal="true" aria-label="AI assistant" tabindex="-1" @onkeydown="OnDrawerKeyDown">
         <div class="hab-visually-hidden" role="status" aria-live="polite">@_announcement</div>
         <div class="ai-drawer-grabber" aria-hidden="true"></div>
@@ -73,6 +75,7 @@
                              OnSendOrStop="HandleSendOrStopAsync"
                              OnKeyDown="HandleKeyDown" />
     </div>
+    }
 </MudDrawer>
 
 @code {
@@ -96,10 +99,26 @@
     private UserPreferences? _preferences;
     private IReadOnlyList<AiModelOption> _modelOptions = [];
 
+    /// <summary>
+    ///     Tokens arrive far faster than a screen can show them. One render per token re-parses
+    ///     the thread and hits JS for the scroll on every chunk, so batch the deltas into one
+    ///     render per interval.
+    /// </summary>
+    private const int StreamRenderIntervalMs = 80;
+    private int _streamRenderScheduled;
+
     /// <summary>On phones, the drawer opens as a bottom sheet. On wider screens, the drawer docks on the side.</summary>
     private bool _isPhoneSheet;
 
     private bool _sheetScriptsStarted;
+    private bool _headerChromeInitialized;
+    private bool _threadsLoaded;
+
+    /// <summary>
+    ///     The drawer content mounts on first open. Most sessions never open it, and the
+    ///     header, message list, and composer are a large slice of the page DOM.
+    /// </summary>
+    private bool _contentMounted;
     private DotNetObjectReference<AiAssistantDrawer>? _sheetRef;
     private ElementReference _sheetHeaderRef;
     private AiAssistantHeader? _headerComponent;
@@ -117,13 +136,36 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _contentMounted = UiSessionState.IsAiDrawerOpen;
         await UserDay.InitializeAsync();
         UiSessionState.OnAiDrawerChanged += HandleDrawerChanged;
         Session.Changed += OnSessionChanged;
         _threadsStorageKey = AiChatStorage.StorageKey(Session.Email);
         await LoadPreferencesAsync();
-        await ThreadStore.LoadAsync(_threadsStorageKey);
+        if (_contentMounted)
+        {
+            await LoadThreadsAsync();
+        }
+    }
+
+    /// <summary>
+    ///     Reads the stored chat threads on first open. The drawer is mounted in the layout on
+    ///     every page, so loading history at boot did work for every visitor who never opens it.
+    /// </summary>
+    /// <returns>True when stored history replaced the boot greeting and the caller must repaint.</returns>
+    private async Task<bool> LoadThreadsAsync()
+    {
+        if (_threadsLoaded)
+        {
+            return false;
+        }
+
         ThreadStore.EnsureThread(_activeModel);
+        var replacedGreeting = await ThreadStore.RestoreAfterBootAsync(_threadsStorageKey);
+        // Restored stays false when storage throws, which can happen during prerender.
+        // The next render retries.
+        _threadsLoaded = ThreadStore.Restored;
+        return replacedGreeting;
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)
@@ -136,10 +178,15 @@
 
         _threadsStorageKey = key;
         ThreadStore.Reset();
+        _threadsLoaded = false;
+        if (!_contentMounted)
+        {
+            return;
+        }
+
         _ = InvokeAsync(async () =>
         {
-            ThreadStore.EnsureThread(_activeModel);
-            await ThreadStore.RestoreAfterBootAsync(_threadsStorageKey);
+            await LoadThreadsAsync();
             StateHasChanged();
         });
     }
@@ -149,11 +196,15 @@
         if (firstRender && !_sheetScriptsStarted)
         {
             _sheetScriptsStarted = true;
-            _sheetHeaderRef = _headerComponent?.HeaderElement ?? default;
             await StartSheetScriptsAsync();
         }
 
-        if (!ThreadStore.Restored && await ThreadStore.RestoreAfterBootAsync(_threadsStorageKey))
+        if (_contentMounted && _headerComponent is not null && !_headerChromeInitialized)
+        {
+            await InitHeaderChromeAsync();
+        }
+
+        if (_contentMounted && !ThreadStore.Restored && await LoadThreadsAsync())
         {
             // The interactive runtime replaced the prerender greeting with stored threads.
             StateHasChanged();
@@ -182,13 +233,6 @@
             }
             _sheetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("HabitinatorBoardViewport.watchPhoneSheet", _sheetRef);
-            if (_headerComponent is not null)
-            {
-                _sheetHeaderRef = _headerComponent.HeaderElement;
-                await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _sheetHeaderRef, _sheetRef,
-                    ModalSwipeOptions.DismissDown());
-            }
-            await JS.InvokeVoidAsync("HabitinatorAiChat.initScrollArea");
             if (_isPhoneSheet)
             {
                 await InvokeAsync(StateHasChanged);
@@ -209,6 +253,31 @@
         catch (JSException)
         {
             _sheetScriptsStarted = false;
+        }
+    }
+
+    /// <summary>
+    ///     Runs once, after the drawer content first mounts. The header exists only then, so
+    ///     the swipe handle and the scroll-area listener start only after the content mounts.
+    /// </summary>
+    private async Task InitHeaderChromeAsync()
+    {
+        if (_headerComponent is null || _sheetRef is null)
+        {
+            return;
+        }
+
+        _headerChromeInitialized = true;
+        try
+        {
+            _sheetHeaderRef = _headerComponent.HeaderElement;
+            await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _sheetHeaderRef, _sheetRef,
+                ModalSwipeOptions.DismissDown());
+            await JS.InvokeVoidAsync("HabitinatorAiChat.initScrollArea");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
+        {
+            _headerChromeInitialized = false;
         }
     }
 
@@ -250,9 +319,11 @@
     {
         if (UiSessionState.IsAiDrawerOpen)
         {
+            _contentMounted = true;
             _ = InvokeAsync(async () =>
             {
                 await LoadPreferencesAsync();
+                await LoadThreadsAsync();
                 await RefreshQuickPromptsAsync();
                 var pending = UiSessionState.PendingAiPrompt;
                 if (!string.IsNullOrWhiteSpace(pending))
@@ -324,6 +395,15 @@
         if (_preferences is null || !_preferences.Ai.Enabled)
         {
             _modelOptions = [];
+            return;
+        }
+
+        // Use the built-in catalog while the drawer is closed. The provider's remote list
+        // costs a round trip on every boot, and blocks for the HTTP timeout when the server
+        // is down. Opening the drawer loads the current list.
+        if (!UiSessionState.IsAiDrawerOpen)
+        {
+            _modelOptions = [.. AiModelCatalog.GetModelsForProvider(_preferences.Ai.Provider)];
             return;
         }
 
@@ -665,8 +745,7 @@
                 else if (evt.Type == "delta" && !string.IsNullOrEmpty(evt.Text))
                 {
                     assistantEntry.Message.Content = (assistantEntry.Message.Content ?? string.Empty) + evt.Text;
-                    StateHasChanged();
-                    await ScrollToBottomIfNearAsync();
+                    RequestStreamRender();
                 }
                 else if (evt.Type == "done")
                 {
@@ -892,6 +971,31 @@
         catch
         {
             Snackbar.Add("Copy failed.", Severity.Warning);
+        }
+    }
+
+    private void RequestStreamRender()
+    {
+        if (Interlocked.Exchange(ref _streamRenderScheduled, 1) != 0)
+        {
+            return;
+        }
+
+        _ = CoalesceStreamRenderAsync();
+    }
+
+    private async Task CoalesceStreamRenderAsync()
+    {
+        try
+        {
+            await Task.Delay(StreamRenderIntervalMs);
+            Interlocked.Exchange(ref _streamRenderScheduled, 0);
+            await InvokeAsync(StateHasChanged);
+            await ScrollToBottomIfNearAsync();
+        }
+        catch
+        {
+            // The drawer closed before the render ran.
         }
     }
 

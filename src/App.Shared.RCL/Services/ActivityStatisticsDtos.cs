@@ -124,3 +124,11 @@ public sealed record ActivityOverviewDto(
     ActivityDashboardDto Dashboard,
     DailyContributionsViewDto DailyContributions,
     HabitContributionsViewDto HabitContributions);
+
+/// <summary>
+///     The part of the overview that ships in the prerendered page. The contribution grids
+///     revalidate instead, because persisting them adds 550 KB to the page.
+/// </summary>
+public sealed record StatisticsDashboardState(
+    ActivityDashboardDto Dashboard,
+    IReadOnlyList<DailyGraphPeriodOption> PeriodOptions);

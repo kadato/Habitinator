@@ -330,15 +330,15 @@ public partial class UpcomingPanel : IDisposable
         var showTodos = ShowTodos;
         _todayRemainingCache = (showDailies ? _snapshot.Dailies.Count(d => DailySchedule.IsDueOnDate(d, _today)) : 0)
             + (showTodos ? _snapshot.Todos.Count(t => !t.IsCompleted && t.TodoDueDate == _today) : 0);
-        var allDates = new HashSet<DateOnly>(GridCells());
-        if (_view == CalView.Week)
+
+        // Build only the dates the current view renders. Day and Week need a strip, not the
+        // 42 cells of the month grid.
+        var allDates = _view switch
         {
-            allDates.UnionWith(WeekCells());
-        }
-        else if (_view == CalView.Day)
-        {
-            allDates.UnionWith(DayStripCells());
-        }
+            CalView.Month => new HashSet<DateOnly>(GridCells()),
+            CalView.Week => new HashSet<DateOnly>(WeekCells()),
+            _ => new HashSet<DateOnly>(DayStripCells())
+        };
 
         var byDate = new Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)>(allDates.Count);
         foreach (var date in allDates)

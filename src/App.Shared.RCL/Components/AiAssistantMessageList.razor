@@ -1,3 +1,4 @@
+@using System.Runtime.CompilerServices
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
 @using MudBlazor
@@ -79,19 +80,20 @@ else if (!HasApiKey)
         var isLast = localIndex == Entries.Count - 1;
         var editIndex = localIndex;
         var isError = !isUser && (entry.Message.Content?.StartsWith("⚠️", StringComparison.Ordinal) == true);
+        var rendered = RenderedFor(entry);
         <div class="ai-message @(isUser ? "ai-message--user" : "ai-message--assistant") d-flex flex-column">
             <div class="ai-message-bubble pa-3 rounded-lg position-relative">
                 @if (!isUser)
                 {
                     var isCurrentlyStreaming = IsStreaming && isLast;
                     <div class="ai-rendered-markdown">
-                        @((MarkupString)MarkdownFormatter.ToHtml(entry.Message.Content))
+                        @((MarkupString)rendered.Html)
                         @if (isCurrentlyStreaming)
                         {
                             <span class="ai-streaming-cursor" aria-hidden="true">▍</span>
                         }
                     </div>
-                    @if (ExtractSuggestions(entry.Message.Content) is { Count: > 0 } suggestions)
+                    @if (rendered.Suggestions is { Count: > 0 } suggestions)
                     {
                         <div class="d-flex flex-wrap gap-1 mt-2 pt-1 border-top">
                             @foreach (var s in suggestions)
@@ -182,6 +184,13 @@ else if (!HasApiKey)
 </div>
 
 @code {
+    /// <summary>
+    ///     Markdown and suggestion parsing are the expensive part of a chat render. Streaming
+    ///     replaces the last message's content on every token, so cache the result per entry
+    ///     and re-parse only the entry whose content reference changed.
+    /// </summary>
+    private static readonly ConditionalWeakTable<AiChatEntry, RenderedEntry> RenderCache = new();
+
     [Parameter] public IReadOnlyList<AiChatEntry> Entries { get; set; } = [];
 
     [Parameter] public bool AiEnabled { get; set; }
@@ -211,6 +220,30 @@ else if (!HasApiKey)
     [Parameter] public EventCallback<AiChatEntry> OnToggleDetails { get; set; }
 
     [Parameter] public EventCallback<AiToolExecution> OnConfirmArchive { get; set; }
+
+    private static RenderedEntry RenderedFor(AiChatEntry entry)
+    {
+        var content = entry.Message.Content;
+        if (RenderCache.TryGetValue(entry, out var cached) && ReferenceEquals(cached.Content, content))
+        {
+            return cached;
+        }
+
+        var rendered = RenderCache.GetOrCreateValue(entry);
+        rendered.Content = content;
+        rendered.Html = MarkdownFormatter.ToHtml(content);
+        rendered.Suggestions = ExtractSuggestions(content);
+        return rendered;
+    }
+
+    private sealed class RenderedEntry
+    {
+        public string? Content { get; set; }
+
+        public string Html { get; set; } = string.Empty;
+
+        public List<AiChatSuggestedItem> Suggestions { get; set; } = [];
+    }
 
     private static List<AiChatSuggestedItem> ExtractSuggestions(string? content)
     {

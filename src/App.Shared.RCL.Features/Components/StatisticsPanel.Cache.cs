@@ -10,26 +10,51 @@ namespace App.Shared.RCL.Components;
 public partial class StatisticsPanel
 {
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. ActivityOverviewDto is rooted in TrimmerRoots.xml.")]
-    private ActivityOverviewDto? TakeRestoredOverview()
-        => ApplicationState.TryTakeFromJson<ActivityOverviewDto>(OverviewStateKey, out var restored) ? restored : null;
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. StatisticsDashboardState is rooted in TrimmerRoots.xml.")]
+    private StatisticsDashboardState? TakeRestoredDashboardState()
+        => ApplicationState.TryTakeFromJson<StatisticsDashboardState>(OverviewStateKey, out var restored) ? restored : null;
 
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. ActivityOverviewDto is rooted in TrimmerRoots.xml.")]
-    private void PersistOverview(ActivityOverviewDto overview)
-        => ApplicationState.PersistAsJson(OverviewStateKey, overview);
+        Justification = "PersistentComponentState 11.0 exposes only the JSON overloads. StatisticsDashboardState is rooted in TrimmerRoots.xml.")]
+    private void PersistDashboardState(StatisticsDashboardState state)
+        => ApplicationState.PersistAsJson(OverviewStateKey, state);
 
     private bool TryRestoreInitialOverview()
     {
-        if (TakeRestoredOverview() is { } restoredOverview)
+        var restored = TakeRestoredDashboardState();
+        if (restored is not null)
         {
-            ApplyOverview(restoredOverview);
+            ApplyDashboard(restored.Dashboard);
+            _periodOptions = restored.PeriodOptions;
+            _loading = false;
+        }
+
+        // The local mirror keeps the whole overview from an earlier visit, so a repeat
+        // visit paints the grids instantly even though the payload carries only the
+        // dashboard. Take the grids from the cache and the dashboard from the payload.
+        if (Stats.TryGetCachedOverview(_selectedPeriodKey, string.IsNullOrEmpty(_tagFilter) ? null : _tagFilter, out var cached) && cached is not null)
+        {
+            if (restored is null)
+            {
+                ApplyOverview(cached);
+            }
+            else
+            {
+                ApplyDailyContributions(cached.DailyContributions);
+                ApplyHabitContributions(cached.HabitContributions);
+            }
+
+            _loading = false;
+            _loadingDailies = false;
+            _loadingHabits = false;
             return true;
         }
 
-        if (Stats.TryGetCachedOverview(_selectedPeriodKey, string.IsNullOrEmpty(_tagFilter) ? null : _tagFilter, out var cached) && cached is not null)
+        if (restored is not null)
         {
-            ApplyOverview(cached);
+            // The grids are not in the payload. The load below paints them.
+            _loadingDailies = true;
+            _loadingHabits = true;
             return true;
         }
 
@@ -85,10 +110,9 @@ public partial class StatisticsPanel
 
     private Task PersistStatisticsData()
     {
-        if (_data is not null && _dailyView is not null && _habitView is not null)
+        if (_data is not null)
         {
-            var overview = new ActivityOverviewDto(_data, _dailyView, _habitView);
-            PersistOverview(overview);
+            PersistDashboardState(new StatisticsDashboardState(_data, _periodOptions ?? []));
         }
         return Task.CompletedTask;
     }

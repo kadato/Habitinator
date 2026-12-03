@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new commit on a pull request replaces the run for the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-test:
     permissions:
@@ -42,6 +47,11 @@ jobs:
         with:
           # SDK version comes from global.json so CI uses the same version as local builds.
           global-json-file: global.json
+          # Package versions live in Directory.Packages.props, so those files key the cache.
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Packages.props
 
       - name: Install workloads
         run: |
@@ -51,15 +61,19 @@ jobs:
       - name: Format code
         run: |
           dotnet restore Habitinator.slnx
-          dotnet format whitespace --no-restore
-          dotnet format style --no-restore
+          # The workspace is explicit because Habitinator.CI.slnf also sits at the root.
+          dotnet format Habitinator.slnx whitespace --no-restore
+          dotnet format Habitinator.slnx style --no-restore
 
       - name: Verify no unformatted code
         run: |
           git diff --exit-code
 
+      - name: Check localization keys
+        run: python3 scripts/localization/resx.py check .
+
       - name: Build
-        run: dotnet build Habitinator.slnx --configuration Release
+        run: dotnet build Habitinator.CI.slnf --configuration Release
 
       - name: Test App.Shared.Tests
         id: test_shared
@@ -167,16 +181,31 @@ jobs:
         with:
           # SDK version comes from global.json so CI uses the same version as local builds.
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Packages.props
 
       - name: Install workloads
         run: |
           dotnet workload install wasm-tools
-          dotnet workload restore Habitinator.slnx
+          # The CI filter leaves out the MAUI project, so this stays a wasm-tools check.
+          dotnet workload restore Habitinator.CI.slnf
 
       - name: Build web app and E2E tests
         run: |
-          dotnet build src/App.Web/App.Web.csproj --configuration Release
-          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release
+          # build-test already fails on analyzer and warning errors. This job only needs
+          # binaries, so skip the analyzer pass.
+          dotnet build src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false
+          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false
+
+      # The Playwright package version pins the browser revision, so the package
+      # files key the cache. A hit skips the Chromium download, not the apt dependencies.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('Directory.Packages.props') }}
 
       - name: Install Playwright Chromium
         run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
@@ -261,20 +290,32 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Packages.props
 
       - name: Install workloads
         run: |
           dotnet workload install wasm-tools
-          dotnet workload restore Habitinator.slnx
+          dotnet workload restore Habitinator.CI.slnf
 
       - name: Build E2E tests
-        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release
+        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false
 
       - name: Publish web app
-        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -o "${{ runner.temp }}/publish-web"
+        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -o "${{ runner.temp }}/publish-web"
 
       - name: Check WASM size budget
         run: bash tools/wasm-size-budget/check.sh "${{ runner.temp }}/publish-web/wwwroot/_framework"
+
+      # The Playwright package version pins the browser revision, so the package
+      # files key the cache. A hit skips the Chromium download, not the apt dependencies.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('Directory.Packages.props') }}
 
       - name: Install Playwright Chromium
         run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium

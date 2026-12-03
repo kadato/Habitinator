@@ -1,0 +1,58 @@
+# The CI build filter leaves out the MAUI project because its Android build runs
+# the linker and packaging. That build costs minutes and no automated test uses the
+# output. This workflow still compiles the project on changes that can break it.
+# release-clients.yml and android-uitest.yml cover the full Release publish.
+
+name: MAUI compile
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/App.MAUI/**"
+      - "src/App.Shared.RCL/**"
+      - "src/App.Shared.RCL.Features/**"
+      - "src/App.LocalBoard.Sqlite/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "Directory.Packages.props"
+      - "global.json"
+      - ".github/workflows/maui-compile.yml"
+  push:
+    branches: [main, master]
+    paths:
+      - "src/App.MAUI/**"
+      - "src/App.Shared.RCL/**"
+      - "src/App.Shared.RCL.Features/**"
+      - "src/App.LocalBoard.Sqlite/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - "Directory.Packages.props"
+      - "global.json"
+      - ".github/workflows/maui-compile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            global.json
+            Directory.Packages.props
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Compile the Android head
+        run: dotnet build src/App.MAUI/App.MAUI.csproj -c Release -f net11.0-android -t:Compile

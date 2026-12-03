@@ -1,0 +1,18 @@
+{
+  "solution": {
+    "path": "Habitinator.slnx",
+    "projects": [
+      "src/App.LocalBoard.Sqlite/App.LocalBoard.Sqlite.csproj",
+      "src/App.Shared.RCL/App.Shared.RCL.csproj",
+      "src/App.Shared.RCL.Features/App.Shared.RCL.Features.csproj",
+      "src/App.Web/App.Web.csproj",
+      "src/App.Web.Client/App.Web.Client.csproj",
+      "src/AppHost/AppHost.csproj",
+      "tests/App.LocalBoard.Tests/App.LocalBoard.Tests.csproj",
+      "tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj",
+      "tests/App.Shared.Tests/App.Shared.Tests.csproj",
+      "tests/App.Web.E2E/App.Web.E2E.csproj",
+      "tests/App.Web.IntegrationTests/App.Web.IntegrationTests.csproj"
+    ]
+  }
+}

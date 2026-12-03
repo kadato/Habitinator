@@ -18,6 +18,7 @@ public sealed class HistoryE2ETests
         await using var browser = await playwright.Chromium.LaunchAsync(
             new BrowserTypeLaunchOptions { Headless = true });
         var page = await browser.NewPageAsync();
+        var clientErrors = WebE2E.WatchClientErrors(page);
         await WebE2E.SignInAsGuestAsync(page);
 
         var waterTitle = page.Locator(".board-card__title", new() { HasTextString = "Drink a glass of water" });
@@ -41,6 +42,10 @@ public sealed class HistoryE2ETests
         var dialog = page.Locator("[data-dialog-label='Undo history']");
         await Assertions.Expect(dialog)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
+
+        // Report a client crash as itself. The axe scan below would otherwise trip over the
+        // contrast of #blazor-error-ui and describe the symptom instead of the exception.
+        await WebE2E.AssertNoClientErrorsAsync(page, clientErrors);
 
         var axeResults = await page.RunAxe();
         var axeFailures = axeResults.Violations
@@ -67,5 +72,7 @@ public sealed class HistoryE2ETests
         await dialog.Locator(".hab-modal__footer button", new() { HasTextString = "Close" })
             .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
         await Assertions.Expect(dialog).ToHaveCountAsync(0);
+
+        await WebE2E.AssertNoClientErrorsAsync(page, clientErrors);
     }
 }

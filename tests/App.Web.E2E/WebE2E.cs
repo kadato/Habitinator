@@ -1,3 +1,5 @@
+using FluentAssertions;
+
 using Microsoft.Playwright;
 
 namespace App.Web.E2E;
@@ -10,6 +12,47 @@ internal static class WebE2E
     public static string BaseUrl =>
         Environment.GetEnvironmentVariable("E2E_BASE_URL")?.TrimEnd('/')
         ?? "http://127.0.0.1:5050";
+
+    /// <summary>
+    ///     Collects uncaught page errors and console errors while a test drives the page.
+    ///     Blazor catches a component exception and shows <c>#blazor-error-ui</c>, so without
+    ///     this check a test reports whatever the crash broke, usually an axe finding on the
+    ///     banner, instead of the exception that caused it.
+    /// </summary>
+    public static List<string> WatchClientErrors(IPage page)
+    {
+        var messages = new List<string>();
+        page.PageError += (_, error) => messages.Add($"Page error: {error}");
+        page.Console += (_, message) =>
+        {
+            // A missing asset is not an app failure, and offline tests expect failed requests.
+            if (message.Type == "error"
+                && !message.Text.StartsWith("Failed to load resource", StringComparison.Ordinal))
+            {
+                messages.Add($"Console error: {message.Text}");
+            }
+        };
+        return messages;
+    }
+
+    public static async Task AssertNoClientErrorsAsync(IPage page, List<string> messages)
+    {
+        var banner = page.Locator("#blazor-error-ui");
+        if (await banner.IsVisibleAsync())
+        {
+            messages.Add($"#blazor-error-ui is visible: {await banner.InnerTextAsync()}");
+        }
+
+        messages.Should().BeEmpty("the page must not log errors while the test drives it");
+    }
+
+    public static async Task AssertNoErrorBannerAsync(IPage page)
+    {
+        var banner = page.Locator("#blazor-error-ui");
+        var visible = await banner.IsVisibleAsync();
+        var text = visible ? await banner.InnerTextAsync() : string.Empty;
+        visible.Should().BeFalse($"#blazor-error-ui must stay hidden, but it showed: {text}");
+    }
 
     public static async Task EnsureBaseUrlReachableAsync()
     {

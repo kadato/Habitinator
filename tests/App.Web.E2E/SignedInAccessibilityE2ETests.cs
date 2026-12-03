@@ -117,12 +117,14 @@ public sealed class SignedInAccessibilityE2ETests
         var drawer = page.Locator(".ai-drawer-container");
         await Assertions.Expect(drawer).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
 
+        await WebE2E.AssertNoErrorBannerAsync(page);
         var results = await drawer.RunAxe();
         DescribeFailures(results).Should().BeEmpty("the AI drawer must not have serious or critical axe violations");
     }
 
     private static async Task AssertPagePassesAxeAsync(IPage page, string label)
     {
+        await WebE2E.AssertNoErrorBannerAsync(page);
         var results = await page.RunAxe();
         DescribeFailures(results).Should().BeEmpty("{0} must not have serious or critical axe violations", label);
     }

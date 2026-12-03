@@ -1,14 +1,14 @@
 @page "/stats"
 
-<PageMeta Title="@PageTitles.Page("Statistics")"
-          Description="Activity heatmap, focus time, and productivity statistics."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Statistics"])"
+          Description="@Loc.Stats["Activity heatmap, focus time, and productivity statistics."]"
           CanonicalPath="/stats"/>
 
-<h1 class="hab-visually-hidden" tabindex="-1">Statistics</h1>
+<h1 class="hab-visually-hidden" tabindex="-1">@Loc.Common["Statistics"]</h1>
 
 <AuthorizeView>
     <NotAuthorized>
-        <SignInPrompt Title="Statistics" Message="Sign in to see stats."/>
+        <SignInPrompt Title="@Loc.Common["Statistics"]" Message="@Loc.Stats["Sign in to see stats."]"/>
     </NotAuthorized>
     <Authorized>
         <div class="stats-page-wrapper">

@@ -13,7 +13,7 @@ public sealed class WebUserDataExportService(
     {
         var state = await authenticationStateProvider.GetAuthenticationStateAsync();
         var userId = AuthenticatedUserId.TryGet(state.User)
-            ?? throw new InvalidOperationException("Sign in required.");
+            ?? throw new InvalidOperationException(Loc.System["Sign in required."]);
         return await exportService.BuildAsync(userId, cancellationToken);
     }
 }

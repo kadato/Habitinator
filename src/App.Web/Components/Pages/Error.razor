@@ -2,23 +2,23 @@
 @using System.Diagnostics
 @inject IWebHostEnvironment HostEnvironment
 
-<PageMeta Title="@PageTitles.Page("Error")"
-          Description="An error occurred."
+<PageMeta Title="@PageTitles.Page(Loc.System["Error"])"
+          Description="@Loc.System["An error occurred."]"
           CanonicalPath="/Error"/>
 
-<h1>Something went wrong</h1>
-<p>We could not complete your request. Try again.</p>
+<h1>@Loc.System["Something went wrong"]</h1>
+<p>@Loc.System["We could not complete your request. Try again."]</p>
 
 @if (ShowRequestId)
 {
     <p class="text-secondary">
-        <strong>Reference:</strong> <code>@RequestId</code>
+        <strong>@Loc.System["Reference:"]</strong> <code>@RequestId</code>
     </p>
 }
 
 <p>
-    <a href="/">Return to home</a>,
-    <a href="/auth/login">Sign in</a>
+    <a href="/">@Loc.System["Return to home"]</a>,
+    <a href="/auth/login">@Loc.Common["Sign in"]</a>
 </p>
 
 @if (HostEnvironment.IsDevelopment())

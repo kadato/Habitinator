@@ -7,10 +7,10 @@
 
 @* Inlined like Register - WebView + child components can break password/email binding. *@
 
-<PageTitle>@PageTitles.Page("Sign in")</PageTitle>
+<PageTitle>@PageTitles.Page(Loc.Common["Sign in"])</PageTitle>
 
-<AuthPageShell Title="Sign in"
-               Subtitle="Email and password to sign in."
+<AuthPageShell Title="@Loc.Common["Sign in"]"
+               Subtitle="@Loc.Auth["Email and password to sign in."]"
                MaxWidth="28rem">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_message))
@@ -19,20 +19,20 @@
         }
 
         <div class="mb-3">
-            <label for="email">Email</label>
+            <label for="email">@Loc.Common["Email"]</label>
             <input class="form-control" id="email" type="email" autocomplete="email" inputmode="email" enterkeyhint="next"
                    value="@_email" @oninput="OnEmailInput" @attributes="FormControlAttrs"
                    aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
         </div>
         <div class="mb-3">
-            <label for="password">Password</label>
+            <label for="password">@Loc.Common["Password"]</label>
             <input class="form-control" id="password" type="password" autocomplete="current-password" enterkeyhint="go"
                    value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
                    aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
         </div>
         <div class="form-check mb-3">
             <input class="form-check-input" id="remember" type="checkbox" @bind="_rememberMe" @attributes="FormControlAttrs"/>
-            <label class="form-check-label" for="remember">Remember me</label>
+            <label class="form-check-label" for="remember">@Loc.Auth["Remember me"]</label>
         </div>
         <div class="auth-form-actions">
             <MudButton Variant="Variant.Filled"
@@ -41,11 +41,11 @@
                        Size="Size.Large"
                        Disabled="_busy"
                        OnClick="LoginAsync">
-                Sign in
+                @Loc.Common["Sign in"]
             </MudButton>
         </div>
 
-        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">or</div>
+        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">@Loc.Common["or"]</div>
 
         <MudButton Variant="Variant.Outlined"
                    Color="Color.Secondary"
@@ -53,17 +53,17 @@
                    Size="Size.Large"
                    Disabled="_busy"
                    OnClick="GuestAsync">
-            @(_guestBusy ? "Loading demo board…" : "Try demo")
+            @(_guestBusy ? Loc.Auth["Loading demo board…"] : Loc.Auth["Try demo"])
         </MudButton>
         @if (_guestBusy)
         {
-            <p class="guest-login-status" role="status">Preparing your demo board… this can take a few seconds.</p>
+            <p class="guest-login-status" role="status">@Loc.Auth["Preparing your demo board… this can take a few seconds."]</p>
         }
     </ChildContent>
     <Footer>
-        <span>New here?</span>
-        <a href="/auth/register">Create account</a>
-        <a href="/auth/forgot-password">Forgot password</a>
+        <span>@Loc.Auth["New here?"]</span>
+        <a href="/auth/register">@Loc.Common["Create account"]</a>
+        <a href="/auth/forgot-password">@Loc.Auth["Forgot password"]</a>
     </Footer>
 </AuthPageShell>
 
@@ -115,11 +115,11 @@
             {
                 if (Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet)
                 {
-                    _message = "Offline. Connect to sign in, or try demo.";
+                    _message = Loc.Auth["Offline. Connect to sign in, or try demo."];
                 }
                 else
                 {
-                    _message = "Invalid email or password.";
+                    _message = Loc.Auth["Invalid email or password."];
                 }
                 _hasError = true;
                 return;
@@ -146,8 +146,8 @@
             if (r is null)
             {
                 _message = Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet
-                    ? "You are offline. The demo board needs a connection to the server."
-                    : "Can't reach the demo server. Check your connection and try again.";
+                    ? Loc.Auth["You are offline. The demo board needs a connection to the server."]
+                    : Loc.Auth["Can't reach the demo server. Check your connection and try again."];
                 _hasError = true;
                 return;
             }

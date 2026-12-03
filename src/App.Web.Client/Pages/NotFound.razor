@@ -1,25 +1,25 @@
 @page "/not-found"
 
-<PageMeta Title="@PageTitles.Page("Page not found")"
-          Description="The requested page does not exist."
+<PageMeta Title="@PageTitles.Page(Loc.Auth["Page not found"])"
+          Description="@Loc.Auth["The requested page does not exist."]"
           CanonicalPath="/not-found"/>
 
-<h1 tabindex="-1">Page not found</h1>
-<p>This page does not exist.</p>
+<h1 tabindex="-1">@Loc.Auth["Page not found"]</h1>
+<p>@Loc.Auth["This page does not exist."]</p>
 <p class="notfound-links">
-    <a href="/">Home</a>
+    <a href="/">@Loc.Common["Home"]</a>
     <AuthorizeView>
         <Authorized>
             <text>, </text>
-            <a href="/upcoming" target="_self">Upcoming</a>
+            <a href="/upcoming" target="_self">@Loc.Common["Upcoming"]</a>
             <text>, </text>
-            <a href="/stats" target="_self">Statistics</a>
+            <a href="/stats" target="_self">@Loc.Common["Statistics"]</a>
         </Authorized>
         <NotAuthorized>
             <text>, </text>
-            <a href="/auth/login" target="_self">Sign in</a>
+            <a href="/auth/login" target="_self">@Loc.Common["Sign in"]</a>
             <text>, </text>
-            <a href="/auth/register" target="_self">Create account</a>
+            <a href="/auth/register" target="_self">@Loc.Common["Create account"]</a>
         </NotAuthorized>
     </AuthorizeView>
 </p>

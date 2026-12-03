@@ -5,15 +5,15 @@
 @inject BoardUiSessionState UiSessionState
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
 
-<PageMeta Title="@PageTitles.Page("Settings")"
-          Description="App settings."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Settings"])"
+          Description="@Loc.Settings["App settings."]"
           CanonicalPath="/settings"/>
 
-<h1 class="hab-visually-hidden" tabindex="-1">Settings</h1>
+<h1 class="hab-visually-hidden" tabindex="-1">@Loc.Common["Settings"]</h1>
 
 <AuthorizeView>
     <NotAuthorized>
-        <SignInPrompt Title="Settings" Message="Sign in for settings."/>
+        <SignInPrompt Title="@Loc.Common["Settings"]" Message="@Loc.Settings["Sign in for settings."]"/>
     </NotAuthorized>
     <Authorized>
         <div class="settings-page-wrapper">
@@ -22,6 +22,7 @@
             <div class="settings-section-content">
                 @if (_settingsIndex == SettingsSections.General)
                 {
+                    <LanguageSelector/>
                     <UserPreferencesSection ShowTitle="false"/>
                 }
                 else if (_settingsIndex == SettingsSections.Timer)
@@ -36,10 +37,10 @@
                 {
                     <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
                         <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">Session</MudText>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Session"]</MudText>
                             <SyncStatusIndicator IconOnly="false" Flush />
                             <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="align-self-end" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">
-                                Log out
+                                @Loc.Common["Log out"]
                             </MudButton>
                         </MudStack>
                     </MudPaper>

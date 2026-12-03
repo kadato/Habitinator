@@ -189,7 +189,7 @@ public sealed partial class AiAssistantService
         error = string.Empty;
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
         {
-            error = "The AI endpoint is not a valid absolute URL.";
+            error = Loc.System["The AI endpoint is not a valid absolute URL."];
             return false;
         }
 
@@ -201,13 +201,13 @@ public sealed partial class AiAssistantService
         if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
             && !isLocalDevTarget)
         {
-            error = "The AI endpoint must use HTTPS.";
+            error = Loc.System["The AI endpoint must use HTTPS."];
             return false;
         }
 
         if (IPAddress.TryParse(host, out var address) && IsPrivateAddress(address) && !isLocalDevTarget)
         {
-            error = "The AI endpoint cannot target a private or loopback address.";
+            error = Loc.System["The AI endpoint cannot target a private or loopback address."];
             return false;
         }
 
@@ -215,13 +215,13 @@ public sealed partial class AiAssistantService
             && (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
                 || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)))
         {
-            error = "The AI endpoint cannot target a local address.";
+            error = Loc.System["The AI endpoint cannot target a local address."];
             return false;
         }
 
         if (fromFallback && !SharedKeyProviderHosts.Contains(host))
         {
-            error = "The shared AI key can only be used with a supported provider endpoint. Add your own API key to use this endpoint.";
+            error = Loc.System["The shared AI key can only be used with a supported provider endpoint. Add your own API key to use this endpoint."];
             return false;
         }
 

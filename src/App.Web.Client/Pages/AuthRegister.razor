@@ -3,13 +3,13 @@
 @using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 
-<PageMeta Title="@PageTitles.Page("Create account")"
-          Description="Create a Habitinator account."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Create account"])"
+          Description="@Loc.Auth["Create a Habitinator account."]"
           CanonicalPath="/auth/register"
           Robots="@SeoDefaults.IndexRobots"/>
 
-<AuthPageShell Title="Create account"
-               Subtitle="Email and password. 8+ characters."
+<AuthPageShell Title="@Loc.Common["Create account"]"
+               Subtitle="@Loc.Auth["Email and password. 8+ characters."]"
                MaxWidth="28rem">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_message))
@@ -25,15 +25,15 @@
                            Color="Color.Primary"
                            FullWidth="true"
                            Size="Size.Large">
-                    Create account
+                    @Loc.Common["Create account"]
                 </MudButton>
             </div>
         </form>
     </ChildContent>
     <Footer>
-        <span>Already have an account?</span>
-        <a href="/auth/login" data-enhance-nav="false">Sign in</a>
-        <a href="/privacy" data-enhance-nav="false">Privacy</a>
+        <span>@Loc.Auth["Already have an account?"]</span>
+        <a href="/auth/login" data-enhance-nav="false">@Loc.Common["Sign in"]</a>
+        <a href="/privacy" data-enhance-nav="false">@Loc.Common["Privacy"]</a>
     </Footer>
 </AuthPageShell>
 

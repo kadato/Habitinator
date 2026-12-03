@@ -1,14 +1,14 @@
 @page "/upcoming"
 
-<PageMeta Title="@PageTitles.Page("Upcoming")"
-          Description="Dailies and to-dos in day, week, and month views."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Upcoming"])"
+          Description="@Loc.Stats["Dailies and to-dos in day, week, and month views."]"
           CanonicalPath="/upcoming" />
 
-<h1 class="hab-visually-hidden" tabindex="-1">Upcoming</h1>
+<h1 class="hab-visually-hidden" tabindex="-1">@Loc.Common["Upcoming"]</h1>
 
 <AuthorizeView>
     <NotAuthorized>
-        <SignInPrompt Title="Upcoming" Message="Sign in to see upcoming." />
+        <SignInPrompt Title="@Loc.Common["Upcoming"]" Message="@Loc.Stats["Sign in to see upcoming."]"/>
     </NotAuthorized>
     <Authorized>
         <UpcomingPanel />

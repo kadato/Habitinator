@@ -26,6 +26,10 @@ internal static class PipelineExtensions
         // Compression must run early so OpenAPI documents and middleware error bodies are also compressed.
         app.UseResponseCompression();
 
+        // Resolves the UI language from ?culture, the language cookie, or Accept-Language
+        // before any page or endpoint reads text.
+        app.UseRequestLocalization();
+
         if (!app.Environment.IsEnvironment(AppEnvironment.Testing))
         {
             // API clients and calendar apps need true status codes. A missing row returns 404,

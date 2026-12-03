@@ -56,7 +56,7 @@ public sealed partial class AiAssistantService(
     {
         if (string.IsNullOrWhiteSpace(request.Endpoint))
         {
-            return new AiTestConnectionResponse { Success = false, Message = "Endpoint URL is required." };
+            return new AiTestConnectionResponse { Success = false, Message = Loc.System["Endpoint URL is required."] };
         }
 
         var model = NormalizeModelName(request.Model);
@@ -75,7 +75,7 @@ public sealed partial class AiAssistantService(
                 return new AiTestConnectionResponse
                 {
                     Success = false,
-                    Message = "The shared AI key is not available in the demo. Add your own API key in Settings, under AI."
+                    Message = Loc.System["The shared AI key is not available in the demo. Add your own API key in Settings, under AI."]
                 };
             }
 
@@ -152,7 +152,7 @@ public sealed partial class AiAssistantService(
                 return new AiTestConnectionResponse
                 {
                     Success = false,
-                    Message = $"Connection failed: {errorMsg}",
+                    Message = Loc.System["Connection failed: {0}", errorMsg],
                     LatencyMs = sw.ElapsedMilliseconds
                 };
             }
@@ -160,7 +160,7 @@ public sealed partial class AiAssistantService(
             return new AiTestConnectionResponse
             {
                 Success = true,
-                Message = $"Connected successfully to {model} ({sw.ElapsedMilliseconds}ms)",
+                Message = Loc.System["Connected successfully to {0} ({1}ms)", model, sw.ElapsedMilliseconds],
                 LatencyMs = sw.ElapsedMilliseconds
             };
         }
@@ -170,7 +170,7 @@ public sealed partial class AiAssistantService(
             return new AiTestConnectionResponse
             {
                 Success = false,
-                Message = $"Request failed: {ex.Message}",
+                Message = Loc.System["Request failed: {0}", ex.Message],
                 LatencyMs = sw.ElapsedMilliseconds
             };
         }
@@ -234,7 +234,7 @@ public sealed partial class AiAssistantService(
 
         if (string.IsNullOrWhiteSpace(endpoint))
         {
-            return new ChatPreparation(null, "AI Assistant endpoint is not configured. Open Settings and select AI Assistant.");
+            return new ChatPreparation(null, Loc.System["AI Assistant endpoint is not configured. Open Settings and select AI Assistant."]);
         }
 
         if (!IsEndpointAllowed(endpoint, fromFallback, out var endpointError))
@@ -246,7 +246,7 @@ public sealed partial class AiAssistantService(
         {
             return new ChatPreparation(
                 null,
-                "AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment.");
+                Loc.System["AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment."]);
         }
 
         if (fromFallback)
@@ -256,7 +256,7 @@ public sealed partial class AiAssistantService(
             {
                 return new ChatPreparation(
                     null,
-                    "The shared AI key is not available in the demo. Add your own API key in Settings, under AI.");
+                    Loc.System["The shared AI key is not available in the demo. Add your own API key in Settings, under AI."]);
             }
 
             var quotaError = await quota.TryBeginRequestAsync(userId, isGuest, cancellationToken);

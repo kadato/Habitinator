@@ -622,7 +622,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         {
             NotificationId = notificationId,
             Title = title,
-            Subtitle = "Daily reminder",
+            Subtitle = Loc.System["Daily reminder"],
             Description = body,
             CategoryType = action is null
                 ? NotificationCategoryType.None

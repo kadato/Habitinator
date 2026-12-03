@@ -80,7 +80,7 @@ public sealed class UserDataImportService(
                 var prefsRestored = false;
                 var notifRestored = false;
                 var user = await db.Users.FirstOrDefaultAsync(x => x.Id == userId, cancellationToken)
-                    ?? throw new InvalidOperationException("Sign in required.");
+                    ?? throw new InvalidOperationException(Loc.System["Sign in required."]);
 
                 if (data.Preferences is not null)
                 {

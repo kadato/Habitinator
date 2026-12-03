@@ -83,7 +83,7 @@ public sealed class ApiSession : IApiSession
         IsReady = true;
         if (IsLoggedIn && JwtAccessTokenDisplayClaims.IsExpired(t))
         {
-            _syncStatus.SetProblem("Session expired. Sign in when online. Board changes stay on this device.");
+            _syncStatus.SetProblem(Loc.System["Session expired. Sign in when online. Board changes stay on this device."]);
         }
 
         OnChanged();
@@ -167,7 +167,7 @@ public sealed class ApiSession : IApiSession
         IsLoggedIn = false;
         // The local mirror and the outbox stay on disk. The client replays them at the next sign in.
         var message = string.IsNullOrWhiteSpace(reason)
-            ? "Session expired. Sign in again. Board changes stay on this device. They sync after relogin."
+            ? Loc.System["Session expired. Sign in again. Board changes stay on this device. They sync after relogin."]
             : reason;
         _syncStatus.SetProblem(message);
         OnChanged();

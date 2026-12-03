@@ -16,8 +16,8 @@ public sealed class AiQuotaService(
     IOptions<AiQuotaOptions> options,
     ILogger<AiQuotaService> logger)
 {
-    public const string LimitMessage =
-        "Daily AI limit reached for the shared key. Add your own API key in Settings to keep going.";
+    public static string LimitMessage =>
+        Loc.System["Daily AI limit reached for the shared key. Add your own API key in Settings to keep going."];
 
     public async Task<string?> TryBeginRequestAsync(Guid userId, bool isGuest, CancellationToken cancellationToken = default)
     {
@@ -63,7 +63,7 @@ public sealed class AiQuotaService(
         }
 
         logger.LogWarning("Could not reserve AI quota for user {UserId} after retries.", userId);
-        return "The AI quota could not be updated. Try again in a moment.";
+        return Loc.System["The AI quota could not be updated. Try again in a moment."];
     }
 
     public async Task RecordUsageAsync(

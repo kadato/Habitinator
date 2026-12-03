@@ -3,13 +3,13 @@
 @using Microsoft.AspNetCore.WebUtilities
 @inject NavigationManager Navigation
 
-<PageMeta Title="@PageTitles.Page("Sign in")"
-          Description="Sign in to Habitinator."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Sign in"])"
+          Description="@Loc.Auth["Sign in to Habitinator."]"
           CanonicalPath="/auth/login"
           Robots="@SeoDefaults.IndexRobots"/>
 
-<AuthPageShell Title="Sign in"
-               Subtitle="Email and password to sign in."
+<AuthPageShell Title="@Loc.Common["Sign in"]"
+               Subtitle="@Loc.Auth["Email and password to sign in."]"
                MaxWidth="28rem">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_message))
@@ -29,12 +29,12 @@
                            Color="Color.Primary"
                            FullWidth="true"
                            Size="Size.Large">
-                    Sign in
+                    @Loc.Common["Sign in"]
                 </MudButton>
             </div>
         </form>
 
-        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">or</div>
+        <div class="auth-form-divider" role="separator" aria-orientation="horizontal">@Loc.Common["or"]</div>
 
         <form method="post" action="/api/auth/guest-login" class="d-flex flex-column guest-login-form" onsubmit="return habitinatorGuestSubmit(this)">
             @if (!string.IsNullOrWhiteSpace(ReturnUrl))
@@ -46,16 +46,16 @@
                        Color="Color.Secondary"
                        FullWidth="true"
                        Size="Size.Large">
-                <span class="guest-login-label">Try demo</span>
+                <span class="guest-login-label">@Loc.Auth["Try demo"]</span>
             </MudButton>
-            <p class="guest-login-status" role="status" hidden>Preparing your demo board… this can take a few seconds.</p>
+            <p class="guest-login-status" role="status" hidden>@Loc.Auth["Preparing your demo board… this can take a few seconds."]</p>
         </form>
     </ChildContent>
     <Footer>
-        <span>New here?</span>
-        <a href="/auth/register" data-enhance-nav="false">Create account</a>
-        <a href="/auth/forgot-password" data-enhance-nav="false">Forgot password</a>
-        <a href="/privacy" data-enhance-nav="false">Privacy</a>
+        <span>@Loc.Auth["New here?"]</span>
+        <a href="/auth/register" data-enhance-nav="false">@Loc.Common["Create account"]</a>
+        <a href="/auth/forgot-password" data-enhance-nav="false">@Loc.Auth["Forgot password"]</a>
+        <a href="/privacy" data-enhance-nav="false">@Loc.Common["Privacy"]</a>
     </Footer>
 </AuthPageShell>
 

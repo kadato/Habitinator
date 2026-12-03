@@ -47,6 +47,9 @@ var host = builder.Build();
 try
 {
     var js = host.Services.GetRequiredService<IJSRuntime>();
+    // The server writes the resolved language on <html lang>, so the browser renders
+    // the same language the server prerendered.
+    AppCulture.Apply(await js.InvokeAsync<string?>("habitinatorDocumentLanguage"));
     await js.InvokeVoidAsync("habitinatorSetWasmLoaded");
 }
 catch

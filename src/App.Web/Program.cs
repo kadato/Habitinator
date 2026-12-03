@@ -38,6 +38,17 @@ builder.Services.AddMudServices(config =>
     config.SnackbarConfiguration.NewestOnTop = true;
 });
 
+builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptions>(options =>
+{
+    options.SetDefaultCulture(AppCulture.DefaultLanguage);
+    options.AddSupportedCultures([.. AppCulture.SupportedLanguages]);
+    options.AddSupportedUICultures([.. AppCulture.SupportedLanguages]);
+    options.RequestCultureProviders.Insert(0, new Microsoft.AspNetCore.Localization.CookieRequestCultureProvider
+    {
+        CookieName = AppCulture.CookieName
+    });
+});
+
 builder.Services.AddWebOptions(builder.Configuration, builder.Environment);
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddWebAuthenticationAndAuthorization(builder.Configuration, builder.Environment);
@@ -105,6 +116,7 @@ app.ConfigurePipeline();
 
 app.MapBoardApi();
 app.MapCalendarFeedApi();
+app.MapCultureApi();
 app.MapAuthApi();
 app.MapOAuthRoutes();
 app.MapActivityApi();

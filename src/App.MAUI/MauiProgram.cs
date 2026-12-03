@@ -41,13 +41,13 @@ public static class MauiProgram
                 {
                     new(DailyReminderActionIds.Complete)
                     {
-                        Title = "Done",
+                        Title = Loc.System["Done"],
                         Android = { LaunchAppWhenTapped = true },
                         Apple = { Action = AppleActionType.Foreground }
                     },
                     new(DailyReminderActionIds.Skip)
                     {
-                        Title = "Skip",
+                        Title = Loc.System["Skip"],
                         Android = { LaunchAppWhenTapped = true },
                         Apple = { Action = AppleActionType.Foreground }
                     }
@@ -56,8 +56,8 @@ public static class MauiProgram
             _ = config.AddAndroid(a => a.AddChannel(new AndroidNotificationChannelRequest
             {
                 Id = MauiDailyReminderService.AndroidChannelId,
-                Name = "Daily reminder",
-                Description = "Dailies due and to-dos with deadlines"
+                Name = Loc.System["Daily reminder"],
+                Description = Loc.System["Dailies due and to-dos with deadlines"]
             }));
         });
 

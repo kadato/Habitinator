@@ -70,11 +70,11 @@ public sealed class ApiAuthService
         }
         catch (HttpRequestException)
         {
-            return new RegistrationResult(false, OtherError: "Could not reach the server. Check the network and API base URL in settings.");
+            return new RegistrationResult(false, OtherError: Loc.System["Could not reach the server. Check the network and API base URL in settings."]);
         }
         catch (TaskCanceledException)
         {
-            return new RegistrationResult(false, OtherError: "The request was cancelled or timed out.");
+            return new RegistrationResult(false, OtherError: Loc.System["The request was cancelled or timed out."]);
         }
 
         if (res.IsSuccessStatusCode)
@@ -101,19 +101,19 @@ public sealed class ApiAuthService
                 }
             }
 
-            return new RegistrationResult(false, OtherError: "Registration was rejected. Check the email and password, then try again.");
+            return new RegistrationResult(false, OtherError: Loc.System["Registration was rejected. Check the email and password, then try again."]);
         }
 
         if ((int)res.StatusCode is >= 500 and <= 599)
         {
             return new RegistrationResult(
                 false,
-                OtherError: "The server returned an error. Try again later, or check that the API is up to date and running.");
+                OtherError: Loc.System["The server returned an error. Try again later, or check that the API is up to date and running."]);
         }
 
         return new RegistrationResult(
             false,
-            OtherError: $"Registration failed (HTTP {(int)res.StatusCode}). Check the API and try again.");
+            OtherError: Loc.System["Registration failed (HTTP {0}). Check the API and try again.", (int)res.StatusCode]);
     }
 
     public async Task<bool> ForgotPasswordAsync(string email, CancellationToken cancellationToken = default)

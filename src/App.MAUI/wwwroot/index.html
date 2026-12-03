@@ -60,6 +60,11 @@
 <script src="_content/App.Shared.RCL/js/focusTimerAlert.js"></script>
 <script src="_content/App.Shared.RCL/js/userTimezone.js"></script>
 <script src="_framework/blazor.webview.js" autostart="false"></script>
+<script>
+    // MAUI follows the device language. Set the document language to match, so
+    // screen readers read the text with the right pronunciation.
+    document.documentElement.lang = navigator.language || 'en';
+</script>
 
 </body>
 

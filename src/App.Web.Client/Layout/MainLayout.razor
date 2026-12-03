@@ -24,7 +24,7 @@
 
 <form id="globalLogoutForm" method="post" action="/api/auth/cookie-logout" style="display: none;"></form>
 
-<a class="skip-link" href="#main-content">Skip to main content</a>
+<a class="skip-link" href="#main-content">@Loc.Common["Skip to main content"]</a>
 
 <MudLayout Class="app-shell-layout app-shell--web">
     <AuthorizeView>
@@ -51,13 +51,13 @@
                                 <MudIconButton Icon="@Icons.Material.Filled.Keyboard"
                                                Color="Color.Primary"
                                                Size="Size.Medium"
-                                               aria-label="Command palette (Ctrl+K)"
-                                               title="Open command palette (Ctrl+K)"
+                                               aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
+                                               title="@Loc.Common["Open command palette (Ctrl+K)"]"
                                                OnClick="() => PaletteService.Toggle()" />
                                 <MudIconButton Icon="@Icons.Material.Filled.SmartToy"
                                                Color="Color.Primary"
                                                Size="Size.Medium"
-                                               aria-label="AI assistant"
+                                               aria-label="@Loc.Common["AI assistant"]"
                                                OnClick="() => UiSessionState.ToggleAiDrawer()" />
                                 <MudMenu AnchorOrigin="Origin.BottomRight"
                                          TransformOrigin="Origin.TopRight"
@@ -68,7 +68,7 @@
                                         <span class="app-header-profile-btn app-show-mobile-only"
                                               @onclick="@(e => profileMenu.ToggleAsync(e))">
                                             <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
-                                            <span class="hab-visually-hidden">Account menu</span>
+                                            <span class="hab-visually-hidden">@Loc.Common["Account menu"]</span>
                                         </span>
                                         <span class="app-header-username-btn text-transform-none app-show-desktop-only"
                                               @onclick="@(e => profileMenu.ToggleAsync(e))">
@@ -84,7 +84,7 @@
                                         <MudDivider Class="my-1"/>
                                         <SyncStatusIndicator IconOnly="false" />
                                         <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" Class="text-danger" OnClick="TriggerLogout">
-                                            <MudText Color="Color.Error" Class="font-weight-semibold">Log out</MudText>
+                                            <MudText Color="Color.Error" Class="font-weight-semibold">@Loc.Common["Log out"]</MudText>
                                         </MudMenuItem>
                                     </ChildContent>
                                 </MudMenu>
@@ -102,8 +102,8 @@
                 <GitHubRepoLink />
                 @if (!IsWelcomePage)
                 {
-                    <MudButton Href="/auth/login" Target="_self" data-enhance-nav="false" Variant="Variant.Text" Color="Color.Inherit" Class="text-transform-none app-show-mobile-only">Sign in</MudButton>
-                    <MudButton Href="/auth/register" Target="_self" data-enhance-nav="false" Variant="Variant.Filled" Color="Color.Primary" Class="text-transform-none ms-1">Register</MudButton>
+                    <MudButton Href="/auth/login" Target="_self" data-enhance-nav="false" Variant="Variant.Text" Color="Color.Inherit" Class="text-transform-none app-show-mobile-only">@Loc.Common["Sign in"]</MudButton>
+                    <MudButton Href="/auth/register" Target="_self" data-enhance-nav="false" Variant="Variant.Filled" Color="Color.Primary" Class="text-transform-none ms-1">@Loc.Common["Register"]</MudButton>
                 }
             </MudAppBar>
         </NotAuthorized>
@@ -128,9 +128,9 @@
 </AuthorizeView>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <button type="button" class="dismiss" aria-label="Dismiss">🗙</button>
+    @Loc.Common["An unhandled error has occurred."]
+    <a href="." class="reload">@Loc.Common["Reload"]</a>
+    <button type="button" class="dismiss" aria-label="@Loc.Common["Dismiss"]">🗙</button>
 </div>
 
 @code {
@@ -268,7 +268,7 @@
     {
         var email = auth.User.FindFirst(ClaimTypes.Email)?.Value
                     ?? auth.User.Identity?.Name
-                    ?? "User";
+                    ?? Loc.Common["User"];
         var displayName = Preferences?.DisplayName;
         if (string.IsNullOrWhiteSpace(displayName))
         {

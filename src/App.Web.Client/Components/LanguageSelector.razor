@@ -1,0 +1,31 @@
+@inject NavigationManager Nav
+
+@if (AppCulture.SupportedLanguages.Count > 1)
+{
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Language"]</MudText>
+            <MudSelect T="string"
+                       Value="@AppCulture.CurrentLanguage"
+                       ValueChanged="OnLanguageChanged"
+                       Label="@Loc.Settings["Language"]"
+                       Variant="Variant.Outlined"
+                       Dense="true"
+                       Class="language-selector">
+                @foreach (var language in AppCulture.SupportedLanguages)
+                {
+                    <MudSelectItem Value="@language">@AppCulture.DisplayNames[language]</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private void OnLanguageChanged(string language)
+    {
+        var resolved = AppCulture.Resolve(language);
+        var returnUrl = Uri.EscapeDataString(Nav.ToAbsoluteUri(Nav.Uri).PathAndQuery);
+        Nav.NavigateTo($"/api/culture?culture={resolved}&returnUrl={returnUrl}", forceLoad: true);
+    }
+}

@@ -58,6 +58,6 @@ public sealed class UserDataExportService(
 
 /// <summary>Export refused: the account exceeds <see cref="UserDataExportService.MaxExportRows"/> rows.</summary>
 public sealed class UserDataExportTooLargeException(int rows, int max) : Exception(
-    $"Export holds {rows} rows, above the {max} row limit. Contact support for an assisted export.")
+    Loc.System["Export holds {0} rows, above the {1} row limit. Contact support for an assisted export.", rows, max])
 {
 }

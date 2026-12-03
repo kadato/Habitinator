@@ -1,50 +1,50 @@
 @page "/privacy"
 @layout GuestLayout
 
-<PageMeta Title="@PageTitles.Page("Privacy")"
-          Description="How Habitinator handles cookies, local data, and your account."
+<PageMeta Title="@PageTitles.Page(Loc.Common["Privacy"])"
+          Description="@Loc.Auth["How Habitinator handles cookies, local data, and your account."]"
           CanonicalPath="/privacy"
           Robots="@SeoDefaults.IndexRobots"/>
 
-<AuthPageShell Title="Privacy"
-               Subtitle="Essential cookies only. No trackers."
+<AuthPageShell Title="@Loc.Common["Privacy"]"
+               Subtitle="@Loc.Auth["Essential cookies only. No trackers."]"
                MaxWidth="40rem">
     <ChildContent>
-        <h2>What we store</h2>
-        <p>Only what sign-in needs.</p>
+        <h2>@Loc.Auth["What we store"]</h2>
+        <p>@Loc.Auth["Only what sign-in needs."]</p>
         <ul>
-            <li>Sign-in cookie keeps you signed in.</li>
-            <li>Theme cookie remembers light or dark.</li>
-            <li>Device stores name, timezone, timer.</li>
-            <li>The demo board is your own temporary copy. It is removed automatically and never shared with other visitors.</li>
+            <li>@Loc.Auth["Sign-in cookie keeps you signed in."]</li>
+            <li>@Loc.Auth["Theme cookie remembers light or dark."]</li>
+            <li>@Loc.Auth["Device stores name, timezone, timer."]</li>
+            <li>@Loc.Auth["The demo board is your own temporary copy. It is removed automatically and never shared with other visitors."]</li>
         </ul>
-        <h2>What we avoid</h2>
+        <h2>@Loc.Auth["What we avoid"]</h2>
         <ul>
-            <li>No ad trackers.</li>
-            <li>No data sold.</li>
-            <li>Board stays private.</li>
+            <li>@Loc.Auth["No ad trackers."]</li>
+            <li>@Loc.Auth["No data sold."]</li>
+            <li>@Loc.Auth["Board stays private."]</li>
         </ul>
-        <h2 id="ai">AI and integrations</h2>
-        <p>AI features send data only when you use them.</p>
+        <h2 id="ai">@Loc.Auth["AI and integrations"]</h2>
+        <p>@Loc.Auth["AI features send data only when you use them."]</p>
         <ul>
-            <li>The assistant sends your prompt and the board details it needs to your chosen AI provider. That provider's privacy policy applies.</li>
-            <li>Your provider API key is encrypted at rest and is never shown back in the browser.</li>
-            <li>MCP tokens let an external AI client read or edit your board. Create, revoke, and expire them in Settings, on the AI tab.</li>
+            <li>@Loc.Auth["The assistant sends your prompt and the board details it needs to your chosen AI provider. That provider's privacy policy applies."]</li>
+            <li>@Loc.Auth["Your provider API key is encrypted at rest and is never shown back in the browser."]</li>
+            <li>@Loc.Auth["MCP tokens let an external AI client read or edit your board. Create, revoke, and expire them in Settings, on the AI tab."]</li>
         </ul>
-        <h2>Your controls</h2>
-        <p>Control your data in Settings.</p>
+        <h2>@Loc.Auth["Your controls"]</h2>
+        <p>@Loc.Auth["Control your data in Settings."]</p>
         <ul>
-            <li>Export in Settings, Account.</li>
-            <li>Delete in Settings, Account.</li>
-            <li>Clear site data to remove theme and prefs.</li>
+            <li>@Loc.Auth["Export in Settings, Account."]</li>
+            <li>@Loc.Auth["Delete in Settings, Account."]</li>
+            <li>@Loc.Auth["Clear site data to remove theme and prefs."]</li>
         </ul>
         <p>
-            Report issues in
+            @Loc.Auth["Report issues in"]
             <a href="/.well-known/security.txt" target="_self">security.txt</a>.
         </p>
     </ChildContent>
     <Footer>
-        <a href="/" data-enhance-nav="false">Home</a>
-        <a href="/auth/login" data-enhance-nav="false">Sign in</a>
+        <a href="/" data-enhance-nav="false">@Loc.Common["Home"]</a>
+        <a href="/auth/login" data-enhance-nav="false">@Loc.Common["Sign in"]</a>
     </Footer>
 </AuthPageShell>

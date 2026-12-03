@@ -40,7 +40,7 @@ public sealed partial class AiAssistantService
             var isGuest = await IsDemoGuestAsync(sharedKeyUserId, cancellationToken);
             if (isGuest && !quotaOptions.Value.AllowSharedKeyForGuests)
             {
-                return CatalogModels(provider, "Sign in with your own key to list the provider's models.");
+                return CatalogModels(provider, Loc.System["Sign in with your own key to list the provider's models."]);
             }
         }
 
@@ -62,14 +62,14 @@ public sealed partial class AiAssistantService
             using var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
             if (!httpResponse.IsSuccessStatusCode)
             {
-                return CatalogModels(provider, $"The provider returned HTTP {(int)httpResponse.StatusCode} for the model list.");
+                return CatalogModels(provider, Loc.System["The provider returned HTTP {0} for the model list.", (int)httpResponse.StatusCode]);
             }
 
             var body = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
             var ids = AiProviderModelList.Parse(body);
             if (ids.Count == 0)
             {
-                return CatalogModels(provider, "The provider did not list any models.");
+                return CatalogModels(provider, Loc.System["The provider did not list any models."]);
             }
 
             var models = AiModelCatalog.MergeProviderModels(provider, ids);
@@ -83,7 +83,7 @@ public sealed partial class AiAssistantService
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
         {
             logger.LogDebug(ex, "Could not list AI models from {ModelsUrl}", modelsUrl);
-            return CatalogModels(provider, "The provider did not answer the model-list request.");
+            return CatalogModels(provider, Loc.System["The provider did not answer the model-list request."]);
         }
     }
 

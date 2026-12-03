@@ -10,10 +10,10 @@
   [Parameter] binding. value + oninput updates fields on this page only. 
 *@
 
-<PageTitle>@PageTitles.Page("Create account")</PageTitle>
+<PageTitle>@PageTitles.Page(Loc.Common["Create account"])</PageTitle>
 
-<AuthPageShell Title="Create account"
-               Subtitle="Email and password. 8+ characters."
+<AuthPageShell Title="@Loc.Common["Create account"]"
+               Subtitle="@Loc.Auth["Email and password. 8+ characters."]"
                MaxWidth="28rem">
     <ChildContent>
         @if (!string.IsNullOrWhiteSpace(_message))
@@ -22,19 +22,19 @@
         }
 
         <div class="mb-3">
-            <label for="reg-email">Email</label>
+            <label for="reg-email">@Loc.Common["Email"]</label>
             <input class="form-control" id="reg-email" type="email" autocomplete="email" inputmode="email" enterkeyhint="next"
                    value="@_email" @oninput="OnEmailInput" @attributes="FormControlAttrs"
                    aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
         </div>
         <div class="mb-3">
-            <label for="reg-password">Password</label>
+            <label for="reg-password">@Loc.Common["Password"]</label>
             <input class="form-control" id="reg-password" type="password" minlength="8" autocomplete="new-password" enterkeyhint="go"
-                   title="At least 8 characters."
+                   title="@Loc.Auth["At least 8 characters."]"
                    value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
                    aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
         </div>
-        <p class="auth-form-hint">Use at least 8 characters. Avoid obvious passwords.</p>
+        <p class="auth-form-hint">@Loc.Auth["Use at least 8 characters. Avoid obvious passwords."]</p>
         <div class="auth-form-actions">
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
@@ -42,13 +42,13 @@
                        Size="Size.Large"
                        Disabled="_busy"
                        OnClick="RegisterAsync">
-                Create account
+                @Loc.Common["Create account"]
             </MudButton>
         </div>
     </ChildContent>
     <Footer>
-        <span>Already have an account?</span>
-        <a href="/auth/login">Sign in</a>
+        <span>@Loc.Auth["Already have an account?"]</span>
+        <a href="/auth/login">@Loc.Common["Sign in"]</a>
     </Footer>
 </AuthPageShell>
 
@@ -91,7 +91,7 @@
         {
             if (!RegistrationEmailValidation.IsValid(_email))
             {
-                _message = "Enter a valid email address.";
+                _message = Loc.Auth["Enter a valid email address."];
                 _hasError = true;
                 return;
             }

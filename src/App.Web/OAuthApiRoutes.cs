@@ -596,7 +596,7 @@ public static class OAuthApiRoutes
         if (authorization is null || DateTimeOffset.UtcNow > authorization.ExpiresAtUtc)
         {
             return Results.Content(
-                RenderDeviceMessageHtml("Code expired", "This code is unknown or expired. Ask your terminal agent for a new one."),
+                RenderDeviceMessageHtml(Loc.System["Code expired"], Loc.System["This code is unknown or expired. Ask your terminal agent for a new one."]),
                 "text/html; charset=utf-8");
         }
 
@@ -650,24 +650,24 @@ public static class OAuthApiRoutes
 
         return Results.Content(
             approved
-                ? RenderDeviceMessageHtml("Approved", "Access granted. Return to your terminal: the agent picks up its token automatically.")
-                : RenderDeviceMessageHtml("Denied", "Access denied. Your terminal agent was notified."),
+                ? RenderDeviceMessageHtml(Loc.System["Approved"], Loc.System["Access granted. Return to your terminal: the agent picks up its token automatically."])
+                : RenderDeviceMessageHtml(Loc.System["Denied"], Loc.System["Access denied. Your terminal agent was notified."]),
             "text/html; charset=utf-8");
     }
 
     private static string DeviceEntryHtml =>
-        """
+        $"""
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="{AppCulture.CurrentLanguage}">
         <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Connect device - Habitinator</title></head>
+        <title>{Loc.System["Connect device"]} - Habitinator</title></head>
         <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
         <div style="max-width:22rem;width:90%;text-align:center;">
-        <h1>Connect your terminal agent</h1>
-        <p>Enter the code shown by your agent:</p>
+        <h1>{Loc.System["Connect your terminal agent"]}</h1>
+        <p>{Loc.System["Enter the code shown by your agent:"]}</p>
         <form method="get" action="/oauth/device">
         <input name="code" autocomplete="off" placeholder="XXXX-XXXX" style="font-size:1.5rem;text-align:center;width:100%;padding:0.5rem;" />
-        <div style="margin-top:1rem;"><button type="submit" style="font-size:1rem;padding:0.6rem 1.5rem;">Continue</button></div>
+        <div style="margin-top:1rem;"><button type="submit" style="font-size:1rem;padding:0.6rem 1.5rem;">{Loc.System["Continue"]}</button></div>
         </form></div></body></html>
         """;
 
@@ -680,24 +680,24 @@ public static class OAuthApiRoutes
         var safeCode = encoder.Encode(authorization.UserCode);
         var scopeDesc = authorization.Scope switch
         {
-            McpTokenScopes.TrackingOnly => "Complete habits and dailies, track timer sessions, and read board summaries.",
-            McpTokenScopes.ReadOnly => "Read habits, dailies, todos, streaks, and board summaries.",
-            _ => "Full access to create, edit, reorder, track, and manage your boards."
+            McpTokenScopes.TrackingOnly => Loc.System["Complete habits and dailies, track timer sessions, and read board summaries."],
+            McpTokenScopes.ReadOnly => Loc.System["Read habits, dailies, todos, streaks, and board summaries."],
+            _ => Loc.System["Full access to create, edit, reorder, track, and manage your boards."]
         };
         return $$"""
             <!DOCTYPE html>
-            <html lang="en">
+            <html lang="{{AppCulture.CurrentLanguage}}">
             <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>Authorize {{safeClient}} - Habitinator</title></head>
+            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title></head>
             <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
             <div style="max-width:24rem;width:90%;text-align:center;">
-            <h1>Authorize {{safeClient}}</h1>
-            <p>Signed in as <strong>{{safeUser}}</strong>.</p>
-            <p><strong>Scope: {{safeScope}}</strong><br />{{scopeDesc}}</p>
+            <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
+            <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
+            <p><strong>{{Loc.System["Scope: {0}", safeScope]}}</strong><br />{{scopeDesc}}</p>
             <form method="post" action="/oauth/device/approve">
             <input type="hidden" name="user_code" value="{{safeCode}}" />
-            <button type="submit" name="action" value="deny" style="font-size:1rem;padding:0.6rem 1.2rem;">Deny</button>
-            <button type="submit" name="action" value="approve" style="font-size:1rem;padding:0.6rem 1.2rem;">Allow Access</button>
+            <button type="submit" name="action" value="deny" style="font-size:1rem;padding:0.6rem 1.2rem;">{{Loc.System["Deny"]}}</button>
+            <button type="submit" name="action" value="approve" style="font-size:1rem;padding:0.6rem 1.2rem;">{{Loc.System["Allow Access"]}}</button>
             </form></div></body></html>
             """;
     }
@@ -707,7 +707,7 @@ public static class OAuthApiRoutes
         var encoder = HtmlEncoder.Default;
         return $"""
             <!DOCTYPE html>
-            <html lang="en">
+            <html lang="{AppCulture.CurrentLanguage}">
             <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
             <title>{encoder.Encode(title)} - Habitinator</title></head>
             <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
@@ -779,18 +779,18 @@ public static class OAuthApiRoutes
 
         var scopeDesc = scope switch
         {
-            McpTokenScopes.TrackingOnly => "Complete habits and dailies, track timer sessions, and read board summaries.",
-            McpTokenScopes.ReadOnly => "Read habits, dailies, todos, streaks, and board summaries.",
-            _ => "Full access to create, edit, reorder, track, and manage your boards."
+            McpTokenScopes.TrackingOnly => Loc.System["Complete habits and dailies, track timer sessions, and read board summaries."],
+            McpTokenScopes.ReadOnly => Loc.System["Read habits, dailies, todos, streaks, and board summaries."],
+            _ => Loc.System["Full access to create, edit, reorder, track, and manage your boards."]
         };
 
         return $$"""
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="{{AppCulture.CurrentLanguage}}">
         <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>Authorize {{safeClient}} - Habitinator</title>
+            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title>
             <style>
                 :root {
                     --bg: #0f172a;
@@ -905,12 +905,12 @@ public static class OAuthApiRoutes
         <body>
             <div class="card">
                 <div class="header">
-                    <span class="badge">Habitinator AI Access</span>
-                    <h1>Authorize {{safeClient}}</h1>
-                    <p>Signed in as <strong>{{safeUser}}</strong></p>
+                    <span class="badge">{{Loc.System["Habitinator AI Access"]}}</span>
+                    <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
+                    <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
                 </div>
                 <div class="permissions">
-                    <strong>Requested Scope: {{safeScope}}</strong>
+                    <strong>{{Loc.System["Requested Scope: {0}", safeScope]}}</strong>
                     <div>{{scopeDesc}}</div>
                 </div>
                 <form method="post" action="/oauth/authorize">
@@ -920,8 +920,8 @@ public static class OAuthApiRoutes
                     <input type="hidden" name="state" value="{{safeState}}" />
                     <input type="hidden" name="code_challenge" value="{{safeChallenge}}" />
                     <div class="actions">
-                        <button type="submit" name="action" value="deny" class="btn-cancel">Deny</button>
-                        <button type="submit" name="action" value="approve" class="btn-primary">Allow Access</button>
+                        <button type="submit" name="action" value="deny" class="btn-cancel">{{Loc.System["Deny"]}}</button>
+                        <button type="submit" name="action" value="approve" class="btn-primary">{{Loc.System["Allow Access"]}}</button>
                     </div>
                 </form>
             </div>

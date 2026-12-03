@@ -63,7 +63,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
                 return new UpdateCheckResult
                 {
                     UpdateAvailable = false,
-                    ErrorMessage = "Failed to parse release information from GitHub."
+                    ErrorMessage = Loc.System["Failed to parse release information from GitHub."]
                 };
             }
 
@@ -73,7 +73,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
                 return new UpdateCheckResult
                 {
                     UpdateAvailable = false,
-                    ErrorMessage = $"Failed to parse version tag: {release.TagName}"
+                    ErrorMessage = Loc.System["Failed to parse version tag: {0}", release.TagName]
                 };
             }
 
@@ -87,7 +87,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
                 return new UpdateCheckResult
                 {
                     UpdateAvailable = false,
-                    ErrorMessage = $"Update available but no {expectedAssetType} was found in the release."
+                    ErrorMessage = Loc.System["Update available but no {0} was found in the release.", expectedAssetType]
                 };
             }
 
@@ -104,7 +104,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
             return new UpdateCheckResult
             {
                 UpdateAvailable = false,
-                ErrorMessage = $"Error checking for updates: {ex.Message}"
+                ErrorMessage = Loc.System["Error checking for updates: {0}", ex.Message]
             };
         }
     }
@@ -240,7 +240,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
             using var checksumResponse = await _httpClient.GetAsync(downloadUrl + ".sha256");
             if (!checksumResponse.IsSuccessStatusCode)
             {
-                throw new InvalidOperationException("The release has no checksum file. The update was discarded.");
+                throw new InvalidOperationException(Loc.System["The release has no checksum file. The update was discarded."]);
             }
 
             var checksumText = await checksumResponse.Content.ReadAsStringAsync();
@@ -251,7 +251,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
 
             if (token is null || token.Length != 64)
             {
-                throw new InvalidOperationException("The update checksum file is malformed. The update was discarded.");
+                throw new InvalidOperationException(Loc.System["The update checksum file is malformed. The update was discarded."]);
             }
 
             byte[] expected;
@@ -261,14 +261,14 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
             }
             catch (FormatException)
             {
-                throw new InvalidOperationException("The update checksum file is malformed. The update was discarded.");
+                throw new InvalidOperationException(Loc.System["The update checksum file is malformed. The update was discarded."]);
             }
 
             await using var stream = File.OpenRead(localPath);
             var actual = await SHA256.HashDataAsync(stream);
             if (!CryptographicOperations.FixedTimeEquals(actual, expected))
             {
-                throw new InvalidOperationException("The update checksum did not match. The download was discarded.");
+                throw new InvalidOperationException(Loc.System["The update checksum did not match. The download was discarded."]);
             }
         }
         catch
@@ -293,10 +293,10 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
     {
 #if ANDROID
         var asset = release.Assets.FirstOrDefault(a => a.Name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase));
-        return (asset?.BrowserDownloadUrl ?? string.Empty, "Android APK file");
+        return (asset?.BrowserDownloadUrl ?? string.Empty, Loc.System["Android APK file"]);
 #elif WINDOWS
         var asset = release.Assets.FirstOrDefault(a => a.Name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase) || a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
-        return (asset?.BrowserDownloadUrl ?? string.Empty, "Windows .msi or .exe installer");
+        return (asset?.BrowserDownloadUrl ?? string.Empty, Loc.System["Windows .msi or .exe installer"]);
 #else
         _ = release;
         return (string.Empty, "supported platform installer");

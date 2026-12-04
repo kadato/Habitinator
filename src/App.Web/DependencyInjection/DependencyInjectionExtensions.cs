@@ -153,6 +153,9 @@ public static class DependencyInjectionExtensions
         services.AddSingleton<ActivityStatisticsCache>();
         services.AddSingleton<IBoardCacheInvalidator, BoardCacheInvalidator>();
         services.AddSingleton<ICacheInvalidationPublisher, PostgresCacheInvalidationPublisher>();
+        services.AddSingleton<WebInstanceId>();
+        services.AddSingleton<IBoardFanoutPublisher, PostgresBoardFanoutPublisher>();
+        services.AddSingleton<IBoardHubFanout, BoardHubFanout>();
         services.AddSingleton<IBoardChangeNotifier, BoardChangeNotifier>();
         services.AddScoped<DailyStreakCalculationService>();
         services.AddScoped<BoardPersistenceService>();

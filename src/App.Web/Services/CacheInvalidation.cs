@@ -44,13 +44,15 @@ public sealed class PostgresCacheInvalidationPublisher(NpgsqlDataSource dataSour
 }
 
 /// <summary>
-///     Listens for cache invalidations from other web instances. The connection uses the direct
-///     migration host when one is configured, because a pooled PostgreSQL endpoint cannot hold
-///     a LISTEN session.
+///     Listens for cache invalidations and board fanout from other web instances. The connection
+///     uses the direct migration host when one is configured, because a pooled PostgreSQL endpoint
+///     cannot hold a LISTEN session.
 /// </summary>
 public sealed class CacheInvalidationListener(
     IConfiguration configuration,
     IBoardCacheInvalidator invalidator,
+    IBoardHubFanout hubFanout,
+    WebInstanceId instanceId,
     ILogger<CacheInvalidationListener> logger) : BackgroundService
 {
     private static readonly TimeSpan MaxReconnectDelay = TimeSpan.FromSeconds(30);
@@ -64,7 +66,7 @@ public sealed class CacheInvalidationListener(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Cache invalidation listener is disabled because no PostgreSQL connection is configured.");
+            logger.LogWarning(ex, "Notification listener is disabled because no PostgreSQL connection is configured.");
             return;
         }
 
@@ -84,7 +86,7 @@ public sealed class CacheInvalidationListener(
             {
                 logger.LogWarning(
                     ex,
-                    "Cache invalidation listener disconnected. Reconnecting in {Delay}.",
+                    "Notification listener disconnected. Reconnecting in {Delay}.",
                     reconnectDelay);
                 try
                 {
@@ -107,26 +109,59 @@ public sealed class CacheInvalidationListener(
         await using var connection = new NpgsqlConnection(connectionString);
         connection.Notification += OnNotification;
         await connection.OpenAsync(cancellationToken);
-        await using (var command = new NpgsqlCommand("LISTEN " + CacheInvalidationChannel.Name, connection))
-        {
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await ListenOnAsync(connection, CacheInvalidationChannel.Name, cancellationToken);
+        await ListenOnAsync(connection, BoardFanoutChannel.Name, cancellationToken);
 
-        logger.LogInformation("Listening for cache invalidations on channel {Channel}.", CacheInvalidationChannel.Name);
+        logger.LogInformation(
+            "Listening for cache invalidations on {CacheChannel} and board fanout on {FanoutChannel}.",
+            CacheInvalidationChannel.Name,
+            BoardFanoutChannel.Name);
         while (!cancellationToken.IsCancellationRequested)
         {
             await connection.WaitAsync(cancellationToken);
         }
     }
 
+    private static async Task ListenOnAsync(
+        NpgsqlConnection connection,
+        string channel,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("LISTEN " + channel, connection);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private void OnNotification(object? sender, NpgsqlNotificationEventArgs args)
     {
-        if (Guid.TryParse(args.Payload, out var userId))
+        if (string.Equals(args.Channel, CacheInvalidationChannel.Name, StringComparison.Ordinal))
         {
-            invalidator.Invalidate(userId);
+            if (Guid.TryParse(args.Payload, out var userId))
+            {
+                invalidator.Invalidate(userId);
+                return;
+            }
+
+            logger.LogWarning("Ignored a cache invalidation with an unreadable payload.");
             return;
         }
 
-        logger.LogWarning("Ignored a cache invalidation with an unreadable payload.");
+        if (!string.Equals(args.Channel, BoardFanoutChannel.Name, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!BoardFanoutPayload.TryParse(args.Payload, out var changedUserId, out var originInstanceId))
+        {
+            logger.LogWarning("Ignored a board fanout with an unreadable payload.");
+            return;
+        }
+
+        // The publisher already sent the event to the clients connected to it.
+        if (string.Equals(originInstanceId, instanceId.Value, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _ = hubFanout.SendBoardChangedAsync(changedUserId);
     }
 }

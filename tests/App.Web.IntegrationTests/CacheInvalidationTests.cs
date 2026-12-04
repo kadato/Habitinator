@@ -1,13 +1,12 @@
-using App.Shared.RCL.Hubs;
-using App.Web.Hubs;
 using App.Web.Services;
 
 using FluentAssertions;
 
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+
+using Npgsql;
 
 using NSubstitute;
 
@@ -20,52 +19,59 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
     public async Task Notifier_invalidates_locally_and_publishes_for_other_instances()
     {
         var invalidator = Substitute.For<IBoardCacheInvalidator>();
-        var publisher = Substitute.For<ICacheInvalidationPublisher>();
-        var (hub, group) = CreateHub();
+        var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
+        var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
+        var hubFanout = Substitute.For<IBoardHubFanout>();
         var notifier = new BoardChangeNotifier(
             invalidator,
-            publisher,
-            hub,
+            cachePublisher,
+            fanoutPublisher,
+            hubFanout,
             NullLogger<BoardChangeNotifier>.Instance);
         var userId = Guid.NewGuid();
 
         await notifier.NotifyBoardChangedAsync(userId);
 
         invalidator.Received(1).Invalidate(userId);
-        await publisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
-        await group.Received(1).SendCoreAsync(
-            BoardHubClient.BoardChanged,
-            Arg.Any<object?[]>(),
-            Arg.Any<CancellationToken>());
+        await cachePublisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
+        await fanoutPublisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
+        await hubFanout.Received(1).SendBoardChangedAsync(userId);
     }
 
     [Fact]
     public async Task A_publish_failure_still_invalidates_the_local_caches()
     {
         var invalidator = Substitute.For<IBoardCacheInvalidator>();
-        var publisher = Substitute.For<ICacheInvalidationPublisher>();
-        var (hub, _) = CreateHub();
+        var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
+        var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
+        var hubFanout = CreateHubFanout();
         var notifier = new BoardChangeNotifier(
             invalidator,
-            publisher,
-            hub,
+            cachePublisher,
+            fanoutPublisher,
+            hubFanout,
             NullLogger<BoardChangeNotifier>.Instance);
         var userId = Guid.NewGuid();
-        publisher.PublishAsync(userId, Arg.Any<CancellationToken>())
+        cachePublisher.PublishAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("database unavailable")));
 
         await notifier.NotifyBoardChangedAsync(userId);
 
         invalidator.Received(1).Invalidate(userId);
+        await fanoutPublisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
+        await hubFanout.Received(1).SendBoardChangedAsync(userId);
     }
 
     [Fact]
     public async Task Listener_receives_a_published_user_id()
     {
         var invalidator = new RecordingInvalidator();
+        var hubFanout = Substitute.For<IBoardHubFanout>();
         var listener = new CacheInvalidationListener(
             factory.Services.GetRequiredService<IConfiguration>(),
             invalidator,
+            hubFanout,
+            new WebInstanceId(),
             NullLogger<CacheInvalidationListener>.Instance);
 
         await listener.StartAsync(CancellationToken.None);
@@ -89,16 +95,115 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         }
     }
 
-    private static (IHubContext<BoardHub> Hub, IClientProxy Group) CreateHub()
+    [Fact]
+    public async Task Listener_rebroadcasts_a_board_fanout_from_another_instance()
     {
-        var hub = Substitute.For<IHubContext<BoardHub>>();
-        var clients = Substitute.For<IHubClients>();
-        var group = Substitute.For<IClientProxy>();
-        hub.Clients.Returns(clients);
-        clients.Group(Arg.Any<string>()).Returns(group);
-        group.SendCoreAsync(Arg.Any<string>(), Arg.Any<object?[]>(), Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
-        return (hub, group);
+        var hubFanout = Substitute.For<IBoardHubFanout>();
+        var listener = new CacheInvalidationListener(
+            factory.Services.GetRequiredService<IConfiguration>(),
+            Substitute.For<IBoardCacheInvalidator>(),
+            hubFanout,
+            new WebInstanceId(),
+            NullLogger<CacheInvalidationListener>.Instance);
+
+        await listener.StartAsync(CancellationToken.None);
+        try
+        {
+            var publisher = new PostgresBoardFanoutPublisher(
+                factory.Services.GetRequiredService<NpgsqlDataSource>(),
+                new WebInstanceId());
+            var userId = Guid.NewGuid();
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            while (DateTime.UtcNow < deadline && !hubFanout.ReceivedCalls().Any())
+            {
+                await publisher.PublishAsync(userId);
+                await Task.Delay(100);
+            }
+
+            await hubFanout.Received(1).SendBoardChangedAsync(userId);
+        }
+        finally
+        {
+            await listener.StopAsync(CancellationToken.None);
+            listener.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Listener_ignores_the_fanout_it_published_itself()
+    {
+        var hubFanout = Substitute.For<IBoardHubFanout>();
+        var instanceId = new WebInstanceId();
+        var listener = new CacheInvalidationListener(
+            factory.Services.GetRequiredService<IConfiguration>(),
+            Substitute.For<IBoardCacheInvalidator>(),
+            hubFanout,
+            instanceId,
+            NullLogger<CacheInvalidationListener>.Instance);
+
+        await listener.StartAsync(CancellationToken.None);
+        try
+        {
+            var publisher = new PostgresBoardFanoutPublisher(
+                factory.Services.GetRequiredService<NpgsqlDataSource>(),
+                instanceId);
+            var otherPublisher = new PostgresBoardFanoutPublisher(
+                factory.Services.GetRequiredService<NpgsqlDataSource>(),
+                new WebInstanceId());
+            var ownUserId = Guid.NewGuid();
+            var otherUserId = Guid.NewGuid();
+
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            while (DateTime.UtcNow < deadline && !hubFanout.ReceivedCalls().Any())
+            {
+                await publisher.PublishAsync(ownUserId);
+
+                // A notification from another instance follows the listener's own one, so receiving
+                // it means the listener already skipped its own.
+                await otherPublisher.PublishAsync(otherUserId);
+                await Task.Delay(100);
+            }
+
+            await hubFanout.Received(1).SendBoardChangedAsync(otherUserId);
+            await hubFanout.DidNotReceive().SendBoardChangedAsync(ownUserId);
+        }
+        finally
+        {
+            await listener.StopAsync(CancellationToken.None);
+            listener.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Fanout_payload_round_trips_the_user_and_instance()
+    {
+        var userId = Guid.NewGuid();
+
+        BoardFanoutPayload.TryParse(
+                BoardFanoutPayload.Format(userId, "instance-a"),
+                out var parsedUserId,
+                out var instanceId)
+            .Should().BeTrue();
+
+        parsedUserId.Should().Be(userId);
+        instanceId.Should().Be("instance-a");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-a-guid|instance")]
+    [InlineData("c0e4a1b6-1d54-4c97-9c7f-4b4a4a7b6f5e")]
+    [InlineData("c0e4a1b6-1d54-4c97-9c7f-4b4a4a7b6f5e|")]
+    public void Fanout_payload_rejects_unreadable_values(string payload)
+    {
+        BoardFanoutPayload.TryParse(payload, out _, out _).Should().BeFalse();
+    }
+
+    private static IBoardHubFanout CreateHubFanout()
+    {
+        var hubFanout = Substitute.For<IBoardHubFanout>();
+        hubFanout.SendBoardChangedAsync(Arg.Any<Guid>()).Returns(Task.CompletedTask);
+        return hubFanout;
     }
 
     private sealed class RecordingInvalidator : IBoardCacheInvalidator

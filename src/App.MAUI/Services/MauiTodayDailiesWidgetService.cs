@@ -111,8 +111,10 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 
     private async Task RefreshAsync()
     {
-        var changed = false;
         await _gate.WaitAsync();
+#if ANDROID
+        var changed = false;
+#endif
         try
         {
             if (!_session.IsReady)
@@ -133,7 +135,11 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
             }
 
             var payload = new TodayDailiesWidgetSnapshot(isSignedIn, dailies);
+#if ANDROID
             changed = WriteSnapshot(payload);
+#else
+            WriteSnapshot(payload);
+#endif
         }
         finally
         {
@@ -148,6 +154,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 #endif
     }
 
+#pragma warning disable S3241 // The result drives the Android widget repaint. Other targets write the snapshot and never repaint.
     private bool WriteSnapshot(TodayDailiesWidgetSnapshot payload)
     {
         var json = SharedJson.Serialize(payload);
@@ -163,6 +170,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
         _lastWrittenJson = json;
         return true;
     }
+#pragma warning restore S3241
 
     public void Dispose()
     {

@@ -1,0 +1,36 @@
+@inject NavigationManager Nav
+
+@if (AppCulture.SupportedLanguages.Count > 1)
+{
+    <MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Language"]</MudText>
+            <MudSelect T="string"
+                       Value="@_language"
+                       ValueChanged="OnLanguageChanged"
+                       Label="@Loc.Settings["Language"]"
+                       Variant="Variant.Outlined"
+                       Dense="true"
+                       Class="language-selector">
+                @foreach (var language in AppCulture.SupportedLanguages)
+                {
+                    <MudSelectItem Value="@language">@AppCulture.DisplayNames[language]</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private string _language = AppCulture.CurrentLanguage;
+
+    private void OnLanguageChanged(string language)
+    {
+        _language = AppCulture.Resolve(language);
+        MauiCulture.Save(_language);
+
+        // A reload rebuilds the Blazor tree, so every rendered string uses the new
+        // language. Loc reads CurrentUICulture on each lookup.
+        Nav.NavigateTo(Nav.Uri, forceLoad: true);
+    }
+}

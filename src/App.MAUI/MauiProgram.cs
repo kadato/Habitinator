@@ -24,6 +24,9 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+        // Run before the app resolves the notification category and channel text, so both use the
+        // language the user picked instead of the device language.
+        MauiCulture.ApplySavedLanguage();
         AddEmbeddedAppSettings(builder);
         builder
             .UseMauiApp<App>()

@@ -48,16 +48,22 @@ public static class AppCulture
         Resolve(CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
-    ///     Applies a language to the current thread. With invariant globalization the runtime
-    ///     cannot create the culture, so Apply keeps the invariant culture and the app stays English.
+    ///     Applies a language to the current thread. On a client app, pass <paramref name="forProcess" />
+    ///     so threads created later inherit the choice. The web server must pass false, because its
+    ///     pooled threads serve every user.
     /// </summary>
-    public static void Apply(string? cultureName)
+    public static void Apply(string? cultureName, bool forProcess = false)
     {
         try
         {
             var culture = CultureInfo.GetCultureInfo(Resolve(cultureName));
             CultureInfo.CurrentCulture = culture;
             CultureInfo.CurrentUICulture = culture;
+            if (forProcess)
+            {
+                CultureInfo.DefaultThreadCurrentCulture = culture;
+                CultureInfo.DefaultThreadCurrentUICulture = culture;
+            }
         }
         catch (CultureNotFoundException)
         {

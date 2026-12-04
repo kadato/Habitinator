@@ -19,6 +19,7 @@
 <div class="settings-section-content">
     @if (_settingsIndex == SettingsSections.General)
     {
+        <LanguageSelector/>
         <UserPreferencesSection ShowTitle="false"/>
     }
     else if (_settingsIndex == SettingsSections.Timer)

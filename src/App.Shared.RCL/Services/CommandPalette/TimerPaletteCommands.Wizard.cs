@@ -156,7 +156,7 @@ internal sealed partial class TimerPaletteCommands
                 Id: "timer-target-empty",
                 Title: Loc.Board["Untargeted session"],
                 Subtitle: Loc.Board["Start {0} session without an item target", modeName],
-                Category: "Session Target",
+                Category: "Session target",
                 Icon: Icons.Material.Outlined.HourglassEmpty,
                 ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, null, null, null, GeneralSessionLabel)),
                 Keywords: [KwEmpty, "none", "general", KwOpen, "free", KwSession]),
@@ -165,7 +165,7 @@ internal sealed partial class TimerPaletteCommands
                 Id: "timer-target-custom",
                 Title: Loc.Board["Custom target label…"],
                 Subtitle: Loc.Board["Type a custom session label and choose duration for {0}", modeName],
-                Category: "Session Target",
+                Category: "Session target",
                 Icon: Icons.Material.Filled.Edit,
                 Action: () => PromptCustomTargetAndDurationFlowAsync(isPomodoro),
                 Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"])

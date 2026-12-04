@@ -1380,9 +1380,6 @@
   <data name="Selected items" xml:space="preserve">
     <value>Kijelölt elemek</value>
   </data>
-  <data name="Session Target" xml:space="preserve">
-    <value>Munkamenetcél</value>
-  </data>
   <data name="Session target" xml:space="preserve">
     <value>Munkamenetcél</value>
   </data>

@@ -433,7 +433,7 @@ public partial class CommandPalette : IDisposable
         "Duration" => Loc.Board["Duration"],
         "Mode" => Loc.Board["Mode"],
         "Target" => Loc.Board["Target"],
-        "Session Target" => Loc.Board["Session Target"],
+        "Session target" => Loc.Board["Session target"],
         "Habits" => Loc.Board["Habits"],
         "Dailies" => Loc.Board["Dailies"],
         "To-dos" => Loc.Board["To-dos"],

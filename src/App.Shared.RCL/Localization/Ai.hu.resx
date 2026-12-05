@@ -151,10 +151,10 @@
     <value>Eltávolítás megerősítése</value>
   </data>
   <data name="Connection test failed: {0}" xml:space="preserve">
-    <value>A kapcsolatteszt sikertelen: {0}</value>
+    <value>A kapcsolat tesztelése sikertelen: {0}</value>
   </data>
   <data name="Connection test succeeded." xml:space="preserve">
-    <value>A kapcsolatteszt sikeres.</value>
+    <value>A kapcsolat tesztelése sikeres.</value>
   </data>
   <data name="Copied to clipboard." xml:space="preserve">
     <value>Vágólapra másolva.</value>
@@ -166,7 +166,7 @@
     <value>Üzenet másolása</value>
   </data>
   <data name="Copy prompt" xml:space="preserve">
-    <value>Kérés másolása</value>
+    <value>Utasítás másolása</value>
   </data>
   <data name="Copy response" xml:space="preserve">
     <value>Válasz másolása</value>
@@ -331,7 +331,7 @@
     <value>További asszisztensműveletek</value>
   </data>
   <data name="Morning kickoff and planning" xml:space="preserve">
-    <value>Reggeli indítás és tervezés</value>
+    <value>Reggeli ráhangolódás és tervezés</value>
   </data>
   <data name="New" xml:space="preserve">
     <value>Új</value>
@@ -376,7 +376,7 @@
     <value>Tervezd meg a napomat</value>
   </data>
   <data name="Prompt copied to clipboard." xml:space="preserve">
-    <value>Kérés a vágólapra másolva.</value>
+    <value>Utasítás a vágólapra másolva.</value>
   </data>
   <data name="Provider" xml:space="preserve">
     <value>Szolgáltató</value>
@@ -562,7 +562,7 @@
     <value>A kéréseden dolgozom…</value>
   </data>
   <data name="{0} models from {1}." xml:space="preserve">
-    <value>{0} modell: {1}</value>
+    <value>{0} modell a következőtől: {1}.</value>
   </data>
   <data name="⚠️ Request failed: {0}" xml:space="preserve">
     <value>⚠️ A kérés sikertelen: {0}</value>

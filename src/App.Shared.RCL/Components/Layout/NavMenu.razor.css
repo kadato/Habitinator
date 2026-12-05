@@ -95,9 +95,9 @@
     align-items: stretch;
     justify-content: space-around;
     gap: var(--space-1);
-    padding: var(--space-2) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-    padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
+    padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    padding-left: max(var(--space-3), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--space-3), env(safe-area-inset-right, 0px));
     background-color: var(--mud-palette-surface);
     border-top: 1px solid var(--mud-palette-divider);
 }
@@ -113,7 +113,7 @@
     min-height: 52px;
     max-width: 7.5rem;
     margin: 0 auto;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0;
     border: none;
     border-radius: var(--radius-2xl);
     background: transparent;
@@ -140,7 +140,6 @@
 .app-bottom-nav__label {
     font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.01em;
     line-height: 1.3;
     text-align: center;
     white-space: nowrap;
@@ -151,6 +150,13 @@
 
 .app-bottom-nav__item--active {
     color: var(--mud-palette-primary);
+}
+
+/* The longest translated label, "Statisztikák", needs a little more room. */
+@media (max-width: 359.98px) {
+    .app-bottom-nav__label {
+        font-size: 0.7rem;
+    }
 }
 
 .app-bottom-nav__item--active .app-bottom-nav__icon-wrap {

@@ -97,7 +97,7 @@
 @code {
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
     [Parameter] [EditorRequired] public Guid BoardItemId { get; set; }
-    [Parameter] public string Title { get; set; } = Loc.Dialogs["Daily"];
+    [Parameter] public string Title { get; set; } = Loc.Common["Daily"];
     [Parameter] public Action? OnMutated { get; set; }
 
     private string _selectedPeriodKey = DailyGraphPeriods.Rolling370Days;
@@ -114,7 +114,7 @@
     private int _reloadVersion;
     private int _loadVersion;
 
-    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Loc.Dialogs["Daily"] : Title;
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Loc.Common["Daily"] : Title;
 
     /// <summary>Repeat cadence for non scheduled day labels, like weekly. Null when the item cannot be loaded.</summary>
     private string? ScheduleCadence

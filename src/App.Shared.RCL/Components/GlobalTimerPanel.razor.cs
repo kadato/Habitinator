@@ -297,7 +297,7 @@ public partial class GlobalTimerPanel : IDisposable
 
     private static string? DuplicateDetail(BoardItem item) => item switch
     {
-        TodoItem { TodoDueDate: { } due } => Loc.Board["due {0}", due.ToString("d", CultureInfo.CurrentCulture)],
+        TodoItem { TodoDueDate: { } due } => Loc.Board["Due {0}", due.ToString("d", CultureInfo.CurrentCulture)],
         HabitItem habit => "×" + habit.Counter.ToString(CultureInfo.CurrentCulture),
         DailyItem daily => Loc.Board["streak {0}", daily.Counter.ToString(CultureInfo.CurrentCulture)],
         _ => null

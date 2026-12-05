@@ -376,9 +376,9 @@
 
     private static string ResetPeriodLabel(HabitResetPeriod period) => period switch
     {
-        HabitResetPeriod.Daily => Loc.Dialogs["Daily"],
-        HabitResetPeriod.Weekly => Loc.Dialogs["Weekly"],
-        HabitResetPeriod.Monthly => Loc.Dialogs["Monthly"],
+        HabitResetPeriod.Daily => Loc.Common["Daily"],
+        HabitResetPeriod.Weekly => Loc.Common["Weekly"],
+        HabitResetPeriod.Monthly => Loc.Common["Monthly"],
         _ => period.ToString()
     };
 
@@ -388,7 +388,7 @@
         ExecuteWithOptimisticRemovalAsync(
             item,
             async () => (await BoardData.UnarchiveItemAsync(item.Section, item.Id)) is not null,
-            Loc.Dialogs["restore"]);
+            Loc.Common["restore"]);
 
     private async Task DeletePermanentlyAsync(BoardItem item)
     {
@@ -406,7 +406,7 @@
         await ExecuteWithOptimisticRemovalAsync(
             item,
             () => BoardData.DeleteItemAsync(item.Section, item.Id),
-            Loc.Dialogs["delete"]);
+            Loc.Common["delete"]);
     }
 
     private Task ExecuteWithOptimisticRemovalAsync(

@@ -103,12 +103,12 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             if (deleted < completed.Count)
             {
-                var itemWord = completed.Count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                var itemWord = completed.Count == 1 ? Loc.Common["to-do"] : Loc.Common["to-dos"];
                 await _notifier.NotifyAsync(Loc.Board["Removed {0} of {1} {2}. Some could not be deleted.", deleted, completed.Count, itemWord], Severity.Warning);
             }
             else
             {
-                var itemWord = deleted == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                var itemWord = deleted == 1 ? Loc.Common["to-do"] : Loc.Common["to-dos"];
                 await _notifier.NotifyAsync(Loc.Board["Deleted {0} completed {1}.", deleted, itemWord], Severity.Success);
             }
         }, Loc.Board["Couldn't delete to-dos."]);
@@ -143,12 +143,12 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             if (archived < completed.Count)
             {
-                var itemWord = completed.Count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                var itemWord = completed.Count == 1 ? Loc.Common["to-do"] : Loc.Common["to-dos"];
                 await _notifier.NotifyAsync(Loc.Board["Archived {0} of {1} {2}. Some could not be archived.", archived, completed.Count, itemWord], Severity.Warning);
             }
             else
             {
-                var itemWord = archived == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+                var itemWord = archived == 1 ? Loc.Common["to-do"] : Loc.Common["to-dos"];
                 await _notifier.NotifyAsync(Loc.Board["Archived {0} completed {1}.", archived, itemWord], Severity.Success);
             }
         }, Loc.Board["Couldn't archive."]);

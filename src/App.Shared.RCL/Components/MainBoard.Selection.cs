@@ -308,9 +308,9 @@ public partial class MainBoard
 
     private static string SectionName(BoardSection section) => section switch
     {
-        BoardSection.Habit => Loc.Board["habits"],
-        BoardSection.Daily => Loc.Board["dailies"],
-        _ => Loc.Board["to-dos"]
+        BoardSection.Habit => Loc.Common["habits"],
+        BoardSection.Daily => Loc.Common["dailies"],
+        _ => Loc.Common["to-dos"]
     };
 
     private async Task ApplyBulkTagsAsync(
@@ -473,7 +473,7 @@ public partial class MainBoard
 
             EndSelection();
             await OnBoardChanged();
-            var todoNoun = count == 1 ? Loc.Board["to-do"] : Loc.Board["to-dos"];
+            var todoNoun = count == 1 ? Loc.Common["to-do"] : Loc.Common["to-dos"];
             var target = changed == count
                 ? Loc.Board["on {0} {1}", count, todoNoun]
                 : Loc.Board["on {0} of {1} {2}", changed, count, todoNoun];

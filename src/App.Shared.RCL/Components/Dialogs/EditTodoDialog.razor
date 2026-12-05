@@ -32,10 +32,10 @@
                     <span class="hab-modal__section-label">@Loc.Dialogs["Repeats"]</span>
                     <MudSelect T="TodoRepeatType" @bind-Value="_repeat" @bind-Value:after="OnRepeatChangedAsync" Variant="Variant.Outlined" Class="hab-modal__field" Margin="Margin.Dense" Dense="true" aria-label="@Loc.Dialogs["Repeats"]" Disabled="@(_dueDate is null)" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
                         <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.None">@Loc.Dialogs["Never"]</MudSelectItem>
-                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Daily">@Loc.Dialogs["Daily"]</MudSelectItem>
-                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Weekly">@Loc.Dialogs["Weekly"]</MudSelectItem>
-                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Monthly">@Loc.Dialogs["Monthly"]</MudSelectItem>
-                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Yearly">@Loc.Dialogs["Yearly"]</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Daily">@Loc.Common["Daily"]</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Weekly">@Loc.Common["Weekly"]</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Monthly">@Loc.Common["Monthly"]</MudSelectItem>
+                        <MudSelectItem T="TodoRepeatType" Value="TodoRepeatType.Yearly">@Loc.Common["Yearly"]</MudSelectItem>
                     </MudSelect>
                     @if (_dueDate is null)
                     {

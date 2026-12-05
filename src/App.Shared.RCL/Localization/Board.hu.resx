@@ -273,9 +273,6 @@
   <data name="Break" xml:space="preserve">
     <value>Szünet</value>
   </data>
-  <data name="Break Complete" xml:space="preserve">
-    <value>Szünet kész</value>
-  </data>
   <data name="Break complete" xml:space="preserve">
     <value>Szünet kész</value>
   </data>
@@ -292,7 +289,7 @@
     <value>Archivált táblaelemek böngészése és visszaállítása</value>
   </data>
   <data name="Browse recent changes and undo or redo any of them" xml:space="preserve">
-    <value>Legutóbbi módosítások böngészése, visszavonása vagy újraalkalmazása</value>
+    <value>Legutóbbi módosítások áttekintése, visszavonása vagy újraalkalmazása</value>
   </data>
   <data name="Cancel" xml:space="preserve">
     <value>Mégse</value>
@@ -349,7 +346,7 @@
     <value>Parancsok és keresési találatok</value>
   </data>
   <data name="Commands mode (e.g. navigation, export, appearance)…" xml:space="preserve">
-    <value>Parancsok mód (pl. navigáció, exportálás, megjelenés)…</value>
+    <value>Parancsmód (pl. navigáció, exportálás, megjelenés)…</value>
   </data>
   <data name="Complete task" xml:space="preserve">
     <value>Feladat befejezése</value>
@@ -367,7 +364,7 @@
     <value>Kész: összesen {0}, a jelenlegi ciklusban {1} / {2}</value>
   </data>
   <data name="Configure time's up alert milestone without starting timer" xml:space="preserve">
-    <value>A lejárati riasztás mérföldkövének beállítása az időzítő indítása nélkül</value>
+    <value>Az idő lejártát jelző riasztás beállítása az időzítő indítása nélkül</value>
   </data>
   <data name="Configured in Settings. Setting a custom duration above switches to Stopwatch mode." xml:space="preserve">
     <value>A Beállításokban adható meg. Ha egyéni időtartamot adsz meg, a fenti mód stopperre vált.</value>
@@ -463,7 +460,7 @@
     <value>Jelenleg aktív mód. Intervallumos fókusz ütemezett munka- és szünetidőkkel</value>
   </data>
   <data name="Currently active mode. Open count-up focus with optional duration milestone" xml:space="preserve">
-    <value>Jelenleg aktív mód. Nyitott, felfelé számláló fókusz opcionális időtartam-mérföldkővel</value>
+    <value>Jelenleg aktív mód. Nyitott, felfelé számláló fókusz választható időtartam-riasztással</value>
   </data>
   <data name="Currently configured. Start standard {0} work session" xml:space="preserve">
     <value>Jelenleg beállítva. Normál {0} munkamenet indítása</value>
@@ -475,7 +472,7 @@
     <value>Jelenleg kiválasztva. Stopper indítása időriasztás nélkül</value>
   </data>
   <data name="Currently selected. Set time's up alert milestone to {0} minutes" xml:space="preserve">
-    <value>Jelenleg kiválasztva. Az idő lejárt riasztás mérföldköve {0} perc</value>
+    <value>Jelenleg kiválasztva. Az idő lejártát jelző riasztás beállítása {0} percre</value>
   </data>
   <data name="Currently selected. Start stopwatch with alert after {0} minutes" xml:space="preserve">
     <value>Jelenleg kiválasztva. Stopper indítása riasztással {0} perc után</value>
@@ -494,9 +491,6 @@
   </data>
   <data name="Dailies" xml:space="preserve">
     <value>Napi teendők</value>
-  </data>
-  <data name="dailies" xml:space="preserve">
-    <value>napi teendő</value>
   </data>
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>A következő 7 napban esedékes napi teendők és teendők</value>
@@ -642,9 +636,6 @@
   <data name="Due {0}" xml:space="preserve">
     <value>Esedékes: {0}</value>
   </data>
-  <data name="due {0}" xml:space="preserve">
-    <value>esedékes: {0}</value>
-  </data>
   <data name="Due: {0}" xml:space="preserve">
     <value>Határidő: {0}</value>
   </data>
@@ -682,7 +673,7 @@
     <value>Adj meg egyéni időtartamot, és azonnal indíts munkamenetet: „{0}”</value>
   </data>
   <data name="Enter custom minutes like 35m and start immediately" xml:space="preserve">
-    <value>Adj meg egyéni percet, például 35m, és azonnal indíts</value>
+    <value>Adj meg egyéni időtartamot (pl. 35m), és azonnal indíts</value>
   </data>
   <data name="Enter custom minutes or mm:ss and start immediately" xml:space="preserve">
     <value>Adj meg egyéni percet vagy mm:ss értéket, és azonnal indíts</value>
@@ -712,13 +703,10 @@
     <value>Szűrő: {0}</value>
   </data>
   <data name="Filtering by tag (e.g. #work, #health)…" xml:space="preserve">
-    <value>Szűrés címke szerint (pl. #work, #health)…</value>
+    <value>Szűrés címke szerint (pl. #munka, #egészség)…</value>
   </data>
   <data name="Focus" xml:space="preserve">
     <value>Fókusz</value>
-  </data>
-  <data name="Focus Complete" xml:space="preserve">
-    <value>Fókusz kész</value>
   </data>
   <data name="Focus complete" xml:space="preserve">
     <value>Fókusz kész</value>
@@ -730,7 +718,7 @@
     <value>A fókusz időtartama törölve a folyamatos munkamenethez.</value>
   </data>
   <data name="Focus duration milestone set to {0}." xml:space="preserve">
-    <value>A fókusz időtartam-mérföldköve beállítva: {0}.</value>
+    <value>A fókusz időtartam-riasztása beállítva: {0}.</value>
   </data>
   <data name="Focus duration set to {0} minutes." xml:space="preserve">
     <value>A fókusz időtartama {0} percre állítva.</value>
@@ -751,7 +739,7 @@
     <value>Fókuszmunkamenet leállítva. Naplózva: {0}.</value>
   </data>
   <data name="Focus stats" xml:space="preserve">
-    <value>Fókuszstatisztikák</value>
+    <value>Fókuszstatisztika</value>
   </data>
   <data name="Focus timer is running on this item" xml:space="preserve">
     <value>Fókuszidőzítő fut ezen az elemen</value>
@@ -779,9 +767,6 @@
   </data>
   <data name="Habits" xml:space="preserve">
     <value>Szokások</value>
-  </data>
-  <data name="habits" xml:space="preserve">
-    <value>szokás</value>
   </data>
   <data name="Habits with 3 or more logs in this period" xml:space="preserve">
     <value>Szokások 3 vagy több bejegyzéssel ebben az időszakban</value>
@@ -817,7 +802,7 @@
     <value>Később</value>
   </data>
   <data name="Later: dailies neither due nor overdue" xml:space="preserve">
-    <value>Később: sem nem esedékes, sem nem lejárt napi teendők</value>
+    <value>Később: nem esedékes és nem lejárt napi teendők</value>
   </data>
   <data name="Light theme" xml:space="preserve">
     <value>Világos téma</value>
@@ -1057,7 +1042,7 @@
     <value>Parancspaletta megnyitása (Ctrl+K)</value>
   </data>
   <data name="Open count-up focus with optional duration milestone" xml:space="preserve">
-    <value>Nyitott, felfelé számláló fókusz opcionális időtartam-mérföldkővel</value>
+    <value>Nyitott, felfelé számláló fókusz választható időtartam-riasztással</value>
   </data>
   <data name="Open details for {0}" xml:space="preserve">
     <value>{0} részleteinek megnyitása</value>
@@ -1111,7 +1096,7 @@
     <value>{0}, {1} megnyitása a Közelgő nézetben.</value>
   </data>
   <data name="Options for {0}" xml:space="preserve">
-    <value>{0} beállításai</value>
+    <value>Lehetőségek: {0}</value>
   </data>
   <data name="Overdue" xml:space="preserve">
     <value>Lejárt</value>
@@ -1177,7 +1162,7 @@
     <value>Pomodoro munkamenet</value>
   </data>
   <data name="Pomodoro session of {0} work started for '{1}'." xml:space="preserve">
-    <value>{0} munkából álló Pomodoro munkamenet elindult: „{1}”.</value>
+    <value>Elindult a Pomodoro munkamenet ({0} munkával): „{1}”.</value>
   </data>
   <data name="Pomodoro session reset to idle." xml:space="preserve">
     <value>Pomodoro munkamenet visszaállítva tétlen állapotba.</value>
@@ -1399,10 +1384,10 @@
     <value>Munkamenet, jelszó, exportálás, importálás és fióktörlés</value>
   </data>
   <data name="Set alert milestone to {0} minutes" xml:space="preserve">
-    <value>A riasztás mérföldkövének beállítása {0} percre</value>
+    <value>A riasztás beállítása {0} percre</value>
   </data>
   <data name="Set custom duration milestone…" xml:space="preserve">
-    <value>Egyéni időtartam-mérföldkő beállítása…</value>
+    <value>Egyéni időtartam-riasztás beállítása…</value>
   </data>
   <data name="Set deadline to today" xml:space="preserve">
     <value>Határidő beállítása mára</value>
@@ -1435,10 +1420,10 @@
     <value>Határidő beállítva: {0}, érintett: {1}.</value>
   </data>
   <data name="Set time's up alert milestone to {0} minutes" xml:space="preserve">
-    <value>A lejárati riasztás mérföldkövének beállítása {0} percre</value>
+    <value>Az idő lejártát jelző riasztás beállítása {0} percre</value>
   </data>
   <data name="Set time's up alert milestone without starting timer" xml:space="preserve">
-    <value>A lejárati riasztás mérföldkövének beállítása az időzítő indítása nélkül</value>
+    <value>Az idő lejártát jelző riasztás beállítása az időzítő indítása nélkül</value>
   </data>
   <data name="Set timer target and start stopwatch" xml:space="preserve">
     <value>Időzítő céljának beállítása és a stopper indítása</value>
@@ -1486,7 +1471,7 @@
     <value>{0} lejárt elem megjelenítése</value>
   </data>
   <data name="Showing urgent and overdue items…" xml:space="preserve">
-    <value>Sürgős és lejárt elemek megjelenítve…</value>
+    <value>Sürgős és lejárt elemek megjelenítése…</value>
   </data>
   <data name="Sign in" xml:space="preserve">
     <value>Bejelentkezés</value>
@@ -1743,17 +1728,11 @@
   <data name="To-do" xml:space="preserve">
     <value>Teendő</value>
   </data>
-  <data name="to-do" xml:space="preserve">
-    <value>teendő</value>
-  </data>
   <data name="To-do, {0}" xml:space="preserve">
     <value>Teendő, {0}</value>
   </data>
   <data name="To-dos" xml:space="preserve">
     <value>Teendők</value>
-  </data>
-  <data name="to-dos" xml:space="preserve">
-    <value>teendő</value>
   </data>
   <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
     <value>Mai esedékes teendők: {0} / {1} kész</value>
@@ -1804,10 +1783,10 @@
     <value>Közelgő: ma</value>
   </data>
   <data name="Use #health for a tag and due:tomorrow for a date." xml:space="preserve">
-    <value>Használj #health címkét, és a due:tomorrow kifejezést a dátum megadásához.</value>
+    <value>Használj #egészség címkét, és a due:tomorrow kifejezést a dátum megadásához.</value>
   </data>
   <data name="Use #health for a tag." xml:space="preserve">
-    <value>Használj #health címkét.</value>
+    <value>Használj #egészség címkét.</value>
   </data>
   <data name="View completion heatmap" xml:space="preserve">
     <value>Teljesítési hőtérkép megtekintése</value>
@@ -1879,7 +1858,7 @@
     <value>{0} elem</value>
   </data>
   <data name="{0} items. Drag to reorder, or use Options menu Move commands for keyboard reorder." xml:space="preserve">
-    <value>{0} elem. Húzd át az átrendezéshez, vagy használd az Opciók menü Mozgatás parancsait a billentyűs átrendezéshez.</value>
+    <value>{0} elem. Húzd át az átrendezéshez, vagy használd a Lehetőségek menü Mozgatás parancsait a billentyűs átrendezéshez.</value>
   </data>
   <data name="{0} minutes" xml:space="preserve">
     <value>{0} perc</value>

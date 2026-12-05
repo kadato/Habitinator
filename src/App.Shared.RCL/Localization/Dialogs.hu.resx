@@ -255,11 +255,8 @@
   <data name="Dailies" xml:space="preserve">
     <value>Napi teendők</value>
   </data>
-  <data name="Daily" xml:space="preserve">
-    <value>Napi teendő</value>
-  </data>
   <data name="daily" xml:space="preserve">
-    <value>napi teendő</value>
+    <value>naponta</value>
   </data>
   <data name="Daily completed" xml:space="preserve">
     <value>Napi teendő teljesítve</value>
@@ -305,9 +302,6 @@
   </data>
   <data name="Delete" xml:space="preserve">
     <value>Törlés</value>
-  </data>
-  <data name="delete" xml:space="preserve">
-    <value>törlés</value>
   </data>
   <data name="Delete &quot;{0}&quot; forever? You cannot undo the delete." xml:space="preserve">
     <value>Véglegesen törlöd ezt: „{0}”? A törlés nem vonható vissza.</value>
@@ -361,7 +355,7 @@
     <value>Adott dátumon esedékes</value>
   </data>
   <data name="Due the next Friday, or another weekday name" xml:space="preserve">
-    <value>A következő pénteken esedékes, vagy adj meg egy másik hétköznapot.</value>
+    <value>A következő pénteken esedékes, vagy adj meg egy másik hétköznapnevet.</value>
   </data>
   <data name="Due this day, {0}" xml:space="preserve">
     <value>Ezen a napon esedékes, {0}</value>
@@ -421,10 +415,10 @@
     <value>Minden héten ezeken a napokon.</value>
   </data>
   <data name="every {0} days" xml:space="preserve">
-    <value>minden {0} nap</value>
+    <value>{0} naponta</value>
   </data>
   <data name="Every {0} weeks." xml:space="preserve">
-    <value>Minden {0} héten.</value>
+    <value>{0} hetente.</value>
   </data>
   <data name="Example:" xml:space="preserve">
     <value>Példa:</value>
@@ -612,11 +606,8 @@
   <data name="month" xml:space="preserve">
     <value>hónap</value>
   </data>
-  <data name="Monthly" xml:space="preserve">
-    <value>Havi</value>
-  </data>
   <data name="monthly" xml:space="preserve">
-    <value>havi</value>
+    <value>havonta</value>
   </data>
   <data name="months" xml:space="preserve">
     <value>hónap</value>
@@ -811,7 +802,7 @@
     <value>Gyors hozzáadás</value>
   </data>
   <data name="Redo" xml:space="preserve">
-    <value>Újra</value>
+    <value>Újraalkalmazás</value>
   </data>
   <data name="Redo the last undone change" xml:space="preserve">
     <value>Az utoljára visszavont változás újraalkalmazása</value>
@@ -887,9 +878,6 @@
   </data>
   <data name="Restore" xml:space="preserve">
     <value>Visszaállítás</value>
-  </data>
-  <data name="restore" xml:space="preserve">
-    <value>visszaállítás</value>
   </data>
   <data name="Restore backup" xml:space="preserve">
     <value>Biztonsági mentés visszaállítása</value>
@@ -1030,7 +1018,7 @@
     <value>Fókuszmunkamenet indítása</value>
   </data>
   <data name="Start or pause the focus timer" xml:space="preserve">
-    <value>A fókusz-időzítő indítása vagy szüneteltetése</value>
+    <value>A fókuszidőzítő indítása vagy szüneteltetése</value>
   </data>
   <data name="Start session" xml:space="preserve">
     <value>Munkamenet indítása</value>
@@ -1198,7 +1186,7 @@
     <value>Frissítve: {0}</value>
   </data>
   <data name="Uses start date weekday." xml:space="preserve">
-    <value>A kezdő dátum hétköznapját használja.</value>
+    <value>A kezdő dátum napját használja.</value>
   </data>
   <data name="Validate" xml:space="preserve">
     <value>Ellenőrzés</value>
@@ -1213,13 +1201,10 @@
     <value>hét</value>
   </data>
   <data name="Weekdays" xml:space="preserve">
-    <value>Hétköznapok</value>
-  </data>
-  <data name="Weekly" xml:space="preserve">
-    <value>Heti</value>
+    <value>A hét napjai</value>
   </data>
   <data name="weekly" xml:space="preserve">
-    <value>heti</value>
+    <value>hetente</value>
   </data>
   <data name="weeks" xml:space="preserve">
     <value>hét</value>
@@ -1230,11 +1215,8 @@
   <data name="year" xml:space="preserve">
     <value>év</value>
   </data>
-  <data name="Yearly" xml:space="preserve">
-    <value>Éves</value>
-  </data>
   <data name="yearly" xml:space="preserve">
-    <value>éves</value>
+    <value>évente</value>
   </data>
   <data name="years" xml:space="preserve">
     <value>év</value>

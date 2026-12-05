@@ -273,9 +273,6 @@
   <data name="Break" xml:space="preserve">
     <value>Break</value>
   </data>
-  <data name="Break Complete" xml:space="preserve">
-    <value>Break Complete</value>
-  </data>
   <data name="Break complete" xml:space="preserve">
     <value>Break complete</value>
   </data>
@@ -495,9 +492,6 @@
   <data name="Dailies" xml:space="preserve">
     <value>Dailies</value>
   </data>
-  <data name="dailies" xml:space="preserve">
-    <value>dailies</value>
-  </data>
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>Dailies and to-dos due over the next 7 days</value>
   </data>
@@ -642,9 +636,6 @@
   <data name="Due {0}" xml:space="preserve">
     <value>Due {0}</value>
   </data>
-  <data name="due {0}" xml:space="preserve">
-    <value>due {0}</value>
-  </data>
   <data name="Due: {0}" xml:space="preserve">
     <value>Due: {0}</value>
   </data>
@@ -717,9 +708,6 @@
   <data name="Focus" xml:space="preserve">
     <value>Focus</value>
   </data>
-  <data name="Focus Complete" xml:space="preserve">
-    <value>Focus Complete</value>
-  </data>
   <data name="Focus complete" xml:space="preserve">
     <value>Focus complete</value>
   </data>
@@ -779,9 +767,6 @@
   </data>
   <data name="Habits" xml:space="preserve">
     <value>Habits</value>
-  </data>
-  <data name="habits" xml:space="preserve">
-    <value>habits</value>
   </data>
   <data name="Habits with 3 or more logs in this period" xml:space="preserve">
     <value>Habits with 3 or more logs in this period</value>
@@ -1743,17 +1728,11 @@
   <data name="To-do" xml:space="preserve">
     <value>To-do</value>
   </data>
-  <data name="to-do" xml:space="preserve">
-    <value>to-do</value>
-  </data>
   <data name="To-do, {0}" xml:space="preserve">
     <value>To-do, {0}</value>
   </data>
   <data name="To-dos" xml:space="preserve">
     <value>To-dos</value>
-  </data>
-  <data name="to-dos" xml:space="preserve">
-    <value>to-dos</value>
   </data>
   <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
     <value>To-dos due today: {0} of {1} done</value>

@@ -255,9 +255,6 @@
   <data name="Dailies" xml:space="preserve">
     <value>Dailies</value>
   </data>
-  <data name="Daily" xml:space="preserve">
-    <value>Daily</value>
-  </data>
   <data name="daily" xml:space="preserve">
     <value>daily</value>
   </data>
@@ -305,9 +302,6 @@
   </data>
   <data name="Delete" xml:space="preserve">
     <value>Delete</value>
-  </data>
-  <data name="delete" xml:space="preserve">
-    <value>delete</value>
   </data>
   <data name="Delete &quot;{0}&quot; forever? You cannot undo the delete." xml:space="preserve">
     <value>Delete "{0}" forever? You cannot undo the delete.</value>
@@ -612,9 +606,6 @@
   <data name="month" xml:space="preserve">
     <value>month</value>
   </data>
-  <data name="Monthly" xml:space="preserve">
-    <value>Monthly</value>
-  </data>
   <data name="monthly" xml:space="preserve">
     <value>monthly</value>
   </data>
@@ -887,9 +878,6 @@
   </data>
   <data name="Restore" xml:space="preserve">
     <value>Restore</value>
-  </data>
-  <data name="restore" xml:space="preserve">
-    <value>restore</value>
   </data>
   <data name="Restore backup" xml:space="preserve">
     <value>Restore backup</value>
@@ -1215,9 +1203,6 @@
   <data name="Weekdays" xml:space="preserve">
     <value>Weekdays</value>
   </data>
-  <data name="Weekly" xml:space="preserve">
-    <value>Weekly</value>
-  </data>
   <data name="weekly" xml:space="preserve">
     <value>weekly</value>
   </data>
@@ -1229,9 +1214,6 @@
   </data>
   <data name="year" xml:space="preserve">
     <value>year</value>
-  </data>
-  <data name="Yearly" xml:space="preserve">
-    <value>Yearly</value>
   </data>
   <data name="yearly" xml:space="preserve">
     <value>yearly</value>

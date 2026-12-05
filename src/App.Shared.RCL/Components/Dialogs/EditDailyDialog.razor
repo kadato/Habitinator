@@ -52,10 +52,10 @@
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                 <span class="hab-modal__section-label">@Loc.Dialogs["Repeats"]</span>
                 <MudSelect T="DailyRepeatType" @bind-Value="_repeat" @bind-Value:after="() => SaveNowAsync()" Variant="Variant.Outlined" Class="hab-modal__field" Margin="Margin.Dense" Dense="true" aria-label="@Loc.Dialogs["Repeats"]" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Daily">@Loc.Dialogs["Daily"]</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Weekly">@Loc.Dialogs["Weekly"]</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Monthly">@Loc.Dialogs["Monthly"]</MudSelectItem>
-                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Yearly">@Loc.Dialogs["Yearly"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Daily">@Loc.Common["Daily"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Weekly">@Loc.Common["Weekly"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Monthly">@Loc.Common["Monthly"]</MudSelectItem>
+                    <MudSelectItem T="DailyRepeatType" Value="DailyRepeatType.Yearly">@Loc.Common["Yearly"]</MudSelectItem>
                 </MudSelect>
             </div>
 

@@ -36,14 +36,20 @@
   <data name="Create account" xml:space="preserve">
     <value>Fiók létrehozása</value>
   </data>
+  <data name="dailies" xml:space="preserve">
+    <value>napi teendő</value>
+  </data>
   <data name="Daily" xml:space="preserve">
-    <value>Napi teendő</value>
+    <value>Naponta</value>
   </data>
   <data name="day" xml:space="preserve">
     <value>nap</value>
   </data>
   <data name="days" xml:space="preserve">
     <value>nap</value>
+  </data>
+  <data name="delete" xml:space="preserve">
+    <value>törlés</value>
   </data>
   <data name="Dismiss" xml:space="preserve">
     <value>Bezárás</value>
@@ -61,22 +67,25 @@
     <value>Minden nap</value>
   </data>
   <data name="Every {0} days" xml:space="preserve">
-    <value>Minden {0} nap</value>
+    <value>{0} naponta</value>
   </data>
   <data name="Every {0} months" xml:space="preserve">
-    <value>Minden {0} hónap</value>
+    <value>{0} havonta</value>
   </data>
   <data name="Every {0} weeks" xml:space="preserve">
-    <value>Minden {0} hét</value>
+    <value>{0} hetente</value>
   </data>
   <data name="Every {0} years" xml:space="preserve">
-    <value>Minden {0} év</value>
+    <value>{0} évente</value>
   </data>
   <data name="Full access" xml:space="preserve">
     <value>Teljes hozzáférés</value>
   </data>
   <data name="Goal {0}/{1}" xml:space="preserve">
     <value>Cél {0}/{1}</value>
+  </data>
+  <data name="habits" xml:space="preserve">
+    <value>szokás</value>
   </data>
   <data name="High" xml:space="preserve">
     <value>Magas</value>
@@ -100,13 +109,16 @@
     <value>hónap</value>
   </data>
   <data name="Monthly" xml:space="preserve">
-    <value>Havi</value>
+    <value>Havonta</value>
   </data>
   <data name="months" xml:space="preserve">
     <value>hónap</value>
   </data>
   <data name="None" xml:space="preserve">
     <value>Nincs</value>
+  </data>
+  <data name="not due" xml:space="preserve">
+    <value>nem esedékes</value>
   </data>
   <data name="Open command palette (Ctrl+K)" xml:space="preserve">
     <value>Parancspaletta megnyitása (Ctrl+K)</value>
@@ -129,6 +141,9 @@
   <data name="Reload" xml:space="preserve">
     <value>Újratöltés</value>
   </data>
+  <data name="restore" xml:space="preserve">
+    <value>visszaállítás</value>
+  </data>
   <data name="Settings" xml:space="preserve">
     <value>Beállítások</value>
   </data>
@@ -146,6 +161,12 @@
   </data>
   <data name="this week" xml:space="preserve">
     <value>ezen a héten</value>
+  </data>
+  <data name="to-do" xml:space="preserve">
+    <value>teendő</value>
+  </data>
+  <data name="to-dos" xml:space="preserve">
+    <value>teendő</value>
   </data>
   <data name="today" xml:space="preserve">
     <value>ma</value>
@@ -172,7 +193,7 @@
     <value>hét</value>
   </data>
   <data name="Weekly" xml:space="preserve">
-    <value>Heti</value>
+    <value>Hetente</value>
   </data>
   <data name="weeks" xml:space="preserve">
     <value>hét</value>
@@ -181,7 +202,7 @@
     <value>év</value>
   </data>
   <data name="Yearly" xml:space="preserve">
-    <value>Éves</value>
+    <value>Évente</value>
   </data>
   <data name="years" xml:space="preserve">
     <value>év</value>
@@ -199,6 +220,6 @@
     <value>{0} pozitív bejegyzés / {1}</value>
   </data>
   <data name="{0}, every {1} weeks" xml:space="preserve">
-    <value>{0}, minden {1} hét</value>
+    <value>{0}, {1} hetente</value>
   </data>
 </root>

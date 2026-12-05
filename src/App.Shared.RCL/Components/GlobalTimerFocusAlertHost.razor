@@ -128,7 +128,7 @@
 
         try
         {
-            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Focus Complete"], message, cancellationToken);
+            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Focus complete"], message, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -181,7 +181,7 @@
         var message = Loc.Board["Break complete."];
         try
         {
-            await FocusClientAlerts.NotifyBreakTimeUpAsync(Loc.Board["Break Complete"], message, cancellationToken);
+            await FocusClientAlerts.NotifyBreakTimeUpAsync(Loc.Board["Break complete"], message, cancellationToken);
         }
         catch (OperationCanceledException)
         {

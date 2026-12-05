@@ -10,9 +10,10 @@ its value unless you pass --overwrite.
 
     resx.py check <repo root>
 
-check prints keys that a source file uses but the resource file is missing, and
-keys that no source file uses. It also checks that every satellite holds the same
-keys as the neutral file.
+check prints keys that a source file uses but the resource file lacks, and keys
+that no source file uses. It also checks that every satellite holds the same
+keys as the neutral file. It fails on names that differ only by case, because
+resgen keeps one of them and a lookup for the other returns the key name.
 """
 
 import re
@@ -99,6 +100,13 @@ REFERENCE = re.compile(
 )
 
 
+def case_duplicates(entries):
+    groups = {}
+    for key in entries:
+        groups.setdefault(key.casefold(), []).append(key)
+    return [sorted(keys) for keys in groups.values() if len(keys) > 1]
+
+
 def check(root):
     root = Path(root)
     src = root / "src"
@@ -122,6 +130,13 @@ def check(root):
         for f in localization_dir.glob("*.resx")
         if f.stem.count(".") > 0
     }
+    for resx in sorted(localization_dir.glob("*.resx")):
+        for keys in case_duplicates(read_entries(resx)):
+            failures += 1
+            print(
+                "case duplicate %s: %s"
+                % (resx.name, ", ".join('"%s"' % key for key in keys))
+            )
     for resx in neutral_files:
         # Satellite files are named <Table>.<culture>.resx and are checked below.
         if resx.stem.count(".") > 0:

@@ -93,6 +93,9 @@
   <data name="Habits, dailies, and to-dos in one place." xml:space="preserve">
     <value>Habits, dailies, and to-dos in one place.</value>
   </data>
+  <data name="Hide password" xml:space="preserve">
+    <value>Hide password</value>
+  </data>
   <data name="How Habitinator handles cookies, local data, and your account." xml:space="preserve">
     <value>How Habitinator handles cookies, local data, and your account.</value>
   </data>
@@ -176,6 +179,9 @@
   </data>
   <data name="Send reset link" xml:space="preserve">
     <value>Send reset link</value>
+  </data>
+  <data name="Show password" xml:space="preserve">
+    <value>Show password</value>
   </data>
   <data name="Sign in to Habitinator." xml:space="preserve">
     <value>Sign in to Habitinator.</value>

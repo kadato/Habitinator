@@ -26,9 +26,24 @@
         </div>
         <div class="mb-3">
             <label for="password">@Loc.Common["Password"]</label>
-            <input class="form-control" id="password" type="password" autocomplete="current-password" enterkeyhint="go"
-                   value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
-                   aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
+            <div class="password-field">
+                <input class="form-control" id="password" type="@(_showPassword ? "text" : "password")" autocomplete="current-password" enterkeyhint="go"
+                       value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
+                       aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
+                <button type="button" class="password-toggle"
+                        aria-label="@(_showPassword ? Loc.Auth["Hide password"] : Loc.Auth["Show password"])"
+                        aria-pressed="@(_showPassword ? "true" : "false")"
+                        aria-controls="password"
+                        @onclick="TogglePassword"
+                        @attributes="FormControlAttrs">
+                    <span class="password-toggle__icon password-toggle__icon--show" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small"/>
+                    </span>
+                    <span class="password-toggle__icon password-toggle__icon--hide" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small"/>
+                    </span>
+                </button>
+            </div>
         </div>
         <div class="form-check mb-3">
             <input class="form-check-input" id="remember" type="checkbox" @bind="_rememberMe" @attributes="FormControlAttrs"/>
@@ -74,7 +89,10 @@
     private bool _busy;
     private bool _guestBusy;
     private bool _rememberMe;
+    private bool _showPassword;
     private bool _hasError;
+
+    private void TogglePassword() => _showPassword = !_showPassword;
 
     private Dictionary<string, object> FormControlAttrs => _busy
         ? new Dictionary<string, object> { ["disabled"] = true }

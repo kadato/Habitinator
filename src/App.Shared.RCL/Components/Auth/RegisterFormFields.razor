@@ -8,9 +8,25 @@
 </div>
 <div class="mb-3">
     <label for="reg-password">@Loc.Common["Password"]</label>
-    <input class="form-control" id="reg-password" name="Password" type="password" required minlength="8"
-           title="@Loc.Auth["At least 8 characters."]" autocomplete="new-password" enterkeyhint="go" value=""
-           aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
+    <div class="password-field">
+        <input class="form-control" id="reg-password" name="Password" type="password" required minlength="8"
+               title="@Loc.Auth["At least 8 characters."]" autocomplete="new-password" enterkeyhint="go" value=""
+               aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
+        <button type="button" class="password-toggle"
+                data-password-toggle
+                data-label-show="@Loc.Auth["Show password"]"
+                data-label-hide="@Loc.Auth["Hide password"]"
+                aria-label="@Loc.Auth["Show password"]"
+                aria-pressed="false"
+                aria-controls="reg-password">
+            <span class="password-toggle__icon password-toggle__icon--show" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small"/>
+            </span>
+            <span class="password-toggle__icon password-toggle__icon--hide" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small"/>
+            </span>
+        </button>
+    </div>
 </div>
 <p class="auth-form-hint">@Loc.Auth["8+ characters."]</p>
 

@@ -84,6 +84,65 @@
     border-color: var(--mud-palette-success) !important;
 }
 
+/* Password input with a show and hide toggle at the trailing edge. */
+.password-field {
+    position: relative;
+}
+
+.password-field .form-control {
+    padding-right: 2.875rem;
+}
+
+/* Edge and WebView2 draw their own reveal button inside password fields. Hide it so
+   the field shows only the app toggle. */
+.password-field input::-ms-reveal {
+    display: none;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 100%;
+    padding: 0;
+    color: var(--mud-palette-text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: 0 var(--space-4) var(--space-4) 0;
+    cursor: pointer;
+}
+
+.password-toggle:hover {
+    color: var(--mud-palette-text-primary);
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.password-toggle:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.password-toggle__icon {
+    display: inline-flex;
+}
+
+.password-toggle__icon--hide,
+.password-toggle[aria-pressed="true"] .password-toggle__icon--show {
+    display: none;
+}
+
+.password-toggle[aria-pressed="true"] .password-toggle__icon--hide {
+    display: inline-flex;
+}
+
 .auth-card .mb-3:has(:user-invalid) label {
     color: var(--mud-palette-error) !important;
 }

@@ -7,9 +7,25 @@
 </div>
 <div class="mb-3">
     <label for="password">@Loc.Common["Password"]</label>
-    <input class="form-control" id="password" name="Password" type="password" required
-           autocomplete="current-password" enterkeyhint="go" value=""
-           aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
+    <div class="password-field">
+        <input class="form-control" id="password" name="Password" type="password" required
+               autocomplete="current-password" enterkeyhint="go" value=""
+               aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? ErrorId : null)"/>
+        <button type="button" class="password-toggle"
+                data-password-toggle
+                data-label-show="@Loc.Auth["Show password"]"
+                data-label-hide="@Loc.Auth["Hide password"]"
+                aria-label="@Loc.Auth["Show password"]"
+                aria-pressed="false"
+                aria-controls="password">
+            <span class="password-toggle__icon password-toggle__icon--show" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small"/>
+            </span>
+            <span class="password-toggle__icon password-toggle__icon--hide" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small"/>
+            </span>
+        </button>
+    </div>
 </div>
 <div class="form-check mb-3">
     <input class="form-check-input" id="remember" name="RememberMe" type="checkbox" value="true"/>

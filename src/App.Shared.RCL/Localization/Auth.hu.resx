@@ -85,13 +85,16 @@
     <value>Exportálás a Beállításokban, a Fiók alatt.</value>
   </data>
   <data name="Focus timer with Pomodoro and session targets." xml:space="preserve">
-    <value>Fókuszidőzítő Pomodoro-technikával és munkamenet-célokkal.</value>
+    <value>Fókuszidőzítő Pomodoro-technikával és munkamenetcélokkal.</value>
   </data>
   <data name="Forgot password" xml:space="preserve">
     <value>Elfelejtett jelszó</value>
   </data>
   <data name="Habits, dailies, and to-dos in one place." xml:space="preserve">
     <value>Szokások, napi teendők és teendők egy helyen.</value>
+  </data>
+  <data name="Hide password" xml:space="preserve">
+    <value>Jelszó elrejtése</value>
   </data>
   <data name="How Habitinator handles cookies, local data, and your account." xml:space="preserve">
     <value>Hogyan kezeli a Habitinator a sütiket, a helyi adatokat és a fiókodat.</value>
@@ -177,6 +180,9 @@
   <data name="Send reset link" xml:space="preserve">
     <value>Visszaállítási link küldése</value>
   </data>
+  <data name="Show password" xml:space="preserve">
+    <value>Jelszó megjelenítése</value>
+  </data>
   <data name="Sign in to Habitinator." xml:space="preserve">
     <value>Jelentkezz be a Habitinatorba.</value>
   </data>
@@ -229,7 +235,7 @@
     <value>A fiókodat töröltük. Köszönjük, hogy a Habitinatorral voltál.</value>
   </data>
   <data name="Your controls" xml:space="preserve">
-    <value>Az irányításod</value>
+    <value>A te irányításod</value>
   </data>
   <data name="Your provider API key is encrypted at rest and is never shown back in the browser." xml:space="preserve">
     <value>A szolgáltatói API-kulcsod titkosítva tárolódik, és soha nem jelenik meg újra a böngészőben.</value>

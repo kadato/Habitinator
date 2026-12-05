@@ -29,10 +29,25 @@
         </div>
         <div class="mb-3">
             <label for="reg-password">@Loc.Common["Password"]</label>
-            <input class="form-control" id="reg-password" type="password" minlength="8" autocomplete="new-password" enterkeyhint="go"
-                   title="@Loc.Auth["At least 8 characters."]"
-                   value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
-                   aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
+            <div class="password-field">
+                <input class="form-control" id="reg-password" type="@(_showPassword ? "text" : "password")" minlength="8" autocomplete="new-password" enterkeyhint="go"
+                       title="@Loc.Auth["At least 8 characters."]"
+                       value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
+                       aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
+                <button type="button" class="password-toggle"
+                        aria-label="@(_showPassword ? Loc.Auth["Hide password"] : Loc.Auth["Show password"])"
+                        aria-pressed="@(_showPassword ? "true" : "false")"
+                        aria-controls="reg-password"
+                        @onclick="TogglePassword"
+                        @attributes="FormControlAttrs">
+                    <span class="password-toggle__icon password-toggle__icon--show" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small"/>
+                    </span>
+                    <span class="password-toggle__icon password-toggle__icon--hide" aria-hidden="true">
+                        <MudIcon Icon="@Icons.Material.Filled.VisibilityOff" Size="Size.Small"/>
+                    </span>
+                </button>
+            </div>
         </div>
         <p class="auth-form-hint">@Loc.Auth["Use at least 8 characters. Avoid obvious passwords."]</p>
         <div class="auth-form-actions">
@@ -57,7 +72,10 @@
     private string _password = string.Empty;
     private string? _message;
     private bool _busy;
+    private bool _showPassword;
     private bool _hasError;
+
+    private void TogglePassword() => _showPassword = !_showPassword;
 
     private Dictionary<string, object> FormControlAttrs => _busy
         ? new Dictionary<string, object> { ["disabled"] = true }

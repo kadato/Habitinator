@@ -217,3 +217,6 @@ If `SMTP_HOST` is unset, the app writes reset links to the log instead of sendin
 Brevo sends 300 emails a day on its free plan, and Resend sends 3,000 a month. Both expose SMTP on port 587. Verify `SMTP_FROM` in the provider dashboard first.
 
 For local azd environments, run `azd env set` with the same names and values before `azd provision`.
+
+### Data Protection keys
+

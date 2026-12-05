@@ -25,7 +25,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddMemoryCache();
-builder.Services.AddDataProtection().SetApplicationName("Habitinator");
+builder.Services.AddDataProtection()
+    .SetApplicationName("Habitinator")
+    .PersistKeysToFileSystem(new DirectoryInfo(ResolveDataProtectionKeysPath(builder)));
 builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents();
 builder.Services.AddCascadingAuthenticationState();
@@ -126,6 +128,41 @@ app.MapHabitinatorMcp();
 
 
 await app.RunAsync();
+
+// The key ring protects password reset tokens, antiforgery tokens, and stored AI keys.
+// Persist it outside the publish directory so a redeploy does not invalidate the tokens.
+// Multi-instance deployments must point DataProtection:KeysPath at shared storage.
+static string ResolveDataProtectionKeysPath(WebApplicationBuilder builder)
+{
+    var configured = builder.Configuration["DataProtection:KeysPath"];
+    if (!string.IsNullOrWhiteSpace(configured))
+    {
+        var expanded = Environment.ExpandEnvironmentVariables(configured);
+        Directory.CreateDirectory(expanded);
+        return expanded;
+    }
+
+    var root = builder.Environment.IsEnvironment(AppEnvironment.Testing)
+        ? Path.Combine(
+            Path.GetTempPath(),
+            "habitinator-tests",
+            Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
+        : Environment.GetEnvironmentVariable("HOME");
+
+    if (string.IsNullOrWhiteSpace(root))
+    {
+        root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    }
+
+    if (string.IsNullOrWhiteSpace(root))
+    {
+        root = AppContext.BaseDirectory;
+    }
+
+    var path = Path.Combine(root, ".aspnet", "Habitinator", "DataProtection-Keys");
+    Directory.CreateDirectory(path);
+    return path;
+}
 
 /// <summary>Enables <see cref="Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory{TEntryPoint}"/> in integration tests.</summary>
 public partial class Program

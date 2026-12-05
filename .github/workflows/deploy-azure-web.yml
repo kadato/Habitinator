@@ -97,6 +97,35 @@ jobs:
           azd env set AZURE_RESOURCE_GROUP "${AZURE_RESOURCE_GROUP}"
           echo "Pinned AZURE_RESOURCE_GROUP=${AZURE_RESOURCE_GROUP}"
 
+      - name: Configure password reset email
+        shell: bash
+        env:
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USERNAME: ${{ vars.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SMTP_HOST}" ]; then
+            echo "SMTP_HOST is not set. The app logs password reset links instead of sending email."
+            exit 0
+          fi
+          if [ -z "${SMTP_FROM}" ]; then
+            echo "::error::Set SMTP_FROM to a sender address verified by the SMTP provider."
+            exit 1
+          fi
+          azd env set SMTP_HOST "${SMTP_HOST}"
+          azd env set SMTP_PORT "${SMTP_PORT:-587}"
+          azd env set SMTP_FROM "${SMTP_FROM}"
+          if [ -n "${SMTP_USERNAME}" ]; then
+            azd env set SMTP_USERNAME "${SMTP_USERNAME}"
+          fi
+          if [ -n "${SMTP_PASSWORD}" ]; then
+            azd env set SMTP_PASSWORD "${SMTP_PASSWORD}"
+          fi
+          echo "Password reset email is configured for ${SMTP_HOST}."
+
       - name: Validate required variables and secrets
         shell: bash
         run: |

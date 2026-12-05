@@ -19,6 +19,21 @@
     },
     "demoUserEmail": {
       "value": "${DEMO_USER_EMAIL}"
+    },
+    "smtpHost": {
+      "value": "${SMTP_HOST}"
+    },
+    "smtpPort": {
+      "value": "${SMTP_PORT}"
+    },
+    "smtpUsername": {
+      "value": "${SMTP_USERNAME}"
+    },
+    "smtpPassword": {
+      "value": "${SMTP_PASSWORD}"
+    },
+    "smtpFrom": {
+      "value": "${SMTP_FROM}"
     }
   }
 }

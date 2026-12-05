@@ -195,3 +195,25 @@ flowchart LR
   App_Web_IntegrationTests --> App_Web
 ```
 <!-- HABITINATOR_MERMAID_END:solution-graph -->
+
+---
+
+## Deployment
+
+### Password reset email
+
+The web app can send password reset email over SMTP. Set these repository variables and secrets before running the **Deploy web app to Azure** workflow:
+
+| Name | Type | Value |
+|------|------|-------|
+| `SMTP_HOST` | variable | SMTP relay host, for example `smtp-relay.brevo.com` |
+| `SMTP_PORT` | variable | `587`. App Service blocks outbound port 25 |
+| `SMTP_USERNAME` | variable | Relay username, or empty for an anonymous relay |
+| `SMTP_PASSWORD` | secret | Relay password or SMTP key |
+| `SMTP_FROM` | variable | Verified sender address, for example `no-reply@habitinator.app` |
+
+If `SMTP_HOST` is unset, the app writes reset links to the log instead of sending them. Read the links from the App Service log stream or Application Insights.
+
+Brevo sends 300 emails a day on its free plan, and Resend sends 3,000 a month. Both expose SMTP on port 587. Verify `SMTP_FROM` in the provider dashboard first.
+
+For local azd environments, run `azd env set` with the same names and values before `azd provision`.

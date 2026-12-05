@@ -32,12 +32,51 @@ param demoUserPassword string
 @description('OTLP endpoint for OpenTelemetry. Empty disables export.')
 param otlpEndpoint string = ''
 
+@description('SMTP host for password reset email. Empty logs the reset link instead of sending email.')
+param smtpHost string = ''
+
+@description('SMTP port. Use 587. App Service blocks outbound port 25.')
+param smtpPort string = '587'
+
+@secure()
+@description('SMTP username. Empty for an anonymous relay.')
+param smtpUsername string = ''
+
+@secure()
+@description('SMTP password. Empty for an anonymous relay.')
+param smtpPassword string = ''
+
+@description('From address on password reset email. The provider must verify this address or its domain.')
+param smtpFrom string = 'no-reply@habitinator.app'
+
 var normalizedEnv = toLower(replace(environmentName, '_', '-'))
 // App Service app names are globally unique. Delete any other site using this name before provisioning.
 var webAppName = 'app-habitinator-${normalizedEnv}'
 // Must match the App Service default hostname so tokens validate for this deployment.
 var jwtIssuerUrl = 'https://${webAppName}.azurewebsites.net'
 var appServicePlanName = 'asp-habitinator-${normalizedEnv}'
+var smtpAppSettings = empty(smtpHost) ? [] : [
+  {
+    name: 'Smtp__Host'
+    value: smtpHost
+  }
+  {
+    name: 'Smtp__Port'
+    value: smtpPort
+  }
+  {
+    name: 'Smtp__Username'
+    value: smtpUsername
+  }
+  {
+    name: 'Smtp__Password'
+    value: smtpPassword
+  }
+  {
+    name: 'Smtp__From'
+    value: smtpFrom
+  }
+]
 
 resource appServicePlan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: appServicePlanName
@@ -80,7 +119,7 @@ resource web 'Microsoft.Web/sites@2023-12-01' = {
       // compute active 24x7 and burned the 100 CU-hour Free quota mid-month.
       alwaysOn: false
       healthCheckPath: '/health'
-      appSettings: [
+      appSettings: concat([
         {
           name: 'ASPNETCORE_ENVIRONMENT'
           value: 'Production'
@@ -117,7 +156,7 @@ resource web 'Microsoft.Web/sites@2023-12-01' = {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
           value: insights.properties.ConnectionString
         }
-      ]
+      ], smtpAppSettings)
     }
   }
 }

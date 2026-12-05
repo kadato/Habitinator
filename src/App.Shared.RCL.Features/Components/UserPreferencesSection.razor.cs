@@ -122,7 +122,10 @@ public partial class UserPreferencesSection
         var list = new List<(string Id, string Label)>();
         foreach (var tz in TimeZoneInfo.GetSystemTimeZones())
         {
-            list.Add((tz.Id, $"{tz.DisplayName} ({tz.Id})"));
+            // IANA ids already read well, like Europe/Budapest, and fit the closed select.
+            // Windows ids do not, so those zones keep their display name.
+            var label = tz.Id.Contains('/', StringComparison.Ordinal) ? tz.Id : tz.DisplayName;
+            list.Add((tz.Id, label));
         }
 
         return list;

@@ -7,8 +7,12 @@ using App.Web.Auth;
 using App.Web.Data;
 using App.Web.Services;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace App.Web;
 
@@ -105,10 +109,21 @@ internal static class AuthApiRoutes
         ForgotPasswordRequest request,
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
+        IOptions<SitePublicOptions> site,
+        IWebHostEnvironment environment,
         HttpContext httpContext,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        await SendPasswordResetAsync(request.Email, httpContext, userManager, emailSender, cancellationToken);
+        await SendPasswordResetAsync(
+            request.Email,
+            httpContext,
+            site.Value,
+            environment,
+            userManager,
+            emailSender,
+            loggerFactory,
+            cancellationToken);
         return Results.Ok(new { message = "If an account exists for this email, the server sent a reset link." });
     }
 
@@ -116,6 +131,9 @@ internal static class AuthApiRoutes
         HttpContext httpContext,
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
+        IOptions<SitePublicOptions> site,
+        IWebHostEnvironment environment,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         var form = await httpContext.Request.ReadFormAsync(cancellationToken);
@@ -125,15 +143,26 @@ internal static class AuthApiRoutes
             return Results.LocalRedirect("/auth/forgot-password?error=1");
         }
 
-        await SendPasswordResetAsync(email, httpContext, userManager, emailSender, cancellationToken);
+        await SendPasswordResetAsync(
+            email,
+            httpContext,
+            site.Value,
+            environment,
+            userManager,
+            emailSender,
+            loggerFactory,
+            cancellationToken);
         return Results.LocalRedirect("/auth/forgot-password?sent=1");
     }
 
     private static async Task SendPasswordResetAsync(
         string email,
         HttpContext httpContext,
+        SitePublicOptions site,
+        IWebHostEnvironment environment,
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(email);
@@ -145,8 +174,19 @@ internal static class AuthApiRoutes
         }
 
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
-        var resetLink = BuildResetLink(httpContext, user.Email, token);
-        await emailSender.SendPasswordResetAsync(user.Email, resetLink, cancellationToken);
+        var resetLink = BuildResetLink(httpContext, site, environment, user.Email, token);
+
+        try
+        {
+            await emailSender.SendPasswordResetAsync(user.Email, resetLink, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The response must not reveal whether the address exists or whether delivery failed.
+            loggerFactory
+                .CreateLogger("App.Web.AuthApiRoutes")
+                .LogError(ex, "Failed to send a password reset email for {Email}.", user.Email);
+        }
     }
 
     private static async Task<IResult> ResetPasswordAsync(
@@ -202,12 +242,23 @@ internal static class AuthApiRoutes
         return await userManager.ResetPasswordAsync(user, token, newPassword);
     }
 
-    private static string BuildResetLink(HttpContext httpContext, string email, string token)
+    private static string BuildResetLink(
+        HttpContext httpContext,
+        SitePublicOptions site,
+        IWebHostEnvironment environment,
+        string email,
+        string token)
     {
-        var scheme = httpContext.Request.Scheme;
-        var host = httpContext.Request.Host.Value;
         var query = $"email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
-        return $"{scheme}://{host}/auth/reset-password?{query}";
+
+        // A deployed link must not trust the Host header that carried the reset request.
+        // Development keeps the request origin so any local port works.
+        if (!environment.IsDevelopment())
+        {
+            return $"{site.PublicBaseUrl.OriginalString.TrimEnd('/')}/auth/reset-password?{query}";
+        }
+
+        return $"{httpContext.Request.Scheme}://{httpContext.Request.Host}/auth/reset-password?{query}";
     }
 
     private static async Task<(ApplicationUser? User, IdentityResult? CreateResult)> CreateUserCoreAsync(

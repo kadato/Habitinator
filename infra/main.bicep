@@ -32,7 +32,7 @@ param demoUserPassword string
 @description('OTLP endpoint for OpenTelemetry. Empty disables export.')
 param otlpEndpoint string = ''
 
-@description('SMTP host for password reset email. Empty logs the reset link instead of sending email.')
+@description('SMTP host for password reset email. Empty disables reset email. Production logs a warning without the link.')
 param smtpHost string = ''
 
 @description('SMTP port. Use 587. App Service blocks outbound port 25.')

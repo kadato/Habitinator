@@ -212,7 +212,9 @@ The web app can send password reset email over SMTP. Set these repository variab
 | `SMTP_PASSWORD` | secret | Relay password or SMTP key |
 | `SMTP_FROM` | variable | Verified sender address, for example `no-reply@habitinator.app` |
 
-If `SMTP_HOST` is unset, the app writes reset links to the log instead of sending them. Read the links from the App Service log stream or Application Insights.
+If `SMTP_HOST` is unset, the app does not send reset email. Development writes the reset link to the log so you can finish a reset locally. Production logs only a warning without the link. Set `SMTP_HOST` to make password reset work in production.
+
+In production, reset links use `Site:PublicBaseUrl`. Set it to the origin users visit, for example `https://habitinator.app`. Development builds the link from the request so any local port works.
 
 Brevo sends 300 emails a day on its free plan, and Resend sends 3,000 a month. Both expose SMTP on port 587. Verify `SMTP_FROM` in the provider dashboard first.
 
@@ -220,3 +222,4 @@ For local azd environments, run `azd env set` with the same names and values bef
 
 ### Data Protection keys
 
+The Data Protection key ring protects password reset tokens, antiforgery tokens, and stored AI keys. The app persists the ring under `$HOME/.aspnet/Habitinator/DataProtection-Keys`. Set `DataProtection__KeysPath` to another writable directory when `$HOME` is not persistent. A multi-instance deployment must point that path at shared storage, or each instance will reject tokens minted by the others.

@@ -2,12 +2,14 @@ using System.Net;
 
 using App.Shared.RCL.Models;
 using App.Web.Data;
+using App.Web.Services;
 
 using FluentAssertions;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace App.Web.IntegrationTests;
 
@@ -34,6 +36,47 @@ public sealed class PasswordResetIntegrationTests(PostgresWebAppFactory factory)
             "/api/auth/forgot-password",
             new ForgotPasswordRequest(email));
         res.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_WhenEmailSendFails_StillReturnsOk()
+    {
+        await using var custom = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEmailSender>();
+                services.AddSingleton<IEmailSender, ThrowingEmailSender>();
+            }));
+        var client = custom.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var email = await RegisterAsync(client);
+
+        using var res = await client.PostAsJsonAsync(
+            "/api/auth/forgot-password",
+            new ForgotPasswordRequest(email));
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_KnownEmail_UsesConfiguredPublicBaseUrl()
+    {
+        var sender = new CapturingEmailSender();
+        await using var custom = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEmailSender>();
+                services.AddSingleton<IEmailSender>(sender);
+            }));
+        var client = custom.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var email = await RegisterAsync(client);
+
+        using var res = await client.PostAsJsonAsync(
+            "/api/auth/forgot-password",
+            new ForgotPasswordRequest(email));
+        res.EnsureSuccessStatusCode();
+
+        sender.Email.Should().Be(email);
+        sender.ResetLink.Should().StartWith("https://habitinator.app/auth/reset-password?");
+        sender.ResetLink.Should().Contain("token=");
     }
 
     [Fact]
@@ -164,5 +207,25 @@ public sealed class PasswordResetIntegrationTests(PostgresWebAppFactory factory)
         var user = await users.FindByEmailAsync(email);
         user.Should().NotBeNull();
         return await users.GeneratePasswordResetTokenAsync(user);
+    }
+
+    private sealed class CapturingEmailSender : IEmailSender
+    {
+        public string? Email { get; private set; }
+
+        public string ResetLink { get; private set; } = string.Empty;
+
+        public Task SendPasswordResetAsync(string email, string resetLink, CancellationToken cancellationToken = default)
+        {
+            Email = email;
+            ResetLink = resetLink;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class ThrowingEmailSender : IEmailSender
+    {
+        public Task SendPasswordResetAsync(string email, string resetLink, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("SMTP is unavailable.");
     }
 }

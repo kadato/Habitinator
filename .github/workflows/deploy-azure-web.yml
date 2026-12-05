@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SMTP_HOST}" ]; then
-            echo "SMTP_HOST is not set. The app logs password reset links instead of sending email."
+            echo "SMTP_HOST is not set. Password reset email is disabled."
             exit 0
           fi
           if [ -z "${SMTP_FROM}" ]; then

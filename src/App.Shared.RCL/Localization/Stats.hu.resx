@@ -25,13 +25,13 @@
     <value>Tevékenység heti bontásban</value>
   </data>
   <data name="Activity heatmap" xml:space="preserve">
-    <value>Tevékenység-hőtérkép</value>
+    <value>Tevékenységi hőtérkép</value>
   </data>
   <data name="Activity heatmap for {0}" xml:space="preserve">
-    <value>Tevékenység-hőtérkép: {0}</value>
+    <value>Tevékenységi hőtérkép: {0}</value>
   </data>
   <data name="Activity heatmap, focus time, and productivity statistics." xml:space="preserve">
-    <value>Tevékenység-hőtérkép, fókuszidő és termelékenységi statisztikák.</value>
+    <value>Tevékenységi hőtérkép, fókuszidő és termelékenységi statisztikák.</value>
   </data>
   <data name="Activity scale: darker green means more positive activity that day." xml:space="preserve">
     <value>Tevékenységi skála: a sötétebb zöld több pozitív tevékenységet jelent aznap.</value>
@@ -79,7 +79,7 @@
     <value>Vissza a mához, {0}</value>
   </data>
   <data name="Busiest day" xml:space="preserve">
-    <value>Legforgalmasabb nap</value>
+    <value>Legaktívabb nap</value>
   </data>
   <data name="Calendar view" xml:space="preserve">
     <value>Naptárnézet</value>
@@ -256,7 +256,7 @@
     <value>Hónap</value>
   </data>
   <data name="More" xml:space="preserve">
-    <value>Továbbiak</value>
+    <value>Több</value>
   </data>
   <data name="More actions for {0}" xml:space="preserve">
     <value>További műveletek: {0}</value>
@@ -321,11 +321,8 @@
   <data name="Not due" xml:space="preserve">
     <value>Nem esedékes</value>
   </data>
-  <data name="not due" xml:space="preserve">
-    <value>nem esedékes</value>
-  </data>
   <data name="Nothing due today" xml:space="preserve">
-    <value>Ma nincs esedékes teendő</value>
+    <value>Ma nincs esedékes elem</value>
   </data>
   <data name="Nothing scheduled." xml:space="preserve">
     <value>Nincs ütemezett elem.</value>
@@ -414,11 +411,11 @@
   <data name="To-do" xml:space="preserve">
     <value>Teendő</value>
   </data>
+  <data name="to-do items" xml:space="preserve">
+    <value>teendők</value>
+  </data>
   <data name="To-dos" xml:space="preserve">
     <value>Teendők</value>
-  </data>
-  <data name="to-dos" xml:space="preserve">
-    <value>teendők</value>
   </data>
   <data name="To-dos ({0})" xml:space="preserve">
     <value>Teendők ({0})</value>

@@ -188,7 +188,7 @@ public partial class StatisticsPanel
             return TitleWithTodayPrefix(cell.Date, Loc.Stats["{0}: {1}", DateFormatService.Format(cell.Date), doneTitle]);
         }
 
-        var status = cell.Due ? Loc.Stats["due, not done"] : Loc.Stats["not due"];
+        var status = cell.Due ? Loc.Stats["due, not done"] : Loc.Common["not due"];
         return TitleWithTodayPrefix(cell.Date, Loc.Stats["{0}: {1}", DateFormatService.Format(cell.Date), status]);
     }
 

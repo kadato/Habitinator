@@ -321,9 +321,6 @@
   <data name="Not due" xml:space="preserve">
     <value>Not due</value>
   </data>
-  <data name="not due" xml:space="preserve">
-    <value>not due</value>
-  </data>
   <data name="Nothing due today" xml:space="preserve">
     <value>Nothing due today</value>
   </data>
@@ -414,11 +411,11 @@
   <data name="To-do" xml:space="preserve">
     <value>To-do</value>
   </data>
+  <data name="to-do items" xml:space="preserve">
+    <value>to-do items</value>
+  </data>
   <data name="To-dos" xml:space="preserve">
     <value>To-dos</value>
-  </data>
-  <data name="to-dos" xml:space="preserve">
-    <value>to-dos</value>
   </data>
   <data name="To-dos ({0})" xml:space="preserve">
     <value>To-dos ({0})</value>

@@ -1,5 +1,8 @@
 {
-    "appHost": {
-        "path": "src/AppHost/AppHost.csproj"
-    }
+  "appHost": {
+    "path": "src/AppHost/AppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.1"
+  }
 }

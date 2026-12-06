@@ -14,6 +14,7 @@ internal sealed class FakeJsRuntime : IJSRuntime
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, BoardLocalRow> _items = [];
     private readonly Dictionary<Guid, BoardOutboxEntry> _outbox = [];
+    private readonly Dictionary<string, List<string>> _activity = new(StringComparer.Ordinal);
     private BoardStoreMeta _meta = new();
 
     public int SaveCount { get; private set; }
@@ -40,6 +41,51 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 break;
             case "habBoardStore.load":
                 result = Load();
+                break;
+            case "habBoardStore.loadParts":
+                result = LoadParts();
+                break;
+            case "habitinatorLoadScript":
+                break;
+            case "habActivityStore.append" when args is { Length: > 1 } && args[0] is string userKey && args[1] is string json:
+                lock (_gate)
+                {
+                    if (!_activity.TryGetValue(userKey, out var list))
+                    {
+                        list = [];
+                        _activity[userKey] = list;
+                    }
+
+                    list.Add(json);
+                }
+                break;
+            case "habActivityStore.appendMany" when args is { Length: > 1 } && args[0] is string batchUserKey && args[1] is string batchJson:
+                var batch = SharedJson.Deserialize<List<UserActivityEventRecord>>(batchJson) ?? [];
+                lock (_gate)
+                {
+                    if (!_activity.TryGetValue(batchUserKey, out var list))
+                    {
+                        list = [];
+                        _activity[batchUserKey] = list;
+                    }
+
+                    foreach (var record in batch)
+                    {
+                        list.Add(SharedJson.Serialize(record));
+                    }
+                }
+                break;
+            case "habActivityStore.readAll" when args is { Length: > 0 } && args[0] is string readUserKey:
+                lock (_gate)
+                {
+                    result = _activity.TryGetValue(readUserKey, out var list) ? list.ToArray() : [];
+                }
+                break;
+            case "habActivityStore.clear" when args is { Length: > 0 } && args[0] is string clearUserKey:
+                lock (_gate)
+                {
+                    _activity.Remove(clearUserKey);
+                }
                 break;
             default:
                 break;
@@ -137,6 +183,22 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 _outbox.Values.ToList(),
                 _meta);
             return SharedJson.Serialize(state);
+        }
+    }
+
+    private BoardLocalLoadParts LoadParts()
+    {
+        lock (_gate)
+        {
+            return new BoardLocalLoadParts(
+                _items.Values.Select(SharedJson.Serialize).ToList(),
+                _outbox.Values.Select(SharedJson.Serialize).ToList(),
+                SharedJson.Serialize(new BoardStoreMeta
+                {
+                    BoundUserKey = _meta.BoundUserKey,
+                    LastSyncCursorUtc = _meta.LastSyncCursorUtc,
+                    LastFullMirrorUtc = _meta.LastFullMirrorUtc
+                }));
         }
     }
 }

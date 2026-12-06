@@ -11,6 +11,8 @@ public sealed partial class LocalBoardDbContext(DbContextOptions<LocalBoardDbCon
 
     public DbSet<LocalBoardStoreMetaRow> Meta => Set<LocalBoardStoreMetaRow>();
 
+    public DbSet<LocalActivityEventRow> ActivityEvents => Set<LocalActivityEventRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalBoardStoreMetaRow>(e =>
@@ -34,6 +36,16 @@ public sealed partial class LocalBoardDbContext(DbContextOptions<LocalBoardDbCon
             e.Property(x => x.UserKey).HasMaxLength(512);
             e.Property(x => x.PayloadJson).HasMaxLength(16_384);
             e.Property(x => x.LastError).HasMaxLength(2048);
+        });
+
+        modelBuilder.Entity<LocalActivityEventRow>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.UserKey).HasMaxLength(512).IsRequired();
+            e.Property(x => x.OccurredAtUtcTicks).IsRequired();
+            e.Property(x => x.Json).IsRequired();
+            e.HasIndex(x => new { x.UserKey, x.OccurredAtUtcTicks });
         });
     }
 }

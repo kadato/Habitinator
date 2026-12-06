@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <None Include="VisualBaselines/**/*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\App.Shared.RCL\wwwroot\js\activityLocalStore.js"
+          Link="activityLocalStore.js"
+          CopyToOutputDirectory="PreserveNewest" />
     <!-- Each test class opens a browser and boots the WebAssembly client. Fourteen
          classes at once saturates a small developer machine and times out the
          guest sign-in, so the suite runs four collections at a time. -->

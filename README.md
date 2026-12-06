@@ -143,7 +143,7 @@ dotnet build -t:Run -f net11.0-android
 - **External AI access.** Connect Claude, Cursor, VS Code, or OpenCode over MCP with OAuth or personal tokens.
 - **Reminders.** Set a daily reminder, focus timer alerts, sync alerts, sound, and quiet hours.
 - **Home-screen widget (Android).** See today's dailies with done and skipped marks. The plus button opens the new-daily editor.
-- **Local-first sync.** Each device keeps a mirror and an outbox queue. Pause sync and inspect pending work. Conflicts resolve without data loss.
+- **Local-first sync.** Each device keeps a mirror and an outbox queue. A write lands on the device before the UI returns. Pause sync and inspect pending work. Conflicts merge field by field, so each device keeps its change when the two edit different fields of one item. Open tabs share one drain, and the installed web app wakes a hidden client to sync. Activity events are append-only per user, and the statistics cache refreshes only when a server cursor shows new events.
 
 ---
 

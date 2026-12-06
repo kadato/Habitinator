@@ -6,69 +6,171 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services.Remote;
 
-public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
+public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, IDisposable
 {
     private const string StatsOverviewCacheKeyPrefix = "habitinator_stats_overview_cache_v2";
     private const int MaxCacheEntries = 120;
     private const string StatsPersistentPrefix = "habitinator_stats_v3_";
     private const string StatsIndexKey = "habitinator_stats_index_v3";
     private const string OverviewEndpoint = "api/activity/overview";
+    private const string CursorEndpoint = "api/activity/cursor";
     private readonly IHttpClientFactory _http;
     private readonly ILocalSettingsStore? _localStore;
+    private readonly IServiceProvider? _services;
     private readonly ILogger<RemoteActivityStatisticsReader>? _logger;
     private readonly ConcurrentDictionary<string, (object? Value, DateTime ExpiresAtUtc)> _cache = new();
+    private readonly SemaphoreSlim _reconcileGate = new(1, 1);
+    private string? _persistedOverviewKey;
+    private string? _lastCursor;
+    private string? _cursorUserKey;
     private static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromSeconds(60);
 
     public RemoteActivityStatisticsReader(
         IHttpClientFactory http,
         ILocalSettingsStore? localStore = null,
-        ILogger<RemoteActivityStatisticsReader>? logger = null)
+        ILogger<RemoteActivityStatisticsReader>? logger = null,
+        IServiceProvider? services = null)
     {
         _http = http;
         _localStore = localStore;
         _logger = logger;
-        if (_localStore != null)
-        {
-            var raw = _localStore.Read(StatsOverviewCacheKeyPrefix);
-            if (!string.IsNullOrEmpty(raw))
-            {
-                try
-                {
-                    var cached = SharedJson.Deserialize<ActivityOverviewDto>(raw);
-                    if (cached != null)
-                    {
-                        // Serve the persisted copy for instant paint and offline fallback,
-                        // but mark it expired so an online load always refreshes it.
-                        var defaultPath = OverviewEndpoint;
-                        SetCache(defaultPath, cached, DateTime.MinValue);
-                        SetCache($"{defaultPath}?period={DailyGraphPeriods.Rolling370Days}", cached, DateTime.MinValue);
-                    }
-                }
-                catch
-                {
-                    // Ignore corrupted local cache
-                }
-            }
-        }
+        _services = services;
     }
 
     private HttpClient Client => _http.CreateClient("api");
 
-    public async Task<ActivityOverviewDto> GetOverviewAsync(string? periodKey, string? tag = null,
-        CancellationToken cancellationToken = default)
+    // Resolved lazily. The MAUI session provider reaches back to the board store, and
+    // the board store sits behind this reader through RemoteBoardDataService.
+    private IClientSessionProvider? Session
     {
-        var path = OverviewEndpoint + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityOverviewDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<ActivityOverviewDto>());
-        if (_localStore != null && (string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal)) && string.IsNullOrEmpty(tag))
+        get
         {
             try
             {
-                _localStore.Write(StatsOverviewCacheKeyPrefix, SharedJson.Serialize(result));
+                return _services?.GetService<IClientSessionProvider>();
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Could not resolve the session for stats cache keys.");
+                return null;
+            }
+        }
+    }
+
+    private string? ActiveUserKey => Session?.Email;
+
+    private bool SessionKeyReady
+    {
+        get
+        {
+            if (_services is null)
+            {
+                return true;
+            }
+
+            try
+            {
+                var session = _services.GetService<IClientSessionProvider>();
+                return session is null || !string.IsNullOrWhiteSpace(session.Email);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Could not resolve the session for stats cache keys.");
+                return false;
+            }
+        }
+    }
+
+    private string OverviewKey => ScopedKey(StatsOverviewCacheKeyPrefix, ActiveUserKey);
+
+    private string IndexKey => ScopedKey(StatsIndexKey, ActiveUserKey);
+
+    private static string ScopedKey(string prefix, string? userKey) =>
+        string.IsNullOrWhiteSpace(userKey)
+            ? prefix
+            : $"{prefix}_{userKey.Trim().ToUpperInvariant()}";
+
+    /// <summary>
+    ///     Loads the persisted overview for the current user once. The synchronous cache reads
+    ///     run before the first network call, so the first paint has data without waiting.
+    /// </summary>
+    private void EnsurePersistedOverview()
+    {
+        if (_localStore is null || !SessionKeyReady)
+        {
+            return;
+        }
+
+        var key = OverviewKey;
+        if (string.Equals(_persistedOverviewKey, key, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _persistedOverviewKey = key;
+        _cache.Clear();
+
+        // A user-scoped key has no claim to the pre-scoping cache. Discard it
+        // rather than showing one account's overview to the next account.
+        if (ActiveUserKey is not null)
+        {
+            ClearLegacyPersistentEntries();
+        }
+
+        string? raw = null;
+        try
+        {
+            raw = _localStore.Read(key);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Persisted stats overview read failed; ignoring it.");
+        }
+
+        if (string.IsNullOrEmpty(raw))
+        {
+            return;
+        }
+
+        try
+        {
+            var cached = SharedJson.Deserialize<ActivityOverviewDto>(raw);
+            if (cached is null)
+            {
+                return;
+            }
+
+            // Serve the persisted copy for a fast first paint and offline fallback,
+            // but mark it expired so an online load always refreshes it.
+            SetCache(OverviewEndpoint, cached, DateTime.MinValue);
+            SetCache($"{OverviewEndpoint}?period={DailyGraphPeriods.Rolling370Days}", cached, DateTime.MinValue);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Persisted stats overview is corrupted; ignoring it.");
+        }
+    }
+
+    public async Task<ActivityOverviewDto> GetOverviewAsync(string? periodKey, string? tag = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsurePersistedOverview();
+        var path = OverviewEndpoint + BuildActivityQuery(periodKey, tag);
+        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityOverviewDto>(), cancellationToken);
+        WritePersistent(path, result, SharedJson.Info<ActivityOverviewDto>());
+        if (_localStore != null
+            && SessionKeyReady
+            && (string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal))
+            && string.IsNullOrEmpty(tag))
+        {
+            try
+            {
+                _localStore.Write(OverviewKey, SharedJson.Serialize(result));
             }
             catch (Exception ex)
             {
@@ -123,7 +225,86 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         ClearPersistentStore();
     }
 
+    public async Task ReconcileAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _reconcileGate.WaitAsync(cancellationToken);
+            try
+            {
+                var cursor = await GetJsonOrThrowAsync(
+                    CursorEndpoint,
+                    SharedJson.Info<ActivityStatsCursorDto>(),
+                    cancellationToken);
+                var userKey = ActiveUserKey;
+                if (!string.Equals(_cursorUserKey, userKey, StringComparison.Ordinal))
+                {
+                    _cursorUserKey = userKey;
+                    _lastCursor = null;
+                }
+
+                if (string.Equals(_lastCursor, cursor.Cursor, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _lastCursor = cursor.Cursor;
+                InvalidateCache();
+            }
+            finally
+            {
+                _reconcileGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Reconcile is a best-effort optimization. A failed probe leaves the
+            // cache untouched and the next statistics read still refreshes it.
+            _logger?.LogDebug(ex, "Activity cursor reconcile failed; keeping the statistics cache.");
+        }
+    }
+
     private void ClearPersistentStore()
+    {
+        if (_localStore == null || !SessionKeyReady)
+        {
+            return;
+        }
+
+        try
+        {
+            _localStore.Write(OverviewKey, "");
+            var indexKey = IndexKey;
+            var indexRaw = _localStore.Read(indexKey);
+            if (!string.IsNullOrEmpty(indexRaw))
+            {
+                var keys = SharedJson.Deserialize<HashSet<string>>(indexRaw);
+                if (keys != null)
+                {
+                    foreach (var k in keys)
+                    {
+                        SafeWriteStore(k, "");
+                    }
+                }
+
+                _localStore.Write(indexKey, "");
+            }
+
+            // The pre-scoping entries belong to no account and must not survive a wipe.
+            ClearLegacyPersistentEntries();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Stats index reset write failed; continuing without persisting.");
+        }
+    }
+
+    /// <summary>Removes the global cache written before keys carried a user.</summary>
+    private void ClearLegacyPersistentEntries()
     {
         if (_localStore == null)
         {
@@ -134,27 +315,23 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         {
             _localStore.Write(StatsOverviewCacheKeyPrefix, "");
             var indexRaw = _localStore.Read(StatsIndexKey);
-            if (string.IsNullOrEmpty(indexRaw))
+            if (!string.IsNullOrEmpty(indexRaw))
             {
-                return;
-            }
-
-            var keys = SharedJson.Deserialize<HashSet<string>>(indexRaw);
-            if (keys == null)
-            {
-                return;
-            }
-
-            foreach (var k in keys)
-            {
-                SafeWriteStore(k, "");
+                var keys = SharedJson.Deserialize<HashSet<string>>(indexRaw);
+                if (keys != null)
+                {
+                    foreach (var k in keys)
+                    {
+                        SafeWriteStore(k, "");
+                    }
+                }
             }
 
             _localStore.Write(StatsIndexKey, "");
         }
         catch (Exception ex)
         {
-            _logger?.LogDebug(ex, "Stats index reset write failed; continuing without persisting.");
+            _logger?.LogDebug(ex, "Legacy stats cache reset failed; continuing without persisting.");
         }
     }
 
@@ -186,10 +363,10 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             }
         }
 
-        // Also handle legacy overview key
-        if (_localStore != null && !hasTags)
+        // Also drop the overview entry, which holds the same data.
+        if (_localStore != null && !hasTags && SessionKeyReady)
         {
-            SafeWriteStore(StatsOverviewCacheKeyPrefix, "");
+            SafeWriteStore(OverviewKey, "");
         }
     }
 
@@ -265,7 +442,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
 
     private void RemovePersistentForRequestUri(string requestUri)
     {
-        if (_localStore == null)
+        if (_localStore == null || !SessionKeyReady)
         {
             return;
         }
@@ -274,13 +451,14 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         {
             var key = PersistentKey(requestUri);
             _localStore.Write(key, "");
-            var indexRaw = _localStore.Read(StatsIndexKey);
+            var indexKey = IndexKey;
+            var indexRaw = _localStore.Read(indexKey);
             if (!string.IsNullOrEmpty(indexRaw))
             {
                 var index = SharedJson.Deserialize<HashSet<string>>(indexRaw);
                 if (index != null && index.Remove(key))
                 {
-                    _localStore.Write(StatsIndexKey, SharedJson.Serialize(index));
+                    _localStore.Write(indexKey, SharedJson.Serialize(index));
                 }
             }
         }
@@ -294,6 +472,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
 
     public bool TryGetCachedOverview(string? periodKey, string? tag, out ActivityOverviewDto? overview)
     {
+        EnsurePersistedOverview();
         var path = OverviewEndpoint + BuildActivityQuery(periodKey, tag);
         if (_cache.TryGetValue(path, out var entry) && entry.Value is ActivityOverviewDto cached)
         {
@@ -314,12 +493,6 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         {
             overview = persisted;
             SetCache(path, persisted, DateTime.MinValue);
-            return true;
-        }
-
-        if (TryReadLegacyOverview(periodKey, tag, out overview) && overview != null)
-        {
-            SetCache(path, overview, DateTime.MinValue);
             return true;
         }
 
@@ -410,42 +583,18 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         return false;
     }
 
-    private bool TryReadLegacyOverview(string? periodKey, string? tag, out ActivityOverviewDto? overview)
-    {
-        overview = null;
-        var isDefault = string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal);
-        if (_localStore == null || !isDefault || !string.IsNullOrEmpty(tag))
-        {
-            return false;
-        }
-
-        var raw = _localStore.Read(StatsOverviewCacheKeyPrefix);
-        if (string.IsNullOrEmpty(raw))
-        {
-            return false;
-        }
-
-        try
-        {
-            overview = SharedJson.Deserialize<ActivityOverviewDto>(raw);
-            return overview != null;
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogDebug(ex, "Cached stats overview is corrupted; ignoring it.");
-            return false;
-        }
-    }
-
-    private static string PersistentKey(string requestUri)
+    private string PersistentKey(string requestUri)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(requestUri));
-        return $"{StatsPersistentPrefix}{Convert.ToHexString(hash)[..16]}";
+        var prefix = string.IsNullOrWhiteSpace(ActiveUserKey)
+            ? StatsPersistentPrefix
+            : $"{StatsPersistentPrefix}{ActiveUserKey.Trim().ToUpperInvariant()}_";
+        return $"{prefix}{Convert.ToHexString(hash)[..16]}";
     }
 
     private void WritePersistent<T>(string requestUri, T value, JsonTypeInfo<T> jsonTypeInfo) where T : class
     {
-        if (_localStore == null)
+        if (_localStore == null || !SessionKeyReady)
         {
             return;
         }
@@ -455,13 +604,14 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
             var key = PersistentKey(requestUri);
             var json = JsonSerializer.Serialize(value, jsonTypeInfo);
             _localStore.Write(key, json);
-            var indexRaw = _localStore.Read(StatsIndexKey);
+            var indexKey = IndexKey;
+            var indexRaw = _localStore.Read(indexKey);
             var index = string.IsNullOrEmpty(indexRaw)
                 ? []
                 : SharedJson.Deserialize<HashSet<string>>(indexRaw) ?? [];
             if (index.Add(key))
             {
-                _localStore.Write(StatsIndexKey, SharedJson.Serialize(index));
+                _localStore.Write(indexKey, SharedJson.Serialize(index));
             }
         }
         catch (Exception ex)
@@ -473,7 +623,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
     private bool TryReadPersistent<T>(string requestUri, out T? value, JsonTypeInfo<T> jsonTypeInfo) where T : class
     {
         value = default;
-        if (_localStore == null)
+        if (_localStore == null || !SessionKeyReady)
         {
             return false;
         }
@@ -621,5 +771,11 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader
         return body is null
             ? throw new InvalidOperationException("Empty response from the statistics API.")
             : body;
+    }
+
+    public void Dispose()
+    {
+        _reconcileGate.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

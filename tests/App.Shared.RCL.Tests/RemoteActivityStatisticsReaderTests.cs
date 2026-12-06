@@ -111,11 +111,156 @@ public sealed class RemoteActivityStatisticsReaderTests
         secondHandler.CallCount.Should().Be(1);
     }
 
+    [Fact]
+    public async Task PersistedOverview_IsScopedToTheSignedInUser()
+    {
+        var settings = new MemorySettingsStore();
+        var aSession = new FakeSession { Email = "a@local" };
+        var first = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 10)))),
+            settings,
+            services: new FakeServices(aSession));
+        await first.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+
+        settings.Read("habitinator_stats_overview_cache_v2_A@LOCAL").Should().NotBeNullOrEmpty();
+
+        // A fresh load for another account must not paint A's persisted overview.
+        var bSession = new FakeSession { Email = "b@local" };
+        var second = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 99)))),
+            settings,
+            services: new FakeServices(bSession));
+        second.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out _).Should().BeFalse();
+        (await second.GetOverviewAsync(DailyGraphPeriods.Rolling370Days)).Dashboard.TotalEvents.Should().Be(99);
+
+        // B's own cache paints instantly on the next load.
+        var third = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 0)))),
+            settings,
+            services: new FakeServices(new FakeSession { Email = "b@local" }));
+        third.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out var cached).Should().BeTrue();
+        cached!.Dashboard.TotalEvents.Should().Be(99);
+    }
+
+    [Fact]
+    public async Task ReconcileAsync_InvalidatesOnlyWhenTheServerCursorChanges()
+    {
+        var cursor = "1:100";
+        var overviewCalls = 0;
+        var handler = new MockHttpMessageHandler(req =>
+        {
+            if (req.RequestUri!.AbsolutePath.EndsWith("/api/activity/cursor", StringComparison.Ordinal))
+            {
+                return JsonResponse(JsonSerializer.Serialize(
+                    new ActivityStatsCursorDto(cursor, 1, DateTimeOffset.UtcNow),
+                    JsonDefaults.Api));
+            }
+
+            overviewCalls++;
+            return JsonResponse(OverviewJson(totalEvents: overviewCalls));
+        });
+        var reader = new RemoteActivityStatisticsReader(Factory(handler));
+
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        overviewCalls.Should().Be(1);
+
+        await reader.ReconcileAsync();
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        overviewCalls.Should().Be(2, "a changed cursor drops the cache");
+
+        await reader.ReconcileAsync();
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        overviewCalls.Should().Be(2, "the same cursor keeps the cache");
+
+        cursor = "2:200";
+        await reader.ReconcileAsync();
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        overviewCalls.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task InvalidateCache_ClearsOnlyTheActiveUsersCache()
+    {
+        var settings = new MemorySettingsStore();
+        var a = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 10)))),
+            settings,
+            services: new FakeServices(new FakeSession { Email = "a@local" }));
+        await a.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+
+        var b = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 99)))),
+            settings,
+            services: new FakeServices(new FakeSession { Email = "b@local" }));
+        await b.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+
+        b.InvalidateCache();
+
+        settings.Read("habitinator_stats_overview_cache_v2_B@LOCAL").Should().BeNullOrEmpty();
+        settings.Read("habitinator_stats_overview_cache_v2_A@LOCAL").Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public void CachedOverview_IsNotReadBeforeTheSessionEmailIsAvailable()
+    {
+        var settings = new MemorySettingsStore();
+        settings.Write("habitinator_stats_overview_cache_v2", OverviewJson(totalEvents: 10));
+        var session = new FakeSession { Email = null };
+        var reader = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 0)))),
+            settings,
+            services: new FakeServices(session));
+
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out _).Should().BeFalse();
+
+        session.SetEmail("a@local");
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out _).Should().BeFalse();
+        settings.Read("habitinator_stats_overview_cache_v2").Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task SessionChange_ClearsTheInMemoryOverview()
+    {
+        var session = new FakeSession { Email = "a@local" };
+        var reader = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 10)))),
+            new MemorySettingsStore(),
+            services: new FakeServices(session));
+
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out _).Should().BeTrue();
+
+        session.SetEmail("b@local");
+
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out _).Should().BeFalse();
+    }
+
     private static HttpResponseMessage JsonResponse(string json) =>
         new(HttpStatusCode.OK)
         {
             Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
         };
+
+    private sealed class FakeServices(IClientSessionProvider session) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(IClientSessionProvider) ? session : null;
+    }
+
+    private sealed class FakeSession : IClientSessionProvider
+    {
+        public bool IsLoggedIn => !string.IsNullOrEmpty(Email);
+
+        public string? Email { get; set; }
+
+        public event EventHandler? Changed;
+
+        public void SetEmail(string? email)
+        {
+            Email = email;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     private static string OverviewJson(int totalEvents)
     {

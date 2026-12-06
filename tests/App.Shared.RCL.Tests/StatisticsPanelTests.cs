@@ -32,6 +32,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private readonly IBoardSyncStatus _syncStatus = Substitute.For<IBoardSyncStatus>();
+    private readonly IActivityEventStore _eventStore = Substitute.For<IActivityEventStore>();
     private readonly BunitPersistentComponentState _persistentState;
 
     public StatisticsPanelTests()
@@ -48,7 +49,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
         _ctx.Services.AddLogging();
         _ctx.Services.AddSingleton<IOfflineStatisticsProvider>(new OfflineActivityStatisticsProvider(
             _ctx.Services,
-            Substitute.For<IActivityEventStore>(),
+            _eventStore,
             NullLogger<OfflineActivityStatisticsProvider>.Instance));
         _ctx.Services.AddSingleton<TestUserDayService>();
         _ctx.Services.AddSingleton<IUserDayService>(sp => sp.GetRequiredService<TestUserDayService>());
@@ -128,6 +129,44 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
         answer.SetResult(overview);
         await cut.WaitForAssertionAsync(
             () => cut.Markup.Should().NotContain("Loading graphs"),
+            TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Paints_the_local_event_log_before_the_server_answers()
+    {
+        var itemId = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        _eventStore.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<UserActivityEventRecord>>(
+            [
+                new(DateTimeOffset.UtcNow, ActivityEventType.HabitPlus, itemId, null, null)
+            ]));
+        var snapshot = new BoardSnapshot(
+            [new HabitItem { Id = itemId, Title = "Local habit", CreatedAtUtc = DateTimeOffset.UtcNow }],
+            [],
+            []);
+        _boardData.TryGetCachedSnapshot(out Arg.Any<BoardSnapshot?>())
+            .Returns(call =>
+            {
+                call[0] = snapshot;
+                return true;
+            });
+
+        var answer = new TaskCompletionSource<ActivityOverviewDto>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(answer.Task);
+
+        var cut = _ctx.Render<StatisticsPanel>();
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Local habit"),
+            TimeSpan.FromSeconds(5));
+
+        answer.SetResult(BuildOverviewWithHabit(Guid.NewGuid(), today));
+        await cut.WaitForAssertionAsync(
+            () => cut.Markup.Should().Contain("Meditate"),
             TimeSpan.FromSeconds(5));
     }
 

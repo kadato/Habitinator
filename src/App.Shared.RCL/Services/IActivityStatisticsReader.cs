@@ -47,6 +47,12 @@ public interface IActivityStatisticsReader
     {
     }
 
+    /// <summary>
+    ///     Compares the server's activity cursor with the last one seen and clears cached
+    ///     views only when the event log changed.
+    /// </summary>
+    Task ReconcileAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     void InvalidateForTags(IEnumerable<string>? tags)
     {
         InvalidateCache();

@@ -15,6 +15,7 @@ internal static class ActivityApiRoutes
             .RequireRateLimiting("api");
 
         activityApi.MapGet("overview", GetOverviewAsync);
+        activityApi.MapGet("cursor", GetCursorAsync);
         activityApi.MapGet("dashboard", GetDashboardAsync);
         activityApi.MapGet("daily-contributions", GetDailyContributionsAsync);
         activityApi.MapGet("habit-contributions", GetHabitContributionsAsync);
@@ -29,6 +30,12 @@ internal static class ActivityApiRoutes
         string? tag,
         CancellationToken cancellationToken) =>
         Results.Ok(await stats.GetOverviewAsync(user.Value, period, tag, cancellationToken));
+
+    private static async Task<IResult> GetCursorAsync(
+        CurrentUserId user,
+        ActivityStatisticsService stats,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await stats.GetCursorAsync(user.Value, cancellationToken));
 
     private static async Task<IResult> GetHabitContributionsAsync(
         CurrentUserId user,

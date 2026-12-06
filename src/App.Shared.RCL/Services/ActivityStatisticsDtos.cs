@@ -125,6 +125,12 @@ public sealed record ActivityOverviewDto(
     DailyContributionsViewDto DailyContributions,
     HabitContributionsViewDto HabitContributions);
 
+/// <summary>Cursor over a user's activity log. Clients compare it to decide whether cached views are stale.</summary>
+public sealed record ActivityStatsCursorDto(
+    string Cursor,
+    int EventCount,
+    DateTimeOffset? LastEventUtc);
+
 /// <summary>
 ///     The part of the overview that ships in the prerendered page. The contribution grids
 ///     revalidate instead, because persisting them adds 550 KB to the page.

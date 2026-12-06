@@ -31,5 +31,6 @@ public sealed class OpenApiDocumentTests(PostgresWebAppFactory factory)
         json.Should().Contain("skip-for-date");
         json.Should().Contain("/api/account/import");
         json.Should().Contain("/api/account/export");
+        json.Should().Contain("/api/activity/cursor");
     }
 }

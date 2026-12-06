@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services.Board.Local;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -46,7 +47,8 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
 
     public async Task<ActivityOverviewDto> BuildOverviewAsync(string? periodKey, string? tag, CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"{periodKey}|{tag}";
+        var userKey = await GetActiveUserKeyAsync(cancellationToken) ?? string.Empty;
+        var cacheKey = $"{userKey}|{periodKey}|{tag}";
         var snapshot = await GetBoardSnapshotAsync(cancellationToken);
         var allEvents = await _eventStore.GetAllAsync(cancellationToken);
         var boardHash = ComputeBoardHash(snapshot);
@@ -177,6 +179,21 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             // Snapshot failed, serve an empty board rather than failing the statistics page.
             _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
             return new BoardSnapshot([], [], []);
+        }
+    }
+
+    private async Task<string?> GetActiveUserKeyAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var users = scope.ServiceProvider.GetService<ICurrentUserKeyProvider>();
+            return users is null ? null : await users.GetUserKeyAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not resolve the activity user key for the offline statistics cache.");
+            return null;
         }
     }
 
@@ -337,7 +354,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         foreach (var key in _overviewCache.Keys.ToList())
         {
             var parts = key.Split('|');
-            var cachedTag = parts.Length > 1 ? parts[1] : null;
+            var cachedTag = parts.Length > 2 ? parts[2] : null;
             if (string.IsNullOrEmpty(cachedTag))
             {
                 _overviewCache.TryRemove(key, out _);

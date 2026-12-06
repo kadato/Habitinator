@@ -117,7 +117,7 @@ public partial class StatisticsPanel
         return Task.CompletedTask;
     }
 
-    private async Task PaintCachedStateIfAvailableAsync(string periodKey, string? tag, Task<Dictionary<Guid, int>> streaksTask)
+    private async Task<bool> PaintCachedStateIfAvailableAsync(string periodKey, string? tag, Task<Dictionary<Guid, int>> streaksTask)
     {
         // A cached overview paints the hero and all grids instantly. The load below
         // then revalidates over the network so a check-in never paints stale.
@@ -125,7 +125,7 @@ public partial class StatisticsPanel
         {
             ApplyOverview(cachedOverview);
             await MarkCachePaintedAsync(streaksTask);
-            return;
+            return true;
         }
 
         // A cached dashboard with cached contributions paints instantly. The same revalidation runs below.
@@ -135,7 +135,10 @@ public partial class StatisticsPanel
             ApplyDailyContributions(cached.Daily);
             ApplyHabitContributions(cached.Habit);
             await MarkCachePaintedAsync(streaksTask);
+            return true;
         }
+
+        return false;
     }
 
     private (ActivityDashboardDto Dashboard, DailyContributionsViewDto Daily, HabitContributionsViewDto Habit)? TryGetCachedDashboardParts(string periodKey, string? tag)
@@ -156,6 +159,35 @@ public partial class StatisticsPanel
         }
 
         return (cachedDashboard, cachedDaily, cachedHabit);
+    }
+
+    private async Task<bool> PaintLocalStateIfAvailableAsync(
+        string periodKey,
+        string? tag,
+        Task<Dictionary<Guid, int>> streaksTask)
+    {
+        // The local event log is available without a network round trip. Paint it
+        // before the server read so the page is not empty on a cold cache. The
+        // server remains the long-range source and replaces this view when it answers.
+        if (!BoardData.TryGetCachedSnapshot(out _))
+        {
+            // Without a cached board the local pass would have to fetch titles and
+            // schedules. Let the server read fill the page instead.
+            return false;
+        }
+
+        var local = await OfflineStats.TryBuildOverviewAsync(periodKey, tag);
+        if (local is null
+            || (local.Dashboard.TotalEvents == 0
+                && local.DailyContributions.Graphs.Count == 0
+                && local.HabitContributions.Graphs.Count == 0))
+        {
+            return false;
+        }
+
+        ApplyOverview(local);
+        await MarkCachePaintedAsync(streaksTask);
+        return true;
     }
 
     private async Task MarkCachePaintedAsync(Task<Dictionary<Guid, int>> streaksTask)

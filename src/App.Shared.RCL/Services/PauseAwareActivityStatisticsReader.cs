@@ -85,6 +85,9 @@ public sealed class PauseAwareActivityStatisticsReader(
         offline.InvalidateForTags(null);
     }
 
+    public Task ReconcileAsync(CancellationToken cancellationToken = default) =>
+        ShouldUseOfflineProvider ? Task.CompletedTask : remote.ReconcileAsync(cancellationToken);
+
     public void InvalidateForTags(IEnumerable<string>? tags)
     {
         remote.InvalidateForTags(tags);

@@ -19,6 +19,25 @@ public sealed class ActivityStatisticsService(
         CancellationToken cancellationToken) =>
         UserDayContext.LoadAsync(db, userId, timeZone, cancellationToken);
 
+    /// <summary>
+    ///     Returns a stable version of the user's activity log. Clients compare it before
+    ///     clearing cached statistics, so a flush that adds nothing new keeps the cache.
+    /// </summary>
+    public async Task<ActivityStatsCursorDto> GetCursorAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var query = db.UserActivityEvents.AsNoTracking().Where(e => e.UserId == userId);
+        var count = await query.CountAsync(cancellationToken);
+        var lastEvent = await query
+            .OrderByDescending(e => e.OccurredAtUtc)
+            .Select(e => (DateTimeOffset?)e.OccurredAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        var cursor = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{count}:{lastEvent?.UtcTicks ?? 0}");
+        return new ActivityStatsCursorDto(cursor, count, lastEvent);
+    }
+
     public async Task<ActivityDayDetailDto> GetActivityDayDetailAsync(
         Guid userId,
         DateOnly day,

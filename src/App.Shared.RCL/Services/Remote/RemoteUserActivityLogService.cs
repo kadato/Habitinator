@@ -11,8 +11,6 @@ namespace App.Shared.RCL.Services.Remote;
 
 public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDisposable
 {
-    private const string PendingKey = "habitinator_activity_pending_v1";
-
     /// <summary>Number of pending events one flush sends at the same time. Each event carries its own id, so the server deduplicates a replay.</summary>
     private const int FlushConcurrency = 6;
 
@@ -21,6 +19,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
     private readonly IActivityEventStore? _eventStore;
     private readonly ILocalSettingsStore? _localStore;
     private readonly IClock? _clock;
+    private readonly ICurrentUserKeyProvider? _users;
     private readonly ILogger<RemoteUserActivityLogService>? _logger;
     private readonly SemaphoreSlim _queueGate = new(1, 1);
     private readonly SemaphoreSlim _flushGate = new(1, 1);
@@ -31,7 +30,8 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         IActivityEventStore? eventStore = null,
         ILocalSettingsStore? localStore = null,
         IClock? clock = null,
-        ILogger<RemoteUserActivityLogService>? logger = null)
+        ILogger<RemoteUserActivityLogService>? logger = null,
+        ICurrentUserKeyProvider? users = null)
     {
         _http = http;
         _statsReader = statsReader;
@@ -39,6 +39,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         _localStore = localStore;
         _clock = clock;
         _logger = logger;
+        _users = users;
     }
 
     private HttpClient Client => _http.CreateClient("api");
@@ -145,7 +146,10 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         {
             using var res = await Client.PostAsJsonAsync("api/activity/log", req, SharedJson.Info<ActivityLogRequest>(), CancellationToken.None);
             res.EnsureSuccessStatusCode();
-            _statsReader?.InvalidateCache();
+            if (_statsReader is not null)
+            {
+                await _statsReader.ReconcileAsync(CancellationToken.None);
+            }
         }
         catch (Exception ex)
         {
@@ -163,7 +167,8 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         await _queueGate.WaitAsync(cancellationToken);
         try
         {
-            var raw = _localStore.Read(PendingKey);
+            var key = await GetPendingKeyAsync(cancellationToken);
+            var raw = _localStore.Read(key);
             var list = string.IsNullOrEmpty(raw)
                 ? []
                 : SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
@@ -173,7 +178,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
                 list.RemoveRange(0, list.Count - 1000);
             }
 
-            _localStore.Write(PendingKey, SharedJson.Serialize(list));
+            _localStore.Write(key, SharedJson.Serialize(list));
         }
         catch (Exception ex)
         {
@@ -197,7 +202,8 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         {
             try
             {
-                var raw = _localStore.Read(PendingKey);
+                var key = await GetPendingKeyAsync(cancellationToken);
+                var raw = _localStore.Read(key);
                 if (string.IsNullOrEmpty(raw))
                 {
                     return 0;
@@ -244,13 +250,14 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
+        var key = await GetPendingKeyAsync(cancellationToken);
         List<ActivityLogRequest> batch;
         await _queueGate.WaitAsync(cancellationToken);
         try
         {
             try
             {
-                var raw = _localStore.Read(PendingKey);
+                var raw = _localStore.Read(key);
                 if (string.IsNullOrEmpty(raw))
                 {
                     return;
@@ -270,11 +277,19 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
             // Take the batch out of the queue while it is in flight. Requests enqueued during the
             // flush land after it, and the failed tail is put back in front of them below.
-            _localStore.Write(PendingKey, "");
+            _localStore.Write(key, "");
         }
         finally
         {
             _queueGate.Release();
+        }
+
+        // A session change during the flush must not post one account's events under
+        // another account's token. Put the batch back on its original key and stop.
+        if (!await StillSameUserAsync(key))
+        {
+            await RestorePendingAsync(key, batch);
+            return;
         }
 
         // Send the backlog together. Sending one request per event would make a
@@ -290,6 +305,13 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
                 var i = Interlocked.Increment(ref nextIndex);
                 if (i >= batch.Count)
                 {
+                    return;
+                }
+
+                if (!await StillSameUserAsync(key))
+                {
+                    results[i] = false;
+                    Interlocked.Exchange(ref stop, 1);
                     return;
                 }
 
@@ -312,9 +334,20 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         var workers = Math.Min(FlushConcurrency, batch.Count);
         await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => SendOneAsync()));
 
-        if (results.Any(success => success))
+        if (results.Any(success => success) && _statsReader is not null)
         {
-            _statsReader?.InvalidateCache();
+            try
+            {
+                await _statsReader.ReconcileAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Activity statistics cursor reconcile failed after a flush.");
+            }
         }
 
         if (results.All(success => success))
@@ -322,24 +355,101 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
+        var failed = new List<ActivityLogRequest>();
+        for (var i = 0; i < batch.Count; i++)
+        {
+            if (!results[i])
+            {
+                failed.Add(batch[i]);
+            }
+        }
+
+        await RestorePendingAsync(key, failed);
+    }
+
+    /// <summary>Clears queued activity for the signed-in user. The host calls it on explicit logout.</summary>
+    public async Task ClearLocalAsync(CancellationToken cancellationToken = default)
+    {
+        if (_localStore == null)
+        {
+            return;
+        }
+
+        // Wait for an in-flight flush so it cannot restore a batch after the clear.
+        await _flushGate.WaitAsync(cancellationToken);
+        try
+        {
+            var key = await GetPendingKeyAsync(cancellationToken);
+            _localStore.Write(key, "");
+            if (!string.Equals(key, ActivityLocalKeys.LegacyPending, StringComparison.Ordinal))
+            {
+                _localStore.Write(ActivityLocalKeys.LegacyPending, "");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Clearing pending activity failed.");
+        }
+        finally
+        {
+            try
+            {
+                _flushGate.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Shutdown disposed the gate while the clear was running.
+            }
+        }
+    }
+
+    private async Task<string> GetPendingKeyAsync(CancellationToken cancellationToken)
+    {
+        string? userKey = null;
+        if (_users is not null)
+        {
+            try
+            {
+                userKey = await _users.GetUserKeyAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Could not resolve the activity user key.");
+            }
+        }
+
+        return ActivityLocalKeys.Pending(userKey);
+    }
+
+    private async Task<bool> StillSameUserAsync(string key)
+    {
+        try
+        {
+            return string.Equals(await GetPendingKeyAsync(CancellationToken.None), key, StringComparison.Ordinal);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Could not verify the activity user before a flush.");
+            return false;
+        }
+    }
+
+    /// <summary>Writes failed events back in front of anything queued for the same user during the flush.</summary>
+    private async Task RestorePendingAsync(string key, List<ActivityLogRequest> failed)
+    {
+        if (_localStore == null || failed.Count == 0)
+        {
+            return;
+        }
+
         await _queueGate.WaitAsync(CancellationToken.None);
         try
         {
-            var raw = _localStore.Read(PendingKey);
+            var raw = _localStore.Read(key);
             var newer = string.IsNullOrEmpty(raw)
                 ? []
                 : SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
-            var failed = new List<ActivityLogRequest>();
-            for (var i = 0; i < batch.Count; i++)
-            {
-                if (!results[i])
-                {
-                    failed.Add(batch[i]);
-                }
-            }
-
-            failed.AddRange(newer);
-            _localStore.Write(PendingKey, SharedJson.Serialize(failed));
+            _localStore.Write(key, SharedJson.Serialize(failed.Concat(newer).ToList()));
         }
         catch (Exception ex)
         {

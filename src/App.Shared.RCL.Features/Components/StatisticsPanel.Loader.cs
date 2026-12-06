@@ -19,7 +19,11 @@ public partial class StatisticsPanel
         var tag = PrepareLoadState();
         var streaksTask = BoardData.GetStreakMapAsync(loadToken);
 
-        await PaintCachedStateIfAvailableAsync(periodKey, tag, streaksTask);
+        var paintedFromCache = await PaintCachedStateIfAvailableAsync(periodKey, tag, streaksTask);
+        if (!paintedFromCache && _data is null)
+        {
+            await PaintLocalStateIfAvailableAsync(periodKey, tag, streaksTask);
+        }
 
         try
         {

@@ -52,6 +52,7 @@ namespace App.Web.Services;
 [JsonSerializable(typeof(DailyChecklistItem))]
 [JsonSerializable(typeof(ActivityLogRequest))]
 [JsonSerializable(typeof(ActivityOverviewDto))]
+[JsonSerializable(typeof(ActivityStatsCursorDto))]
 [JsonSerializable(typeof(ActivityDashboardDto))]
 [JsonSerializable(typeof(DailyContributionsViewDto))]
 [JsonSerializable(typeof(HabitContributionsViewDto))]

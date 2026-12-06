@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Board.Local;
 using App.Shared.RCL.Services.Remote;
 
 using FluentAssertions;
@@ -112,6 +113,52 @@ public sealed class RemoteUserActivityLogServiceTests
         var remaining = JsonSerializer.Deserialize<List<ActivityLogRequest>>(store.Read(PendingKey)!, JsonDefaults.Api)!;
         remaining.Should().ContainSingle();
         remaining[0].CustomLabel.Should().Be("fail");
+    }
+
+    [Fact]
+    public async Task PendingQueue_IsScopedPerUser()
+    {
+        var store = new MemoryLocalSettingsStore();
+        var users = new FakeUserKeys("A@LOCAL");
+        using var service = new RemoteUserActivityLogService(
+            new StubHttpClientFactory(new EmptyHandler()),
+            statsReader: null,
+            eventStore: null,
+            localStore: store,
+            clock: null,
+            users: users);
+
+        var queued = new ActivityLogRequest(ActivityEventType.HabitPlus, null, null, "A event", Guid.NewGuid());
+        store.Write(ActivityLocalKeys.Pending("A@LOCAL"), JsonSerializer.Serialize(new[] { queued }, JsonDefaults.Api));
+
+        (await service.GetPendingCountAsync()).Should().Be(1);
+
+        users.Key = "B@LOCAL";
+        (await service.GetPendingCountAsync()).Should().Be(0);
+
+        await service.ClearLocalAsync();
+
+        store.Read(ActivityLocalKeys.Pending("A@LOCAL")).Should().NotBeNullOrEmpty();
+        store.Read(ActivityLocalKeys.Pending("B@LOCAL")).Should().BeNullOrEmpty();
+    }
+
+    private sealed class FakeUserKeys(string key) : ICurrentUserKeyProvider
+    {
+        public string? Key { get; set; } = key;
+
+        public Task<string?> GetUserKeyAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Key);
+
+        public Task<bool> HasAuthAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+
+    private sealed class EmptyHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
     }
 
     private sealed class MemoryLocalSettingsStore : ILocalSettingsStore

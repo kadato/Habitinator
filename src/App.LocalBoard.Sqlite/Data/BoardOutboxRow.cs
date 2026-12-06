@@ -15,6 +15,8 @@ public sealed class BoardOutboxRow
 
     public string PayloadJson { get; set; } = "{}";
 
+    public string? BaseItemJson { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public int AttemptCount { get; set; }

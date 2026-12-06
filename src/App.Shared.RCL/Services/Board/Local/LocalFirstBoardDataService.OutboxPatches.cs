@@ -168,7 +168,11 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    private static BoardOutboxEntry BuildOutboxEntry(string userKey, BoardOutboxOperationKind kind, object payload)
+    private static BoardOutboxEntry BuildOutboxEntry(
+        string userKey,
+        BoardOutboxOperationKind kind,
+        object payload,
+        BoardLocalRow? baseRow = null)
     {
         return new BoardOutboxEntry
         {
@@ -176,6 +180,7 @@ public sealed partial class LocalFirstBoardDataService
             UserKey = userKey,
             Kind = kind,
             PayloadJson = SharedJson.SerializeObject(payload),
+            BaseItemJson = baseRow is null ? null : SharedJson.Serialize(baseRow),
             CreatedAtUtc = DateTime.UtcNow
         };
     }

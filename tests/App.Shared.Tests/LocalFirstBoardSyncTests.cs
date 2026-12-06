@@ -760,9 +760,10 @@ public sealed class LocalFirstBoardSyncTests
             });
         (await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None)).Should().BeTrue();
 
-        // Two newer edits, both built against v1.
+        // A rename and a different edit kind. Same-kind edits coalesce now, so this
+        // pair keeps two operations and exercises the rebase path.
         await harness.Board.RenameItemAsync(BoardSection.Habit, id, "Read more", CancellationToken.None);
-        await harness.Board.RenameItemAsync(BoardSection.Habit, id, "Read even more", CancellationToken.None);
+        await harness.Board.ArchiveItemAsync(BoardSection.Habit, id, CancellationToken.None);
 
         var v2 = DateTimeOffset.UtcNow.AddMinutes(5);
         var serverItem = new HabitItem
@@ -787,11 +788,11 @@ public sealed class LocalFirstBoardSyncTests
         // The first rename conflicts and the server version wins.
         (await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None)).Should().BeFalse();
 
-        // The newer rename is rebased onto the server version instead of keeping its stale one.
+        // The newer archive is rebased onto the server version instead of keeping its stale one.
         var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
-        pending.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.Rename);
-        var payload = JsonSerializer.Deserialize<RenameOutboxPayload>(pending[0].PayloadJson, BoardOutboxJson.Options)
-                      ?? throw new InvalidOperationException("Rename payload did not deserialize.");
+        pending.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.Archive);
+        var payload = JsonSerializer.Deserialize<SectionItemOutboxPayload>(pending[0].PayloadJson, BoardOutboxJson.Options)
+                      ?? throw new InvalidOperationException("Archive payload did not deserialize.");
         payload.ExpectedServerUpdatedAtUtc.Should().Be(v2);
 
         // It now applies cleanly on top of the server version.
@@ -988,7 +989,7 @@ public sealed class LocalFirstBoardSyncTests
     }
 
     [Fact]
-    public async Task DrainStaleOutbox_ExpiresQuarantinedOperationOlderThanLifetime()
+    public async Task DrainStaleOutbox_KeepsExpiredQuarantinedOperations()
     {
         var harness = new Harness();
         var ct = CancellationToken.None;
@@ -996,29 +997,25 @@ public sealed class LocalFirstBoardSyncTests
         var liveId = Guid.NewGuid();
         var now = DateTime.UtcNow;
 
-        await EnqueueStuckOperationAsync(
-            harness,
-            expiredId,
-            now.AddDays(-(LocalFirstBoardDataService.QuarantinedOutboxLifetime.TotalDays + 1)));
+        await EnqueueStuckOperationAsync(harness, expiredId, now.AddDays(-90));
         await EnqueueStuckOperationAsync(harness, liveId, now);
 
         var drained = await harness.Board.TryDrainOneOutboxOperationAsync(ct);
 
         drained.Should().BeFalse();
         var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
-        pending.Should().ContainSingle().Which.OperationId.Should().Be(liveId);
+        pending.Select(x => x.OperationId).Should().BeEquivalentTo([expiredId, liveId]);
     }
 
     [Fact]
-    public async Task DrainStaleOutbox_CapsQuarantinedOperationsAtTheOldest()
+    public async Task DrainStaleOutbox_KeepsAllQuarantinedOperations()
     {
         var harness = new Harness();
         var now = DateTime.UtcNow;
-        var ids = Enumerable.Range(0, LocalFirstBoardDataService.MaxQuarantinedOutboxOperations + 1)
+        var ids = Enumerable.Range(0, 105)
             .Select(_ => Guid.NewGuid())
             .ToList();
 
-        // Index 0 is the newest, so the last id is the oldest and is dropped first.
         for (var i = 0; i < ids.Count; i++)
         {
             await EnqueueStuckOperationAsync(harness, ids[i], now.AddMinutes(-i));
@@ -1028,9 +1025,8 @@ public sealed class LocalFirstBoardSyncTests
 
         drained.Should().BeFalse();
         var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
-        var oldestId = ids[^1];
-        pending.Should().HaveCount(LocalFirstBoardDataService.MaxQuarantinedOutboxOperations);
-        pending.Should().NotContain(x => x.OperationId == oldestId);
+        pending.Should().HaveCount(ids.Count);
+        pending.Select(x => x.OperationId).Should().BeEquivalentTo(ids);
     }
 
     [Fact]
@@ -1076,6 +1072,181 @@ public sealed class LocalFirstBoardSyncTests
 
     private static HttpResponseMessage ConflictResponse(BoardItem serverItem) =>
         JsonResponse(HttpStatusCode.Conflict, new { item = serverItem });
+
+    [Fact]
+    public async Task DrainConflictAsync_UpdateMergeKeepsServerOnlyFieldsAndDeviceFields()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new TodoItem
+                {
+                    Id = id,
+                    Title = "Base title",
+                    SortOrder = 1,
+                    ServerUpdatedAtUtc = baseTime,
+                    CreatedAtUtc = baseTime,
+                }, false), ct);
+
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Local title", "local note", null, null, null),
+            ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            Notes = "server note",
+            Tags = "server-tag",
+            Priority = BoardPriority.High,
+            SortOrder = 9,
+            ServerUpdatedAtUtc = baseTime.AddMinutes(30),
+            CreatedAtUtc = baseTime,
+        });
+
+        var conflicted = await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        conflicted.Should().BeFalse();
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        var payload = SharedJson.Deserialize<UpdateTodoOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        payload.Title.Should().Be("Local title", "both sides changed the title and the device write is newer");
+        payload.Notes.Should().Be("local note", "both sides changed the notes and the device write is newer");
+        payload.Tags.Should().Be("server-tag", "the device never changed the tags");
+        payload.Priority.Should().Be(BoardPriority.High, "the device never changed the priority");
+        payload.SortOrder.Should().Be(9, "the device never changed the order");
+        payload.ExpectedServerUpdatedAtUtc.Should().Be(baseTime.AddMinutes(30));
+    }
+
+    [Fact]
+    public async Task DrainConflictAsync_UpdateMergeKeepsDeviceOnlyFieldWhenServerIsNewer()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new TodoItem
+                {
+                    Id = id,
+                    Title = "Base title",
+                    SortOrder = 1,
+                    ServerUpdatedAtUtc = baseTime,
+                    CreatedAtUtc = baseTime,
+                }, false), ct);
+
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Local title", "local note", null, null, null),
+            ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            Tags = "server-tag",
+            SortOrder = 1,
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        var payload = SharedJson.Deserialize<UpdateTodoOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        payload.Title.Should().Be("Server title", "the server write is newer");
+        payload.Notes.Should().Be("local note", "the server never changed the notes");
+        payload.Tags.Should().Be("server-tag", "the server changed the tags");
+    }
+
+    [Fact]
+    public async Task DrainConflictAsync_RenameSurvivesServerEditToAnotherField()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey,
+                new TodoItem
+                {
+                    Id = id,
+                    Title = "Base title",
+                    ServerUpdatedAtUtc = baseTime,
+                    CreatedAtUtc = baseTime,
+                }, false), ct);
+
+        await harness.Board.RenameItemAsync(BoardSection.Todo, id, "Local title", ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Base title",
+            Notes = "server note",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        pending.Kind.Should().Be(BoardOutboxOperationKind.Rename);
+        pending.AttemptCount.Should().Be(1);
+        var payload = SharedJson.Deserialize<RenameOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        payload.Title.Should().Be("Local title", "the server changed only the notes");
+        payload.ExpectedServerUpdatedAtUtc.Should().NotBe(baseTime);
+    }
+
+    [Fact]
+    public async Task DrainNext_SkipsAFailedOperationAndDrainsANewerOne()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Habit, "First", Guid.NewGuid(), ct);
+        var secondId = Guid.NewGuid();
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Second", secondId, ct);
+
+        // Make the habit create unambiguously the older operation.
+        var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
+        var habit = pending.Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.Create
+            && SharedJson.Deserialize<CreateOutboxPayload>(x.PayloadJson)!.Section == BoardSection.Habit).Subject;
+        habit.CreatedAtUtc = DateTime.UtcNow.AddMinutes(-5);
+        await harness.Store.UpdateOutboxAsync(habit, ct);
+
+        var calls = 0;
+        harness.Server.Responder = _ =>
+        {
+            calls++;
+            if (calls == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }
+
+            return JsonResponse(HttpStatusCode.OK, new TodoItem
+            {
+                Id = secondId,
+                Title = "Second",
+                ServerUpdatedAtUtc = DateTimeOffset.UtcNow,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+        };
+
+        var attempted = new HashSet<Guid>();
+        var first = await harness.Board.TryDrainNextOutboxOperationAsync(attempted, ct);
+        var second = await harness.Board.TryDrainNextOutboxOperationAsync(attempted, ct);
+
+        first.Should().Be(OutboxDrainResult.Failed);
+        second.Should().Be(OutboxDrainResult.Drained);
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle()
+            .Which.Kind.Should().Be(BoardOutboxOperationKind.Create);
+    }
 
     private sealed class Harness
     {

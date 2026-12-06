@@ -16,6 +16,15 @@ public sealed record BoardLocalState(
 ///     rows named here instead of rewriting its whole mirror. A replace flag clears the
 ///     collection first and writes every row in the matching list.
 /// </summary>
+/// <summary>
+///     Raw rows read from a persistent store. Each row stays a JSON string until the
+///     caller deserializes it, so a large mirror never needs one joined document.
+/// </summary>
+public sealed record BoardLocalLoadParts(
+    List<string> Items,
+    List<string> Outbox,
+    string? Meta);
+
 public sealed record BoardLocalPersist(
     bool ClearAll,
     bool ReplaceItems,

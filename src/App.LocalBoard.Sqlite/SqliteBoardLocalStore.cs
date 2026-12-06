@@ -13,10 +13,10 @@ public sealed class SqliteBoardLocalStore(
     ILogger<SqliteBoardLocalStore> logger) : IBoardLocalStore, IDisposable
 {
     /// <summary>Bump when <see cref="EnsureSqliteBoardColumnsAsync" /> gains a migration step.</summary>
-    internal const int CurrentSchemaVersion = 5;
+    internal const int CurrentSchemaVersion = 6;
 
     // PRAGMA does not accept parameters. Keep this in sync with CurrentSchemaVersion.
-    private const string SetSchemaVersionSql = "PRAGMA user_version = 5;";
+    private const string SetSchemaVersionSql = "PRAGMA user_version = 6;";
 
     private readonly SemaphoreSlim _schemaLock = new(1, 1);
     private volatile bool _schemaReady;
@@ -357,6 +357,39 @@ public sealed class SqliteBoardLocalStore(
         }
     }
 
+    public async Task ApplyItemMutationBatchAsync(
+        IReadOnlyList<BoardLocalRow> rows,
+        BoardOutboxEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            foreach (var row in rows)
+            {
+                await UpsertItemCoreAsync(db, row, cancellationToken);
+            }
+
+            db.Outbox.Add(ToRow(entry));
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            catch
+            {
+                // Keep the original failure. Dispose still rolls back.
+            }
+
+            throw;
+        }
+    }
+
     public async Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -414,6 +447,7 @@ public sealed class SqliteBoardLocalStore(
         row.UserKey = entry.UserKey;
         row.Kind = entry.Kind;
         row.PayloadJson = entry.PayloadJson;
+        row.BaseItemJson = entry.BaseItemJson;
         row.CreatedAtUtc = entry.CreatedAtUtc;
         row.AttemptCount = entry.AttemptCount;
         row.LastAttemptUtc = entry.LastAttemptUtc;
@@ -471,6 +505,7 @@ public sealed class SqliteBoardLocalStore(
         UserKey = row.UserKey,
         Kind = row.Kind,
         PayloadJson = row.PayloadJson,
+        BaseItemJson = row.BaseItemJson,
         CreatedAtUtc = row.CreatedAtUtc,
         AttemptCount = row.AttemptCount,
         LastAttemptUtc = row.LastAttemptUtc,
@@ -483,6 +518,7 @@ public sealed class SqliteBoardLocalStore(
         UserKey = entry.UserKey,
         Kind = entry.Kind,
         PayloadJson = entry.PayloadJson,
+        BaseItemJson = entry.BaseItemJson,
         CreatedAtUtc = entry.CreatedAtUtc,
         AttemptCount = entry.AttemptCount,
         LastAttemptUtc = entry.LastAttemptUtc,
@@ -496,6 +532,7 @@ public sealed class SqliteBoardLocalStore(
         {
             var boardColumns = await GetTableColumnsAsync(db, "BoardItems", cancellationToken);
             var metaColumns = await GetTableColumnsAsync(db, "Meta", cancellationToken);
+            var outboxColumns = await GetTableColumnsAsync(db, "Outbox", cancellationToken);
 
             (string Column, string Ddl)[] boardMigrations =
             [
@@ -546,6 +583,13 @@ public sealed class SqliteBoardLocalStore(
             {
                 await db.Database.ExecuteSqlRawAsync(
                     "ALTER TABLE Meta ADD COLUMN LastFullMirrorUtc TEXT NULL;",
+                    cancellationToken);
+            }
+
+            if (!outboxColumns.Contains("BaseItemJson"))
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE Outbox ADD COLUMN BaseItemJson TEXT NULL;",
                     cancellationToken);
             }
         }
@@ -604,6 +648,7 @@ public sealed class SqliteBoardLocalStore(
         {
             "BoardItems" => "PRAGMA table_info(BoardItems);",
             "Meta" => "PRAGMA table_info(Meta);",
+            "Outbox" => "PRAGMA table_info(Outbox);",
             _ => throw new ArgumentOutOfRangeException(nameof(table), table, "Only internal tables can be inspected.")
         };
         if (connection.State != System.Data.ConnectionState.Open)

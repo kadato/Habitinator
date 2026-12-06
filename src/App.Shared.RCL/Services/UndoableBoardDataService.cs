@@ -1,4 +1,5 @@
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services.Board.Local;
 
 namespace App.Shared.RCL.Services;
 
@@ -32,6 +33,16 @@ public sealed class UndoableBoardDataService : IBoardDataService
     public Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default)
     {
         return _inner.GetStreakMapAsync(cancellationToken);
+    }
+
+    public Task<int> GetPendingOutboxCountAsync(CancellationToken cancellationToken = default)
+    {
+        return _inner.GetPendingOutboxCountAsync(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<BoardOutboxEntry>> GetPendingOutboxAsync(CancellationToken cancellationToken = default)
+    {
+        return _inner.GetPendingOutboxAsync(cancellationToken);
     }
 
     public async Task<BoardItem?> ArchiveItemAsync(BoardSection section, Guid itemId, CancellationToken cancellationToken = default)

@@ -217,6 +217,24 @@ public sealed class LocalFirstBoardDataServiceTests
     }
 
     [Fact]
+    public async Task UserSwitch_KeepsThePreviousUsersBoardAndQueuedWrite()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+
+        harness.Users.SetUserKey("OTHER@LOCAL");
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Other", cancellationToken: ct);
+
+        (await harness.Store.FindItemAsync(Harness.UserKey, item.Id, ct)).Should().NotBeNull();
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle()
+            .Which.PayloadJson.Should().Contain(item.Id.ToString());
+
+        harness.Users.SetUserKey(Harness.UserKey);
+        (await harness.Board.GetSnapshotAsync(ct)).Habits.Should().ContainSingle(x => x.Id == item.Id);
+    }
+
+    [Fact]
     public async Task SnapshotAsync_StaleHabitAnchor_ShowsZeroWithoutWipingStore()
     {
         var harness = new Harness();
@@ -710,29 +728,160 @@ public sealed class LocalFirstBoardDataServiceTests
         after.Habits.Should().ContainSingle(x => x.Id == habit.Id && x.Counter == 1);
     }
 
+    [Fact]
+    public async Task GetStreakMapAsync_WhenOffline_ReturnsLocalAndSkipsTheServer()
+    {
+        var handler = new CountingHandler();
+        var harness = new Harness(handler);
+        var daily = new DailyItem { Id = Guid.NewGuid(), Title = "Read" };
+        var row = BoardLocalRow.FromModel(Harness.UserKey, daily, false);
+        row.Counter = 4;
+        await harness.Store.UpsertItemAsync(row, CancellationToken.None);
+        harness.Status.UpdateOffline(true);
+
+        var map = await harness.Board.GetStreakMapAsync(CancellationToken.None);
+
+        map[daily.Id].Should().Be(4);
+        handler.CallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetStreakMapAsync_ReturnsLocalThenAppliesTheRemoteCorrection()
+    {
+        var daily = new DailyItem { Id = Guid.NewGuid(), Title = "Read" };
+        var handler = new BlockingStreakHandler(daily.Id, streak: 9);
+        var refresh = new RemoteBoardRefreshService();
+        var notified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        refresh.RegisterForRemoteRefresh(() =>
+        {
+            notified.TrySetResult();
+            return Task.CompletedTask;
+        });
+
+        var harness = new Harness(handler, refresh: refresh);
+        var row = BoardLocalRow.FromModel(Harness.UserKey, daily, false);
+        row.Counter = 1;
+        await harness.Store.UpsertItemAsync(row, CancellationToken.None);
+
+        var local = await harness.Board.GetStreakMapAsync(CancellationToken.None);
+
+        local[daily.Id].Should().Be(1);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        handler.Release.SetResult();
+
+        await notified.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var corrected = await harness.Store.FindItemAsync(Harness.UserKey, daily.Id, CancellationToken.None);
+        corrected!.Counter.Should().Be(9);
+    }
+
+    [Fact]
+    public async Task UpdateHabitAsync_SortOrderCollision_RebalancesTheSection()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var first = await harness.Board.CreateItemAsync(BoardSection.Habit, "First", cancellationToken: ct);
+        var second = await harness.Board.CreateItemAsync(BoardSection.Habit, "Second", cancellationToken: ct);
+        var secondRow = await harness.Store.FindItemAsync(Harness.UserKey, second.Id, ct);
+
+        var args = UpdateHabitArgs.From((HabitItem)first) with { SortOrder = secondRow!.SortOrder };
+        await harness.Board.UpdateHabitAsync(first.Id, args, ct);
+
+        var rows = await harness.Store.ListItemsAsync(Harness.UserKey, includeArchived: false, ct);
+        rows.Select(x => x.SortOrder).Should().BeEquivalentTo([1.0, 2.0]);
+        (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Count(x => x.Kind == BoardOutboxOperationKind.UpdateHabit)
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RenameItemAsync_CoalescesPendingRenames()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+
+        await harness.Board.RenameItemAsync(BoardSection.Habit, item.Id, "Read more", ct);
+        await harness.Board.RenameItemAsync(BoardSection.Habit, item.Id, "Read daily", ct);
+
+        var rename = (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Where(x => x.Kind == BoardOutboxOperationKind.Rename)
+            .Should().ContainSingle().Subject;
+        SharedJson.Deserialize<RenameOutboxPayload>(rename.PayloadJson)!.Title.Should().Be("Read daily");
+        SharedJson.Deserialize<BoardLocalRow>(rename.BaseItemJson!)!.Title.Should().Be("Read");
+    }
+
+    [Fact]
+    public async Task UpdateTodoAsync_CoalescesPendingUpdates()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var created = await harness.Board.CreateItemAsync(BoardSection.Todo, "File taxes", cancellationToken: ct);
+        var todo = Assert.IsType<TodoItem>(created);
+
+        var first = UpdateTodoArgs.From(todo) with { Priority = BoardPriority.High };
+        await harness.Board.UpdateTodoAsync(todo.Id, first, ct);
+        await harness.Board.UpdateTodoAsync(todo.Id, first with { Priority = BoardPriority.Urgent }, ct);
+
+        var update = (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Where(x => x.Kind == BoardOutboxOperationKind.UpdateTodo)
+            .Should().ContainSingle().Subject;
+        SharedJson.Deserialize<UpdateTodoOutboxPayload>(update.PayloadJson)!.Priority.Should().Be(BoardPriority.Urgent);
+        SharedJson.Deserialize<BoardLocalRow>(update.BaseItemJson!)!.Priority.Should().Be(BoardPriority.None);
+    }
+
+    [Fact]
+    public async Task RenameItemAsync_KeepsAnAttemptedRename()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var item = await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", cancellationToken: ct);
+        await harness.Board.RenameItemAsync(BoardSection.Habit, item.Id, "Read more", ct);
+
+        var rename = (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Single(x => x.Kind == BoardOutboxOperationKind.Rename);
+        rename.AttemptCount = 1;
+        rename.LastAttemptUtc = DateTime.UtcNow;
+        await harness.Store.UpdateOutboxAsync(rename, ct);
+
+        await harness.Board.RenameItemAsync(BoardSection.Habit, item.Id, "Read daily", ct);
+
+        (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Count(x => x.Kind == BoardOutboxOperationKind.Rename)
+            .Should().Be(2);
+    }
+
     private sealed class Harness
     {
         public const string UserKey = "WEBTEST@LOCAL";
 
-        public Harness(HttpMessageHandler? handler = null, IUserDayService? userDay = null)
+        public Harness(
+            HttpMessageHandler? handler = null,
+            IUserDayService? userDay = null,
+            RemoteBoardRefreshService? refresh = null)
         {
             Users = new FakeUserKeys();
             Store = new InMemoryBoardLocalStore();
+            Status = new BoardSyncStatus();
+            Refresh = refresh;
             var remote = new RemoteBoardDataService(new FixedHttpFactory(handler ?? new FailingHandler()));
-            var services = new FakeServices();
+            var services = new FakeServices(refresh);
             Board = new LocalFirstBoardDataService(
                 Store,
                 Users,
                 remote,
                 services,
                 userDay ?? new TestUserDayService(),
-                new BoardSyncStatus(),
+                Status,
                 NullLogger<LocalFirstBoardDataService>.Instance);
         }
 
         public FakeUserKeys Users { get; }
 
         public InMemoryBoardLocalStore Store { get; }
+
+        public BoardSyncStatus Status { get; }
+
+        public RemoteBoardRefreshService? Refresh { get; }
 
         public LocalFirstBoardDataService Board { get; }
     }
@@ -750,12 +899,19 @@ public sealed class LocalFirstBoardDataServiceTests
             Task.FromResult(_key is not null);
     }
 
-    private sealed class FakeServices : IServiceProvider
+    private sealed class FakeServices(RemoteBoardRefreshService? refresh = null) : IServiceProvider
     {
         private readonly FakePreferences _prefs = new();
 
-        public object? GetService(Type serviceType) =>
-            serviceType == typeof(IUserPreferencesService) ? _prefs : null;
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(IUserPreferencesService))
+            {
+                return _prefs;
+            }
+
+            return serviceType == typeof(RemoteBoardRefreshService) ? refresh : null;
+        }
     }
 
     private sealed class FakePreferences : IUserPreferencesService
@@ -797,5 +953,37 @@ public sealed class LocalFirstBoardDataServiceTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+    }
+
+    private sealed class CountingHandler : HttpMessageHandler
+    {
+        private int _callCount;
+
+        public int CallCount => Volatile.Read(ref _callCount);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _callCount);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        }
+    }
+
+    private sealed class BlockingStreakHandler(Guid dailyId, int streak) : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new Dictionary<Guid, int> { [dailyId] = streak }, options: JsonDefaults.Api)
+            };
+        }
     }
 }

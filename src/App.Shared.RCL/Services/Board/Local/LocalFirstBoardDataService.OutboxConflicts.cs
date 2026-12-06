@@ -94,25 +94,27 @@ public sealed partial class LocalFirstBoardDataService
 
         var today = await TodayAsync(cancellationToken);
         BoardItem? localItem = null;
+        BoardLocalRow? localRow = null;
         var localTime = DateTimeOffset.MinValue;
         var opKind = (BoardOutboxOperationKind?)null;
+        BoardOutboxEntry? opEntry = null;
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var row = await FindItemAnyUserAsync(serverItem.Id, cancellationToken);
-            if (row is not null)
+            localRow = await FindItemAnyUserAsync(serverItem.Id, cancellationToken);
+            if (localRow is not null)
             {
                 // Map the local row to the current day before comparing it with the server row.
                 // The raw row can keep subtask checks from an earlier cycle until a pull rewrites it.
-                localItem = BoardItemMapper.WithLocalDay(row.ToModel(), today);
+                localItem = BoardItemMapper.WithLocalDay(localRow.ToModel(), today);
             }
 
-            var opRow = await store.FindOutboxAsync(operationId, cancellationToken);
-            if (opRow is not null)
+            opEntry = await store.FindOutboxAsync(operationId, cancellationToken);
+            if (opEntry is not null)
             {
-                localTime = new DateTimeOffset(opRow.CreatedAtUtc, TimeSpan.Zero);
-                opKind = opRow.Kind;
+                localTime = new DateTimeOffset(opEntry.CreatedAtUtc, TimeSpan.Zero);
+                opKind = opEntry.Kind;
             }
         }
         finally
@@ -168,7 +170,74 @@ public sealed partial class LocalFirstBoardDataService
             localTimeInServerClock = localTime + (serverNow - DateTimeOffset.UtcNow);
         }
 
-        if (localTimeInServerClock >= serverTime)
+        var localWins = localTimeInServerClock >= serverTime;
+        var baseRow = ParseBaseRow(opEntry);
+        var serverRow = localRow is null
+            ? null
+            : BoardLocalRow.FromModel(localRow.UserKey, serverItem, localRow.AwaitingServerCreate);
+
+        // Full update payloads overwrite every field. Merge the fields instead, so an edit
+        // the server made to a different field is not lost by the retry.
+        if (opKind is { } updateKind
+            && IsUpdateOp(updateKind)
+            && baseRow is not null
+            && localRow is not null
+            && serverRow is not null)
+        {
+            var merge = MergeUpdateRow(updateKind, baseRow, localRow, serverRow, localWins);
+            if (!merge.KeptLocalField)
+            {
+                logger.LogInformation(
+                    "Conflict merge kept the server version: every device change was also made on the server.");
+                syncStatus.RecordConflict(new BoardSyncConflict(
+                    DateTimeOffset.UtcNow,
+                    serverItem.Id,
+                    localItem.Title,
+                    BoardSyncConflictOutcome.KeptServer,
+                    DescribeChangedFields(localItem, serverItem)));
+                await ResolveConflictKeepServerAsync(operationId, serverItem, cancellationToken);
+                return false;
+            }
+
+            logger.LogInformation("Conflict merge kept the device fields the server did not change.");
+            syncStatus.RecordConflict(new BoardSyncConflict(
+                DateTimeOffset.UtcNow,
+                serverItem.Id,
+                localItem.Title,
+                BoardSyncConflictOutcome.KeptDevice,
+                string.Join(", ", DescribeChangedFields(merge.Merged.ToModel(), serverItem), "merged")));
+            await ResolveConflictKeepMergedAsync(
+                operationId,
+                updateKind,
+                serverItem,
+                serverRow,
+                merge.Merged,
+                cancellationToken);
+            return false;
+        }
+
+        // A scoped operation changes one field. If the server changed something else, replay
+        // the local intent on top of the server version instead of dropping it.
+        if (opKind is { } scopedKind
+            && IsFieldScopedOp(scopedKind)
+            && baseRow is not null
+            && serverRow is not null
+            && !ServerChangedTheOpField(scopedKind, baseRow, serverRow))
+        {
+            logger.LogInformation(
+                "Conflict on {Kind}: the server changed other fields, so the device edit was replayed on top.",
+                scopedKind);
+            syncStatus.RecordConflict(new BoardSyncConflict(
+                DateTimeOffset.UtcNow,
+                serverItem.Id,
+                localItem.Title,
+                BoardSyncConflictOutcome.KeptDevice,
+                "merged"));
+            await ResolveConflictKeepMineAsync(operationId, serverItem, cancellationToken);
+            return false;
+        }
+
+        if (localWins)
         {
             logger.LogInformation(
                 "Conflict auto-resolved via Last-Write-Wins: Keeping Device version (Local: {LocalTime} as {LocalInServerClock} >= Server: {ServerTime}).",
@@ -387,6 +456,7 @@ public sealed partial class LocalFirstBoardDataService
             _gate.Release();
         }
 
+        _cachedSnapshot = null;
         RequestSyncSoon();
     }
 

@@ -1,4 +1,5 @@
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services.Board.Local;
 
 namespace App.Shared.RCL.Services;
 
@@ -121,6 +122,13 @@ public interface IBoardReadService
     Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default);
 
     Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Queued local board writes the server has not acknowledged. Zero on hosts without a local mirror.</summary>
+    Task<int> GetPendingOutboxCountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+    /// <summary>Queued local board writes, for per-card pending markers. Empty on hosts without a local mirror.</summary>
+    Task<IReadOnlyList<BoardOutboxEntry>> GetPendingOutboxAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<BoardOutboxEntry>>([]);
 }
 
 /// <summary>The write side of the board.</summary>

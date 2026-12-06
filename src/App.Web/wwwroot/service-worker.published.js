@@ -1,5 +1,5 @@
-const CACHE_NAME = 'habitinator-v9';
-const FRAMEWORK_CACHE = 'habitinator-framework-v9';
+const CACHE_NAME = 'habitinator-v11';
+const FRAMEWORK_CACHE = 'habitinator-framework-v11';
 // API responses are authenticated and are not safe to share between accounts in
 // one cache. The app's local mirror already covers offline reads.
 
@@ -24,6 +24,7 @@ const SHELL_ASSETS = [
     '/_content/MudBlazor/MudBlazor.min.js',
     '/_framework/blazor.web.js',
     '/_content/App.Shared.RCL/js/boardLocalStore.js',
+    '/_content/App.Shared.RCL/js/localFirstWeb.js',
     '/_content/App.Shared.RCL/js/boardVisibility.js',
     '/js/boardHub.js',
     '/lib/microsoft-signalr/signalr.min.js',
@@ -51,7 +52,10 @@ globalThis.addEventListener('install', event => {
         const cache = await caches.open(CACHE_NAME);
         let discoveredLazyAssets = [];
         try {
-            const shell = await fetch(OFFLINE_SHELL_URL, { cache: 'reload' });
+            // Omit credentials so the cached shell never contains one account's
+            // email, theme, or prerendered board. The client restores identity from
+            // its local mirror and the auth provider.
+            const shell = await fetch(OFFLINE_SHELL_URL, { cache: 'reload', credentials: 'omit' });
             if (shell.ok) {
                 discoveredLazyAssets = readLazyAssets(await shell.clone().text());
                 await cache.put('/', shell);
@@ -150,19 +154,31 @@ globalThis.addEventListener('fetch', event => {
         return;
     }
 
-    // Navigation requests are network-first and fall back to the cached shell.
-    // The shell boots the Blazor router, which then renders board, statistics,
-    // or settings from the local mirror. Deep links work offline this way.
+    // App navigations go to the network first. A cached shell is rendered for an
+    // anonymous visitor, so serving it while online leaves the document without the
+    // signed-in email and with the language the cache was built in. The WebAssembly
+    // client restores both from local state, but the server-rendered document should
+    // already be correct. The cached shell stays as the offline fallback.
     if (event.request.mode === 'navigate') {
-        event.respondWith(
-            fetch(event.request).catch(async () => {
-                const shell = await caches.match('/');
-                if (shell) {
-                    return shell;
+        const path = url.pathname;
+        const isAppRoute = !/\.[a-z0-9]+$/i.test(path);
+        if (!isAppRoute) {
+            return;
+        }
+
+        event.respondWith((async () => {
+            try {
+                const response = await fetch(event.request);
+                if (response?.ok) {
+                    return response;
                 }
-                return Response.error();
-            })
-        );
+
+                return (await caches.match('/')) || response;
+            } catch {
+                const cached = await caches.match('/');
+                return cached || Response.error();
+            }
+        })());
         return;
     }
 
@@ -187,23 +203,30 @@ globalThis.addEventListener('fetch', event => {
 
 globalThis.addEventListener('sync', event => {
     if (event.tag === 'habitinator-sync') {
-        event.waitUntil((async () => {
-            try {
-                await fetch('/health', { cache: 'no-store' });
-            } catch {
-                // Wake-up ping is best effort. Clients sync on their own tick.
-            }
-            const list = await globalThis.clients.matchAll({ includeUncontrolled: true });
-            list.forEach(client => {
-                try {
-                    client.postMessage({ type: 'habitinator-sync' });
-                } catch {
-                    // A closed client drops the message. The next tick covers it.
-                }
-            });
-        })());
+        event.waitUntil(notifyClientsToSync());
     }
 });
+
+// Chrome and Edge also wake installed apps periodically. The same wake-up runs
+// the pull and drain path while a client is alive.
+globalThis.addEventListener('periodicsync', event => {
+    if (event.tag === 'habitinator-sync-periodic') {
+        event.waitUntil(notifyClientsToSync());
+    }
+});
+
+async function notifyClientsToSync() {
+    // The service worker cannot run the .NET outbox logic. It wakes every live
+    // client, including a hidden tab, so the page drains its local queue.
+    const list = await globalThis.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+    list.forEach(client => {
+        try {
+            client.postMessage({ type: 'habitinator-sync' });
+        } catch {
+            // A closed client drops the message. The next launch covers it.
+        }
+    });
+}
 
 globalThis.addEventListener('message', event => {
     if (event.origin !== globalThis.location.origin) {

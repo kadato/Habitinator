@@ -24,16 +24,19 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private readonly ILogger<BoardSyncCoordinator> _logger;
     private readonly IServiceProvider _services;
     private readonly Func<bool> _isOfflineProbe;
+    private readonly IBoardSyncLeaseProvider? _leaseProvider;
     private readonly SemaphoreSlim _run = new(1, 1);
     private readonly PeriodicTimer _timer = new(TimeSpan.FromSeconds(60));
     private readonly CancellationTokenSource _appStopping = new();
-    private readonly Channel<bool> _syncChannel = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
+    private readonly Channel<SyncRequest> _syncChannel = Channel.CreateBounded<SyncRequest>(new BoundedChannelOptions(1)
     {
         FullMode = BoundedChannelFullMode.DropOldest
     });
     private volatile bool _isActive = true;
     private int _started;
     private bool _disposed;
+
+    private readonly record struct SyncRequest(bool NotifyOnProgress, bool AllowWhileHidden);
 
     public BoardSyncCoordinator(
         LocalFirstBoardDataService board,
@@ -44,7 +47,8 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         RemoteBoardRefreshService refresh,
         ILogger<BoardSyncCoordinator> logger,
         IServiceProvider services,
-        Func<bool>? isOfflineProbe = null)
+        Func<bool>? isOfflineProbe = null,
+        IBoardSyncLeaseProvider? leaseProvider = null)
     {
         _board = board;
         _users = users;
@@ -55,6 +59,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         _logger = logger;
         _services = services;
         _isOfflineProbe = isOfflineProbe ?? (() => false);
+        _leaseProvider = leaseProvider;
     }
 
     /// <summary>
@@ -91,7 +96,12 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
     public void RequestSync(bool notifyOnProgress = true)
     {
-        _syncChannel.Writer.TryWrite(notifyOnProgress);
+        _syncChannel.Writer.TryWrite(new SyncRequest(notifyOnProgress, AllowWhileHidden: false));
+    }
+
+    public void RequestBackgroundSync()
+    {
+        _syncChannel.Writer.TryWrite(new SyncRequest(NotifyOnProgress: false, AllowWhileHidden: true));
     }
 
     public void SetActive(bool active)
@@ -102,15 +112,44 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     public Task SyncNowAsync(CancellationToken cancellationToken = default) =>
         RunPullAndDrainAsync(false, cancellationToken, bypassPause: true);
 
-    public async Task RunPullAndDrainAsync(bool notifyOnProgress, CancellationToken cancellationToken, bool bypassPause = false)
+    public async Task RunPullAndDrainAsync(
+        bool notifyOnProgress,
+        CancellationToken cancellationToken,
+        bool bypassPause = false,
+        bool allowWhileHidden = false)
     {
         await _run.WaitAsync(cancellationToken);
+        IAsyncDisposable? lease = null;
         try
         {
-            await RunPullAndDrainCoreAsync(notifyOnProgress, cancellationToken, bypassPause);
+            if (_leaseProvider is not null)
+            {
+                // Another tab already holds the lease and is draining the same outbox.
+                // Skipping here avoids duplicate work. The hub and the timer cover this
+                // tab's next chance to sync.
+                lease = await _leaseProvider.TryAcquireAsync(cancellationToken);
+                if (lease is null)
+                {
+                    return;
+                }
+            }
+
+            await RunPullAndDrainCoreAsync(notifyOnProgress, cancellationToken, bypassPause, allowWhileHidden);
         }
         finally
         {
+            if (lease is not null)
+            {
+                try
+                {
+                    await lease.DisposeAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Releasing the cross-tab sync lease failed.");
+                }
+            }
+
             try
             {
                 _run.Release();
@@ -122,12 +161,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
     }
 
-    private async Task RunPullAndDrainCoreAsync(bool notifyOnProgress, CancellationToken cancellationToken, bool bypassPause = false)
+    private async Task RunPullAndDrainCoreAsync(
+        bool notifyOnProgress,
+        CancellationToken cancellationToken,
+        bool bypassPause = false,
+        bool allowWhileHidden = false)
     {
         // Skip the fallback poll while the tab is hidden or the app is backgrounded.
         // A hidden client stops polling so Neon can suspend. A client that becomes
-        // visible syncs immediately.
-        if (!_isActive && !bypassPause)
+        // visible syncs immediately. Background sync passes allowWhileHidden so the
+        // service worker's wake-up is not ignored.
+        if (!_isActive && !bypassPause && !allowWhileHidden)
         {
             return;
         }
@@ -156,6 +200,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             }
 
             var progressed = false;
+            var attempted = new HashSet<Guid>();
             while (true)
             {
                 // A retro save queues several completion rows. They update
@@ -177,11 +222,18 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                     continue;
                 }
 
-                // Creates and mixed-kind runs stay in strict order. After one
-                // operation completes, the next pass can batch again.
-                if (await _board.TryDrainOneOutboxOperationAsync(cancellationToken))
+                // Creates and mixed-kind runs stay in strict order. A failed
+                // operation is recorded and skipped for the rest of this pass,
+                // so it cannot block newer work until the next tick.
+                var drain = await _board.TryDrainNextOutboxOperationAsync(attempted, cancellationToken);
+                if (drain == OutboxDrainResult.Drained)
                 {
                     progressed = true;
+                    continue;
+                }
+
+                if (drain == OutboxDrainResult.Failed)
+                {
                     continue;
                 }
 
@@ -347,6 +399,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             while (!cancellationToken.IsCancellationRequested)
             {
                 var notifyOnProgress = true;
+                var allowWhileHidden = false;
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
                 var timerTask = _timer.WaitForNextTickAsync(cts.Token).AsTask();
@@ -355,12 +408,14 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
                 if (completed == channelTask)
                 {
-                    notifyOnProgress = await channelTask;
+                    var request = await channelTask;
+                    notifyOnProgress = request.NotifyOnProgress;
+                    allowWhileHidden = request.AllowWhileHidden;
                 }
 
                 try
                 {
-                    await RunPullAndDrainAsync(notifyOnProgress, cancellationToken);
+                    await RunPullAndDrainAsync(notifyOnProgress, cancellationToken, allowWhileHidden: allowWhileHidden);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

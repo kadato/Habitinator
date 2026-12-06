@@ -20,8 +20,20 @@ public sealed partial class LocalFirstBoardDataService(
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <summary>How long the streak refresh waits for the server before it falls back to local counters.</summary>
-    private static readonly TimeSpan RemoteStreakTimeout = TimeSpan.FromSeconds(3);
+    /// <summary>Guards the one-time subscription to the local store's cross-tab events.</summary>
+    private int _storeEventsWired;
+
+    /// <summary>How long a background streak refresh waits for the server.</summary>
+    private static readonly TimeSpan RemoteStreakBackgroundTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>Minimum gap between background streak refreshes started by board reads.</summary>
+    private static readonly TimeSpan StreakRefreshInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Guards against piling up background streak refreshes. 1 while one is running.</summary>
+    private int _streakRefreshRunning;
+
+    /// <summary>Last background streak refresh start, in UTC ticks.</summary>
+    private long _lastStreakRefreshTicks;
 
     /// <summary>Operations currently on the wire. Guarded by <see cref="_gate" />. Used to keep delete coalescing away from creates that may already have reached the server.</summary>
     private readonly HashSet<Guid> _inFlightOutboxOperations = [];
@@ -45,8 +57,63 @@ public sealed partial class LocalFirstBoardDataService(
         return userDay.Today;
     }
 
-    public Task EnsureStoreReadyAsync(CancellationToken cancellationToken = default) =>
-        store.EnsureReadyAsync(cancellationToken);
+    public Task EnsureStoreReadyAsync(CancellationToken cancellationToken = default)
+    {
+        WireStoreEvents();
+        return store.EnsureReadyAsync(cancellationToken);
+    }
+
+    /// <summary>
+    ///     Subscribes to the optional store events exactly once. The web store raises them
+    ///     when another tab writes the mirror or the service worker wakes a hidden client.
+    /// </summary>
+    private void WireStoreEvents()
+    {
+        if (store is not IBoardLocalStoreExternalChanges external
+            || Interlocked.Exchange(ref _storeEventsWired, 1) == 1)
+        {
+            return;
+        }
+
+        external.ExternalChange += OnExternalStoreChange;
+        external.BackgroundSyncRequested += OnBackgroundSyncRequested;
+    }
+
+    private void OnExternalStoreChange(object? sender, EventArgs e)
+    {
+        // Another tab changed IndexedDB. Drop the warm snapshot so the next read reloads
+        // the mirror, then ask the board to repaint through the existing refresh path.
+        _cachedSnapshot = null;
+        _ = NotifyExternalStoreChangeAsync();
+    }
+
+    private async Task NotifyExternalStoreChangeAsync()
+    {
+        try
+        {
+            var refresh = services.GetService<RemoteBoardRefreshService>();
+            if (refresh is not null)
+            {
+                await refresh.NotifyFromRemoteAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Refreshing the board after another tab's change failed.");
+        }
+    }
+
+    private void OnBackgroundSyncRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            services.GetService<IBoardSyncRequestor>()?.RequestBackgroundSync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogTrace(ex, "Could not request a background board sync.");
+        }
+    }
 
     public async Task ClearAllLocalStateAsync(CancellationToken cancellationToken = default)
     {
@@ -80,6 +147,7 @@ public sealed partial class LocalFirstBoardDataService(
 
     public async Task<BoardSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
+        WireStoreEvents();
         await store.EnsureReadyAsync(cancellationToken);
 
         // Local-first: never touch the network here. The board renders the
@@ -179,6 +247,7 @@ public sealed partial class LocalFirstBoardDataService(
 
     public async Task<BoardItem?> GetItemAsync(Guid itemId, CancellationToken cancellationToken = default)
     {
+        WireStoreEvents();
         await store.EnsureReadyAsync(cancellationToken);
 
         var row = await FindScopedRowAsync(itemId, cancellationToken);
@@ -248,18 +317,6 @@ public sealed partial class LocalFirstBoardDataService(
             }
         }
 
-        // The server owns streak math. A missed day resets the streak
-        // without touching any board row. The local mirror then keeps
-        // the old Counter until a full snapshot replaces it. Use the
-        // remote map when online so the board keeps the correct
-        // prerendered snapshot instead of flipping back to stale values.
-        // Remote fetch runs alongside the local list so slow networks cost
-        // max(remote, local) instead of the sum. Callers invoke this off the
-        // critical path (post-paint refresh and warmup).
-        // Data saver is on. Skip the fetch while paused. The board opens from local data only.
-        var remoteTask = syncStatus.IsPaused ? null : TryGetRemoteStreakMapAsync(cancellationToken);
-        var pendingTask = CollectPendingStreakIdsAsync(userKey, cancellationToken);
-
         IReadOnlyList<BoardLocalRow> items;
         await _gate.WaitAsync(cancellationToken);
         try
@@ -271,48 +328,97 @@ public sealed partial class LocalFirstBoardDataService(
             _gate.Release();
         }
 
-        var remoteMap = remoteTask is null ? null : await remoteTask;
-        if (remoteMap is null)
+        // The local mirror is the read path. The server owns the missed-day reset,
+        // so its map corrects these counters in the background. A board render must
+        // not wait on a round trip for numbers it already has.
+        var local = BuildLocalStreakMap(items);
+
+        if (!syncStatus.IsPaused && !syncStatus.IsOffline)
         {
-            return BuildLocalStreakMap(items);
+            RequestStreakRefresh(userKey);
         }
 
-        var pendingIds = await pendingTask;
-        var (merged, changedRows) = ComputeMergedStreakMap(items, remoteMap, pendingIds);
-        if (changedRows.Count > 0)
-        {
-            // Counter corrections hit SQLite off the return path. The merged
-            // values are already in hand, so N per-row writes never delay UI.
-            _ = PersistStreakCorrectionsAsync(changedRows);
-        }
-
-        return merged;
+        return local;
     }
 
-    private async Task<Dictionary<Guid, int>?> TryGetRemoteStreakMapAsync(CancellationToken cancellationToken)
+    /// <summary>Starts one background streak refresh when the last one is old enough. Reads never wait on it.</summary>
+    private void RequestStreakRefresh(string userKey)
     {
-        // The HTTP client default timeout is far longer than a board repaint
-        // should wait. Fall back to local counters so a slow or cold server does
-        // not block the streak display.
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(RemoteStreakTimeout);
+        var now = DateTime.UtcNow.Ticks;
+        if (now - Volatile.Read(ref _lastStreakRefreshTicks) < StreakRefreshInterval.Ticks)
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _streakRefreshRunning, 1, 0) != 0)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _lastStreakRefreshTicks, now);
+        _ = Task.Run(() => RefreshStreaksInBackgroundAsync(userKey));
+    }
+
+    private async Task RefreshStreaksInBackgroundAsync(string userKey)
+    {
         try
         {
-            return await remote.GetStreakMapAsync(timeout.Token);
-        }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.LogDebug(ex, "Remote streak map timed out. Falling back to local counters.");
-            return null;
+            using var timeout = new CancellationTokenSource(RemoteStreakBackgroundTimeout);
+            var remoteMap = await remote.GetStreakMapAsync(timeout.Token);
+
+            // The account can change while the request is on the wire. Applying one
+            // user's streaks to another user's rows would be worse than a stale map.
+            var currentUserKey = await ResolveAuthedUserKeyAsync(CancellationToken.None);
+            if (!string.Equals(currentUserKey, userKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            IReadOnlyList<BoardLocalRow> items;
+            await _gate.WaitAsync(CancellationToken.None);
+            try
+            {
+                items = await store.ListItemsAsync(userKey, includeArchived: false, CancellationToken.None);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            var pendingIds = await CollectPendingStreakIdsAsync(userKey, CancellationToken.None);
+            var (_, changedRows) = ComputeMergedStreakMap(items, remoteMap, pendingIds);
+            if (await PersistStreakCorrectionsAsync(changedRows))
+            {
+                await NotifyStreaksRefreshedAsync();
+            }
         }
         catch (OperationCanceledException)
         {
-            throw;
+            // Timeout or shutdown.
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Remote streak map unavailable. Use local counters.");
-            return null;
+            logger.LogDebug(ex, "Background streak refresh failed.");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _streakRefreshRunning, 0);
+        }
+    }
+
+    private async Task NotifyStreaksRefreshedAsync()
+    {
+        try
+        {
+            var refresh = services.GetService<RemoteBoardRefreshService>();
+            if (refresh is not null)
+            {
+                await refresh.NotifyFromRemoteAsync(CancellationToken.None);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Notifying the board after a streak refresh failed.");
         }
     }
 
@@ -377,11 +483,11 @@ public sealed partial class LocalFirstBoardDataService(
         return (merged, changed);
     }
 
-    private async Task PersistStreakCorrectionsAsync(List<BoardLocalRow> changedRows)
+    private async Task<bool> PersistStreakCorrectionsAsync(List<BoardLocalRow> changedRows)
     {
         if (changedRows.Count == 0)
         {
-            return;
+            return false;
         }
         try
         {
@@ -395,10 +501,13 @@ public sealed partial class LocalFirstBoardDataService(
             {
                 _gate.Release();
             }
+
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Background streak correction skipped.");
+            return false;
         }
     }
 
@@ -416,10 +525,11 @@ public sealed partial class LocalFirstBoardDataService(
             return;
         }
 
+        // Keep the previous user's rows and outbox. Both stores already key them by
+        // user, and an acknowledged local write must survive a device handed to
+        // another account. Reset the cursor so this user starts with a full pull
+        // instead of continuing from the other account's position.
         _cachedSnapshot = null;
-        _lastOutboxPruneUtc = DateTime.MinValue;
-        await store.DeleteAllItemsAsync(meta.BoundUserKey, cancellationToken);
-        await store.ClearOutboxForUserAsync(meta.BoundUserKey, cancellationToken);
         await store.SetMetaAsync(new BoardStoreMeta { BoundUserKey = userKey }, cancellationToken);
     }
 

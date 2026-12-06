@@ -63,7 +63,7 @@ public interface IBoardLocalStore
 
     /// <summary>
     ///     Applies a local item change and enqueues its outbox operation. A store that
-    ///     persists should override this to commit both writes in one transaction, so a
+    ///     persists overrides this to commit both writes in one transaction, so a
     ///     crash cannot leave a changed row without the operation that syncs it.
     /// </summary>
     async Task ApplyItemMutationAsync(
@@ -84,9 +84,22 @@ public interface IBoardLocalStore
         await EnqueueOutboxAsync(entry, cancellationToken);
     }
 
+    /// <summary>
+    ///     Applies several row changes and one outbox operation together. A store that
+    ///     persists overrides this to commit the batch in one transaction.
+    /// </summary>
+    async Task ApplyItemMutationBatchAsync(
+        IReadOnlyList<BoardLocalRow> rows,
+        BoardOutboxEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        await UpsertItemsAsync(rows, cancellationToken);
+        await EnqueueOutboxAsync(entry, cancellationToken);
+    }
+
     Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default);
 
-    /// <summary>Updates many outbox rows. A store that can batch should override this to commit them together.</summary>
+    /// <summary>Updates many outbox rows. A store that can batch overrides this to commit them together.</summary>
     async Task UpdateOutboxBatchAsync(IReadOnlyList<BoardOutboxEntry> entries, CancellationToken cancellationToken = default)
     {
         foreach (var entry in entries)

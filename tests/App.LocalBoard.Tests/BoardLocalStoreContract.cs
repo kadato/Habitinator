@@ -382,6 +382,46 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyItemMutation_CommitsRowAndOutboxTogether()
+    {
+        var row = Row("alice", Guid.NewGuid());
+        var entry = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Rename,
+            PayloadJson = "{}",
+            BaseItemJson = """{"title":"before"}"""
+        };
+
+        await Store.ApplyItemMutationAsync(row, deleteItem: false, entry);
+
+        (await Store.FindItemAsync("alice", row.Id)).Should().NotBeNull();
+        var stored = await Store.FindOutboxAsync(entry.OperationId);
+        stored.Should().NotBeNull();
+        stored.BaseItemJson.Should().Be("""{"title":"before"}""");
+    }
+
+    [Fact]
+    public async Task ApplyItemMutation_DeletesTheRowAndKeepsTheOutboxEntry()
+    {
+        var row = Row("alice", Guid.NewGuid());
+        await Store.UpsertItemAsync(row);
+        var entry = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Delete,
+            PayloadJson = "{}"
+        };
+
+        await Store.ApplyItemMutationAsync(row, deleteItem: true, entry);
+
+        (await Store.FindItemAsync("alice", row.Id)).Should().BeNull();
+        (await Store.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task UpsertItem_RoundTripsPostponedUntil()
     {
         var id = Guid.NewGuid();
@@ -455,6 +495,20 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
         await Store.ApplyItemMutationAsync(Row("alice", id), deleteItem: true, entry);
 
         (await Store.FindItemAsync("alice", id)).Should().BeNull();
+        (await Store.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ApplyItemMutationBatch_WritesEveryRowAndTheOutboxEntry()
+    {
+        var first = Row("alice", Guid.NewGuid());
+        var second = Row("alice", Guid.NewGuid());
+        var entry = Entry("alice");
+
+        await Store.ApplyItemMutationBatchAsync([first, second], entry);
+
+        (await Store.FindItemAsync("alice", first.Id)).Should().NotBeNull();
+        (await Store.FindItemAsync("alice", second.Id)).Should().NotBeNull();
         (await Store.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
     }
 

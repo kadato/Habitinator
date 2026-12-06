@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Board.Local;
 
@@ -9,11 +10,18 @@ namespace App.Web.Client.Services;
 
 /// <summary>
 ///     WASM local-first store. Reads come from an in-memory mirror. Writes persist only the rows
-///     they touch to IndexedDB, in the background.
+///     they touch to IndexedDB, in the background. A mutation commits its row and outbox entry
+///     together before it returns, so a closed tab cannot keep the change in memory only.
 /// </summary>
 #pragma warning disable CA1001 // DI scoped: owns long-lived semaphores released with the app scope.
-public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
+public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStoreExternalChanges, IAsyncDisposable
 {
+    private const string StoreScript = "_content/App.Shared.RCL/js/boardLocalStore.js";
+    private const string WebHelpersScript = "_content/App.Shared.RCL/js/localFirstWeb.js";
+    private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+
     private readonly InMemoryBoardLocalStore _inner = new();
     private readonly IJSRuntime _js;
     private readonly ILogger<IndexedDbBoardLocalStore> _logger;
@@ -30,13 +38,25 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
     private bool _metaDirty;
     private bool _clearAll;
     private bool _loaded;
+    private bool _helpersWired;
+    private bool _persistenceRequested;
+    private bool _disposed;
+    private volatile bool _externalReloadPending;
+    private TimeSpan _nextRetryDelay = TimeSpan.Zero;
     private CancellationTokenSource? _pendingPersist;
+    private DotNetObjectReference<IndexedDbBoardLocalStore>? _selfRef;
 
     public IndexedDbBoardLocalStore(IJSRuntime js, ILogger<IndexedDbBoardLocalStore> logger)
     {
         _js = js;
         _logger = logger;
     }
+
+    /// <summary>Raised when another tab changed the IndexedDB mirror.</summary>
+    public event EventHandler? ExternalChange;
+
+    /// <summary>Raised when the service worker asks the app to drain the outbox.</summary>
+    public event EventHandler? BackgroundSyncRequested;
 
     public async Task EnsureReadyAsync(CancellationToken cancellationToken = default)
     {
@@ -55,43 +75,17 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
 
             try
             {
-                await _js.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardLocalStore.js");
+                await _js.InvokeVoidAsync("habitinatorLoadScript", StoreScript);
             }
             catch (Exception ex)
             {
                 _logger.LogDebug(ex, "Board store loader unavailable. Memory mirror still works.");
             }
 
-            try
+            var (loaded, state) = await TryLoadStateAsync(cancellationToken);
+            if (loaded && state is not null)
             {
-                var raw = await _js.InvokeAsync<string?>("habBoardStore.load", cancellationToken);
-                if (!string.IsNullOrEmpty(raw))
-                {
-                    try
-                    {
-                        var state = SharedJson.Deserialize<BoardLocalState>(raw);
-                        if (state is not null)
-                        {
-                            _inner.ImportState(state);
-                        }
-                    }
-                    catch (System.Text.Json.JsonException jsonEx)
-                    {
-                        _logger.LogWarning(jsonEx, "Local board cache is corrupt. Clearing it so next sync rebuilds the mirror.");
-                        try
-                        {
-                            await _js.InvokeVoidAsync("habBoardStore.clear", cancellationToken);
-                        }
-                        catch (Exception clearEx)
-                        {
-                            _logger.LogDebug(clearEx, "Clearing corrupt board cache failed.");
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "IndexedDB board load skipped. Memory mirror still works.");
+                _inner.ImportState(state);
             }
 
             _loaded = true;
@@ -100,6 +94,12 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         {
             _loadGate.Release();
         }
+
+        await WireBrowserHelpersAsync(cancellationToken);
+
+        // An existing mirror still needs eviction protection before the next write.
+        // The browser decides whether the request needs a user gesture.
+        _ = RequestPersistentStorageAsync();
     }
 
     public bool IsOnline()
@@ -119,26 +119,37 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         return true;
     }
 
-    public Task<BoardStoreMeta> GetMetaAsync(CancellationToken cancellationToken = default) =>
-        _inner.GetMetaAsync(cancellationToken);
-
-    public Task SetMetaAsync(BoardStoreMeta meta, CancellationToken cancellationToken = default)
+    public async Task<BoardStoreMeta> GetMetaAsync(CancellationToken cancellationToken = default)
     {
-        var task = _inner.SetMetaAsync(meta, cancellationToken);
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.GetMetaAsync(cancellationToken);
+    }
+
+    public async Task SetMetaAsync(BoardStoreMeta meta, CancellationToken cancellationToken = default)
+    {
+        await _inner.SetMetaAsync(meta, cancellationToken);
         lock (_dirtyGate)
         {
             _metaDirty = true;
         }
 
-        SchedulePersist();
-        return task;
+        if (!await PersistNowAsync(cancellationToken))
+        {
+            ScheduleRetry();
+        }
     }
 
-    public Task<IReadOnlyList<BoardLocalRow>> ListItemsAsync(string userKey, bool includeArchived, CancellationToken cancellationToken = default) =>
-        _inner.ListItemsAsync(userKey, includeArchived, cancellationToken);
+    public async Task<IReadOnlyList<BoardLocalRow>> ListItemsAsync(string userKey, bool includeArchived, CancellationToken cancellationToken = default)
+    {
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.ListItemsAsync(userKey, includeArchived, cancellationToken);
+    }
 
-    public Task<BoardLocalRow?> FindItemAsync(string userKey, Guid id, CancellationToken cancellationToken = default) =>
-        _inner.FindItemAsync(userKey, id, cancellationToken);
+    public async Task<BoardLocalRow?> FindItemAsync(string userKey, Guid id, CancellationToken cancellationToken = default)
+    {
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.FindItemAsync(userKey, id, cancellationToken);
+    }
 
     public Task UpsertItemAsync(BoardLocalRow row, CancellationToken cancellationToken = default)
     {
@@ -183,9 +194,13 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         return task;
     }
 
-    public Task ReplaceAllItemsAsync(string userKey, IReadOnlyList<BoardLocalRow> rows, string? cursor, CancellationToken cancellationToken = default)
+    /// <summary>
+    ///     A server snapshot replaces the mirror. Persist before the caller advances the sync
+    ///     cursor, so a crash cannot leave the cursor ahead of the rows it points at.
+    /// </summary>
+    public async Task ReplaceAllItemsAsync(string userKey, IReadOnlyList<BoardLocalRow> rows, string? cursor, CancellationToken cancellationToken = default)
     {
-        var task = _inner.ReplaceAllItemsAsync(userKey, rows, cursor, cancellationToken);
+        await _inner.ReplaceAllItemsAsync(userKey, rows, cursor, cancellationToken);
         lock (_dirtyGate)
         {
             _replaceItems = true;
@@ -194,15 +209,78 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             _metaDirty = true;
         }
 
-        SchedulePersist();
-        return task;
+        if (await PersistNowAsync(cancellationToken))
+        {
+            await BroadcastAsync(cancellationToken);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
     }
 
-    public Task<IReadOnlyList<BoardOutboxEntry>> ListOutboxAsync(string userKey, CancellationToken cancellationToken = default) =>
-        _inner.ListOutboxAsync(userKey, cancellationToken);
+    /// <summary>
+    ///     Applies a delta in one pass instead of a lookup per item, then persists once.
+    /// </summary>
+    public async Task ApplyDeltaAsync(
+        string userKey,
+        IReadOnlyList<BoardItem> upserts,
+        IReadOnlyList<Guid> deletedIds,
+        CancellationToken cancellationToken = default)
+    {
+        var existing = await _inner.ListItemsAsync(userKey, includeArchived: true, cancellationToken);
+        var awaitingCreate = existing.ToDictionary(row => row.Id, row => row.AwaitingServerCreate);
 
-    public Task<BoardOutboxEntry?> FindOutboxAsync(Guid operationId, CancellationToken cancellationToken = default) =>
-        _inner.FindOutboxAsync(operationId, cancellationToken);
+        foreach (var id in deletedIds)
+        {
+            await _inner.DeleteItemAsync(userKey, id, cancellationToken);
+        }
+
+        foreach (var item in upserts)
+        {
+            awaitingCreate.TryGetValue(item.Id, out var awaiting);
+            await _inner.UpsertItemAsync(BoardLocalRow.FromModel(userKey, item, awaiting), cancellationToken);
+        }
+
+        lock (_dirtyGate)
+        {
+            if (!_replaceItems)
+            {
+                foreach (var id in deletedIds)
+                {
+                    _dirtyItemIds.Remove(id);
+                    _deletedItemIds.Add(id);
+                }
+
+                foreach (var id in upserts.Select(item => item.Id))
+                {
+                    _deletedItemIds.Remove(id);
+                    _dirtyItemIds.Add(id);
+                }
+            }
+        }
+
+        if (await PersistNowAsync(cancellationToken))
+        {
+            await BroadcastAsync(cancellationToken);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardOutboxEntry>> ListOutboxAsync(string userKey, CancellationToken cancellationToken = default)
+    {
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.ListOutboxAsync(userKey, cancellationToken);
+    }
+
+    public async Task<BoardOutboxEntry?> FindOutboxAsync(Guid operationId, CancellationToken cancellationToken = default)
+    {
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.FindOutboxAsync(operationId, cancellationToken);
+    }
 
     public Task EnqueueOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
     {
@@ -261,12 +339,103 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         return task;
     }
 
-    public Task<bool> HasOutboxAsync(string userKey, CancellationToken cancellationToken = default) =>
-        _inner.HasOutboxAsync(userKey, cancellationToken);
-
-    public Task ClearAllStateAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> HasOutboxAsync(string userKey, CancellationToken cancellationToken = default)
     {
-        var task = _inner.ClearAllStateAsync(cancellationToken);
+        await ReloadIfAnotherTabChangedAsync(cancellationToken);
+        return await _inner.HasOutboxAsync(userKey, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Applies the row change and its outbox entry to the in-memory mirror, then waits for
+    ///     one IndexedDB transaction that commits both. Without this override the default store
+    ///     path would debounce the row and fire-and-forget the outbox, so a killed tab could
+    ///     show a change that was never saved.
+    /// </summary>
+    public async Task ApplyItemMutationAsync(
+        BoardLocalRow row,
+        bool deleteItem,
+        BoardOutboxEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        if (deleteItem)
+        {
+            await _inner.DeleteItemAsync(row.UserKey, row.Id, cancellationToken);
+        }
+        else
+        {
+            await _inner.UpsertItemAsync(row, cancellationToken);
+        }
+
+        await _inner.EnqueueOutboxAsync(entry, cancellationToken);
+
+        lock (_dirtyGate)
+        {
+            if (!_replaceItems)
+            {
+                _deletedItemIds.Remove(row.Id);
+                _dirtyItemIds.Add(row.Id);
+            }
+
+            if (!_replaceOutbox)
+            {
+                _deletedOutboxIds.Remove(entry.OperationId);
+                _dirtyOutboxIds.Add(entry.OperationId);
+            }
+        }
+
+        if (await PersistNowAsync(cancellationToken))
+        {
+            await AfterDurableWriteAsync(cancellationToken);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
+    }
+
+    /// <summary>
+    ///     Applies a batch of row changes and the outbox entry in one IndexedDB transaction.
+    ///     Sort-order rebalances use this so a closed tab cannot keep rows the server never saw.
+    /// </summary>
+    public async Task ApplyItemMutationBatchAsync(
+        IReadOnlyList<BoardLocalRow> rows,
+        BoardOutboxEntry entry,
+        CancellationToken cancellationToken = default)
+    {
+        await _inner.UpsertItemsAsync(rows, cancellationToken);
+        await _inner.EnqueueOutboxAsync(entry, cancellationToken);
+
+        lock (_dirtyGate)
+        {
+            if (!_replaceItems)
+            {
+                foreach (var id in rows.Select(row => row.Id))
+                {
+                    _deletedItemIds.Remove(id);
+                    _dirtyItemIds.Add(id);
+                }
+            }
+
+            if (!_replaceOutbox)
+            {
+                _deletedOutboxIds.Remove(entry.OperationId);
+                _dirtyOutboxIds.Add(entry.OperationId);
+            }
+        }
+
+        if (await PersistNowAsync(cancellationToken))
+        {
+            await AfterDurableWriteAsync(cancellationToken);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
+    }
+
+    public async Task ClearAllStateAsync(CancellationToken cancellationToken = default)
+    {
+        await _inner.ClearAllStateAsync(cancellationToken);
         lock (_dirtyGate)
         {
             _clearAll = true;
@@ -279,14 +448,302 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             _deletedOutboxIds.Clear();
         }
 
-        SchedulePersist();
-        return task;
+        if (await PersistNowAsync(cancellationToken))
+        {
+            await BroadcastAsync(cancellationToken);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
     }
 
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
         CancelPendingPersist();
-        await PersistNowAsync(cancellationToken);
+        if (!await PersistNowAsync(cancellationToken))
+        {
+            ScheduleRetry();
+        }
+    }
+
+    /// <summary>
+    ///     Runs on the JS thread when another tab saved the mirror. Marks the in-memory copy
+    ///     stale and lets the next read reload it. Reloading here would race a local mutation.
+    /// </summary>
+    [JSInvokable]
+    public Task OnExternalBoardChanged()
+    {
+        _externalReloadPending = true;
+        try
+        {
+            ExternalChange?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "An external board change subscriber failed.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Runs when the service worker's background sync wakes a visible client.</summary>
+    [JSInvokable]
+    public Task OnBackgroundSync()
+    {
+        try
+        {
+            BackgroundSyncRequested?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "A background sync subscriber failed.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        CancelPendingPersist();
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorCrossTab.stop", CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Stopping the cross-tab listener failed.");
+        }
+
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorServiceWorkerSync.stop", CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Stopping the service worker listener failed.");
+        }
+
+        _selfRef?.Dispose();
+        _selfRef = null;
+        _persistGate.Dispose();
+        _loadGate.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task<(bool Loaded, BoardLocalState? State)> TryLoadStateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var parts = await _js.InvokeAsync<BoardLocalLoadParts?>("habBoardStore.loadParts", cancellationToken);
+            if (parts is not null)
+            {
+                return (true, ReadParts(parts));
+            }
+        }
+        catch (Exception ex)
+        {
+            // A cached page can pair a new runtime with the previous JS file. Fall back to
+            // the single-document load instead of losing the mirror.
+            _logger.LogDebug(ex, "Part load unavailable. Falling back to the full local state.");
+        }
+
+        try
+        {
+            var raw = await _js.InvokeAsync<string?>("habBoardStore.load", cancellationToken);
+            if (string.IsNullOrEmpty(raw))
+            {
+                return (true, null);
+            }
+
+            try
+            {
+                var state = SharedJson.Deserialize<BoardLocalState>(raw);
+                return (true, state);
+            }
+            catch (JsonException jsonEx)
+            {
+                _logger.LogWarning(jsonEx, "Local board cache is corrupt. Clearing it so next sync rebuilds the mirror.");
+                try
+                {
+                    await _js.InvokeVoidAsync("habBoardStore.clear", cancellationToken);
+                }
+                catch (Exception clearEx)
+                {
+                    _logger.LogDebug(clearEx, "Clearing corrupt board cache failed.");
+                }
+
+                return (true, null);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "IndexedDB board load skipped. Memory mirror still works.");
+            return (false, null);
+        }
+    }
+
+    private BoardLocalState ReadParts(BoardLocalLoadParts parts)
+    {
+        var items = new List<BoardLocalRow>(parts.Items.Count);
+        foreach (var raw in parts.Items)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (SharedJson.Deserialize<BoardLocalRow>(raw) is { } row)
+                {
+                    items.Add(row);
+                }
+            }
+            catch (JsonException ex)
+            {
+                // One damaged row must not discard the rest of the mirror.
+                _logger.LogWarning(ex, "Skipping a corrupt local board row.");
+            }
+        }
+
+        var outbox = new List<BoardOutboxEntry>(parts.Outbox.Count);
+        foreach (var raw in parts.Outbox)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (SharedJson.Deserialize<BoardOutboxEntry>(raw) is { } entry)
+                {
+                    outbox.Add(entry);
+                }
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Skipping a corrupt local outbox entry.");
+            }
+        }
+
+        BoardStoreMeta meta = new();
+        if (!string.IsNullOrWhiteSpace(parts.Meta))
+        {
+            try
+            {
+                meta = SharedJson.Deserialize<BoardStoreMeta>(parts.Meta) ?? new BoardStoreMeta();
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Skipping a corrupt local board meta row.");
+            }
+        }
+
+        return new BoardLocalState(items, outbox, meta);
+    }
+
+    /// <summary>
+    ///     Wires the browser helpers once. Failures are non-fatal. The local mirror still works,
+    ///     but it misses cross-tab and background wake-ups.
+    /// </summary>
+    private async Task WireBrowserHelpersAsync(CancellationToken cancellationToken)
+    {
+        if (_helpersWired)
+        {
+            return;
+        }
+
+        _helpersWired = true;
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorLoadScript", WebHelpersScript);
+            _selfRef = DotNetObjectReference.Create(this);
+            await _js.InvokeVoidAsync("habitinatorCrossTab.start", cancellationToken, _selfRef);
+            await _js.InvokeVoidAsync("habitinatorServiceWorkerSync.start", cancellationToken, _selfRef);
+            await _js.InvokeVoidAsync("habitinatorBackgroundSync.registerPeriodic", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Browser local-first helpers are unavailable.");
+        }
+    }
+
+    private async Task ReloadIfAnotherTabChangedAsync(CancellationToken cancellationToken)
+    {
+        if (!_externalReloadPending || _disposed)
+        {
+            return;
+        }
+
+        // The flag is only consumed after a successful save and read. A failed write
+        // keeps it set so the next read retries instead of dropping local changes.
+        if (!await PersistNowAsync(cancellationToken))
+        {
+            ScheduleRetry();
+            return;
+        }
+
+        var (loaded, state) = await TryLoadStateAsync(cancellationToken);
+        if (!loaded)
+        {
+            return;
+        }
+
+        _inner.ImportState(state ?? new BoardLocalState());
+        _externalReloadPending = false;
+    }
+
+    private async Task AfterDurableWriteAsync(CancellationToken cancellationToken)
+    {
+        await RequestPersistentStorageAsync();
+        await BroadcastAsync(cancellationToken);
+
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorBackgroundSync.register", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Registering background sync failed.");
+        }
+    }
+
+    private async Task RequestPersistentStorageAsync()
+    {
+        if (_persistenceRequested)
+        {
+            return;
+        }
+
+        _persistenceRequested = true;
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorStorage.requestPersist", CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "The browser refused the persistent storage request.");
+        }
+    }
+
+    private async Task BroadcastAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _js.InvokeVoidAsync("habitinatorCrossTab.broadcast", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Broadcasting a local board change failed.");
+        }
     }
 
     private void MarkItemUpsert(Guid id)
@@ -365,7 +822,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             _pendingPersist = cts;
         }
 
-        _ = PersistAfterDelayAsync(TimeSpan.FromMilliseconds(250), cts.Token);
+        _ = PersistAfterDelayAsync(DebounceDelay, cts.Token);
     }
 
     private void ScheduleImmediatePersist()
@@ -375,7 +832,40 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             CancelPendingPersistLocked();
         }
 
-        _ = PersistNowAsync(CancellationToken.None);
+        _ = PersistOrRetryAsync();
+    }
+
+    private void ScheduleRetry()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        TimeSpan delay;
+        CancellationTokenSource cts;
+        lock (_scheduleGate)
+        {
+            _nextRetryDelay = _nextRetryDelay <= TimeSpan.Zero
+                ? RetryDelay
+                : TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, _nextRetryDelay.Ticks * 2));
+            delay = _nextRetryDelay;
+            CancelPendingPersistLocked();
+            cts = new CancellationTokenSource();
+            _pendingPersist = cts;
+        }
+
+        _ = PersistAfterDelayAsync(delay, cts.Token);
+    }
+
+    private async Task PersistOrRetryAsync()
+    {
+        if (await PersistNowAsync(CancellationToken.None))
+        {
+            return;
+        }
+
+        ScheduleRetry();
     }
 
     private void CancelPendingPersist()
@@ -411,7 +901,12 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         try
         {
             await Task.Delay(delay, cancellationToken);
-            await PersistNowAsync(CancellationToken.None);
+            if (await PersistNowAsync(CancellationToken.None))
+            {
+                return;
+            }
+
+            ScheduleRetry();
         }
         catch (OperationCanceledException)
         {
@@ -420,10 +915,11 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
         catch (Exception ex)
         {
             _logger.LogTrace(ex, "IndexedDB board persist failed.");
+            ScheduleRetry();
         }
     }
 
-    private async Task PersistNowAsync(CancellationToken cancellationToken)
+    private async Task<bool> PersistNowAsync(CancellationToken cancellationToken)
     {
         await _persistGate.WaitAsync(cancellationToken);
         PendingPersist? pending = null;
@@ -432,7 +928,8 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             pending = TakePending();
             if (pending.IsEmpty)
             {
-                return;
+                _nextRetryDelay = TimeSpan.Zero;
+                return true;
             }
 
             var payload = new BoardLocalPersist(
@@ -447,6 +944,8 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
 
             var raw = await Task.Run(() => SharedJson.Serialize(payload), cancellationToken);
             await _js.InvokeVoidAsync("habBoardStore.save", cancellationToken, raw);
+            _nextRetryDelay = TimeSpan.Zero;
+            return true;
         }
         catch (Exception ex)
         {
@@ -456,6 +955,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             }
 
             _logger.LogTrace(ex, "IndexedDB board persist failed.");
+            return false;
         }
         finally
         {
@@ -600,3 +1100,4 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore
             && DeletedOutboxIds.Length == 0;
     }
 }
+#pragma warning restore CA1001

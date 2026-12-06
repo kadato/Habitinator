@@ -143,6 +143,33 @@ public sealed class IndexedDbBoardLocalStoreContractTests : BoardLocalStoreContr
         _js.LastPayload.DeletedItemIds.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ApplyItemMutation_PersistsRowAndOutboxInOneSave()
+    {
+        var row = Row("alice", "durable");
+        var entry = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Create,
+            PayloadJson = "{}"
+        };
+        var savesBefore = _js.SaveCount;
+
+        await Store.ApplyItemMutationAsync(row, deleteItem: false, entry);
+
+        _js.SaveCount.Should().Be(savesBefore + 1);
+        _js.LastPayload.Should().NotBeNull();
+        _js.LastPayload.Items.Should().ContainSingle().Which.Id.Should().Be(row.Id);
+        _js.LastPayload.Outbox.Should().ContainSingle().Which.OperationId.Should().Be(entry.OperationId);
+
+        // The rows must survive a new store even without a Flush call.
+        var reloaded = await CreateStore();
+        await reloaded.EnsureReadyAsync();
+        (await reloaded.FindItemAsync("alice", row.Id)).Should().NotBeNull();
+        (await reloaded.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
+    }
+
     private static BoardLocalRow Row(string userKey, string title) => new()
     {
         Id = Guid.NewGuid(),

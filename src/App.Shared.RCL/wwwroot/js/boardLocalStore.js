@@ -106,18 +106,30 @@ globalThis.habBoardStore = (function () {
   function idbSet(storeName, key, val) {
     return openDb().then(function (db) {
       return new Promise(function (resolve, reject) {
+        var tx;
         try {
-          var tx = db.transaction(storeName, "readwrite");
-          var q = tx.objectStore(storeName).put(val, key);
-          q.onsuccess = function () {
-            resolve();
-          };
-          q.onerror = function () {
-            reject(q.error);
-          };
+          tx = db.transaction(storeName, "readwrite");
         } catch (err) {
           reject(err);
+          return;
         }
+
+        try {
+          tx.objectStore(storeName).put(val, key);
+        } catch (err) {
+          try {
+            tx.abort();
+          } catch {
+            // Abort is best effort. The rejection below reports the failure.
+          }
+
+          reject(err);
+          return;
+        }
+
+        // Resolve only after the transaction commits. A request success can be
+        // reported before the write is durable.
+        txDone(tx).then(resolve, reject);
       });
     });
   }
@@ -443,6 +455,26 @@ globalThis.habBoardStore = (function () {
         });
       }).catch(function () {
         return lsGet(LS_KEY);
+      });
+    },
+    // Rows stay in their own JSON strings so the caller can deserialize them one
+    // at a time. Joining the whole mirror into one document doubled the peak
+    // memory and blocked the first paint on a large board.
+    loadParts: function () {
+      return openDb().then(function (db) {
+        return migrateLegacy(db).then(function () {
+          return Promise.all([
+            idbGetAll(ITEM_STORE),
+            idbGetAll(OUTBOX_STORE),
+            idbGet(LEGACY_STORE, META_KEY)
+          ]);
+        }).then(function (vals) {
+          return {
+            items: (vals[0] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+            outbox: (vals[1] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+            meta: typeof vals[2] === "string" && vals[2].length > 0 ? vals[2] : null
+          };
+        });
       });
     },
     save: function (payloadRaw) {

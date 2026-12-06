@@ -10,19 +10,8 @@ namespace App.Shared.RCL.Services.Board.Local;
 
 public sealed partial class LocalFirstBoardDataService
 {
-    /// <summary>The client deprioritizes operations that fail this many times, so one failed operation does not block newer ones.</summary>
+    /// <summary>The client deprioritizes operations that fail this many times, so one failed operation does not block newer ones. The entry stays on disk until the user discards it.</summary>
     public const int QuarantineAfterAttempts = 8;
-
-    /// <summary>Upper bound on stuck operations the prune keeps.</summary>
-    public const int MaxQuarantinedOutboxOperations = 100;
-
-    /// <summary>The prune removes stuck operations older than this so one failed write cannot grow the outbox forever.</summary>
-    public static readonly TimeSpan QuarantinedOutboxLifetime = TimeSpan.FromDays(14);
-
-    private static readonly TimeSpan OutboxPruneInterval = TimeSpan.FromMinutes(5);
-
-    /// <summary>Last time the stale-operation prune ran. Guarded by <see cref="_gate" />.</summary>
-    private DateTime _lastOutboxPruneUtc = DateTime.MinValue;
 
     /// <summary>Upper bound on concurrent retro completion requests in one sync pass.</summary>
     public const int RetroCompletionBatchMaxSize = 16;
@@ -31,6 +20,26 @@ public sealed partial class LocalFirstBoardDataService
     public const int IndependentBatchMaxSize = 8;
 
     public async Task<bool> TryDrainOneOutboxOperationAsync(CancellationToken cancellationToken = default)
+    {
+        var (_, success) = await DrainNextOutboxOperationAsync(null, cancellationToken);
+        return success;
+    }
+
+    /// <summary>
+    ///     Drains the next due operation, skipping ids already attempted in this pass.
+    ///     A failed operation no longer stops newer ones for the rest of the pass.
+    /// </summary>
+    public async Task<OutboxDrainResult> TryDrainNextOutboxOperationAsync(
+        ISet<Guid>? attempted,
+        CancellationToken cancellationToken = default)
+    {
+        var (result, _) = await DrainNextOutboxOperationAsync(attempted, cancellationToken);
+        return result;
+    }
+
+    private async Task<(OutboxDrainResult Result, bool Success)> DrainNextOutboxOperationAsync(
+        ISet<Guid>? attempted,
+        CancellationToken cancellationToken)
     {
         Guid operationId;
 
@@ -42,11 +51,10 @@ public sealed partial class LocalFirstBoardDataService
             var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
             if (userKey is null)
             {
-                return false;
+                return (OutboxDrainResult.None, false);
             }
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
-            await PruneStaleOutboxAsync(userKey, cancellationToken);
 
             var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
                 .OrderBy(o => o.CreatedAtUtc)
@@ -55,16 +63,19 @@ public sealed partial class LocalFirstBoardDataService
 
             if (ordered.Count == 0)
             {
-                return false;
+                return (OutboxDrainResult.None, false);
             }
 
-            BoardOutboxEntry? pick = ordered.FirstOrDefault(o => o.AttemptCount < QuarantineAfterAttempts && IsDue(o));
+            bool Available(BoardOutboxEntry entry) => attempted is null || !attempted.Contains(entry.OperationId);
 
-            pick ??= ordered.FirstOrDefault(IsDue);
+            BoardOutboxEntry? pick = ordered.FirstOrDefault(o =>
+                Available(o) && o.AttemptCount < QuarantineAfterAttempts && IsDue(o));
+
+            pick ??= ordered.FirstOrDefault(o => Available(o) && IsDue(o));
 
             if (pick is null)
             {
-                return false;
+                return (OutboxDrainResult.None, false);
             }
 
             operationId = pick.OperationId;
@@ -78,17 +89,19 @@ public sealed partial class LocalFirstBoardDataService
         {
             await ExecuteOutboxRemoteByIdAsync(operationId, remote, cancellationToken);
             await DropOutboxOperationAsync(operationId, cancellationToken);
-            return true;
+            return (OutboxDrainResult.Drained, true);
         }
         catch (BoardRemoteConflictException ex)
         {
-            return await HandleRemoteConflictAsync(operationId, ex, cancellationToken);
+            var resolvedByRetry = await HandleRemoteConflictAsync(operationId, ex, cancellationToken);
+            return (OutboxDrainResult.Drained, resolvedByRetry);
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Outbox operation {OperationId} failed.", operationId);
             await RecordOutboxFailureAsync(operationId, ex.Message, cancellationToken);
-            return false;
+            attempted?.Add(operationId);
+            return (OutboxDrainResult.Failed, false);
         }
     }
 
@@ -123,7 +136,6 @@ public sealed partial class LocalFirstBoardDataService
             }
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
-            await PruneStaleOutboxAsync(userKey, cancellationToken);
             var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
                 .OrderBy(o => o.CreatedAtUtc)
                 .ThenBy(o => o.OperationId)
@@ -219,7 +231,6 @@ public sealed partial class LocalFirstBoardDataService
             }
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
-            await PruneStaleOutboxAsync(userKey, cancellationToken);
             var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
                 .OrderBy(o => o.CreatedAtUtc)
                 .ThenBy(o => o.OperationId)

@@ -38,7 +38,7 @@ public sealed class UndoHistoryPersistenceE2ETests
 
         // The reload creates a new UndoService. The entries come back from the local store.
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
+        await WebE2E.WaitForBoardReadyAsync(page);
 
         await page.Keyboard.PressAsync("Control+k");
         await page.Locator(".cmd-palette-input").FillAsync("show undo history");

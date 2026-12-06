@@ -69,6 +69,7 @@ public sealed class TodoRepeatE2ETests
             .ToHaveCountAsync(0);
 
         await page.GotoAsync($"{WebE2E.BaseUrl}/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await WebE2E.WaitForBoardReadyAsync(page);
         await Assertions.Expect(page.Locator($"button[aria-label='Toggle complete for {TodoTitle}']:visible").First)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 45_000 });
 

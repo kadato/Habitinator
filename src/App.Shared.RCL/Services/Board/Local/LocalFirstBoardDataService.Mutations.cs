@@ -435,7 +435,16 @@ public sealed partial class LocalFirstBoardDataService
         BoardOutboxOperationKind Kind,
         Func<BoardLocalRow, DateTimeOffset?, object> PayloadFactory);
 
-    private static async Task<BoardItem?> UpdateRowAsync(
+    /// <summary>Kinds where the latest payload fully replaces earlier pending edits of the same item.</summary>
+    private static readonly HashSet<BoardOutboxOperationKind> CoalescibleEditKinds =
+    [
+        BoardOutboxOperationKind.Rename,
+        BoardOutboxOperationKind.UpdateHabit,
+        BoardOutboxOperationKind.UpdateTodo,
+        BoardOutboxOperationKind.UpdateDaily
+    ];
+
+    private async Task<BoardItem?> UpdateRowAsync(
         IBoardLocalStore local,
         string userKey,
         RowUpdateOp op,
@@ -456,38 +465,87 @@ public sealed partial class LocalFirstBoardDataService
         }
 
         var expected = row.ServerUpdatedAtUtc;
+        // Capture the row before the edit so a conflict can merge field by field
+        // instead of letting one side overwrite the other wholesale.
+        var baseRow = row.Clone();
         await mutate(row);
-        await local.ApplyItemMutationAsync(
-            row,
-            deleteAfterSave,
-            BuildOutboxEntry(userKey, op.Kind, op.PayloadFactory(row, expected)),
-            cancellationToken);
+        var collateral = await CollectSortOrderRebalanceAsync(local, userKey, row, baseRow, op.Kind, cancellationToken);
+        var entry = BuildOutboxEntry(userKey, op.Kind, op.PayloadFactory(row, expected), baseRow);
+        var (coalesced, superseded) = await PrepareCoalescedOutboxEntryAsync(local, userKey, entry, cancellationToken);
+
+        if (collateral.Count == 0)
+        {
+            await local.ApplyItemMutationAsync(row, deleteAfterSave, coalesced, cancellationToken);
+        }
+        else
+        {
+            // Other rows in the section moved too. Drop the cached ordering and write
+            // them together with the edited row so a crash cannot split the batch.
+            _cachedSnapshot = null;
+            await local.ApplyItemMutationBatchAsync([row, .. collateral], coalesced, cancellationToken);
+        }
+
+        // Superseded edits are removed after the new row and operation commit. A
+        // crash in between leaves a harmless duplicate, never a missing edit.
+        foreach (var operationId in superseded)
+        {
+            await local.DeleteOutboxAsync(operationId, cancellationToken);
+        }
+
         return row.ToModel();
     }
 
-    private async Task HandleSortOrderUpdateAsync(
+    /// <summary>
+    ///     Replaces queued edits of the same item with one operation carrying the latest state.
+    ///     The oldest pre-edit snapshot stays as the merge base so a 409 compares against the
+    ///     server, not against an intermediate local edit.
+    /// </summary>
+    private async Task<(BoardOutboxEntry Entry, List<Guid> Superseded)> PrepareCoalescedOutboxEntryAsync(
         IBoardLocalStore local,
         string userKey,
-        BoardSection section,
-        Guid itemId,
-        double? sortOrder,
-        BoardLocalRow row,
+        BoardOutboxEntry entry,
         CancellationToken cancellationToken)
     {
-        if (!sortOrder.HasValue)
+        if (!CoalescibleEditKinds.Contains(entry.Kind))
         {
-            return;
+            return (entry, []);
         }
 
-        row.SortOrder = sortOrder.Value;
-
-        var items = await local.ListItemsAsync(userKey, includeArchived: false, cancellationToken);
-        var needsRebalance = items.Any(x => x.Section == section
-            && x.Id != itemId
-            && Math.Abs((x.SortOrder ?? 0.0) - sortOrder.Value) < 1e-9);
-        if (needsRebalance)
+        var itemId = BoardOutboxReferencedIds.ExtractItemId(entry.Kind, entry.PayloadJson);
+        if (itemId is null)
         {
-            await RebalanceLocalSortOrdersAsync(local, userKey, section, cancellationToken);
+            return (entry, []);
+        }
+
+        var pending = await local.ListOutboxAsync(userKey, cancellationToken);
+        var superseded = pending
+            .Where(o => o.Kind == entry.Kind
+                && o.AttemptCount == 0
+                && !_inFlightOutboxOperations.Contains(o.OperationId)
+                && BoardOutboxReferencedIds.ExtractItemId(o.Kind, o.PayloadJson) == itemId)
+            .ToList();
+        if (superseded.Count == 0)
+        {
+            return (entry, []);
+        }
+
+        var baseJson = superseded
+            .OrderBy(o => o.CreatedAtUtc)
+            .Select(o => o.BaseItemJson)
+            .FirstOrDefault(x => !string.IsNullOrEmpty(x));
+        if (!string.IsNullOrEmpty(baseJson))
+        {
+            entry.BaseItemJson = baseJson;
+        }
+
+        return (entry, [.. superseded.Select(o => o.OperationId)]);
+    }
+
+    private static void HandleSortOrderUpdate(BoardLocalRow row, double? sortOrder)
+    {
+        if (sortOrder.HasValue)
+        {
+            row.SortOrder = sortOrder.Value;
         }
     }
 
@@ -533,7 +591,7 @@ public sealed partial class LocalFirstBoardDataService
                         row.HabitWeekdays = HabitSchedule.Normalize(args.Weekdays);
                         row.HabitPeriodStart = HabitResetSchedule.PeriodStartFor(today, args.ResetPeriod);
                         row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
-                        await HandleSortOrderUpdateAsync(local, userKey, BoardSection.Habit, itemId, args.SortOrder, row, cancellationToken);
+                        HandleSortOrderUpdate(row, args.SortOrder);
                     },
                     cancellationToken);
             },
@@ -575,7 +633,7 @@ public sealed partial class LocalFirstBoardDataService
                         ? null
                         : TodoRepeatSchedule.NormalizeAnchorDay(args.RepeatAnchorDay);
                     row.TodoRepeatEndDate = row.TodoRepeat == TodoRepeatType.None ? null : args.RepeatEndDate;
-                    await HandleSortOrderUpdateAsync(local, userKey, BoardSection.Todo, itemId, args.SortOrder, row, cancellationToken);
+                    HandleSortOrderUpdate(row, args.SortOrder);
                 },
                 cancellationToken),
             cancellationToken);
@@ -614,7 +672,7 @@ public sealed partial class LocalFirstBoardDataService
                     row.DailyWeekdays = DailyWeekdays.Normalize(args.Weekdays);
                     row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                     row.Counter = args.Counter;
-                    await HandleSortOrderUpdateAsync(local, userKey, BoardSection.Daily, itemId, args.SortOrder, row, cancellationToken);
+                    HandleSortOrderUpdate(row, args.SortOrder);
                 },
                 cancellationToken),
             cancellationToken);
@@ -664,32 +722,58 @@ public sealed partial class LocalFirstBoardDataService
         return BoardItemReorder.SortOrderForNewItem(min);
     }
 
-    private async Task RebalanceLocalSortOrdersAsync(
+    /// <summary>
+    ///     Returns the other rows whose order must change to clear a sort-order collision.
+    ///     They are written in the same transaction as the edited row and its outbox entry.
+    /// </summary>
+    private static async Task<List<BoardLocalRow>> CollectSortOrderRebalanceAsync(
         IBoardLocalStore local,
         string userKey,
-        BoardSection section,
+        BoardLocalRow row,
+        BoardLocalRow baseRow,
+        BoardOutboxOperationKind kind,
         CancellationToken cancellationToken)
     {
-        var items = (await local.ListItemsAsync(userKey, includeArchived: false, cancellationToken))
-            .Where(x => x.Section == section)
+        if (kind is not (BoardOutboxOperationKind.UpdateHabit
+                or BoardOutboxOperationKind.UpdateTodo
+                or BoardOutboxOperationKind.UpdateDaily)
+            || NullableDoubleEquals(row.SortOrder, baseRow.SortOrder)
+            || row.SortOrder is not { } sortOrder)
+        {
+            return [];
+        }
+
+        var sectionItems = (await local.ListItemsAsync(userKey, includeArchived: false, cancellationToken))
+            .Where(x => x.Section == row.Section)
             .OrderBy(x => x.SortOrder ?? double.MaxValue)
             .ThenBy(x => x.CreatedAtUtc ?? DateTimeOffset.MaxValue)
             .ThenBy(x => x.Id)
             .ToList();
 
-        var seq = 1.0;
-        foreach (var item in items)
+        if (!sectionItems.Any(x => x.Id != row.Id && Math.Abs((x.SortOrder ?? 0.0) - sortOrder) < 1e-9))
         {
-            item.SortOrder = seq;
-            seq += 1.0;
+            return [];
         }
 
-        await local.UpsertItemsAsync(items, cancellationToken);
+        List<BoardLocalRow> changed = [];
+        var seq = 1.0;
+        foreach (var item in sectionItems)
+        {
+            var previous = item.SortOrder;
+            item.SortOrder = seq;
+            seq += 1.0;
 
-        // Every row in the section gets a new sort order. The single-item patch that
-        // follows the mutation would leave the others stale, so drop the cached
-        // ordering and let the next read rebuild it.
-        _cachedSnapshot = null;
+            if (item.Id == row.Id)
+            {
+                row.SortOrder = item.SortOrder;
+            }
+            else if (!NullableDoubleEquals(item.SortOrder, previous))
+            {
+                changed.Add(item);
+            }
+        }
+
+        return changed;
     }
 
     private async Task AppendLocalActivityAsync(ActivityEventType type, Guid? boardItemId, string? titleSnapshot, CancellationToken cancellationToken, DateTimeOffset? occurredAtUtc = null)

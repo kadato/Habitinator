@@ -101,6 +101,45 @@ internal static class WebE2E
             new PageWaitForFunctionOptions { Timeout = 60_000 });
     }
 
+    /// <summary>
+    ///     Waits for the WebAssembly runtime and the local mirror before a test clicks a
+    ///     board control. A pull that lands after the first paint can replace the card or
+    ///     button between Playwright's stability check and the click.
+    /// </summary>
+    public static async Task WaitForBoardReadyAsync(IPage page)
+    {
+        await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
+
+        try
+        {
+            await page.WaitForFunctionAsync(
+                "() => globalThis.habitinatorWasmLoaded === true",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 60_000 });
+        }
+        catch (TimeoutException)
+        {
+            // Older cached clients may not set the flag. The remaining waits still apply.
+        }
+
+        await WaitForLocalMirrorAsync(page);
+
+        try
+        {
+            await page.WaitForSelectorAsync(
+                ".sync-state--ok",
+                new PageWaitForSelectorOptions
+                {
+                    State = WaitForSelectorState.Attached,
+                    Timeout = 45_000
+                });
+        }
+        catch (TimeoutException)
+        {
+            // Offline and paused tests do not reach the synced state.
+        }
+    }
+
     /// <summary>Opens the landing page, starts a private demo clone, and waits for the board shell and scripts.</summary>
     public static async Task SignInAsGuestAsync(IPage page)
     {

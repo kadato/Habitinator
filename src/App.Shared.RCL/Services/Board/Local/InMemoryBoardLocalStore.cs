@@ -326,6 +326,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         UserKey = source.UserKey,
         Kind = source.Kind,
         PayloadJson = source.PayloadJson,
+        BaseItemJson = source.BaseItemJson,
         CreatedAtUtc = source.CreatedAtUtc,
         AttemptCount = source.AttemptCount,
         LastAttemptUtc = source.LastAttemptUtc,

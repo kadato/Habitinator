@@ -64,58 +64,6 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    /// <summary>
-    ///     Drops stuck operations that expired or exceeded the cap. The prune only
-    ///     drops operations that already failed <see cref="QuarantineAfterAttempts" />
-    ///     times, so it never shortens an active queue. The sync details UI already
-    ///     offers a manual discard for these rows.
-    /// </summary>
-    private async Task PruneStaleOutboxAsync(string userKey, CancellationToken cancellationToken)
-    {
-        var now = DateTime.UtcNow;
-        if (now - _lastOutboxPruneUtc < OutboxPruneInterval)
-        {
-            return;
-        }
-
-        _lastOutboxPruneUtc = now;
-
-        var pending = await store.ListOutboxAsync(userKey, cancellationToken);
-        var quarantined = pending
-            .Where(o => o.AttemptCount >= QuarantineAfterAttempts)
-            .OrderByDescending(o => o.LastAttemptUtc ?? o.CreatedAtUtc)
-            .ThenByDescending(o => o.CreatedAtUtc)
-            .ToList();
-        if (quarantined.Count == 0)
-        {
-            return;
-        }
-
-        var stale = new List<BoardOutboxEntry>();
-        for (var i = 0; i < quarantined.Count; i++)
-        {
-            var operation = quarantined[i];
-            var lastTouched = operation.LastAttemptUtc ?? operation.CreatedAtUtc;
-            if (i >= MaxQuarantinedOutboxOperations || now - lastTouched >= QuarantinedOutboxLifetime)
-            {
-                stale.Add(operation);
-            }
-        }
-
-        foreach (var operation in stale)
-        {
-            await store.DeleteOutboxAsync(operation.OperationId, cancellationToken);
-        }
-
-        if (stale.Count > 0)
-        {
-            logger.LogWarning(
-                "Removed {StaleCount} stuck outbox operations; the oldest was created at {OldestCreatedAtUtc:O}.",
-                stale.Count,
-                stale.Min(o => o.CreatedAtUtc));
-        }
-    }
-
     public async Task<string?> TryGetStuckOutboxHintAsync(int minAttempts, CancellationToken cancellationToken = default)
     {
         await store.EnsureReadyAsync(cancellationToken);

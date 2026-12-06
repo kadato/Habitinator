@@ -12,6 +12,13 @@ public sealed class BoardOutboxEntry
 
     public string PayloadJson { get; set; } = "{}";
 
+    /// <summary>
+    ///     The row content before the local edit, as a <see cref="BoardLocalRow" /> JSON.
+    ///     A conflict uses it as the common base for a field-level merge. Null on creates
+    ///     and on entries queued by older builds.
+    /// </summary>
+    public string? BaseItemJson { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 
     public int AttemptCount { get; set; }

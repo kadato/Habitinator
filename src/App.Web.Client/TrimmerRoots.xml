@@ -18,6 +18,8 @@
     <type fullname="App.Web.Client.Pages.Privacy" preserve="all" />
     <type fullname="App.Web.Client.Pages.NotFound" preserve="all" />
     <type fullname="Program" preserve="all" />
+    <!-- JS interop deserializes the storage status into this nested type. -->
+    <type fullname="App.Web.Client.Components.LocalStorageStatusDto" preserve="all" />
     <!-- RouteView and the host create these from typeof(...), so property
          injection setters must survive the trim. -->
     <type fullname="App.Web.Client.Routes" preserve="all" />
@@ -36,6 +38,9 @@
     <type fullname="App.Shared.RCL.Models.BoardSyncDelta" preserve="all" />
     <type fullname="App.Shared.RCL.Models.BoardSyncItem" preserve="all" />
     <type fullname="App.Shared.RCL.Services.StatisticsDashboardState" preserve="all" />
+    <!-- The IndexedDB store reads the local mirror through JS interop. -->
+    <type fullname="App.Shared.RCL.Services.Board.Local.BoardLocalLoadParts" preserve="all" />
+    <type fullname="App.Shared.RCL.Services.Board.Local.BoardLocalState" preserve="all" />
     <!-- MainLayout and GuestLayout inherit property injection from this base.
          The trimmer cannot see the setters through RouteView's typeof(...). -->
     <type fullname="App.Shared.RCL.Components.Layout.ThemeLayoutBase" preserve="all" />

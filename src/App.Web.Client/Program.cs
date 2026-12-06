@@ -28,6 +28,8 @@ builder.Services.AddSingleton<ILocalSettingsStore, WasmLocalSettingsStore>();
 builder.Services.AddScoped<IClientSessionProvider, ClientSessionProvider>();
 builder.Services.AddScoped<ICurrentUserKeyProvider, WasmCurrentUserKeyProvider>();
 builder.Services.AddScoped<IBoardLocalStore, IndexedDbBoardLocalStore>();
+builder.Services.AddScoped<IActivityEventLocalStore, IndexedDbActivityEventLocalStore>();
+builder.Services.AddScoped<IBoardSyncLeaseProvider, WasmBoardSyncLeaseProvider>();
 
 // Register authentication state providers
 builder.Services.AddAuthorizationCore();

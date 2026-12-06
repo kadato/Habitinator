@@ -33,6 +33,9 @@ public partial class BoardItemCard
     /// <summary>True while a habit log or toggle is saving. Shows the pending state. Blocks double-tap.</summary>
     [Parameter] public bool IsBusy { get; set; }
 
+    /// <summary>Saved locally and waiting for the outbox to drain.</summary>
+    [Parameter] public bool IsPending { get; set; }
+
     /// <summary>Oldest missed scheduled day. Set for dailies with past misses in the catch-up window.</summary>
     [Parameter] public DateOnly? OverdueSince { get; set; }
 

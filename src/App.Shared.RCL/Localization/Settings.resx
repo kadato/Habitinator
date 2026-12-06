@@ -117,6 +117,9 @@
   <data name="Change password" xml:space="preserve">
     <value>Change password</value>
   </data>
+  <data name="Changes are saved in this browser." xml:space="preserve">
+    <value>Changes are saved in this browser.</value>
+  </data>
   <data name="Changes save as you edit." xml:space="preserve">
     <value>Changes save as you edit.</value>
   </data>
@@ -453,6 +456,12 @@
   <data name="just now" xml:space="preserve">
     <value>just now</value>
   </data>
+  <data name="Keep on this device" xml:space="preserve">
+    <value>Keep on this device</value>
+  </data>
+  <data name="Kept on this device." xml:space="preserve">
+    <value>Kept on this device.</value>
+  </data>
   <data name="Keyboard Shortcuts" xml:space="preserve">
     <value>Keyboard Shortcuts</value>
   </data>
@@ -548,6 +557,12 @@
   </data>
   <data name="OAuth configuration copied." xml:space="preserve">
     <value>OAuth configuration copied.</value>
+  </data>
+  <data name="Offline data" xml:space="preserve">
+    <value>Offline data</value>
+  </data>
+  <data name="Offline. Export includes changes not yet synced." xml:space="preserve">
+    <value>Offline. Export includes changes not yet synced.</value>
   </data>
   <data name="Offline. Saved export." xml:space="preserve">
     <value>Offline. Saved export.</value>
@@ -750,6 +765,12 @@
   <data name="Testing…" xml:space="preserve">
     <value>Testing…</value>
   </data>
+  <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
+    <value>Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup.</value>
+  </data>
+  <data name="The browser may clear this data when storage is low." xml:space="preserve">
+    <value>The browser may clear this data when storage is low.</value>
+  </data>
   <data name="The current URL stops working. Calendar apps that use it need the new URL." xml:space="preserve">
     <value>The current URL stops working. Calendar apps that use it need the new URL.</value>
   </data>
@@ -791,6 +812,9 @@
   </data>
   <data name="Unknown" xml:space="preserve">
     <value>Unknown</value>
+  </data>
+  <data name="Used {0} of {1}." xml:space="preserve">
+    <value>Used {0} of {1}.</value>
   </data>
   <data name="Valid until {0} ({1} days)" xml:space="preserve">
     <value>Valid until {0} ({1} days)</value>

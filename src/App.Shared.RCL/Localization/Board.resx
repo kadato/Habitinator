@@ -1641,6 +1641,9 @@
   <data name="Switch to open Stopwatch focus mode" xml:space="preserve">
     <value>Switch to open Stopwatch focus mode</value>
   </data>
+  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
+    <value>Saved on this device. Waiting to sync.</value>
+  </data>
   <data name="Sync app appearance with operating system" xml:space="preserve">
     <value>Sync app appearance with operating system</value>
   </data>

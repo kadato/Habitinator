@@ -23,6 +23,7 @@ public partial class MainBoard : IAsyncDisposable
     private int _boardLoadVersion;
     private int _boardListsVersion;
     private Task _initialDataReady = Task.CompletedTask;
+    private IReadOnlySet<Guid> _pendingItemIds = new HashSet<Guid>();
     private string? _loadError;
     private PersistingComponentStateSubscription _subscription;
 
@@ -144,7 +145,10 @@ public partial class MainBoard : IAsyncDisposable
 
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            // The client reads the local mirror right after hydration. A slow server
+            // must not hold the first response for ten seconds for rows the device
+            // may already have.
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             return await BoardDataService.GetSnapshotAsync(cts.Token);
         }
         catch
@@ -196,6 +200,8 @@ public partial class MainBoard : IAsyncDisposable
         {
             await ApplyLocalMirrorAsync();
         }
+
+        await RefreshPendingMarkersAsync();
 
         // Preferences carry the day start. Re-normalize the rows already on screen and
         // recompute the due counts so the board and the retro prompt agree on
@@ -491,5 +497,21 @@ public partial class MainBoard : IAsyncDisposable
         RecomputeFilters();
         PruneSelection();
         ApplyDefaultMobileSection();
+        await RefreshPendingMarkersAsync();
+    }
+
+    /// <summary>Rebuilds the set of cards whose outbox operation has not drained yet.</summary>
+    private async Task RefreshPendingMarkersAsync()
+    {
+        try
+        {
+            var pending = await BoardDataService.GetPendingOutboxAsync();
+            _pendingItemIds = BoardOutboxReferencedIds.CollectFromPayloads(
+                pending.Select(p => (p.Kind, p.PayloadJson)));
+        }
+        catch
+        {
+            // Keep the last known markers. A failed read must not clear warnings.
+        }
     }
 }

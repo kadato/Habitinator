@@ -1043,6 +1043,12 @@ a.board-todo-due:hover {
     background: var(--mud-palette-primary);
 }
 
+.board-pending-chip {
+    display: inline-flex;
+    align-items: center;
+    color: var(--mud-palette-text-secondary);
+}
+
 @media (forced-colors: active) {
     .board-card--selected {
         border: 2px solid Highlight;

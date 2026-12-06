@@ -3,6 +3,7 @@
 @using App.Shared.RCL.Services
 @using App.Shared.RCL.Services.Board.Local
 @inject IBoardSyncRequestor SyncRequestor
+@inject IBoardSyncStatus BoardSync
 @inject IServiceProvider Services
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
@@ -24,6 +25,12 @@
                         <span>@Loc.Dialogs["All changes are synced with the server."]</span>
                     }
                 </MudText>
+                @if (BoardSync.LastSyncedUtc is { } lastSynced)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        @Loc.Dialogs["Last synced {0}", lastSynced.ToLocalTime().ToString("g")]
+                    </MudText>
+                }
             </div>
             <div class="hab-modal__body">
                 @if (Pending.Count > 0)

@@ -2,6 +2,7 @@
 
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
+using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Board.Local;
 
 using Bunit;
@@ -27,6 +28,7 @@ public sealed class PendingOutboxDialogTests : IAsyncDisposable
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
         _ctx.Services.AddSingleton(_syncRequestor);
+        _ctx.Services.AddSingleton(Substitute.For<IBoardSyncStatus>());
     }
 
     public async ValueTask DisposeAsync()

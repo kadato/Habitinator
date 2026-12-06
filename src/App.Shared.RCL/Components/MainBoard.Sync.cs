@@ -18,21 +18,27 @@ public partial class MainBoard
     private DateTimeOffset _lastLocalMutationTime = DateTimeOffset.MinValue;
     private bool _dayChangeRefreshInFlight;
     private (bool IsOffline, bool IsSyncing, string? ProblemMessage)? _lastSyncStatusKey;
+    private int _lastPendingCount = -1;
     private bool _remoteRefreshInFlight;
     private DateTimeOffset _lastRemoteRefreshUtc = DateTimeOffset.MinValue;
 
     private void OnBoardSyncStatusChanged(object? sender, EventArgs e)
     {
-        // The banner shows offline, syncing, and the problem message. The pending
-        // count belongs to the sync settings section, which subscribes on its own,
-        // so a queue change must not re-render every board card.
+        // The banner shows offline, syncing, and the problem message. A pending-count
+        // change refreshes the per-card markers, so it must re-render the board too.
         var key = (BoardSync.IsOffline, BoardSync.IsSyncing, BoardSync.SyncProblemMessage);
-        if (key == _lastSyncStatusKey)
+        var pendingChanged = _lastPendingCount != BoardSync.PendingCount;
+        if (key == _lastSyncStatusKey && !pendingChanged)
         {
             return;
         }
         _lastSyncStatusKey = key;
-        _ = InvokeAsync(StateHasChanged);
+        _lastPendingCount = BoardSync.PendingCount;
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshPendingMarkersAsync();
+            StateHasChanged();
+        });
     }
 
     private void OnUserDayChanged(object? sender, EventArgs e)

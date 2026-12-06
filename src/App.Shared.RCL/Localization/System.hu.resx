@@ -429,6 +429,15 @@
   <data name="You're offline." xml:space="preserve">
     <value>Offline vagy.</value>
   </data>
+  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
+    <value>Egy változás még nem szinkronizált. A kijelentkezés eltávolítja erről az eszközről.</value>
+  </data>
+  <data name="Unsynced changes" xml:space="preserve">
+    <value>Nem szinkronizált változások</value>
+  </data>
+  <data name="{0} changes have not synced. Logging out removes them from this device." xml:space="preserve">
+    <value>{0} változás még nem szinkronizált. A kijelentkezés eltávolítja őket erről az eszközről.</value>
+  </data>
   <data name="{0} dailies" xml:space="preserve">
     <value>{0} napi teendő</value>
   </data>

@@ -1,0 +1,115 @@
+@inject IJSRuntime JS
+
+<MudPaper Class="pa-4 mb-3" Elevation="0" Outlined="true">
+    <MudStack Spacing="2">
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Offline data"]</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            @Loc.Settings["Changes are saved in this browser."]
+        </MudText>
+        @if (_status is not null)
+        {
+            <MudText Typo="Typo.body2">
+                @(_status.Persisted
+                    ? Loc.Settings["Kept on this device."]
+                    : Loc.Settings["The browser may clear this data when storage is low."])
+            </MudText>
+            @if (_status.Quota > 0)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @Loc.Settings["Used {0} of {1}.", FormatBytes(_status.Usage), FormatBytes(_status.Quota)]
+                </MudText>
+            }
+            @if (IsStoragePressure)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" role="status">
+                    @Loc.Settings["Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup.", StoragePercent]
+                </MudAlert>
+            }
+            @if (!_status.Persisted && _status.Supported)
+            {
+                <div>
+                    <MudButton Variant="Variant.Outlined"
+                               Size="Size.Medium"
+                               Disabled="@_busy"
+                               OnClick="KeepOnDeviceAsync">
+                        @Loc.Settings["Keep on this device"]
+                    </MudButton>
+                </div>
+            }
+        }
+    </MudStack>
+</MudPaper>
+
+@code {
+    private LocalStorageStatusDto? _status;
+    private bool _busy;
+
+    private bool IsStoragePressure =>
+        _status is { Quota: > 0 } && _status.Usage >= _status.Quota * 0.8;
+
+    private int StoragePercent =>
+        _status is { Quota: > 0 }
+            ? (int)Math.Round(_status.Usage * 100.0 / _status.Quota)
+            : 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "habitinatorLoadScript",
+                "_content/App.Shared.RCL/js/localFirstWeb.js");
+            _status = await JS.InvokeAsync<LocalStorageStatusDto>("habitinatorStorage.status");
+        }
+        catch
+        {
+            // The card stays hidden when the browser has no storage API.
+            _status = null;
+        }
+    }
+
+    private async Task KeepOnDeviceAsync()
+    {
+        _busy = true;
+        try
+        {
+            await JS.InvokeVoidAsync("habitinatorStorage.requestPersist");
+        }
+        catch
+        {
+            // The button can be pressed again after the next load.
+        }
+        finally
+        {
+            await LoadAsync();
+            _busy = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        const long kilobyte = 1024;
+        const long megabyte = kilobyte * 1024;
+        const long gigabyte = megabyte * 1024;
+        return bytes switch
+        {
+            < kilobyte => $"{bytes} B",
+            < megabyte => $"{bytes / (double)kilobyte:0.#} KB",
+            < gigabyte => $"{bytes / (double)megabyte:0.#} MB",
+            _ => $"{bytes / (double)gigabyte:0.#} GB"
+        };
+    }
+
+}

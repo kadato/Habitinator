@@ -1260,6 +1260,9 @@
   <data name="{0} {1} saved on this device. Will sync automatically when connected." xml:space="preserve">
     <value>{0} {1} mentve ezen az eszközön. Kapcsolódáskor automatikusan szinkronizálódik.</value>
   </data>
+  <data name="Last synced {0}" xml:space="preserve">
+    <value>Utoljára szinkronizálva: {0}</value>
+  </data>
   <data name="{0}, {1}" xml:space="preserve">
     <value>{0}, {1}</value>
   </data>

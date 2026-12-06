@@ -1641,6 +1641,9 @@
   <data name="Switch to open Stopwatch focus mode" xml:space="preserve">
     <value>Váltás nyitott stopper fókuszmódra</value>
   </data>
+  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
+    <value>Ezen az eszközön mentve. Szinkronizálásra vár.</value>
+  </data>
   <data name="Sync app appearance with operating system" xml:space="preserve">
     <value>Az alkalmazás megjelenésének szinkronizálása az operációs rendszerrel</value>
   </data>

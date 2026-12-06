@@ -69,9 +69,22 @@ public sealed class BoardItemCardActionTests : IAsyncDisposable
         _actions.Should().ContainSingle().Which.Should().Be(BoardItemAction.Toggle);
     }
 
-    private IRenderedComponent<BoardItemCard> Render(BoardItem item, BoardSection section) =>
+    [Fact]
+    public void Pending_marker_is_shown_only_while_the_outbox_has_the_item()
+    {
+        var item = new TodoItem { Id = Guid.NewGuid(), Title = "Buy milk" };
+
+        var pending = Render(item, BoardSection.Todo, isPending: true);
+        pending.FindAll(".board-pending-chip").Should().ContainSingle();
+
+        var synced = Render(item, BoardSection.Todo, isPending: false);
+        synced.FindAll(".board-pending-chip").Should().BeEmpty();
+    }
+
+    private IRenderedComponent<BoardItemCard> Render(BoardItem item, BoardSection section, bool isPending = false) =>
         _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
             .Add(p => p.Section, section)
+            .Add(p => p.IsPending, isPending)
             .Add(p => p.OnAction, EventCallback.Factory.Create<BoardItemAction>(this, _actions.Add)));
 }

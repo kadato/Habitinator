@@ -429,6 +429,15 @@
   <data name="You're offline." xml:space="preserve">
     <value>You're offline.</value>
   </data>
+  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
+    <value>One change has not synced. Logging out removes it from this device.</value>
+  </data>
+  <data name="Unsynced changes" xml:space="preserve">
+    <value>Unsynced changes</value>
+  </data>
+  <data name="{0} changes have not synced. Logging out removes them from this device." xml:space="preserve">
+    <value>{0} changes have not synced. Logging out removes them from this device.</value>
+  </data>
   <data name="{0} dailies" xml:space="preserve">
     <value>{0} dailies</value>
   </data>

@@ -296,6 +296,7 @@
                        Today="@BoardToday()"
                        OverdueSince="@GetDailyOverdueSince(item)"
                        IsBusy="@IsItemBusy(item.Id)"
+                       IsPending="@(PendingItemIds?.Contains(item.Id) == true)"
                        SelectionMode="SelectionMode"
                        IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"
                        IsFocusTarget="@(TimerService.IsRunning && TimerService.BoardItemId == item.Id)"

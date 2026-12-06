@@ -117,6 +117,9 @@
   <data name="Change password" xml:space="preserve">
     <value>Jelszó módosítása</value>
   </data>
+  <data name="Changes are saved in this browser." xml:space="preserve">
+    <value>A módosítások ebben a böngészőben vannak elmentve.</value>
+  </data>
   <data name="Changes save as you edit." xml:space="preserve">
     <value>A módosítások szerkesztés közben mentődnek.</value>
   </data>
@@ -453,6 +456,12 @@
   <data name="just now" xml:space="preserve">
     <value>épp most</value>
   </data>
+  <data name="Keep on this device" xml:space="preserve">
+    <value>Megőrzés ezen az eszközön</value>
+  </data>
+  <data name="Kept on this device." xml:space="preserve">
+    <value>Ezen az eszközön megőrizve.</value>
+  </data>
   <data name="Keyboard Shortcuts" xml:space="preserve">
     <value>Gyorsbillentyűk</value>
   </data>
@@ -548,6 +557,12 @@
   </data>
   <data name="OAuth configuration copied." xml:space="preserve">
     <value>OAuth-konfiguráció kimásolva.</value>
+  </data>
+  <data name="Offline data" xml:space="preserve">
+    <value>Offline adatok</value>
+  </data>
+  <data name="Offline. Export includes changes not yet synced." xml:space="preserve">
+    <value>Offline. Az export tartalmazza a még nem szinkronizált változásokat.</value>
   </data>
   <data name="Offline. Saved export." xml:space="preserve">
     <value>Offline. Az export mentve.</value>
@@ -750,6 +765,12 @@
   <data name="Testing…" xml:space="preserve">
     <value>Tesztelés…</value>
   </data>
+  <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
+    <value>A helyi tárhely {0}%-ban megtelt. A böngésző törölheti a mentett változásokat. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
+  </data>
+  <data name="The browser may clear this data when storage is low." xml:space="preserve">
+    <value>A böngésző törölheti ezeket az adatokat, ha kevés a tárhely.</value>
+  </data>
   <data name="The current URL stops working. Calendar apps that use it need the new URL." xml:space="preserve">
     <value>A jelenlegi URL nem működik tovább. A mostani URL-t használó naptáralkalmazásoknak az új URL-t kell megadni.</value>
   </data>
@@ -791,6 +812,9 @@
   </data>
   <data name="Unknown" xml:space="preserve">
     <value>Ismeretlen</value>
+  </data>
+  <data name="Used {0} of {1}." xml:space="preserve">
+    <value>{0} / {1} használatban.</value>
   </data>
   <data name="Valid until {0} ({1} days)" xml:space="preserve">
     <value>Érvényes: {0} ({1} nap)</value>

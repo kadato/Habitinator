@@ -76,6 +76,7 @@ public static class MauiProgram
             o.UseSqlite($"Data Source={localBoardDbPath}"));
         builder.Services.AddSingleton<ICurrentUserKeyProvider, MauiCurrentUserKeyProvider>();
         builder.Services.AddSingleton<IBoardLocalStore, SqliteBoardLocalStore>();
+        builder.Services.AddSingleton<IActivityEventLocalStore, SqliteActivityEventLocalStore>();
 
         // Shared client services. MAUI singletons are needed because platform services
         // hold the board service for the app lifetime.

@@ -40,6 +40,14 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         _ctx.Services.AddSingleton<IUserDataImportService>(_import);
         _ctx.Services.AddSingleton<IBoardReadService>(_boardData);
         _ctx.Services.AddSingleton<IUserDayService>(_userDay);
+        var activityEvents = Substitute.For<IActivityEventStore>();
+        activityEvents.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var preferences = Substitute.For<IUserPreferencesService>();
+        preferences.GetAsync(Arg.Any<CancellationToken>()).Returns(UserPreferences.CreateDefault());
+        var notifications = Substitute.For<INotificationSettingsService>();
+        notifications.GetAsync(Arg.Any<CancellationToken>()).Returns(NotificationSettings.CreateDefault());
+        _ctx.Services.AddSingleton(new LocalUserDataExportService(
+            _boardData, activityEvents, preferences, notifications, _userDay));
         _export.ExportAsync(Arg.Any<CancellationToken>())
             .Returns(new UserDataExportDto(DateTimeOffset.UtcNow, [], []));
         _userDay.InitializeAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);

@@ -4,6 +4,11 @@
 @inject IJSRuntime JS
 @inject BoardUiSessionState UiSessionState
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
+@inject IBoardReadService BoardData
+@inject IDialogService DialogService
+@inject IActivityStatisticsReader StatsReader
+@inject IActivityEventStore ActivityEvents
+@inject IUserActivityLogService ActivityLog
 
 <PageMeta Title="@PageTitles.Page(Loc.Common["Settings"])"
           Description="@Loc.Settings["App settings."]"
@@ -45,6 +50,7 @@
                         </MudStack>
                     </MudPaper>
 
+                    <LocalDataStatus />
                     <AccountActionsSection ShowTitle="false" OnAccountDeleted="HandleAccountDeleted"/>
                 }
                 else if (_settingsIndex == SettingsSections.AiAssistant)
@@ -78,6 +84,11 @@
 
     private async Task LogoutAsync()
     {
+        if (!await LocalLogoutConfirmation.ConfirmAsync(DialogService, BoardData))
+        {
+            return;
+        }
+
         await ClearLocalBoardAsync();
         await JS.InvokeVoidAsync("habitinatorSubmitForm", "globalLogoutForm");
     }
@@ -90,6 +101,35 @@
 
     private async Task ClearLocalBoardAsync()
     {
+        // Clear activity while the session still names the user. The keys are
+        // user-scoped, so this removes only this account's data.
+        try
+        {
+            await ActivityLog.ClearLocalAsync();
+        }
+        catch
+        {
+            // Never block logout on a local activity queue wipe failure.
+        }
+
+        try
+        {
+            await ActivityEvents.ClearAsync();
+        }
+        catch
+        {
+            // Never block logout on a local event log wipe failure.
+        }
+
+        try
+        {
+            StatsReader.InvalidateCache();
+        }
+        catch
+        {
+            // The next stats read rebuilds its cache.
+        }
+
         try
         {
             await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");

@@ -187,6 +187,7 @@ public static class DependencyInjectionExtensions
 
         services.AddScoped<ActivityStatisticsService>();
         services.AddScoped<IActivityStatisticsReader, WebActivityStatisticsReader>();
+        services.AddScoped<IActivityEventStore, LocalActivityEventStore>();
         services.AddScoped<IUserActivityLogService, WebUserActivityLogService>();
         services.AddScoped<INotificationSettingsService, WebNotificationSettingsService>();
         services.AddScoped<IUserPreferencesService, WebUserPreferencesService>();

@@ -23,6 +23,9 @@ public sealed class ApiSession : IApiSession
     private readonly BoardSyncCoordinator _sync;
     private readonly BoardSyncStatus _syncStatus;
     private readonly IAuthTokenStore _store;
+    private readonly IUserActivityLogService _activityLog;
+    private readonly IActivityEventStore _activityEvents;
+    private readonly IActivityStatisticsReader _stats;
     private readonly ILogger<ApiSession> _logger;
     private readonly Lazy<Task> _load;
 
@@ -33,6 +36,9 @@ public sealed class ApiSession : IApiSession
         BoardSyncCoordinator sync,
         BoardSyncStatus syncStatus,
         BoardSyncPausePreference pause,
+        IUserActivityLogService activityLog,
+        IActivityEventStore activityEvents,
+        IActivityStatisticsReader stats,
         ILogger<ApiSession> logger)
     {
         _store = store;
@@ -40,6 +46,9 @@ public sealed class ApiSession : IApiSession
         _localBoard = localBoard;
         _sync = sync;
         _syncStatus = syncStatus;
+        _activityLog = activityLog;
+        _activityEvents = activityEvents;
+        _stats = stats;
         _logger = logger;
         pause.PausedChanged += OnPauseChanged;
         // The layout, the widget, and a notification event all ask for the session at startup.
@@ -151,6 +160,35 @@ public sealed class ApiSession : IApiSession
     public async Task ClearSessionAsync(CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
+        // Clear activity while the session still names the user. The keys are
+        // user-scoped, so this removes only this account's data.
+        try
+        {
+            await _activityLog.ClearLocalAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Clearing the local activity queue failed.");
+        }
+
+        try
+        {
+            await _activityEvents.ClearAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Clearing the local activity event log failed.");
+        }
+
+        try
+        {
+            _stats.InvalidateCache();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
+        }
+
         await _localBoard.ClearAllLocalStateAsync(cancellationToken);
         _syncStatus.ClearSyncState();
         await _store.SetAccessTokenAsync(null, cancellationToken);
@@ -163,6 +201,17 @@ public sealed class ApiSession : IApiSession
     public async Task ClearAuthOnlyAsync(string? reason, CancellationToken cancellationToken = default)
     {
         await _hub.DisconnectAsync(cancellationToken);
+        // The local queue stays so it replays after sign-in. Drop cached stats so a
+        // different account cannot read the previous account's server aggregates.
+        try
+        {
+            _stats.InvalidateCache();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
+        }
+
         await _store.SetAccessTokenAsync(null, cancellationToken);
         IsLoggedIn = false;
         // The local mirror and the outbox stay on disk. The client replays them at the next sign in.

@@ -4,6 +4,7 @@
 @inject IUserNotifier Notifier
 @inject IAccountActionsService AccountActions
 @inject IUserDataExportService Export
+@inject LocalUserDataExportService LocalExport
 @inject IDialogService DialogService
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -174,10 +175,19 @@
             {
                 data = await Export.ExportAsync();
             }
-            catch when (BoardSync.IsOffline && Export is RemoteUserDataExportService cached && cached.TryGetCachedExport(out var cachedDto, out _) && cachedDto is not null)
+            catch when (BoardSync.IsOffline)
             {
-                data = cachedDto;
-                await Notifier.NotifyAsync(Loc.Settings["Offline. Saved export."], Severity.Warning);
+                try
+                {
+                    // The local mirror includes writes the outbox has not sent yet.
+                    data = await LocalExport.ExportAsync();
+                    await Notifier.NotifyAsync(Loc.Settings["Offline. Export includes changes not yet synced."], Severity.Warning);
+                }
+                catch when (Export is RemoteUserDataExportService cached && cached.TryGetCachedExport(out var cachedDto, out _) && cachedDto is not null)
+                {
+                    data = cachedDto;
+                    await Notifier.NotifyAsync(Loc.Settings["Offline. Saved export."], Severity.Warning);
+                }
             }
 
             var json = await Task.Run(() => SharedExportJson.Serialize(data));

@@ -48,7 +48,7 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         var cachedEmail = await ReadCachedEmailAsync();
         var online = await IsOnlineAsync();
 
-        // 1. Try to get the persisted state from the server prerendering
+        // 1. A server-rendered authenticated state is the freshest answer.
         var status = TakePersistedStatus();
         if (status is { IsAuthenticated: true, Email: not null })
         {
@@ -57,8 +57,8 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             return _cache;
         }
 
-        // 2. Offline. The status endpoint cannot answer, and the cached shell may have
-        // been rendered for an anonymous visitor. The local identity keeps the board.
+        // 2. Offline. The cached shell may have been rendered for an anonymous
+        // visitor, so the local identity keeps the board available.
         if (!online)
         {
             _cache = CreateAuthenticationState(cachedEmail is null
@@ -67,8 +67,18 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             return _cache;
         }
 
-        // 3. Falls back to the API check when no state was persisted. This covers an
-        // initial load without prerendering, and re-authentication.
+        // 3. Local-first. The cached identity paints immediately and the status
+        // endpoint confirms it in the background. This avoids holding the first
+        // paint for a server round trip on every reload.
+        if (cachedEmail is not null)
+        {
+            _cache = CreateAuthenticationState(new AuthStatusDto(true, cachedEmail));
+            _ = VerifyStatusInBackgroundAsync();
+            return _cache;
+        }
+
+        // 4. No local identity. Ask the server, even when the cached shell was
+        // rendered anonymous, so a valid cookie is not ignored.
         try
         {
             // This call runs before the app can show the authorized tree when
@@ -96,16 +106,48 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             _logger.LogDebug(ex, "Auth status check failed. The app falls back to the local identity.");
         }
 
-        // 4. The status check failed. The local mirror still belongs to the
-        // last signed-in user, so render their board until the server answers again.
-        if (cachedEmail is not null)
-        {
-            _cache = CreateAuthenticationState(new AuthStatusDto(true, cachedEmail));
-            return _cache;
-        }
-
         _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
         return _cache;
+    }
+
+    /// <summary>
+    ///     Confirms the cached identity without holding the first paint. A failed
+    ///     check keeps the local board. A real sign-out clears it.
+    /// </summary>
+    private async Task VerifyStatusInBackgroundAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token);
+            if (status is null)
+            {
+                return;
+            }
+
+            if (status.IsAuthenticated && status.Email is not null)
+            {
+                await WriteCachedEmailAsync(status.Email);
+                if (!string.Equals(_cache?.User.Identity?.Name, status.Email, StringComparison.Ordinal))
+                {
+                    _cache = CreateAuthenticationState(status);
+                    NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+                }
+
+                return;
+            }
+
+            await ClearCachedEmailAsync();
+            if (_cache?.User.Identity?.IsAuthenticated == true)
+            {
+                _cache = CreateAuthenticationState(status);
+                NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Background auth status check failed. Keeping the local identity.");
+        }
     }
 
     private async Task<string?> ReadCachedEmailAsync()

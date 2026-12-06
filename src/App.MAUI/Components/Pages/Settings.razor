@@ -2,6 +2,7 @@
 @using global::App.Shared.RCL.Services
 @inject IApiSession Session
 @inject IAppUpdaterService UpdaterService
+@inject IBoardReadService BoardData
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -86,7 +87,7 @@
             </MudStack>
         </MudPaper>
 
-        <AccountActionsSection ShowTitle="false" OnAccountDeleted="LogoutAsync"/>
+        <AccountActionsSection ShowTitle="false" OnAccountDeleted="HandleAccountDeletedAsync"/>
     }
     else if (_settingsIndex == SettingsSections.AiAssistant)
     {
@@ -126,6 +127,18 @@
     }
 
     private async Task LogoutAsync()
+    {
+        if (!await LocalLogoutConfirmation.ConfirmAsync(DialogService, BoardData))
+        {
+            return;
+        }
+
+        await SignOutAsync();
+    }
+
+    private Task HandleAccountDeletedAsync() => SignOutAsync();
+
+    private async Task SignOutAsync()
     {
         // Go to the welcome page first so the main layout's session-change guard sees a
         // public path. Clearing the session here fires the guard while the current path is still

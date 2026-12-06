@@ -52,9 +52,6 @@ public static class ClientServiceRegistration
     private static void AddStatelessServices(IServiceCollection services)
     {
         services.AddSingleton<IClock, SystemClock>();
-        services.AddSingleton<IActivityEventStore, SettingsActivityEventStore>();
-        services.AddSingleton<OfflineActivityStatisticsProvider>();
-        services.AddSingleton<IOfflineStatisticsProvider>(sp => sp.GetRequiredService<OfflineActivityStatisticsProvider>());
         services.AddSingleton<IQuickAddRequestStore, QuickAddRequestStore>();
     }
 
@@ -79,6 +76,8 @@ public static class ClientServiceRegistration
         Add(lifetime, typeof(INotificationSettingsService), typeof(RemoteNotificationSettingsService));
         Add(lifetime, typeof(INotificationSettingsRules), typeof(NotificationSettingsRules));
         Add(lifetime, typeof(IUserActivityLogService), typeof(RemoteUserActivityLogService));
+        Add(lifetime, typeof(IActivityEventStore), typeof(LocalActivityEventStore));
+        Add(lifetime, typeof(OfflineActivityStatisticsProvider), typeof(OfflineActivityStatisticsProvider));
         Add(lifetime, typeof(RemoteActivityStatisticsReader), typeof(RemoteActivityStatisticsReader));
         Add(lifetime, typeof(IActivityStatisticsReader), typeof(PauseAwareActivityStatisticsReader));
         Add(lifetime, typeof(IAccountActionsService), typeof(RemoteAccountActionsService));
@@ -92,6 +91,10 @@ public static class ClientServiceRegistration
         services.Add(new ServiceDescriptor(
             typeof(IBoardSyncStatus),
             sp => sp.GetRequiredService<BoardSyncStatus>(),
+            lifetime));
+        services.Add(new ServiceDescriptor(
+            typeof(IOfflineStatisticsProvider),
+            sp => sp.GetRequiredService<OfflineActivityStatisticsProvider>(),
             lifetime));
         services.Add(new ServiceDescriptor(
             typeof(IBoardLocalStoreLifecycle),
@@ -112,7 +115,8 @@ public static class ClientServiceRegistration
                 sp.GetRequiredService<RemoteBoardRefreshService>(),
                 sp.GetRequiredService<ILogger<BoardSyncCoordinator>>(),
                 sp,
-                isOfflineProbe is null ? null : () => isOfflineProbe(sp)),
+                isOfflineProbe is null ? null : () => isOfflineProbe(sp),
+                sp.GetService<IBoardSyncLeaseProvider>()),
             lifetime));
         services.Add(new ServiceDescriptor(
             typeof(IBoardSyncRequestor),
@@ -129,6 +133,7 @@ public static class ClientServiceRegistration
         services.AddScoped<IUndoService, UndoService>();
         services.AddScoped<ITimerSessionLogService, TimerSessionLogService>();
         services.AddScoped<IUserNotifier, UserNotifier>();
+        services.AddScoped<LocalUserDataExportService>();
         services.AddScoped<IFocusTimerClientAlerts, FocusTimerClientAlerts>();
         services.AddScoped<IDailyRetroPromptStore, JsDailyRetroPromptStore>();
         services.AddScoped<IBoardColumnStateStore, JsBoardColumnStateStore>();

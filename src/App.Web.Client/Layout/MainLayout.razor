@@ -8,10 +8,13 @@
 @inherits ThemeLayoutBase
 @inject IClientSessionProvider SessionProvider
 @inject IActivityStatisticsReader StatsReader
+@inject IActivityEventStore ActivityEvents
+@inject IUserActivityLogService ActivityLog
 @inject IBoardReadService BoardData
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
 @inject ICommandPaletteService PaletteService
 @inject IBoardSyncRequestor BoardSyncRequestor
+@inject IDialogService DialogService
 
 <PageTitle>@SeoDefaults.DefaultTitle</PageTitle>
 
@@ -141,6 +144,11 @@
 
     private async Task TriggerLogout()
     {
+        if (!await LocalLogoutConfirmation.ConfirmAsync(DialogService, BoardData))
+        {
+            return;
+        }
+
         await ClearLocalBoardAsync();
         await ClearAiChatAsync();
         await JS.InvokeVoidAsync("habitinatorSubmitForm", "globalLogoutForm");
@@ -148,6 +156,35 @@
 
     private async Task ClearLocalBoardAsync()
     {
+        // Clear activity while the session still names the user. The keys are
+        // user-scoped, so this removes only this account's data.
+        try
+        {
+            await ActivityLog.ClearLocalAsync();
+        }
+        catch
+        {
+            // Never block logout on a local activity queue wipe failure.
+        }
+
+        try
+        {
+            await ActivityEvents.ClearAsync();
+        }
+        catch
+        {
+            // Never block logout on a local event log wipe failure.
+        }
+
+        try
+        {
+            StatsReader.InvalidateCache();
+        }
+        catch
+        {
+            // The next stats read rebuilds its cache.
+        }
+
         try
         {
             await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");

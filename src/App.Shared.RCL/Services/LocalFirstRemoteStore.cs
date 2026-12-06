@@ -9,6 +9,9 @@ public static class LocalFirstRemoteStore
         string.IsNullOrWhiteSpace(email) ? prefix : $"{prefix}_{email}";
 }
 
+/// <summary>A remote settings document and the version it was read at.</summary>
+public sealed record RemoteSettings<T>(T Value, string? Version);
+
 /// <summary>
 ///     Coordinates local-first reads with best-effort background refreshes from a remote
 ///     source. Serializes local writes so a stale background fetch can never overwrite
@@ -52,8 +55,8 @@ public sealed class LocalFirstRemoteStore<T>(
     public void RefreshInBackground(
         string key,
         T local,
-        Func<CancellationToken, Task<T?>> fetchRemote,
-        Action onApplied,
+        Func<CancellationToken, Task<RemoteSettings<T>?>> fetchRemote,
+        Action<RemoteSettings<T>> onApplied,
         CancellationToken cancellationToken)
     {
         var capturedJson = _serialize(local);
@@ -63,8 +66,8 @@ public sealed class LocalFirstRemoteStore<T>(
     private async Task RefreshAsync(
         string key,
         string capturedJson,
-        Func<CancellationToken, Task<T?>> fetchRemote,
-        Action onApplied,
+        Func<CancellationToken, Task<RemoteSettings<T>?>> fetchRemote,
+        Action<RemoteSettings<T>> onApplied,
         CancellationToken cancellationToken)
     {
         try
@@ -75,7 +78,7 @@ public sealed class LocalFirstRemoteStore<T>(
                 return;
             }
 
-            var remoteJson = _serialize(remote);
+            var remoteJson = _serialize(remote.Value);
             if (remoteJson == capturedJson)
             {
                 return;
@@ -89,14 +92,15 @@ public sealed class LocalFirstRemoteStore<T>(
                     return;
                 }
 
-                _writeLocal(key, remote);
+                _writeLocal(key, remote.Value);
+                // Run the applied callback inside the gate so a save cannot slip
+                // between the local write and the base-version bookkeeping.
+                onApplied(remote);
             }
             finally
             {
                 _gate.Release();
             }
-
-            onApplied();
         }
         catch (OperationCanceledException)
         {

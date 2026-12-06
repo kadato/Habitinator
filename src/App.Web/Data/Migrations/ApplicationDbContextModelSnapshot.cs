@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201131943_AddBoardPriority";
+    public override string LastMigrationId => "20261205173430_AddSettingsVersions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -89,6 +89,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("jsonb")
                     .HasColumnName("NotificationSettingsJson");
 
+                b.Property<Guid>("NotificationSettingsVersion")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text");
 
@@ -111,6 +114,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<UserPreferences>("UserPreferences")
                     .HasColumnType("jsonb")
                     .HasColumnName("UserPreferencesJson");
+
+                b.Property<Guid>("UserPreferencesVersion")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id");
 

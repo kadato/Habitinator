@@ -21,7 +21,7 @@ public partial class ApplicationUserEntityType
             "App.Web.Data.ApplicationUser",
             typeof(ApplicationUser),
             baseEntityType,
-            propertyCount: 17,
+            propertyCount: 19,
             unnamedIndexCount: 2,
             keyCount: 1);
 
@@ -113,6 +113,14 @@ public partial class ApplicationUserEntityType
         notificationSettings.AddAnnotation("Relational:ColumnName", "NotificationSettingsJson");
         notificationSettings.AddAnnotation("Relational:ColumnType", "jsonb");
 
+        var notificationSettingsVersion = runtimeEntityType.AddProperty(
+            "NotificationSettingsVersion",
+            typeof(Guid),
+            propertyInfo: typeof(ApplicationUser).GetProperty("NotificationSettingsVersion", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(ApplicationUser).GetField("<NotificationSettingsVersion>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: new Guid("00000000-0000-0000-0000-000000000000"));
+        notificationSettingsVersion.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
         var passwordHash = runtimeEntityType.AddProperty(
             "PasswordHash",
             typeof(string),
@@ -171,6 +179,14 @@ public partial class ApplicationUserEntityType
         userPreferences.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
         userPreferences.AddAnnotation("Relational:ColumnName", "UserPreferencesJson");
         userPreferences.AddAnnotation("Relational:ColumnType", "jsonb");
+
+        var userPreferencesVersion = runtimeEntityType.AddProperty(
+            "UserPreferencesVersion",
+            typeof(Guid),
+            propertyInfo: typeof(ApplicationUser).GetProperty("UserPreferencesVersion", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(ApplicationUser).GetField("<UserPreferencesVersion>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: new Guid("00000000-0000-0000-0000-000000000000"));
+        userPreferencesVersion.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
         var key = runtimeEntityType.AddKey(
             new[] { id });

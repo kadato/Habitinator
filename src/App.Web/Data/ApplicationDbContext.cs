@@ -26,6 +26,43 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<DemoGuestCloneEntity> DemoGuestClones => Set<DemoGuestCloneEntity>();
 
+    public override int SaveChanges()
+    {
+        StampSettingsVersions();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        StampSettingsVersions();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    ///     Any write to a settings document bumps its version, so a client holding the old
+    ///     If-Match value gets a conflict instead of silently overwriting the change.
+    /// </summary>
+    private void StampSettingsVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<ApplicationUser>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            if (entry.State == EntityState.Added || entry.Property(u => u.NotificationSettings).IsModified)
+            {
+                entry.Entity.NotificationSettingsVersion = Guid.NewGuid();
+            }
+
+            if (entry.State == EntityState.Added || entry.Property(u => u.UserPreferences).IsModified)
+            {
+                entry.Entity.UserPreferencesVersion = Guid.NewGuid();
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

@@ -14,5 +14,8 @@ public sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Appl
         builder.Property(x => x.UserPreferences)
             .HasColumnName("UserPreferencesJson")
             .HasColumnType("jsonb");
+
+        builder.Property(x => x.NotificationSettingsVersion).IsRequired();
+        builder.Property(x => x.UserPreferencesVersion).IsRequired();
     }
 }

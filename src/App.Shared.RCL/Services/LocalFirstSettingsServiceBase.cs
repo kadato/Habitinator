@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 
 using App.Shared.RCL.Services.Board.Local;
@@ -21,6 +24,8 @@ public sealed record LocalFirstSettingsOptions<TSettings>(
 public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFlush, IDisposable
     where TSettings : class
 {
+    private const int MaxConflictRetries = 3;
+
     private readonly IHttpClientFactory _http;
     private readonly IClientSessionProvider _sessionProvider;
     private readonly ILocalSettingsStore _localStore;
@@ -32,6 +37,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     private readonly string _apiEndpoint;
     private readonly JsonTypeInfo<TSettings> _jsonTypeInfo;
     private readonly SemaphoreSlim _flushGate = new(1, 1);
+    private readonly SemaphoreSlim _stateGate = new(1, 1);
+    private readonly Lock _pendingGate = new();
     private int _saveVersion;
     private DateTime _lastRefreshStartedUtc = DateTime.MinValue;
 
@@ -69,6 +76,12 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     private string GetPendingKey() => GetKey() + "_pending";
 
+    private string GetPendingEnvelopeKey() => GetKey() + "_pending_v2";
+
+    private string GetBaseKey() => GetKey() + "_base";
+
+    private string GetVersionKey() => GetKey() + "_version";
+
     private bool IsPaused() => BoardSyncPausePreference.IsPausedIn(_localStore);
 
     public Task<TSettings> GetAsync(CancellationToken cancellationToken = default)
@@ -93,7 +106,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
                     key,
                     localSettings,
                     FetchRemoteAsync,
-                    () => Changed?.Invoke(this, EventArgs.Empty),
+                    ApplyRemoteSettings,
                     cancellationToken);
             }
         }
@@ -104,14 +117,26 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     public async Task SaveAsync(TSettings settings, CancellationToken cancellationToken = default)
     {
         var key = GetKey();
-        await _store.WriteLocalAsync(key, settings, cancellationToken);
-
-        if (_sessionProvider.IsLoggedIn)
+        await _stateGate.WaitAsync(cancellationToken);
+        try
         {
-            // Write the change to local storage before returning so a crash
-            // cannot lose it. The server write runs in the background.
-            Interlocked.Increment(ref _saveVersion);
-            PersistPending(settings);
+            var previousLocal = _store.GetLocal(key);
+            await _store.WriteLocalAsync(key, settings, cancellationToken);
+
+            if (_sessionProvider.IsLoggedIn)
+            {
+                // Write the change to local storage before returning so a crash
+                // cannot lose it. The server write runs in the background.
+                lock (_pendingGate)
+                {
+                    _saveVersion++;
+                    PersistPending(settings, previousLocal);
+                }
+            }
+        }
+        finally
+        {
+            _stateGate.Release();
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
@@ -122,11 +147,43 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         }
     }
 
-    private void PersistPending(TSettings settings)
+    private void ApplyRemoteSettings(RemoteSettings<TSettings> remote)
+    {
+        lock (_pendingGate)
+        {
+            if (HasPendingUnsafe())
+            {
+                return;
+            }
+
+            WriteBaseUnsafe(remote.Value);
+            WriteVersionUnsafe(remote.Version);
+        }
+    }
+
+    private void PersistPending(TSettings settings, TSettings previousLocal)
     {
         try
         {
-            _localStore.Write(GetPendingKey(), _serialize(settings));
+            var existing = ReadPendingEnvelopeUnsafe();
+            var baseJson = existing?.Base;
+            var version = existing?.Version;
+            if (baseJson is null)
+            {
+                baseJson = ReadMeta(GetBaseKey());
+                version = ReadMeta(GetVersionKey());
+            }
+
+            if (baseJson is null)
+            {
+                // No server copy has ever been read on this device. The local
+                // value is the closest base available, and the write goes out
+                // without a precondition.
+                baseJson = _serialize(previousLocal);
+                version = null;
+            }
+
+            WriteEnvelopeUnsafe(baseJson, version, _serialize(settings));
         }
         catch (Exception ex)
         {
@@ -134,10 +191,11 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         }
     }
 
-    private void ClearPending()
+    private void ClearPendingUnsafe()
     {
         try
         {
+            _localStore.Write(GetPendingEnvelopeKey(), string.Empty);
             _localStore.Write(GetPendingKey(), string.Empty);
         }
         catch (Exception ex)
@@ -160,46 +218,24 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     public async Task FlushPendingAsync(CancellationToken cancellationToken = default)
     {
+        if (!_sessionProvider.IsLoggedIn)
+        {
+            return;
+        }
+
         await _flushGate.WaitAsync(cancellationToken);
         try
         {
-            var version = Volatile.Read(ref _saveVersion);
-            string? raw;
-            try
+            if (!string.IsNullOrEmpty(SafeRead(GetPendingEnvelopeKey())))
             {
-                raw = _localStore.Read(GetPendingKey());
-            }
-            catch
-            {
+                await FlushEnvelopeAsync(cancellationToken);
                 return;
             }
 
-            if (string.IsNullOrEmpty(raw))
+            var legacy = SafeRead(GetPendingKey());
+            if (!string.IsNullOrEmpty(legacy))
             {
-                return;
-            }
-
-            TSettings pending;
-            try
-            {
-                pending = _deserialize(raw);
-            }
-            catch
-            {
-                ClearPending();
-                return;
-            }
-
-            var ok = await LocalFirstSaves.TryPutAsync(
-                Client,
-                _apiEndpoint,
-                pending,
-                _jsonTypeInfo,
-                _logger,
-                cancellationToken);
-            if (ok && version == Volatile.Read(ref _saveVersion))
-            {
-                ClearPending();
+                await FlushLegacyAsync(legacy, cancellationToken);
             }
         }
         finally
@@ -215,19 +251,175 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         }
     }
 
-    public bool HasPending()
+    private async Task FlushEnvelopeAsync(CancellationToken cancellationToken)
     {
-        try
+        var key = GetKey();
+        var capturedVersion = Volatile.Read(ref _saveVersion);
+
+        for (var attempt = 0; attempt <= MaxConflictRetries; attempt++)
         {
-            return !string.IsNullOrEmpty(_localStore.Read(GetPendingKey()));
+            PendingEnvelope? envelope;
+            lock (_pendingGate)
+            {
+                envelope = ReadPendingEnvelopeUnsafe();
+            }
+
+            if (envelope is null)
+            {
+                lock (_pendingGate)
+                {
+                    ClearPendingUnsafe();
+                }
+                return;
+            }
+
+            var value = _deserialize(envelope.Value);
+            var (status, serverValue, serverVersion) = await SendPutAsync(value, envelope.Version, cancellationToken);
+
+            if (status is HttpStatusCode.OK or HttpStatusCode.NoContent)
+            {
+                await ApplySavedAsync(key, serverValue ?? value, serverVersion, capturedVersion, cancellationToken);
+                return;
+            }
+
+            if (status != HttpStatusCode.Conflict || serverValue is null)
+            {
+                return;
+            }
+
+            var mergedJson = SettingsThreeWayMerge.Merge(envelope.Base, _serialize(value), _serialize(serverValue));
+            if (SettingsThreeWayMerge.AreEqual(mergedJson, _serialize(serverValue)))
+            {
+                await ApplySavedAsync(key, serverValue, serverVersion, capturedVersion, cancellationToken);
+                return;
+            }
+
+            var merged = _deserialize(mergedJson);
+            var superseded = false;
+            await _stateGate.WaitAsync(cancellationToken);
+            try
+            {
+                lock (_pendingGate)
+                {
+                    superseded = Volatile.Read(ref _saveVersion) != capturedVersion;
+                    UpdatePendingBaseUnsafe(serverValue, serverVersion, superseded ? null : merged);
+                }
+
+                if (!superseded)
+                {
+                    await _store.WriteLocalAsync(key, merged, cancellationToken);
+                }
+            }
+            finally
+            {
+                _stateGate.Release();
+            }
+
+            Changed?.Invoke(this, EventArgs.Empty);
+
+            if (superseded)
+            {
+                // A newer local save is waiting. It runs with the server version
+                // this merge learned, so stop and let it flush.
+                return;
+            }
         }
-        catch
-        {
-            return false;
-        }
+
+        _logger.LogDebug("Settings merge did not settle after {Attempts} conflict retries.", MaxConflictRetries + 1);
     }
 
-    private async Task<TSettings?> FetchRemoteAsync(CancellationToken cancellationToken)
+    private async Task FlushLegacyAsync(string raw, CancellationToken cancellationToken)
+    {
+        var value = _deserialize(raw);
+        var capturedVersion = Volatile.Read(ref _saveVersion);
+        var (status, serverValue, serverVersion) = await SendPutAsync(value, null, cancellationToken);
+        if (status is not (HttpStatusCode.OK or HttpStatusCode.NoContent))
+        {
+            return;
+        }
+
+        await ApplySavedAsync(GetKey(), serverValue ?? value, serverVersion, capturedVersion, cancellationToken);
+    }
+
+    private async Task ApplySavedAsync(
+        string key,
+        TSettings saved,
+        string? version,
+        int capturedVersion,
+        CancellationToken cancellationToken)
+    {
+        await _stateGate.WaitAsync(cancellationToken);
+        try
+        {
+            var superseded = Volatile.Read(ref _saveVersion) != capturedVersion;
+            lock (_pendingGate)
+            {
+                if (superseded)
+                {
+                    // A newer save is queued. Point its base at what the server
+                    // accepted so its diff starts from the right document.
+                    UpdatePendingBaseUnsafe(saved, version, null);
+                }
+                else
+                {
+                    WriteBaseUnsafe(saved);
+                    WriteVersionUnsafe(version);
+                    ClearPendingUnsafe();
+                }
+            }
+
+            if (!superseded)
+            {
+                await _store.WriteLocalAsync(key, saved, cancellationToken);
+            }
+        }
+        finally
+        {
+            _stateGate.Release();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task<(HttpStatusCode Status, TSettings? Value, string? Version)> SendPutAsync(
+        TSettings payload,
+        string? version,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, _apiEndpoint)
+        {
+            Content = JsonContent.Create(payload, _jsonTypeInfo)
+        };
+        if (!string.IsNullOrEmpty(version))
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", "\"" + version + "\"");
+        }
+
+        using var res = await Client.SendAsync(request, cancellationToken);
+        if (res.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.NoContent or HttpStatusCode.Conflict))
+        {
+            return (res.StatusCode, null, null);
+        }
+
+        var returnedVersion = ReadVersionFromResponse(res.Headers.ETag?.Tag);
+        if (res.StatusCode == HttpStatusCode.NoContent)
+        {
+            return (res.StatusCode, null, returnedVersion);
+        }
+
+        var raw = await res.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            // A 200 without a body still commits the write. Keep the version and
+            // let the caller use the document it sent.
+            return (res.StatusCode, null, returnedVersion);
+        }
+
+        var body = System.Text.Json.JsonSerializer.Deserialize(raw, _jsonTypeInfo);
+        return (res.StatusCode, body, returnedVersion);
+    }
+
+    private async Task<RemoteSettings<TSettings>?> FetchRemoteAsync(CancellationToken cancellationToken)
     {
         if (!_sessionProvider.IsLoggedIn)
         {
@@ -240,7 +432,156 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return null;
         }
 
-        return await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken);
+        var value = await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken);
+        return value is null
+            ? null
+            : new RemoteSettings<TSettings>(value, ReadVersionFromResponse(res.Headers.ETag?.Tag));
+    }
+
+    public bool HasPending()
+    {
+        lock (_pendingGate)
+        {
+            return HasPendingUnsafe();
+        }
+    }
+
+    private bool HasPendingUnsafe()
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(SafeRead(GetPendingEnvelopeKey()))
+                   || !string.IsNullOrEmpty(SafeRead(GetPendingKey()));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private string? SafeRead(string key)
+    {
+        try
+        {
+            return _localStore.Read(key);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not read local settings key {Key}.", key);
+            return null;
+        }
+    }
+
+    private string? ReadMeta(string key) => SafeRead(key) is { Length: > 0 } value ? value : null;
+
+    private void WriteBaseUnsafe(TSettings settings)
+    {
+        try
+        {
+            _localStore.Write(GetBaseKey(), _serialize(settings));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not persist the settings base version.");
+        }
+    }
+
+    private void WriteVersionUnsafe(string? version)
+    {
+        try
+        {
+            _localStore.Write(GetVersionKey(), version ?? string.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not persist the settings version.");
+        }
+    }
+
+    private PendingEnvelope? ReadPendingEnvelopeUnsafe()
+    {
+        var raw = SafeRead(GetPendingEnvelopeKey());
+        if (string.IsNullOrEmpty(raw))
+        {
+            return null;
+        }
+
+        try
+        {
+            var node = JsonNode.Parse(raw) as JsonObject;
+            var value = node?["value"]?.ToJsonString();
+            if (string.IsNullOrEmpty(value))
+            {
+                return null;
+            }
+
+            return new PendingEnvelope(
+                node!["base"]?.ToJsonString(),
+                node["version"]?.GetValue<string>(),
+                value);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Pending settings envelope is corrupted; treating it as missing.");
+            return null;
+        }
+    }
+
+    private void WriteEnvelopeUnsafe(string? baseJson, string? version, string valueJson)
+    {
+        try
+        {
+            var node = new JsonObject
+            {
+                ["value"] = JsonNode.Parse(valueJson)
+            };
+            if (baseJson is not null)
+            {
+                node["base"] = JsonNode.Parse(baseJson);
+            }
+
+            if (!string.IsNullOrEmpty(version))
+            {
+                node["version"] = version;
+            }
+
+            _localStore.Write(GetPendingEnvelopeKey(), node.ToJsonString());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not persist the pending settings envelope.");
+        }
+    }
+
+    private void UpdatePendingBaseUnsafe(TSettings server, string? version, TSettings? replacement)
+    {
+        var existing = ReadPendingEnvelopeUnsafe();
+        if (existing is null)
+        {
+            return;
+        }
+
+        WriteEnvelopeUnsafe(
+            _serialize(server),
+            version,
+            _serialize(replacement ?? _deserialize(existing.Value)));
+    }
+
+    private static string? ReadVersionFromResponse(string? tagged)
+    {
+        if (string.IsNullOrWhiteSpace(tagged))
+        {
+            return null;
+        }
+
+        var value = tagged.Trim();
+        if (value.StartsWith("W/", StringComparison.Ordinal))
+        {
+            value = value[2..];
+        }
+
+        value = value.Trim('"');
+        return value.Length == 0 ? null : value;
     }
 
     public void Dispose()
@@ -256,6 +597,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             _sessionProvider.Changed -= OnSessionChanged;
             _store.Dispose();
             _flushGate.Dispose();
+            _stateGate.Dispose();
         }
     }
 
@@ -263,4 +605,6 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     {
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private sealed record PendingEnvelope(string? Base, string? Version, string Value);
 }

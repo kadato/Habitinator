@@ -12,7 +12,7 @@ namespace App.Web.Data.CompiledModels;
 public partial class ApplicationDbContextModel
 {
     private ApplicationDbContextModel()
-        : base(skipDetectChanges: false, modelId: new Guid("51cc0a32-d1f2-4642-99af-ba3a7026d88e"), entityTypeCount: 14)
+        : base(skipDetectChanges: false, modelId: new Guid("55fbaa0a-3164-4a66-abad-7d1f95fd892c"), entityTypeCount: 14)
     {
     }
 

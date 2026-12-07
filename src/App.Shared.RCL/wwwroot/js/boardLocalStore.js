@@ -65,93 +65,69 @@ globalThis.habBoardStore = (function () {
     });
   }
 
-  function idbGet(storeName, key) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        try {
-          var tx = db.transaction(storeName, "readonly");
-          var q = tx.objectStore(storeName).get(key);
-          q.onsuccess = function () {
-            resolve(q.result == null ? null : q.result);
-          };
-          q.onerror = function () {
-            reject(q.error);
-          };
-        } catch (err) {
-          reject(err);
-        }
-      });
+  async function idbGet(storeName, key) {
+    const db = await openDb();
+    return new Promise(function (resolve, reject) {
+      try {
+        var tx = db.transaction(storeName, "readonly");
+        var q = tx.objectStore(storeName).get(key);
+        q.onsuccess = function () {
+          resolve(q.result == null ? null : q.result);
+        };
+        q.onerror = function () {
+          reject(q.error);
+        };
+      } catch (err) {
+        reject(err);
+      }
     });
   }
 
-  function idbGetAll(storeName) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        try {
-          var tx = db.transaction(storeName, "readonly");
-          var q = tx.objectStore(storeName).getAll();
-          q.onsuccess = function () {
-            resolve(q.result || []);
-          };
-          q.onerror = function () {
-            reject(q.error);
-          };
-        } catch (err) {
-          reject(err);
-        }
-      });
+  async function idbGetAll(storeName) {
+    const db = await openDb();
+    return new Promise(function (resolve, reject) {
+      try {
+        var tx = db.transaction(storeName, "readonly");
+        var q = tx.objectStore(storeName).getAll();
+        q.onsuccess = function () {
+          resolve(q.result || []);
+        };
+        q.onerror = function () {
+          reject(q.error);
+        };
+      } catch (err) {
+        reject(err);
+      }
     });
   }
 
-  function idbSet(storeName, key, val) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
+  async function idbSet(storeName, key, val) {
+    const db = await openDb();
+    return new Promise(function (resolve, reject) {
+      var tx;
+      try {
+        tx = db.transaction(storeName, "readwrite");
+      } catch (err) {
+        reject(err);
+        return;
+      }
+
+      try {
+        tx.objectStore(storeName).put(val, key);
+      } catch (err) {
         try {
-          tx = db.transaction(storeName, "readwrite");
-        } catch (err) {
-          reject(err);
-          return;
+          tx.abort();
+        } catch {
+          // Abort is best effort. The rejection below reports the failure.
         }
 
-        try {
-          tx.objectStore(storeName).put(val, key);
-        } catch (err) {
-          try {
-            tx.abort();
-          } catch {
-            // Abort is best effort. The rejection below reports the failure.
-          }
+        reject(err);
+        return;
+      }
 
-          reject(err);
-          return;
-        }
-
-        // Resolve only after the transaction commits. A request success can be
-        // reported before the write is durable.
-        txDone(tx).then(resolve, reject);
-      });
-    });
-  }
-
-  function idbDel(storeName, key) {
-    return openDb().then(function (db) {
-      return new Promise(function (resolve) {
-        try {
-          var tx = db.transaction(storeName, "readwrite");
-          var q = tx.objectStore(storeName).delete(key);
-          q.onsuccess = function () {
-            resolve();
-          };
-          q.onerror = function () {
-            // Delete is best effort. Resolve either way so clear never hangs.
-            resolve();
-          };
-        } catch (err) {
-          // Delete is best effort. Resolve either way so clear never hangs.
-          resolve();
-        }
-      });
+      // Resolve only after the transaction commits. A request success can be
+      // reported before the write is durable.
+      txDone(tx).then(resolve, reject);
     });
   }
 
@@ -190,61 +166,57 @@ globalThis.habBoardStore = (function () {
     }
   }
 
-  function readLegacyChunks() {
-    return idbGet(LEGACY_STORE, LEGACY_CHUNK_COUNT_KEY).catch(function () {
-      return null;
-    }).then(function (countRaw) {
-      var count = toTs(countRaw);
+  async function readLegacyChunks() {
+    try {
+      const countRaw = await idbGet(LEGACY_STORE, LEGACY_CHUNK_COUNT_KEY)
+        .catch(function () { return null; });
+      const count = toTs(countRaw);
       if (!count || count <= 0 || count > LEGACY_CHUNK_LIMIT) {
         return null;
       }
 
-      var reads = [];
-      for (var i = 0; i < count; i++) {
-        reads.push(idbGet(LEGACY_STORE, LEGACY_CHUNK_PREFIX + i).catch(function () {
-          return null;
-        }));
+      const reads = [];
+      for (let i = 0; i < count; i++) {
+        reads.push(idbGet(LEGACY_STORE, LEGACY_CHUNK_PREFIX + i)
+          .catch(function () { return null; }));
       }
 
-      return Promise.all(reads).then(function (chunks) {
-        for (var j = 0; j < chunks.length; j++) {
-          if (typeof chunks[j] !== "string") {
-            return null;
-          }
+      const chunks = await Promise.all(reads);
+      for (const chunk of chunks) {
+        if (typeof chunk !== "string") {
+          return null;
         }
+      }
 
-        return chunks.join("");
-      });
-    }).catch(function () {
-      return null;
-    });
+      return chunks.join("");
+    } catch (error_) {
+      // An unreadable chunk means there is no legacy state to migrate.
+    }
+    return null;
   }
 
-  function readLegacyRaw() {
-    return readLegacyChunks().then(function (chunked) {
+  async function readLegacyRaw() {
+    try {
+      const chunked = await readLegacyChunks();
       if (chunked != null && chunked.length > 0) {
         return chunked;
       }
 
-      return Promise.all([
-        idbGet(LEGACY_STORE, LEGACY_STATE_KEY).catch(function () {
-          return null;
-        }),
-        idbGet(LEGACY_STORE, LEGACY_TS_KEY).catch(function () {
-          return null;
-        })
-      ]).then(function (vals) {
-        var raw = vals[0];
-        var lsRaw = lsGet(LS_KEY);
-        if (lsRaw != null && (raw == null || lsGetTs() > toTs(vals[1]))) {
-          return lsRaw;
-        }
+      const vals = await Promise.all([
+        idbGet(LEGACY_STORE, LEGACY_STATE_KEY).catch(function () { return null; }),
+        idbGet(LEGACY_STORE, LEGACY_TS_KEY).catch(function () { return null; })
+      ]);
+      const raw = vals[0];
+      const lsRaw = lsGet(LS_KEY);
+      if (lsRaw != null && (raw == null || lsGetTs() > toTs(vals[1]))) {
+        return lsRaw;
+      }
 
-        return raw != null ? raw : lsRaw;
-      });
-    }).catch(function () {
-      return lsGet(LS_KEY);
-    });
+      return raw != null ? raw : lsRaw;
+    } catch (error_) {
+      // A failed legacy read falls back to localStorage.
+    }
+    return lsGet(LS_KEY);
   }
 
   function writeMigratedState(db, state) {
@@ -263,12 +235,12 @@ globalThis.habBoardStore = (function () {
       try {
         clearLegacyStore(kv);
         (Array.isArray(state.items) ? state.items : []).forEach(function (item) {
-          if (item && item.id) {
+          if (item?.id) {
             items.put(JSON.stringify(item), item.id);
           }
         });
         (Array.isArray(state.outbox) ? state.outbox : []).forEach(function (entry) {
-          if (entry && entry.operationId) {
+          if (entry?.operationId) {
             outbox.put(JSON.stringify(entry), entry.operationId);
           }
         });
@@ -308,47 +280,50 @@ globalThis.habBoardStore = (function () {
     });
   }
 
-  function migrateLegacy(db) {
+  async function migrateLegacy(db) {
     if (legacyChecked) {
-      return Promise.resolve();
+      return;
     }
 
-    return idbGet(LEGACY_STORE, READY_KEY).catch(function () {
-      return null;
-    }).then(function (ready) {
-      if (ready) {
-        legacyChecked = true;
-        return null;
+    const ready = await idbGet(LEGACY_STORE, READY_KEY)
+      .catch(function () { return null; });
+    if (ready) {
+      legacyChecked = true;
+      return;
+    }
+
+    const raw = await readLegacyRaw();
+    if (!raw) {
+      legacyChecked = true;
+      try {
+        await idbSet(LEGACY_STORE, READY_KEY, "1");
+      } catch (error_) {
+        // The marker is an optimization. A missing one only repeats the scan.
       }
+      return;
+    }
 
-      return readLegacyRaw().then(function (raw) {
-        if (!raw) {
-          legacyChecked = true;
-          return idbSet(LEGACY_STORE, READY_KEY, "1").catch(function () {
-            // The marker is an optimization. A missing one only repeats the scan.
-          });
-        }
+    var state = null;
+    try {
+      state = JSON.parse(raw);
+    } catch (error_) {
+      state = null;
+    }
 
-        var state = null;
-        try {
-          state = JSON.parse(raw);
-        } catch (err) {
-          state = null;
-        }
+    if (!state) {
+      await clearLegacyState(db);
+      legacyChecked = true;
+      try {
+        await idbSet(LEGACY_STORE, READY_KEY, "1");
+      } catch (error_) {
+        // The marker is an optimization. A missing one only repeats the scan.
+      }
+      return;
+    }
 
-        if (!state) {
-          return clearLegacyState(db).then(function () {
-            legacyChecked = true;
-            return idbSet(LEGACY_STORE, READY_KEY, "1").catch(function () {});
-          });
-        }
-
-        return writeMigratedState(db, state).then(function () {
-          legacyChecked = true;
-          lsClear();
-        });
-      });
-    });
+    await writeMigratedState(db, state);
+    legacyChecked = true;
+    lsClear();
   }
 
   function assembleState(items, outbox, meta) {
@@ -398,7 +373,7 @@ globalThis.habBoardStore = (function () {
           }
         });
         (Array.isArray(payload.items) ? payload.items : []).forEach(function (item) {
-          if (item && item.id) {
+          if (item?.id) {
             items.put(JSON.stringify(item), item.id);
           }
         });
@@ -413,7 +388,7 @@ globalThis.habBoardStore = (function () {
           }
         });
         (Array.isArray(payload.outbox) ? payload.outbox : []).forEach(function (entry) {
-          if (entry && entry.operationId) {
+          if (entry?.operationId) {
             outbox.put(JSON.stringify(entry), entry.operationId);
           }
         });
@@ -442,58 +417,48 @@ globalThis.habBoardStore = (function () {
     isOnline: function () {
       return navigator.onLine !== false;
     },
-    load: function () {
-      return openDb().then(function (db) {
-        return migrateLegacy(db).then(function () {
-          return Promise.all([
-            idbGetAll(ITEM_STORE),
-            idbGetAll(OUTBOX_STORE),
-            idbGet(LEGACY_STORE, META_KEY)
-          ]);
-        }).then(function (vals) {
-          return assembleState(vals[0], vals[1], vals[2]);
-        });
-      }).catch(function () {
-        return lsGet(LS_KEY);
-      });
+    load: async function () {
+      try {
+        const db = await openDb();
+        await migrateLegacy(db);
+        const vals = await Promise.all([
+          idbGetAll(ITEM_STORE),
+          idbGetAll(OUTBOX_STORE),
+          idbGet(LEGACY_STORE, META_KEY)
+        ]);
+        return assembleState(vals[0], vals[1], vals[2]);
+      } catch (error_) {
+        // A failed read falls back to the legacy localStorage mirror.
+      }
+      return lsGet(LS_KEY);
     },
     // Rows stay in their own JSON strings so the caller can deserialize them one
     // at a time. Joining the whole mirror into one document doubled the peak
     // memory and blocked the first paint on a large board.
-    loadParts: function () {
-      return openDb().then(function (db) {
-        return migrateLegacy(db).then(function () {
-          return Promise.all([
-            idbGetAll(ITEM_STORE),
-            idbGetAll(OUTBOX_STORE),
-            idbGet(LEGACY_STORE, META_KEY)
-          ]);
-        }).then(function (vals) {
-          return {
-            items: (vals[0] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
-            outbox: (vals[1] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
-            meta: typeof vals[2] === "string" && vals[2].length > 0 ? vals[2] : null
-          };
-        });
-      });
+    loadParts: async function () {
+      const db = await openDb();
+      await migrateLegacy(db);
+      const vals = await Promise.all([
+        idbGetAll(ITEM_STORE),
+        idbGetAll(OUTBOX_STORE),
+        idbGet(LEGACY_STORE, META_KEY)
+      ]);
+      return {
+        items: (vals[0] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+        outbox: (vals[1] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+        meta: typeof vals[2] === "string" && vals[2].length > 0 ? vals[2] : null
+      };
     },
-    save: function (payloadRaw) {
-      var payload;
+    save: async function (payloadRaw) {
+      const payload = JSON.parse(payloadRaw || "{}");
+      const db = await openDb();
+      await migrateLegacy(db);
+      return applyPayload(db, payload);
+    },
+    clear: async function () {
       try {
-        payload = JSON.parse(payloadRaw || "{}");
-      } catch (err) {
-        return Promise.reject(err);
-      }
-
-      return openDb().then(function (db) {
-        return migrateLegacy(db).then(function () {
-          return applyPayload(db, payload);
-        });
-      });
-    },
-    clear: function () {
-      return openDb().then(function (db) {
-        return new Promise(function (resolve, reject) {
+        const db = await openDb();
+        await new Promise(function (resolve, reject) {
           var tx;
           try {
             tx = db.transaction([ITEM_STORE, OUTBOX_STORE, LEGACY_STORE], "readwrite");
@@ -511,14 +476,13 @@ globalThis.habBoardStore = (function () {
           clearLegacyStore(kv);
           kv.put("1", READY_KEY);
           txDone(tx).then(resolve, reject);
-        }).then(function () {
-          legacyChecked = true;
-          lsClear();
         });
-      }).catch(function (err) {
+        legacyChecked = true;
+        lsClear();
+      } catch (err) {
         lsClear();
         throw err;
-      });
+      }
     },
     onHidden: function (dotNetRef) {
       if (hiddenHandler) {

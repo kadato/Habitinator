@@ -21,7 +21,7 @@ globalThis.HabitinatorBoardSwipe = {
                     tracking = false;
                     return;
                 }
-            } catch (ignored) { /* fall through without the guard */ }
+            } catch (error_) { /* fall through without the guard */ }
             var t = e.target;
             // Calendar surfaces opt in to tracking from interactive elements. Taps still click through because listeners are passive.
             // Only a real horizontal swipe moves the calendar. Everywhere else a swipe that starts on a control is ignored.

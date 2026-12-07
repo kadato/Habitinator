@@ -77,9 +77,9 @@ globalThis.addEventListener('install', event => {
 // router asks the cache for the exact files the browser and WebAssembly runtime load.
 function readLazyAssets(html) {
     const meta = html.match(/<meta\b[^>]*\bname="habitinator-lazy-assets"[^>]*>/i);
-    const content = meta && meta[0].match(/\bcontent="([^"]*)"/i);
+    const content = meta?.[0].match(/\bcontent="([^"]*)"/i);
     return content
-        ? content[1].replace(/&amp;/g, '&').split(/\s+/).filter(Boolean)
+        ? content[1].replaceAll('&amp;', '&').split(/\s+/).filter(Boolean)
         : [];
 }
 

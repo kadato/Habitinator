@@ -157,11 +157,10 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     // The day details dialog focuses its timeline, and the timeline scrolls, not
     // the body.
     const active = document.activeElement;
-    if (active && container.contains(active)) {
-      for (let element = active; element && element !== container; element = element.parentElement) {
-        if (isScrollable(element)) return element;
-      }
-    }
+    const focused = active && container.contains(active)
+      ? findScrollableAncestor(active, container)
+      : null;
+    if (focused) return focused;
 
     const known = container.querySelector('.edit-daily-body, .edit-habit-body, .archived-list, .daily-yesterday-body');
     if (known && isScrollable(known)) return known;
@@ -171,11 +170,17 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
       return dialogContent;
     }
 
-    const all = container.querySelectorAll('*');
-    for (const element of all) {
+    for (const element of container.querySelectorAll('*')) {
       if (isScrollable(element)) return element;
     }
     return container;
+  }
+
+  function findScrollableAncestor(element, container) {
+    for (let current = element; current && current !== container; current = current.parentElement) {
+      if (isScrollable(current)) return current;
+    }
+    return null;
   }
 
   function isScrollable(element) {
@@ -185,7 +190,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   function scrollBehavior() {
-    return globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
       ? 'auto'
       : 'smooth';
   }

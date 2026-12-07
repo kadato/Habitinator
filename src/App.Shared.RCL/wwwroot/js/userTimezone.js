@@ -30,9 +30,17 @@ globalThis.habitinatorSetTheme = function (theme) {
                 root.classList.remove("dark-theme");
                 root.style.colorScheme = "light";
             }
-            // Set cookie so the server knows the theme on next load
-            const secureSuffix = globalThis.location?.protocol === "https:" ? "; Secure" : "";
-            document.cookie = "habitinator_theme=" + theme + "; path=/; max-age=31536000; SameSite=Lax" + secureSuffix;
+            // The cookie is only a render hint for the next server response, so the
+            // server can pick the matching MudBlazor palette on the first paint. The
+            // saved preference stays in user settings. Skip the write when unchanged
+            // to avoid a Set-Cookie header on every page view.
+            const current = document.cookie
+                .split("; ")
+                .find(row => row.startsWith("habitinator_theme="));
+            if (current !== "habitinator_theme=" + theme) {
+                const secureSuffix = globalThis.location?.protocol === "https:" ? "; Secure" : "";
+                document.cookie = "habitinator_theme=" + theme + "; path=/; max-age=31536000; SameSite=Lax" + secureSuffix;
+            }
         };
 
         if (document.startViewTransition && globalThis.matchMedia('(prefers-reduced-motion: no-preference)').matches) {

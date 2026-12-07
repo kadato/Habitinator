@@ -49,7 +49,6 @@ globalThis.HabitinatorCommandPalette = (function () {
     const isMod = e.ctrlKey || e.metaKey;
     if (!isMod) return;
     if ((e.key === 'k' || e.key === 'K') && !e.shiftKey && !e.altKey) {
-      const tag = (document.activeElement && document.activeElement.tagName) || '';
       // Allow toggle from anywhere except when user is selecting text with Ctrl+K in an editor that handles it.
       e.preventDefault();
       try {
@@ -73,8 +72,9 @@ globalThis.HabitinatorCommandPalette = (function () {
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
       } catch (e) {
-        return [];
+        // Malformed storage is treated as no recent items.
       }
+      return [];
     },
     saveRecent: function (ids) {
       try {
@@ -85,7 +85,7 @@ globalThis.HabitinatorCommandPalette = (function () {
       previousActiveElement = document.activeElement;
       document.addEventListener('keydown', onKeydown, true);
       try {
-        var root = document.documentElement;
+        const root = document.documentElement;
         if (!root.dataset.habitinatorPaletteScrollLock) {
           root.dataset.habitinatorPaletteScrollLock = root.style.overflow || '';
         }
@@ -103,7 +103,7 @@ globalThis.HabitinatorCommandPalette = (function () {
     onClose: function () {
       document.removeEventListener('keydown', onKeydown, true);
       try {
-        var root = document.documentElement;
+        const root = document.documentElement;
         if ('habitinatorPaletteScrollLock' in root.dataset) {
           root.style.overflow = root.dataset.habitinatorPaletteScrollLock;
           delete root.dataset.habitinatorPaletteScrollLock;

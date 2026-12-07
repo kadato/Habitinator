@@ -29,7 +29,7 @@ globalThis.HabitinatorModalSwipe = {
                     tracking = false;
                     return;
                 }
-            } catch (ignored) { /* fall through without the guard */ }
+            } catch (error_) { /* fall through without the guard */ }
             var t = e.target;
             if (t?.closest?.(ignoreSelector)) {
                 tracking = false;

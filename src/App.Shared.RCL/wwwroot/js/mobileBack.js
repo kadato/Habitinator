@@ -27,8 +27,8 @@ globalThis.HabitinatorMobileBack = (function () {
     var observer = null;
 
     function isDrawerOpen(el) {
-        return el && el.classList &&
-            (el.classList.contains('mud-drawer--open') || el.getAttribute('aria-hidden') === 'false');
+        return el?.classList
+            && (el.classList.contains('mud-drawer--open') || el.getAttribute('aria-hidden') === 'false');
     }
 
     function overlayCount() {
@@ -37,8 +37,8 @@ globalThis.HabitinatorMobileBack = (function () {
             var palette = document.querySelector('.cmd-palette-backdrop') ? 1 : 0;
             var drawer = null;
             var candidates = document.querySelectorAll('.ai-assistant-drawer');
-            for (var i = 0; i < candidates.length; i++) {
-                if (isDrawerOpen(candidates[i])) {
+            for (const candidate of candidates) {
+                if (isDrawerOpen(candidate)) {
                     drawer = 1;
                     break;
                 }
@@ -49,8 +49,9 @@ globalThis.HabitinatorMobileBack = (function () {
             }
             return dialogs + palette + (drawer ? 1 : 0);
         } catch (e) {
-            return 0;
+            // A missing DOM makes the overlay count zero, so there is no back entry.
         }
+        return 0;
     }
 
     function pushOne() {
@@ -167,8 +168,9 @@ globalThis.HabitinatorMobileBack = (function () {
                 var w = globalThis.innerWidth || 0;
                 return w > 0 && clientX > w - EDGE_PX;
             } catch (e) {
-                return false;
+                // No window width means the touch cannot be classified as an edge swipe.
             }
+            return false;
         },
 
         init: function (ref, withHistory) {

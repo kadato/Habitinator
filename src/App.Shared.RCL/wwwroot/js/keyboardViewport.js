@@ -41,19 +41,19 @@
     }
 
     function keepFocusedVisible(target) {
-        if (!target || !target.scrollIntoView) {
+        if (!target?.scrollIntoView) {
             return;
         }
-        var behavior = globalThis.matchMedia
-            && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+        var behavior = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
             ? 'auto'
             : 'smooth';
         // Let the browser move focus first, then nudge the field above the keyboard.
         setTimeout(function () {
             try {
                 target.scrollIntoView({ block: 'nearest', behavior: behavior });
-            } catch (e) {
-                try { target.scrollIntoView(false); } catch (ignored) { /* no-op */ }
+            } catch (error_) {
+                // Older WebViews reject the options object. Retry with the boolean form.
+                try { target.scrollIntoView(false); } catch (error_) { /* no-op */ }
             }
         }, 120);
     }

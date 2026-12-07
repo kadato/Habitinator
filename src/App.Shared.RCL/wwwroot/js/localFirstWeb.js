@@ -17,61 +17,49 @@ globalThis.habitinatorBackgroundSync = (function () {
       && "sync" in globalThis.ServiceWorkerRegistration.prototype;
   }
 
-  function register() {
+  async function register() {
     if (!supported()) {
-      return Promise.resolve(false);
+      return false;
     }
 
-    return navigator.serviceWorker.ready
-      .then(function (registration) {
-        if (!registration.sync || typeof registration.sync.register !== "function") {
-          return false;
-        }
-
-        return registration.sync.register(TAG).then(
-          function () {
-            return true;
-          },
-          function () {
-            return false;
-          });
-      })
-      .catch(function () {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (!registration.sync || typeof registration.sync.register !== "function") {
         return false;
-      });
+      }
+
+      await registration.sync.register(TAG);
+      return true;
+    } catch (error_) {
+      // Background sync is best effort. The app still syncs on its own timer.
+    }
+    return false;
   }
 
-  function registerPeriodic() {
+  async function registerPeriodic() {
     if (!supported()) {
-      return Promise.resolve(false);
+      return false;
     }
 
-    return navigator.serviceWorker.ready
-      .then(function (registration) {
-        if (!registration.periodicSync || typeof registration.periodicSync.register !== "function") {
-          return false;
-        }
-
-        // The browser clamps this to its own minimum. Twelve hours is the shortest
-        // interval Chrome accepts without a notification permission grant.
-        return registration.periodicSync
-          .register(PERIODIC_TAG, { minInterval: 12 * 60 * 60 * 1000 })
-          .then(
-            function () {
-              return true;
-            },
-            function () {
-              return false;
-            });
-      })
-      .catch(function () {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (!registration.periodicSync || typeof registration.periodicSync.register !== "function") {
         return false;
-      });
+      }
+
+      // The browser clamps this to its own minimum. Twelve hours is the shortest
+      // interval Chrome accepts without a notification permission grant.
+      await registration.periodicSync.register(PERIODIC_TAG, { minInterval: 12 * 60 * 60 * 1000 });
+      return true;
+    } catch (error_) {
+      // Periodic sync is best effort. The app still syncs on its own timer.
+    }
+    return false;
   }
 
   if ("addEventListener" in globalThis) {
     globalThis.addEventListener("online", function () {
-      register();
+      void register();
     });
   }
 
@@ -92,11 +80,22 @@ globalThis.habitinatorCrossTab = (function () {
       if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
         return globalThis.crypto.randomUUID();
       }
+
+      if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === "function") {
+        var bytes = new Uint8Array(8);
+        globalThis.crypto.getRandomValues(bytes);
+        var suffix = "";
+        for (const byte of bytes) {
+          suffix += (byte < 16 ? "0" : "") + byte.toString(16);
+        }
+
+        return "tab-" + Date.now() + "-" + suffix;
+      }
     } catch (err) {
       // Fall through to the time-based id.
     }
 
-    return "tab-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    return "tab-" + Date.now();
   })();
   var channel = null;
   var helper = null;
@@ -121,7 +120,7 @@ globalThis.habitinatorCrossTab = (function () {
 
     try {
       var data = JSON.parse(event.newValue);
-      if (data && data.source === tabId) {
+      if (data?.source === tabId) {
         return;
       }
     } catch (err) {
@@ -141,7 +140,7 @@ globalThis.habitinatorCrossTab = (function () {
     if ("BroadcastChannel" in globalThis) {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = function (event) {
-        if (!event.data || event.data.type !== "board-changed" || event.data.source === tabId) {
+        if (event.data?.type !== "board-changed" || event.data.source === tabId) {
           return;
         }
 
@@ -210,7 +209,7 @@ globalThis.habitinatorServiceWorkerSync = (function () {
 
     helper = dotNetRef;
     handler = function (event) {
-      if (!event.data || event.data.type !== "habitinator-sync") {
+      if (event.data?.type !== "habitinator-sync") {
         return;
       }
 

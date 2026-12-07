@@ -11,7 +11,7 @@
         input.type = show ? 'text' : 'password';
         button.setAttribute('aria-pressed', show ? 'true' : 'false');
 
-        var label = show ? button.getAttribute('data-label-hide') : button.getAttribute('data-label-show');
+        var label = show ? button.dataset.labelHide : button.dataset.labelShow;
         if (label) {
             button.setAttribute('aria-label', label);
         }

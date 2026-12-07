@@ -44,7 +44,11 @@ globalThis.habitinatorSetTheme = function (theme) {
         };
 
         if (document.startViewTransition && globalThis.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-            document.startViewTransition(updateTheme);
+            const transition = document.startViewTransition(updateTheme);
+            // A newer transition can start before this one finishes. Both promises
+            // then reject with AbortError, which the browser reports as a page error.
+            transition.ready.catch(() => { });
+            transition.finished.catch(() => { });
         } else {
             updateTheme();
         }

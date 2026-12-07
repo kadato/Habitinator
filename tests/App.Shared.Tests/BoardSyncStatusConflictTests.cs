@@ -19,7 +19,7 @@ public sealed class BoardSyncStatusConflictTests
                 "title"));
         }
 
-        var recent = status.RecentConflicts;
+        var recent = status.GetRecentConflicts();
         Assert.Equal(20, recent.Count);
         Assert.Equal("Item 24", recent[0].Title);
         Assert.Equal("Item 5", recent[19].Title);
@@ -38,6 +38,6 @@ public sealed class BoardSyncStatusConflictTests
 
         status.ClearSyncState();
 
-        Assert.Empty(status.RecentConflicts);
+        Assert.Empty(status.GetRecentConflicts());
     }
 }

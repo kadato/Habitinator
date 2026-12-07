@@ -24,7 +24,7 @@ public interface IBoardSyncStatus
     string? LocalStoreProblem { get; }
 
     /// <summary>Newest first. Holds the last auto-resolved sync conflicts.</summary>
-    IReadOnlyList<BoardSyncConflict> RecentConflicts { get; }
+    IReadOnlyList<BoardSyncConflict> GetRecentConflicts();
 
     event EventHandler? Changed;
 }
@@ -39,7 +39,7 @@ public sealed class NoOpBoardSyncStatus : IBoardSyncStatus
     public int PendingCount => 0;
     public string? SyncProblemMessage => null;
     public string? LocalStoreProblem => null;
-    public IReadOnlyList<BoardSyncConflict> RecentConflicts => [];
+    public IReadOnlyList<BoardSyncConflict> GetRecentConflicts() => [];
 
     public event EventHandler? Changed
     {

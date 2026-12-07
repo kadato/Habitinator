@@ -163,14 +163,11 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
     private readonly Queue<BoardSyncConflict> _conflicts = [];
 
     /// <summary>Newest first. Holds the last resolutions so the UI can show them.</summary>
-    public IReadOnlyList<BoardSyncConflict> RecentConflicts
+    public IReadOnlyList<BoardSyncConflict> GetRecentConflicts()
     {
-        get
+        lock (_conflicts)
         {
-            lock (_conflicts)
-            {
-                return [.. _conflicts.Reverse()];
-            }
+            return [.. _conflicts.Reverse()];
         }
     }
 

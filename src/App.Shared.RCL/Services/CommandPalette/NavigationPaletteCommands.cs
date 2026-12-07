@@ -9,7 +9,7 @@ using MudBlazor;
 namespace App.Shared.RCL.Services.CommandPalette;
 
 /// <summary>Navigation, dialogs, theme, and preference commands.</summary>
-internal sealed class NavigationPaletteCommands(
+internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these dependencies would change the only call site in CommandPaletteService.
     NavigationManager nav,
     IBoardReadService boardData,
     IDialogService dialogs,

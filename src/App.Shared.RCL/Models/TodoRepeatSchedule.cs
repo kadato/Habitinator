@@ -87,7 +87,7 @@ public static class TodoRepeatSchedule
     ///     The due date a completed repeating to-do reopens on, or null when it is not due yet.
     ///     Callers persist the change before the next toggle so the series advances once.
     /// </summary>
-    public static DateOnly? RollForwardDueDate(
+    public static DateOnly? RollForwardDueDate( // NOSONAR: public API with positional callers. A parameter object would break them.
         bool isCompleted,
         DateOnly? dueDate,
         TodoRepeatType repeat,

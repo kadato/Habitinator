@@ -71,6 +71,13 @@ internal sealed partial class BoardPaletteCommands
 
     public void AddItemMatchCommands(string q, BoardSnapshot snapshot, List<CommandItem> results)
     {
+        AddHabitMatches(q, snapshot, results);
+        AddDailyMatches(q, snapshot, results);
+        AddTodoMatches(q, snapshot, results);
+    }
+
+    private void AddHabitMatches(string q, BoardSnapshot snapshot, List<CommandItem> results)
+    {
         // Normal search: Habits
         var matchingHabits = snapshot.Habits
             .Where(h => Matches(h.Title, h.Notes, h.Tags, q))
@@ -93,7 +100,10 @@ internal sealed partial class BoardPaletteCommands
                 },
                 ChildrenProvider: () => Task.FromResult(GetHabitSubActions(h))));
         }
+    }
 
+    private void AddDailyMatches(string q, BoardSnapshot snapshot, List<CommandItem> results)
+    {
         // Dailies
         var matchingDailies = snapshot.Dailies
             .Where(d => Matches(d.Title, d.Notes, d.Tags, q))
@@ -118,7 +128,10 @@ internal sealed partial class BoardPaletteCommands
                 ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone)),
                 IsUrgent: !isDone));
         }
+    }
 
+    private void AddTodoMatches(string q, BoardSnapshot snapshot, List<CommandItem> results)
+    {
         // To-dos
         var matchingTodos = snapshot.Todos
             .Where(t => Matches(t.Title, t.Notes, t.Tags, q))
@@ -126,24 +139,10 @@ internal sealed partial class BoardPaletteCommands
 
         foreach (var t in matchingTodos)
         {
-            string status;
-            if (t.IsCompleted)
-            {
-                status = Loc.Board["Completed"];
-            }
-            else if (t.TodoDueDate.HasValue)
-            {
-                status = Loc.Board["Due {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)];
-            }
-            else
-            {
-                status = Loc.Board["Open"];
-            }
-
             results.Add(new CommandItem(
                 Id: $"todo-{t.Id}",
                 Title: t.Title,
-                Subtitle: Loc.Board["To-do, {0}", status],
+                Subtitle: Loc.Board["To-do, {0}", DescribeTodoStatus(t)],
                 Category: "To-dos",
                 Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
                 PrimaryAction: async () =>
@@ -156,6 +155,21 @@ internal sealed partial class BoardPaletteCommands
                 ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t)),
                 IsUrgent: !t.IsCompleted && t.TodoDueDate.HasValue));
         }
+    }
+
+    private static string DescribeTodoStatus(TodoItem todo)
+    {
+        if (todo.IsCompleted)
+        {
+            return Loc.Board["Completed"];
+        }
+
+        if (todo.TodoDueDate.HasValue)
+        {
+            return Loc.Board["Due {0}", todo.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)];
+        }
+
+        return Loc.Board["Open"];
     }
 
     private async Task<List<CommandItem>> GetManageItemsSubActionsAsync()
@@ -190,24 +204,10 @@ internal sealed partial class BoardPaletteCommands
 
             foreach (var t in snapshot.Todos)
             {
-                string status;
-                if (t.IsCompleted)
-                {
-                    status = Loc.Board["Completed"];
-                }
-                else if (t.TodoDueDate.HasValue)
-                {
-                    status = Loc.Board["Due {0}", t.TodoDueDate.Value.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)];
-                }
-                else
-                {
-                    status = Loc.Board["Open"];
-                }
-
                 items.Add(new CommandItem(
                     Id: $"manage-todo-{t.Id}",
                     Title: t.Title,
-                    Subtitle: Loc.Board["To-do, {0}", status],
+                    Subtitle: Loc.Board["To-do, {0}", DescribeTodoStatus(t)],
                     Category: "To-dos",
                     Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
                     ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t)),

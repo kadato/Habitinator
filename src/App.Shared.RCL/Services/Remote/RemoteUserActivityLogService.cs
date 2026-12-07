@@ -251,37 +251,10 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         }
 
         var key = await GetPendingKeyAsync(cancellationToken);
-        List<ActivityLogRequest> batch;
-        await _queueGate.WaitAsync(cancellationToken);
-        try
+        var batch = await TakePendingBatchAsync(_localStore, key, cancellationToken);
+        if (batch is null)
         {
-            try
-            {
-                var raw = _localStore.Read(key);
-                if (string.IsNullOrEmpty(raw))
-                {
-                    return;
-                }
-
-                batch = SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
-                if (batch.Count == 0)
-                {
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogDebug(ex, "Pending activity queue is corrupted; treating as empty.");
-                return;
-            }
-
-            // Take the batch out of the queue while it is in flight. Requests enqueued during the
-            // flush land after it, and the failed tail is put back in front of them below.
-            _localStore.Write(key, "");
-        }
-        finally
-        {
-            _queueGate.Release();
+            return;
         }
 
         // A session change during the flush must not post one account's events under
@@ -292,69 +265,132 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
-        // Send the backlog together. Sending one request per event would make a
-        // long offline queue wait minutes on the first sync.
-        var results = new bool[batch.Count];
-        var nextIndex = -1;
-        var stop = 0;
-
-        async Task SendOneAsync()
-        {
-            while (Volatile.Read(ref stop) == 0)
-            {
-                var i = Interlocked.Increment(ref nextIndex);
-                if (i >= batch.Count)
-                {
-                    return;
-                }
-
-                if (!await StillSameUserAsync(key))
-                {
-                    results[i] = false;
-                    Interlocked.Exchange(ref stop, 1);
-                    return;
-                }
-
-                try
-                {
-                    using var res = await Client.PostAsJsonAsync("api/activity/log", batch[i], SharedJson.Info<ActivityLogRequest>(), cancellationToken);
-                    res.EnsureSuccessStatusCode();
-                    results[i] = true;
-                }
-                catch (Exception ex)
-                {
-                    results[i] = false;
-                    Interlocked.Exchange(ref stop, 1);
-                    _logger?.LogDebug(ex, "Activity flush failed. Keeping this entry and the unsent entries pending.");
-                    return;
-                }
-            }
-        }
-
-        var workers = Math.Min(FlushConcurrency, batch.Count);
-        await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => SendOneAsync()));
-
-        if (results.Any(success => success) && _statsReader is not null)
-        {
-            try
-            {
-                await _statsReader.ReconcileAsync(cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogDebug(ex, "Activity statistics cursor reconcile failed after a flush.");
-            }
-        }
+        var results = await SendBatchAsync(key, batch, cancellationToken);
+        await ReconcileAfterFlushAsync(results, cancellationToken);
 
         if (results.All(success => success))
         {
             return;
         }
 
+        await RestorePendingAsync(key, SelectFailedBatch(batch, results));
+    }
+
+    private async Task<List<ActivityLogRequest>?> TakePendingBatchAsync(
+        ILocalSettingsStore store,
+        string key,
+        CancellationToken cancellationToken)
+    {
+        await _queueGate.WaitAsync(cancellationToken);
+        try
+        {
+            List<ActivityLogRequest> batch;
+            try
+            {
+                var raw = store.Read(key);
+                if (string.IsNullOrEmpty(raw))
+                {
+                    return null;
+                }
+
+                batch = SharedJson.Deserialize<List<ActivityLogRequest>>(raw) ?? [];
+                if (batch.Count == 0)
+                {
+                    return null;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug(ex, "Pending activity queue is corrupted; treating as empty.");
+                return null;
+            }
+
+            // Take the batch out of the queue while it is in flight. Requests enqueued during the
+            // flush land after it, and the failed tail is put back in front of them below.
+            store.Write(key, "");
+            return batch;
+        }
+        finally
+        {
+            _queueGate.Release();
+        }
+    }
+
+    private async Task<bool[]> SendBatchAsync(
+        string key,
+        List<ActivityLogRequest> batch,
+        CancellationToken cancellationToken)
+    {
+        // Send the backlog together. Sending one request per event would make a
+        // long offline queue wait minutes on the first sync.
+        var results = new bool[batch.Count];
+        var state = new BatchSendState();
+        var workers = Math.Min(FlushConcurrency, batch.Count);
+        await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => SendBatchWorkerAsync(key, batch, results, state, cancellationToken)));
+        return results;
+    }
+
+    private async Task SendBatchWorkerAsync(
+        string key,
+        List<ActivityLogRequest> batch,
+        bool[] results,
+        BatchSendState state,
+        CancellationToken cancellationToken)
+    {
+        while (Volatile.Read(ref state.Stop) == 0)
+        {
+            var i = Interlocked.Increment(ref state.NextIndex);
+            if (i >= batch.Count)
+            {
+                return;
+            }
+
+            if (!await StillSameUserAsync(key))
+            {
+                results[i] = false;
+                Interlocked.Exchange(ref state.Stop, 1);
+                return;
+            }
+
+            try
+            {
+                using var res = await Client.PostAsJsonAsync("api/activity/log", batch[i], SharedJson.Info<ActivityLogRequest>(), cancellationToken);
+                res.EnsureSuccessStatusCode();
+                results[i] = true;
+            }
+            catch (Exception ex)
+            {
+                results[i] = false;
+                Interlocked.Exchange(ref state.Stop, 1);
+                _logger?.LogDebug(ex, "Activity flush failed. Keeping this entry and the unsent entries pending.");
+                return;
+            }
+        }
+    }
+
+    private async Task ReconcileAfterFlushAsync(bool[] results, CancellationToken cancellationToken)
+    {
+        if (!results.Any(success => success) || _statsReader is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _statsReader.ReconcileAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Activity statistics cursor reconcile failed after a flush.");
+        }
+    }
+
+    private static List<ActivityLogRequest> SelectFailedBatch(List<ActivityLogRequest> batch, bool[] results)
+    {
         var failed = new List<ActivityLogRequest>();
         for (var i = 0; i < batch.Count; i++)
         {
@@ -364,7 +400,14 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             }
         }
 
-        await RestorePendingAsync(key, failed);
+        return failed;
+    }
+
+    private sealed class BatchSendState
+    {
+        public int NextIndex = -1;
+
+        public int Stop;
     }
 
     /// <summary>Clears queued activity for the signed-in user. The host calls it on explicit logout.</summary>

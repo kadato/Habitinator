@@ -31,8 +31,33 @@ public static class HabitStreakCalculator
         var target = HabitGoal.Normalize(targetCount) ?? 1;
         var mask = HabitSchedule.Normalize(weekdays);
         var currentPeriod = HabitResetSchedule.PeriodStartFor(today, period);
-        var startPeriod = HabitResetSchedule.PeriodStartFor(createdOn, period);
+        var startPeriod = ClampStartPeriod(createdOn, today, period, plusCountsByDay);
 
+        if (startPeriod > currentPeriod)
+        {
+            return new HabitStreakDetails(0, 0, 0, 0, 0);
+        }
+
+        var totals = BuildPeriodTotals(plusCountsByDay, period, startPeriod, currentPeriod);
+        var walk = WalkPeriods(startPeriod, currentPeriod, period, mask, target, totals);
+
+        var todayIsScheduled = IsScheduledPeriod(currentPeriod, period, mask);
+        var previousPeriodMet = IsPreviousPeriodMet(currentPeriod, startPeriod, period, mask, target, totals);
+
+        var current = CurrentStreakLength(walk.Runs, todayIsScheduled, walk.CurrentPeriodMet, walk.LastScheduledPeriodMet, previousPeriodMet);
+        var previous = PreviousStreakLength(walk.Runs, current);
+        var longest = walk.Runs.Count == 0 ? 0 : walk.Runs.Max();
+
+        return new HabitStreakDetails(current, previous, longest, walk.PeriodsMet, walk.PeriodsElapsed);
+    }
+
+    private static DateOnly ClampStartPeriod(
+        DateOnly createdOn,
+        DateOnly today,
+        HabitResetPeriod period,
+        IReadOnlyDictionary<DateOnly, int> plusCountsByDay)
+    {
+        var startPeriod = HabitResetSchedule.PeriodStartFor(createdOn, period);
         foreach (var day in plusCountsByDay.Keys)
         {
             var logPeriod = HabitResetSchedule.PeriodStartFor(day, period);
@@ -44,16 +69,15 @@ public static class HabitStreakCalculator
 
         // A corrupt row from year 1 must not turn into a long walk.
         var oldestPeriod = HabitResetSchedule.PeriodStartFor(today.AddDays(-DailySchedule.MaxHistoryDays), period);
-        if (startPeriod < oldestPeriod)
-        {
-            startPeriod = oldestPeriod;
-        }
+        return startPeriod < oldestPeriod ? oldestPeriod : startPeriod;
+    }
 
-        if (startPeriod > currentPeriod)
-        {
-            return new HabitStreakDetails(0, 0, 0, 0, 0);
-        }
-
+    private static Dictionary<DateOnly, int> BuildPeriodTotals(
+        IReadOnlyDictionary<DateOnly, int> plusCountsByDay,
+        HabitResetPeriod period,
+        DateOnly startPeriod,
+        DateOnly currentPeriod)
+    {
         var totals = new Dictionary<DateOnly, int>();
         foreach (var (day, count) in plusCountsByDay)
         {
@@ -66,13 +90,23 @@ public static class HabitStreakCalculator
             totals[logPeriod] = totals.GetValueOrDefault(logPeriod) + count;
         }
 
+        return totals;
+    }
+
+    private static PeriodWalk WalkPeriods(
+        DateOnly startPeriod,
+        DateOnly currentPeriod,
+        HabitResetPeriod period,
+        int mask,
+        int target,
+        Dictionary<DateOnly, int> totals)
+    {
         var runs = new List<int>();
         var periodsMet = 0;
         var periodsElapsed = 0;
         var run = 0;
         var currentPeriodMet = false;
         var lastScheduledPeriodMet = false;
-        var todayIsScheduled = IsScheduledPeriod(currentPeriod, period, mask);
         for (var p = startPeriod; p <= currentPeriod; p = Next(p, period))
         {
             if (!IsScheduledPeriod(p, period, mask))
@@ -100,53 +134,71 @@ public static class HabitStreakCalculator
             runs.Add(run);
         }
 
-        // The open period may still be completed, so it does not break the streak yet.
-        // Only the immediately previous scheduled period gets that grace: a gap of two
-        // periods ended the streak. When today is not scheduled, the last scheduled
-        // period is already closed, so a miss there ends the run immediately.
-        var previousPeriodMet = false;
-        if (todayIsScheduled && currentPeriod > startPeriod)
-        {
-            var previousScheduled = PreviousScheduledPeriod(currentPeriod, startPeriod, period, mask);
-            previousPeriodMet = previousScheduled is { } p && totals.GetValueOrDefault(p) >= target;
-        }
-
-        var current = 0;
-        if (runs.Count > 0)
-        {
-            if (todayIsScheduled)
-            {
-                if (currentPeriodMet || previousPeriodMet)
-                {
-                    current = runs[^1];
-                }
-            }
-            else if (lastScheduledPeriodMet)
-            {
-                current = runs[^1];
-            }
-        }
-
-        var previous = 0;
-        if (runs.Count > 0)
-        {
-            if (current > 0)
-            {
-                if (runs.Count >= 2)
-                {
-                    previous = runs[^2];
-                }
-            }
-            else
-            {
-                previous = runs[^1];
-            }
-        }
-
-        var longest = runs.Count == 0 ? 0 : runs.Max();
-
-        return new HabitStreakDetails(current, previous, longest, periodsMet, periodsElapsed);
+        return new PeriodWalk(runs, periodsMet, periodsElapsed, currentPeriodMet, lastScheduledPeriodMet);
     }
+
+    // The open period may still be completed, so it does not break the streak yet.
+    // Only the immediately previous scheduled period gets that grace. A gap of two
+    // periods ended the streak. When today is not scheduled, the last scheduled
+    // period is already closed, so a miss there ends the run immediately.
+    private static bool IsPreviousPeriodMet(
+        DateOnly currentPeriod,
+        DateOnly startPeriod,
+        HabitResetPeriod period,
+        int mask,
+        int target,
+        Dictionary<DateOnly, int> totals)
+    {
+        if (!IsScheduledPeriod(currentPeriod, period, mask) || currentPeriod <= startPeriod)
+        {
+            return false;
+        }
+
+        var previousScheduled = PreviousScheduledPeriod(currentPeriod, startPeriod, period, mask);
+        return previousScheduled is { } p && totals.GetValueOrDefault(p) >= target;
+    }
+
+    private static int CurrentStreakLength(
+        List<int> runs,
+        bool todayIsScheduled,
+        bool currentPeriodMet,
+        bool lastScheduledPeriodMet,
+        bool previousPeriodMet)
+    {
+        if (runs.Count == 0)
+        {
+            return 0;
+        }
+
+        if (todayIsScheduled)
+        {
+            return currentPeriodMet || previousPeriodMet ? runs[^1] : 0;
+        }
+
+        return lastScheduledPeriodMet ? runs[^1] : 0;
+    }
+
+    private static int PreviousStreakLength(List<int> runs, int current)
+    {
+        if (runs.Count == 0)
+        {
+            return 0;
+        }
+
+        if (current > 0)
+        {
+            return runs.Count >= 2 ? runs[^2] : 0;
+        }
+
+        return runs[^1];
+    }
+
+    private sealed record PeriodWalk(
+        List<int> Runs,
+        int PeriodsMet,
+        int PeriodsElapsed,
+        bool CurrentPeriodMet,
+        bool LastScheduledPeriodMet);
 
     private static DateOnly Next(DateOnly periodStart, HabitResetPeriod period) => period switch
     {

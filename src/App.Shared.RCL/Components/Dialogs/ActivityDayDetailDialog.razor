@@ -345,55 +345,7 @@
         }
         catch (Exception ex)
         {
-            if (version != _loadVersion)
-            {
-                return;
-            }
-
-            var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
-            if (offline != null)
-            {
-                try
-                {
-                    var tag2 = string.IsNullOrWhiteSpace(TagFilter) ? null : TagFilter;
-                    var detail = await offline.BuildDayDetailAsync(_shownDate, tag2);
-                    if (version != _loadVersion)
-                    {
-                        return;
-                    }
-
-                    _detail = detail;
-                    try
-                    {
-                        await Notifier.NotifyAsync(Loc.Dialogs["Offline: showing locally computed details."], MudBlazor.Severity.Warning);
-                    }
-                    catch (Exception notifyEx)
-                    {
-                        LogFallback(notifyEx, "Offline fallback toast failed; details already shown.");
-                    }
-
-                    return;
-                }
-                catch (Exception fallbackEx)
-                {
-                    LogFallback(fallbackEx, "Offline fallback failed; showing the main error instead.");
-                }
-            }
-
-            if (version != _loadVersion)
-            {
-                return;
-            }
-
-            _error = ex.Message;
-            try
-            {
-                await Notifier.NotifyAsync(Loc.Dialogs["Couldn't load day details."], MudBlazor.Severity.Error);
-            }
-            catch (Exception notifyEx)
-            {
-                LogFallback(notifyEx, "Error toast failed; inline error already shown.");
-            }
+            await HandleLoadFailureAsync(ex, version);
         }
         finally
         {
@@ -402,6 +354,66 @@
                 _loading = false;
                 await RefreshCompletionStateAsync();
             }
+        }
+    }
+
+    /// <summary>Shows the locally computed detail when one exists, otherwise the inline error.</summary>
+    private async Task HandleLoadFailureAsync(Exception ex, int version)
+    {
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        if (await TryShowOfflineDetailAsync(version) || version != _loadVersion)
+        {
+            return;
+        }
+
+        _error = ex.Message;
+        try
+        {
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't load day details."], MudBlazor.Severity.Error);
+        }
+        catch (Exception notifyEx)
+        {
+            LogFallback(notifyEx, "Error toast failed. The inline error is already shown.");
+        }
+    }
+
+    private async Task<bool> TryShowOfflineDetailAsync(int version)
+    {
+        var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
+        if (offline is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var tag = string.IsNullOrWhiteSpace(TagFilter) ? null : TagFilter;
+            var detail = await offline.BuildDayDetailAsync(_shownDate, tag);
+            if (version != _loadVersion)
+            {
+                return true;
+            }
+
+            _detail = detail;
+            try
+            {
+                await Notifier.NotifyAsync(Loc.Dialogs["Offline: showing locally computed details."], MudBlazor.Severity.Warning);
+            }
+            catch (Exception notifyEx)
+            {
+                LogFallback(notifyEx, "Offline fallback toast failed. The details are already shown.");
+            }
+
+            return true;
+        }
+        catch (Exception fallbackEx)
+        {
+            LogFallback(fallbackEx, "Offline fallback failed. The main error is shown instead.");
+            return false;
         }
     }
 

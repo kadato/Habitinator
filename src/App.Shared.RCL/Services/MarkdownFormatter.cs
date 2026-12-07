@@ -8,6 +8,9 @@ namespace App.Shared.RCL.Services;
 /// <summary>Lightweight, safe Markdown to HTML formatter for AI chat messages.</summary>
 public static partial class MarkdownFormatter
 {
+    private const string UnorderedListCloseTag = "</ul>";
+    private const string OrderedListCloseTag = "</ol>";
+
     public static string ToHtml(string? markdown)
     {
         if (string.IsNullOrWhiteSpace(markdown))
@@ -16,244 +19,267 @@ public static partial class MarkdownFormatter
         }
 
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
-        var sb = new StringBuilder();
+        var state = new MarkdownParserState();
 
-        var inCodeBlock = false;
-        var inList = false;
-        var isOrderedList = false;
-
-        var li = 0;
-        while (li < lines.Length)
+        while (state.LineIndex < lines.Length)
         {
-            var line = lines[li];
+            var line = lines[state.LineIndex];
             var trimmed = line.TrimStart();
 
-            // Handle fenced code blocks
-            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            if (TryRenderCodeFence(state, trimmed)
+                || TryRenderCodeBlockLine(state, line)
+                || TryRenderTable(state, lines, trimmed)
+                || TryRenderHorizontalRule(state, trimmed)
+                || TryRenderBlankLine(state, line)
+                || TryRenderChecklistItem(state, trimmed)
+                || TryRenderHeading(state, trimmed)
+                || TryRenderBlockquote(state, trimmed)
+                || TryRenderListItem(state, trimmed))
             {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-
-                if (!inCodeBlock)
-                {
-                    inCodeBlock = true;
-                    var lang = trimmed[3..].Trim();
-                    var langClass = string.IsNullOrWhiteSpace(lang) ? "" : $" class=\"language-{WebUtility.HtmlEncode(lang)}\"";
-                    sb.Append(CultureInfo.InvariantCulture, $"<pre class=\"ai-code-block\"><code{langClass}>");
-                }
-                else
-                {
-                    inCodeBlock = false;
-                    sb.Append("</code></pre>");
-                }
-                li++;
                 continue;
             }
 
-            if (inCodeBlock)
-            {
-                sb.AppendLine(WebUtility.HtmlEncode(line));
-                li++;
-                continue;
-            }
-
-            // Table with header, separator, and body rows.
-            if (IsTableRow(trimmed) && li + 1 < lines.Length && IsTableSeparator(lines[li + 1]))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-
-                var headerCells = SplitTableRow(trimmed);
-                li += 1; // Skip separator.
-                sb.Append("<div class=\"ai-md-table-wrap\"><table class=\"ai-md-table\"><thead><tr>");
-                foreach (var cell in headerCells)
-                {
-                    sb.Append(CultureInfo.InvariantCulture, $"<th>{FormatInline(cell)}</th>");
-                }
-                sb.Append("</tr></thead><tbody>");
-                while (li + 1 < lines.Length && IsTableRow(lines[li + 1].TrimStart()))
-                {
-                    li++;
-                    sb.Append("<tr>");
-                    foreach (var cell in SplitTableRow(lines[li].TrimStart()))
-                    {
-                        sb.Append(CultureInfo.InvariantCulture, $"<td>{FormatInline(cell)}</td>");
-                    }
-                    sb.Append("</tr>");
-                }
-
-                sb.Append("</tbody></table></div>");
-                li++;
-                continue;
-            }
-
-            // Horizontal rule.
-            if (IsHorizontalRule(trimmed))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-
-                sb.Append("<hr class=\"ai-md-hr\" />");
-                li++;
-                continue;
-            }
-
-            // Handle empty line
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                sb.Append("<div class=\"ai-md-spacer\"></div>");
-                li++;
-                continue;
-            }
-
-            // Check for checklists: - [ ] or - [x]
-            if (trimmed.StartsWith("- [ ] ", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("* [ ] ", StringComparison.OrdinalIgnoreCase))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                var itemText = FormatInline(trimmed[6..]);
-                sb.Append(CultureInfo.InvariantCulture, $"<div class=\"ai-checklist-item\"><span class=\"ai-check-icon\" aria-hidden=\"true\">☐</span> <span>{itemText}</span></div>");
-                li++;
-                continue;
-            }
-
-            if (trimmed.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("* [x] ", StringComparison.OrdinalIgnoreCase))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                var itemText = FormatInline(trimmed[6..]);
-                sb.Append(CultureInfo.InvariantCulture, $"<div class=\"ai-checklist-item ai-checklist-item--done\"><span class=\"ai-check-icon ai-check-icon--checked\" aria-hidden=\"true\">☑</span> <span class=\"ai-checked-text\">{itemText}</span></div>");
-                li++;
-                continue;
-            }
-
-            // Headers
-            if (trimmed.StartsWith("### ", StringComparison.Ordinal))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                sb.Append(CultureInfo.InvariantCulture, $"<h5 class=\"ai-md-h5\">{FormatInline(trimmed[4..])}</h5>");
-                li++;
-                continue;
-            }
-            if (trimmed.StartsWith("## ", StringComparison.Ordinal))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                sb.Append(CultureInfo.InvariantCulture, $"<h4 class=\"ai-md-h4\">{FormatInline(trimmed[3..])}</h4>");
-                li++;
-                continue;
-            }
-            if (trimmed.StartsWith("# ", StringComparison.Ordinal))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                sb.Append(CultureInfo.InvariantCulture, $"<h3 class=\"ai-md-h3\">{FormatInline(trimmed[2..])}</h3>");
-                li++;
-                continue;
-            }
-
-            // Blockquote
-            if (trimmed.StartsWith("> ", StringComparison.Ordinal))
-            {
-                if (inList)
-                {
-                    sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                    inList = false;
-                }
-                sb.Append(CultureInfo.InvariantCulture, $"<blockquote class=\"ai-md-quote\">{FormatInline(trimmed[2..])}</blockquote>");
-                li++;
-                continue;
-            }
-
-            // Unordered list item
-            if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed.StartsWith("* ", StringComparison.Ordinal))
-            {
-                if (!inList || isOrderedList)
-                {
-                    if (inList)
-                    {
-                        sb.Append("</ol>");
-                    }
-                    sb.Append("<ul class=\"ai-md-list\">");
-                    inList = true;
-                    isOrderedList = false;
-                }
-                sb.Append(CultureInfo.InvariantCulture, $"<li>{FormatInline(trimmed[2..])}</li>");
-                li++;
-                continue;
-            }
-
-            // Ordered list item
-            var orderedMatch = OrderedListRegex().Match(trimmed);
-            if (orderedMatch.Success)
-            {
-                if (!inList || !isOrderedList)
-                {
-                    if (inList)
-                    {
-                        sb.Append("</ul>");
-                    }
-                    sb.Append("<ol class=\"ai-md-list\">");
-                    inList = true;
-                    isOrderedList = true;
-                }
-                var content = trimmed[orderedMatch.Length..];
-                sb.Append(CultureInfo.InvariantCulture, $"<li>{FormatInline(content)}</li>");
-                li++;
-                continue;
-            }
-
-            // Regular paragraph line
-            if (inList)
-            {
-                sb.Append(isOrderedList ? "</ol>" : "</ul>");
-                inList = false;
-            }
-
-            sb.Append(CultureInfo.InvariantCulture, $"<p class=\"ai-md-p\">{FormatInline(line)}</p>");
-            li++;
+            RenderParagraph(state, line);
         }
 
-        if (inList)
+        state.CloseList();
+        if (state.InCodeBlock)
         {
-            sb.Append(isOrderedList ? "</ol>" : "</ul>");
-        }
-        if (inCodeBlock)
-        {
-            sb.Append("</code></pre>");
+            state.Builder.Append("</code></pre>");
         }
 
-        return sb.ToString();
+        return state.Builder.ToString();
+    }
+
+    private static bool TryRenderCodeFence(MarkdownParserState state, string trimmed)
+    {
+        if (!trimmed.StartsWith("```", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        state.CloseList();
+        if (!state.InCodeBlock)
+        {
+            state.InCodeBlock = true;
+            var lang = trimmed[3..].Trim();
+            var langClass = string.IsNullOrWhiteSpace(lang) ? "" : $" class=\"language-{WebUtility.HtmlEncode(lang)}\"";
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<pre class=\"ai-code-block\"><code{langClass}>");
+        }
+        else
+        {
+            state.InCodeBlock = false;
+            state.Builder.Append("</code></pre>");
+        }
+
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderCodeBlockLine(MarkdownParserState state, string line)
+    {
+        if (!state.InCodeBlock)
+        {
+            return false;
+        }
+
+        state.Builder.AppendLine(WebUtility.HtmlEncode(line));
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderTable(MarkdownParserState state, string[] lines, string trimmed)
+    {
+        if (!IsTableRow(trimmed) || state.LineIndex + 1 >= lines.Length || !IsTableSeparator(lines[state.LineIndex + 1]))
+        {
+            return false;
+        }
+
+        state.CloseList();
+
+        var headerCells = SplitTableRow(trimmed);
+        state.LineIndex += 1; // Skip separator.
+        state.Builder.Append("<div class=\"ai-md-table-wrap\"><table class=\"ai-md-table\"><thead><tr>");
+        foreach (var cell in headerCells)
+        {
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<th>{FormatInline(cell)}</th>");
+        }
+
+        state.Builder.Append("</tr></thead><tbody>");
+        while (state.LineIndex + 1 < lines.Length && IsTableRow(lines[state.LineIndex + 1].TrimStart()))
+        {
+            state.LineIndex++;
+            state.Builder.Append("<tr>");
+            foreach (var cell in SplitTableRow(lines[state.LineIndex].TrimStart()))
+            {
+                state.Builder.Append(CultureInfo.InvariantCulture, $"<td>{FormatInline(cell)}</td>");
+            }
+
+            state.Builder.Append("</tr>");
+        }
+
+        state.Builder.Append("</tbody></table></div>");
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderHorizontalRule(MarkdownParserState state, string trimmed)
+    {
+        if (!IsHorizontalRule(trimmed))
+        {
+            return false;
+        }
+
+        state.CloseList();
+        state.Builder.Append("<hr class=\"ai-md-hr\" />");
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderBlankLine(MarkdownParserState state, string line)
+    {
+        if (!string.IsNullOrWhiteSpace(line))
+        {
+            return false;
+        }
+
+        state.CloseList();
+        state.Builder.Append("<div class=\"ai-md-spacer\"></div>");
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderChecklistItem(MarkdownParserState state, string trimmed)
+    {
+        var isUnchecked = trimmed.StartsWith("- [ ] ", StringComparison.OrdinalIgnoreCase)
+                          || trimmed.StartsWith("* [ ] ", StringComparison.OrdinalIgnoreCase);
+        var isChecked = !isUnchecked
+                        && (trimmed.StartsWith("- [x] ", StringComparison.OrdinalIgnoreCase)
+                            || trimmed.StartsWith("* [x] ", StringComparison.OrdinalIgnoreCase));
+        if (!isUnchecked && !isChecked)
+        {
+            return false;
+        }
+
+        state.CloseList();
+        var itemText = FormatInline(trimmed[6..]);
+        if (isChecked)
+        {
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<div class=\"ai-checklist-item ai-checklist-item--done\"><span class=\"ai-check-icon ai-check-icon--checked\" aria-hidden=\"true\">☑</span> <span class=\"ai-checked-text\">{itemText}</span></div>");
+        }
+        else
+        {
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<div class=\"ai-checklist-item\"><span class=\"ai-check-icon\" aria-hidden=\"true\">☐</span> <span>{itemText}</span></div>");
+        }
+
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderHeading(MarkdownParserState state, string trimmed)
+    {
+        if (trimmed.StartsWith("### ", StringComparison.Ordinal))
+        {
+            state.CloseList();
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<h5 class=\"ai-md-h5\">{FormatInline(trimmed[4..])}</h5>");
+        }
+        else if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+        {
+            state.CloseList();
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<h4 class=\"ai-md-h4\">{FormatInline(trimmed[3..])}</h4>");
+        }
+        else if (trimmed.StartsWith("# ", StringComparison.Ordinal))
+        {
+            state.CloseList();
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<h3 class=\"ai-md-h3\">{FormatInline(trimmed[2..])}</h3>");
+        }
+        else
+        {
+            return false;
+        }
+
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderBlockquote(MarkdownParserState state, string trimmed)
+    {
+        if (!trimmed.StartsWith("> ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        state.CloseList();
+        state.Builder.Append(CultureInfo.InvariantCulture, $"<blockquote class=\"ai-md-quote\">{FormatInline(trimmed[2..])}</blockquote>");
+        state.LineIndex++;
+        return true;
+    }
+
+    private static bool TryRenderListItem(MarkdownParserState state, string trimmed)
+    {
+        if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed.StartsWith("* ", StringComparison.Ordinal))
+        {
+            StartList(state, isOrdered: false);
+            state.Builder.Append(CultureInfo.InvariantCulture, $"<li>{FormatInline(trimmed[2..])}</li>");
+            state.LineIndex++;
+            return true;
+        }
+
+        var orderedMatch = OrderedListRegex().Match(trimmed);
+        if (!orderedMatch.Success)
+        {
+            return false;
+        }
+
+        StartList(state, isOrdered: true);
+        var content = trimmed[orderedMatch.Length..];
+        state.Builder.Append(CultureInfo.InvariantCulture, $"<li>{FormatInline(content)}</li>");
+        state.LineIndex++;
+        return true;
+    }
+
+    private static void StartList(MarkdownParserState state, bool isOrdered)
+    {
+        if (state.InList && state.IsOrderedList == isOrdered)
+        {
+            return;
+        }
+
+        state.CloseList();
+        state.Builder.Append(isOrdered ? "<ol class=\"ai-md-list\">" : "<ul class=\"ai-md-list\">");
+        state.InList = true;
+        state.IsOrderedList = isOrdered;
+    }
+
+    private static void RenderParagraph(MarkdownParserState state, string line)
+    {
+        state.CloseList();
+        state.Builder.Append(CultureInfo.InvariantCulture, $"<p class=\"ai-md-p\">{FormatInline(line)}</p>");
+        state.LineIndex++;
+    }
+
+    private sealed class MarkdownParserState
+    {
+        public StringBuilder Builder { get; } = new();
+
+        public bool InCodeBlock { get; set; }
+
+        public bool InList { get; set; }
+
+        public bool IsOrderedList { get; set; }
+
+        public int LineIndex { get; set; }
+
+        public void CloseList()
+        {
+            if (!InList)
+            {
+                return;
+            }
+
+            Builder.Append(IsOrderedList ? OrderedListCloseTag : UnorderedListCloseTag);
+            InList = false;
+        }
     }
 
     private static bool IsHorizontalRule(string trimmed) =>

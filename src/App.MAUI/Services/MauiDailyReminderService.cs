@@ -58,7 +58,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private int _syncLoopRunning;
     private int _publishingChildren;
 
-    public MauiDailyReminderService(
+    public MauiDailyReminderService( // NOSONAR: DI constructor. The container resolves each dependency, and a wrapper type would only hide the registrations.
         INotificationSettingsService notificationSettings,
         IUserDateFormatService dateFormatService,
         LocalFirstBoardDataService board,
@@ -506,18 +506,14 @@ public sealed partial class MauiDailyReminderService : IDisposable
                 plan.PlanSet.Digest.Body,
                 null,
                 plan.Next,
-                plan.Settings,
-                NotificationGroup,
-                isGroupSummary: true)
+                new NotificationDelivery(plan.Settings, NotificationGroup, IsGroupSummary: true))
             : CreateNotification(
                 DigestNotificationId,
                 plan.PlanSet.Digest.Title,
                 plan.PlanSet.Digest.Body,
                 plan.PlanSet.Digest.Action,
                 plan.Next,
-                plan.Settings,
-                group: null,
-                isGroupSummary: false);
+                new NotificationDelivery(plan.Settings, Group: null, IsGroupSummary: false));
 
     /// <summary>
     ///     Builds one notification per due daily. A per-daily id comes from the daily's id, not its
@@ -544,9 +540,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
                 actions[i].Body,
                 actions[i].Action,
                 next: null,
-                plan.Settings,
-                NotificationGroup,
-                isGroupSummary: false)));
+                new NotificationDelivery(plan.Settings, NotificationGroup, IsGroupSummary: false))));
         }
 
         return children;
@@ -603,6 +597,11 @@ public sealed partial class MauiDailyReminderService : IDisposable
         }
     }
 
+    private sealed record NotificationDelivery(
+        NotificationSettings Settings,
+        string? Group,
+        bool IsGroupSummary);
+
     /// <summary>
     ///     Builds one scheduled notification. The digest and the per-daily notifications share the
     ///     channel, sound, and group, so only the title, body, action, and group role differ. A null
@@ -614,9 +613,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         string body,
         DailyReminderActionPayload? action,
         DateTime? next,
-        NotificationSettings settings,
-        string? group,
-        bool isGroupSummary)
+        NotificationDelivery delivery)
     {
         var request = new NotificationRequest
         {
@@ -628,11 +625,11 @@ public sealed partial class MauiDailyReminderService : IDisposable
                 ? NotificationCategoryType.None
                 : NotificationCategoryType.Reminder,
             ReturningData = action is null ? string.Empty : SharedJson.Serialize(action),
-            Silent = !settings.SoundEnabledForDeviceNotifications,
+            Silent = !delivery.Settings.SoundEnabledForDeviceNotifications,
             Android =
             {
                 ChannelId = AndroidChannelId,
-                IsGroupSummary = isGroupSummary
+                IsGroupSummary = delivery.IsGroupSummary
             },
             Schedule =
             {
@@ -649,9 +646,9 @@ public sealed partial class MauiDailyReminderService : IDisposable
             }
         };
 
-        if (group is not null)
+        if (delivery.Group is not null)
         {
-            request.Group = group;
+            request.Group = delivery.Group;
         }
 
         return request;

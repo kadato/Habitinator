@@ -28,7 +28,20 @@ public static class CalendarExport
 
         List<CalendarEntry> entries = [];
         var lastDay = today.AddDays(days - 1);
-        foreach (var todo in snapshot.Todos)
+        AddTodoEntries(entries, snapshot.Todos, today, lastDay, days);
+        AddDailyEntries(entries, snapshot.Dailies, today, lastDay);
+        entries.Sort(CompareEntries);
+        return RenderCalendar(entries, stamp);
+    }
+
+    private static void AddTodoEntries(
+        List<CalendarEntry> entries,
+        IReadOnlyList<TodoItem> todos,
+        DateOnly today,
+        DateOnly lastDay,
+        int days)
+    {
+        foreach (var todo in todos)
         {
             if (todo.TodoDueDate is not { } due)
             {
@@ -45,48 +58,66 @@ public static class CalendarExport
                 continue;
             }
 
-            // A completed occurrence is not shown. Its next occurrence and the ones after it are.
-            var first = todo.IsCompleted
-                ? TodoRepeatSchedule.NextOccurrence(
-                    todo.TodoDueDate,
-                    todo.TodoRepeat,
-                    todo.TodoRepeatInterval,
-                    todo.TodoLastCompletedOn,
-                    todo.TodoRepeatEndDate,
-                    todo.TodoRepeatAnchorDay)
-                : due;
-            if (first is { } current && current <= lastDay && (!todo.IsCompleted || current >= today))
-            {
-                entries.Add(TodoEntry(todo, current, legacyUid: !todo.IsCompleted));
-            }
+            AddRepeatingTodoEntries(entries, todo, due, today, lastDay, days);
+        }
+    }
 
-            // Walk the series from the first occurrence. An open overdue occurrence keeps its old
-            // date, while the chain jumps to the first day from today and skips the missed dates.
-            for (var i = 0; first is { } baseDate && baseDate <= lastDay && i <= days; i++)
-            {
-                var reference = baseDate >= today ? baseDate : today.AddDays(-1);
-                var next = TodoRepeatSchedule.NextOccurrence(
-                    baseDate,
-                    todo.TodoRepeat,
-                    todo.TodoRepeatInterval,
-                    reference,
-                    todo.TodoRepeatEndDate,
-                    todo.TodoRepeatAnchorDay);
-                if (next is not { } nextDate)
-                {
-                    break;
-                }
-
-                if (nextDate >= today && nextDate <= lastDay)
-                {
-                    entries.Add(TodoEntry(todo, nextDate, legacyUid: false));
-                }
-
-                first = nextDate;
-            }
+    private static void AddRepeatingTodoEntries(
+        List<CalendarEntry> entries,
+        TodoItem todo,
+        DateOnly due,
+        DateOnly today,
+        DateOnly lastDay,
+        int days)
+    {
+        // A completed occurrence is not shown. Its next occurrence and the ones after it are.
+        var first = todo.IsCompleted
+            ? TodoRepeatSchedule.NextOccurrence(
+                todo.TodoDueDate,
+                todo.TodoRepeat,
+                todo.TodoRepeatInterval,
+                todo.TodoLastCompletedOn,
+                todo.TodoRepeatEndDate,
+                todo.TodoRepeatAnchorDay)
+            : due;
+        if (first is { } current && current <= lastDay && (!todo.IsCompleted || current >= today))
+        {
+            entries.Add(TodoEntry(todo, current, legacyUid: !todo.IsCompleted));
         }
 
-        foreach (var daily in snapshot.Dailies)
+        // Walk the series from the first occurrence. An open overdue occurrence keeps its old
+        // date, while the chain jumps to the first day from today and skips the missed dates.
+        for (var i = 0; first is { } baseDate && baseDate <= lastDay && i <= days; i++)
+        {
+            var reference = baseDate >= today ? baseDate : today.AddDays(-1);
+            var next = TodoRepeatSchedule.NextOccurrence(
+                baseDate,
+                todo.TodoRepeat,
+                todo.TodoRepeatInterval,
+                reference,
+                todo.TodoRepeatEndDate,
+                todo.TodoRepeatAnchorDay);
+            if (next is not { } nextDate)
+            {
+                break;
+            }
+
+            if (nextDate >= today && nextDate <= lastDay)
+            {
+                entries.Add(TodoEntry(todo, nextDate, legacyUid: false));
+            }
+
+            first = nextDate;
+        }
+    }
+
+    private static void AddDailyEntries(
+        List<CalendarEntry> entries,
+        IReadOnlyList<DailyItem> dailies,
+        DateOnly today,
+        DateOnly lastDay)
+    {
+        foreach (var daily in dailies)
         {
             for (var date = today; date <= lastDay; date = date.AddDays(1))
             {
@@ -106,25 +137,28 @@ public static class CalendarExport
                     daily.Tags));
             }
         }
+    }
 
-        entries.Sort(static (left, right) =>
+    private static int CompareEntries(CalendarEntry left, CalendarEntry right)
+    {
+        var byDate = left.Date.CompareTo(right.Date);
+        if (byDate != 0)
         {
-            var byDate = left.Date.CompareTo(right.Date);
-            if (byDate != 0)
-            {
-                return byDate;
-            }
+            return byDate;
+        }
 
-            var bySection = left.SectionOrder.CompareTo(right.SectionOrder);
-            if (bySection != 0)
-            {
-                return bySection;
-            }
+        var bySection = left.SectionOrder.CompareTo(right.SectionOrder);
+        if (bySection != 0)
+        {
+            return bySection;
+        }
 
-            var byTitle = string.Compare(left.Title, right.Title, StringComparison.Ordinal);
-            return byTitle != 0 ? byTitle : string.CompareOrdinal(left.Uid, right.Uid);
-        });
+        var byTitle = string.Compare(left.Title, right.Title, StringComparison.Ordinal);
+        return byTitle != 0 ? byTitle : string.CompareOrdinal(left.Uid, right.Uid);
+    }
 
+    private static string RenderCalendar(List<CalendarEntry> entries, string stamp)
+    {
         var builder = new StringBuilder(512 + (entries.Count * 256));
         AppendLine(builder, "BEGIN:VCALENDAR");
         AppendLine(builder, "VERSION:2.0");
@@ -136,31 +170,36 @@ public static class CalendarExport
 
         foreach (var entry in entries)
         {
-            AppendLine(builder, "BEGIN:VEVENT");
-            AppendLine(builder, "UID:" + entry.Uid);
-            AppendLine(builder, "DTSTAMP:" + stamp);
-            AppendLine(builder, "DTSTART;VALUE=DATE:" + entry.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
-            AppendLine(builder, "DTEND;VALUE=DATE:" + entry.Date.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture));
-            AppendLine(builder, "SUMMARY:" + EscapeText(entry.Title));
-            if (!string.IsNullOrWhiteSpace(entry.Notes))
-            {
-                AppendLine(builder, "DESCRIPTION:" + EscapeText(entry.Notes));
-            }
-
-            var categories = string.Join(",", BoardTagUtil.ParseTags(entry.Tags).Select(EscapeText));
-            if (categories.Length > 0)
-            {
-                AppendLine(builder, "CATEGORIES:" + categories);
-            }
-
-            AppendLine(builder, "X-HABITINATOR-SECTION:" + entry.Section);
-            AppendLine(builder, "TRANSP:TRANSPARENT");
-            AppendLine(builder, "STATUS:CONFIRMED");
-            AppendLine(builder, "END:VEVENT");
+            AppendEntry(builder, entry, stamp);
         }
 
         AppendLine(builder, "END:VCALENDAR");
         return builder.ToString();
+    }
+
+    private static void AppendEntry(StringBuilder builder, CalendarEntry entry, string stamp)
+    {
+        AppendLine(builder, "BEGIN:VEVENT");
+        AppendLine(builder, "UID:" + entry.Uid);
+        AppendLine(builder, "DTSTAMP:" + stamp);
+        AppendLine(builder, "DTSTART;VALUE=DATE:" + entry.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+        AppendLine(builder, "DTEND;VALUE=DATE:" + entry.Date.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+        AppendLine(builder, "SUMMARY:" + EscapeText(entry.Title));
+        if (!string.IsNullOrWhiteSpace(entry.Notes))
+        {
+            AppendLine(builder, "DESCRIPTION:" + EscapeText(entry.Notes));
+        }
+
+        var categories = string.Join(",", BoardTagUtil.ParseTags(entry.Tags).Select(EscapeText));
+        if (categories.Length > 0)
+        {
+            AppendLine(builder, "CATEGORIES:" + categories);
+        }
+
+        AppendLine(builder, "X-HABITINATOR-SECTION:" + entry.Section);
+        AppendLine(builder, "TRANSP:TRANSPARENT");
+        AppendLine(builder, "STATUS:CONFIRMED");
+        AppendLine(builder, "END:VEVENT");
     }
 
     private static string ToUtcStamp(DateTimeOffset value) =>

@@ -40,8 +40,8 @@ public static class MauiProgram
         {
             _ = config.AddCategory(new NotificationCategory(NotificationCategoryType.Reminder)
             {
-                ActionList = new HashSet<NotificationAction>
-                {
+                ActionList =
+                [
                     new(DailyReminderActionIds.Complete)
                     {
                         Title = Loc.System["Done"],
@@ -54,7 +54,7 @@ public static class MauiProgram
                         Android = { LaunchAppWhenTapped = true },
                         Apple = { Action = AppleActionType.Foreground }
                     }
-                }
+                ]
             });
             _ = config.AddAndroid(a => a.AddChannel(new AndroidNotificationChannelRequest
             {

@@ -9,6 +9,7 @@ public static class HabitinatorMudTheme
 {
     private const string White = "#ffffff";
     private const string Gray200 = "#e5e7eb";
+    private const string NearBlack = "#030712";
 
     public static readonly MudTheme Default = new()
     {
@@ -53,16 +54,16 @@ public static class HabitinatorMudTheme
             Secondary = "#94a3b8",
             SecondaryContrastText = "#f8fafc",
             Error = "#ffb4ab",
-            ErrorContrastText = "#030712",
+            ErrorContrastText = NearBlack,
             Info = "#7dd3fc",
-            InfoContrastText = "#030712",
+            InfoContrastText = NearBlack,
             Success = "#86efac",
-            SuccessContrastText = "#030712",
+            SuccessContrastText = NearBlack,
             Warning = "#fcd34d",
-            WarningContrastText = "#030712",
+            WarningContrastText = NearBlack,
             Tertiary = "#a78bfa",
-            Black = "#030712",
-            Background = "#030712",
+            Black = NearBlack,
+            Background = NearBlack,
             BackgroundGray = "#1f2937",
             Surface = "#111827",
             DrawerBackground = "#111827",
@@ -77,7 +78,7 @@ public static class HabitinatorMudTheme
             DividerLight = "#1f2937",
             TableLines = "#374151",
             LinesDefault = "#374151",
-            Dark = "#030712",
+            Dark = NearBlack,
             DarkContrastText = Gray200
         },
         LayoutProperties = new LayoutProperties

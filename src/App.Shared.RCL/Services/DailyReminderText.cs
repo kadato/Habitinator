@@ -54,39 +54,8 @@ public static class DailyReminderText
             sb.Append(string.Join(", ", dailies));
         }
 
-        if (deadlineTodos.Count > 0)
-        {
-            if (sb.Length > 0)
-            {
-                sb.AppendLine();
-            }
-
-            AppendDeadlineTodos(sb, deadlineTodos, todayUtc, dateFormat);
-        }
-
-        var tomorrowTotal = tomorrowDailies.Count + tomorrowTodos.Count;
-        if (tomorrowTotal > 0)
-        {
-            if (sb.Length > 0)
-            {
-                sb.AppendLine();
-            }
-
-            List<string> parts = [];
-            if (tomorrowDailies.Count > 0)
-            {
-                parts.Add(Count(tomorrowDailies.Count, Loc.System["{0} daily"], Loc.System["{0} dailies"]));
-            }
-
-            if (tomorrowTodos.Count > 0)
-            {
-                parts.Add(Count(tomorrowTodos.Count, Loc.System["{0} to-do"], Loc.System["{0} to-dos"]));
-            }
-
-            sb.Append(Loc.System["Tomorrow: "]);
-            sb.Append(string.Join(", ", parts));
-            sb.Append('.');
-        }
+        AppendDeadlineSection(sb, deadlineTodos, todayUtc, dateFormat);
+        AppendTomorrowSection(sb, tomorrowDailies.Count, tomorrowTodos.Count);
 
         var body = sb.ToString();
         if (maxBodyLength > 0 && body.Length > maxBodyLength)
@@ -95,6 +64,54 @@ public static class DailyReminderText
         }
 
         return (DefaultTitle, body);
+    }
+
+    private static void AppendDeadlineSection(
+        StringBuilder sb,
+        List<TodoItem> deadlineTodos,
+        DateOnly todayUtc,
+        string? dateFormat)
+    {
+        if (deadlineTodos.Count == 0)
+        {
+            return;
+        }
+
+        if (sb.Length > 0)
+        {
+            sb.AppendLine();
+        }
+
+        AppendDeadlineTodos(sb, deadlineTodos, todayUtc, dateFormat);
+    }
+
+    private static void AppendTomorrowSection(StringBuilder sb, int dailyCount, int todoCount)
+    {
+        var tomorrowTotal = dailyCount + todoCount;
+        if (tomorrowTotal == 0)
+        {
+            return;
+        }
+
+        if (sb.Length > 0)
+        {
+            sb.AppendLine();
+        }
+
+        List<string> parts = [];
+        if (dailyCount > 0)
+        {
+            parts.Add(Count(dailyCount, Loc.System["{0} daily"], Loc.System["{0} dailies"]));
+        }
+
+        if (todoCount > 0)
+        {
+            parts.Add(Count(todoCount, Loc.System["{0} to-do"], Loc.System["{0} to-dos"]));
+        }
+
+        sb.Append(Loc.System["Tomorrow: "]);
+        sb.Append(string.Join(", ", parts));
+        sb.Append('.');
     }
 
     /// <summary>

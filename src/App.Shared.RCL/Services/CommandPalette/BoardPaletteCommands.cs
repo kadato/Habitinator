@@ -14,7 +14,7 @@ namespace App.Shared.RCL.Services.CommandPalette;
 ///     <c>BoardPaletteCommands.Create.cs</c>, and bulk actions in
 ///     <c>BoardPaletteCommands.Actions.cs</c>.
 /// </remarks>
-internal sealed partial class BoardPaletteCommands(
+internal sealed partial class BoardPaletteCommands( // NOSONAR: grouping these dependencies would change the only call site in CommandPaletteService.
     IBoardDataService boardData,
     IUndoService undo,
     IDialogService dialogs,

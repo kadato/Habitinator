@@ -458,29 +458,39 @@ public static class DailySchedule
         }
 
         var interval = Math.Max(1, Math.Min(999, daily.DailyRepeatInterval));
-        var lookback = daily.DailyRepeat switch
-        {
-            DailyRepeatType.Daily => interval,
-            DailyRepeatType.Weekly => 7 * interval,
-            DailyRepeatType.Monthly => (31 * interval) + 31,
-            DailyRepeatType.Yearly => (366 * interval) + 366,
-            _ => interval
-        };
-
+        var lookback = LookbackDays(daily.DailyRepeat, interval);
         var earliest = today.DayNumber >= lookback ? today.AddDays(-lookback) : DateOnly.MinValue;
+
         // A postponed occurrence keeps the cycle it started in. The walk starts at the first
         // day it was moved from, so checklist checks made before the postponement stay current.
-        var day = today;
-        if (daily.DailyPostponedUntil is { } until && today <= until)
+        var day = CycleWalkStart(daily, today);
+        return FindScheduledDayOnOrBefore(daily, day, earliest);
+    }
+
+    private static int LookbackDays(DailyRepeatType repeat, int interval) => repeat switch
+    {
+        DailyRepeatType.Daily => interval,
+        DailyRepeatType.Weekly => 7 * interval,
+        DailyRepeatType.Monthly => (31 * interval) + 31,
+        DailyRepeatType.Yearly => (366 * interval) + 366,
+        _ => interval
+    };
+
+    private static DateOnly CycleWalkStart(DailyItem daily, DateOnly today)
+    {
+        if (daily.DailyPostponedUntil is not { } until || today > until)
         {
-            var movedFrom = daily.DailyPostponedFrom
-                ?? (until.DayNumber > 0 ? until.AddDays(-1) : until);
-            if (movedFrom <= today && IsScheduledOn(daily, movedFrom))
-            {
-                day = movedFrom;
-            }
+            return today;
         }
 
+        var movedFrom = daily.DailyPostponedFrom
+            ?? (until.DayNumber > 0 ? until.AddDays(-1) : until);
+        return movedFrom <= today && IsScheduledOn(daily, movedFrom) ? movedFrom : today;
+    }
+
+    private static DateOnly? FindScheduledDayOnOrBefore(DailyItem daily, DateOnly from, DateOnly earliest)
+    {
+        var day = from;
         while (true)
         {
             if (IsScheduledOn(daily, day))

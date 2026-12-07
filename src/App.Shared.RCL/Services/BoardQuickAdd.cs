@@ -10,7 +10,7 @@ public static class BoardQuickAdd
 {
     /// <param name="itemId">Optional client-generated id used by the optimistic board column.</param>
     /// <param name="defaultDueDate">Due date to use for a to-do when the input did not set one.</param>
-    public static async Task<BoardItem> CreateWithDetailsAsync(
+    public static async Task<BoardItem> CreateWithDetailsAsync( // NOSONAR: public API. A parameter object would break existing callers.
         IBoardDataService board,
         BoardSection section,
         string title,

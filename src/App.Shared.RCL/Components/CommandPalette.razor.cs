@@ -191,15 +191,50 @@ public partial class CommandPalette : IDisposable
             return [.. _currentSubItems];
         }
 
-        return _currentSubItems
-            .Select(i => (Item: i, Score: CommandPaletteScoring.ScoreItem(i, query.Trim())))
-            .Where(x => x.Score > 0)
-            .OrderByDescending(x => x.Score)
-            .Select(x => x.Item)
-            .ToList();
+        return RankByScore(_currentSubItems, query.Trim());
     }
 
     private async Task<List<CommandItem>?> BuildRootItemsAsync(string query, CancellationToken token)
+    {
+        var modes = ParseQuery(query);
+        if (modes.IsAiMode)
+        {
+            return BuildAiModeItems(modes.Effective);
+        }
+
+        if (modes.IsBrowseMode)
+        {
+            return BuildBrowseItems();
+        }
+
+        var items = new List<CommandItem>();
+        if (modes.IncludesRootCommands)
+        {
+            AddRootCommandMatches(items, modes.Effective);
+        }
+
+        if (modes.CommandOnly)
+        {
+            return RankByScore(items, modes.Effective);
+        }
+
+        // 4. Search board items.
+        var boardResults = await SearchBoardItemsSafeAsync(modes.BoardSearchQuery, token);
+        if (boardResults is null)
+        {
+            return null;
+        }
+
+        if (!token.IsCancellationRequested)
+        {
+            items.AddRange(FilterBoardResults(boardResults, modes));
+        }
+
+        return items;
+    }
+
+    /// <summary>Reads the mode prefixes: &gt; commands, ? or / AI, # tag, ! urgent, @ section.</summary>
+    private static PaletteQuery ParseQuery(string query)
     {
         var effective = query.Trim();
         var commandOnly = effective.StartsWith('>');
@@ -238,107 +273,97 @@ public partial class CommandPalette : IDisposable
             }
         }
 
-        if (string.IsNullOrWhiteSpace(effective) && !isUrgentMode && !isTagMode && !isSectionMode && !isAiMode)
-        {
-            return BuildBrowseItems();
-        }
+        return new PaletteQuery(effective, commandOnly, isAiMode, isTagMode, isUrgentMode, isSectionMode, targetSection);
+    }
 
-        var q = effective;
+    private List<CommandItem> BuildAiModeItems(string q)
+    {
         var items = new List<CommandItem>();
-
-        // AI Mode
-        if (isAiMode)
+        if (PaletteService.BuildAskAiCommand(string.IsNullOrWhiteSpace(q) ? Loc.Board["Help me plan today"] : q) is { } askAiCmd)
         {
-            if (PaletteService.BuildAskAiCommand(string.IsNullOrWhiteSpace(q) ? Loc.Board["Help me plan today"] : q) is { } askAiCmd)
-            {
-                items.Add(askAiCmd);
-            }
-            var quickAiPrompts = new[]
-            {
-                ("Plan my day", "Plan my day based on today dailies and active todos", Loc.Board["Plan my day"], Loc.Board["Plan my day based on today dailies and active todos"]),
-                ("What is pending?", "What dailies and todos do I have left for today?", Loc.Board["What is pending?"], Loc.Board["What dailies and todos do I have left for today?"]),
-                ("Suggest habits", "Suggest 3 positive daily habits for better focus and health", Loc.Board["Suggest habits"], Loc.Board["Suggest 3 positive daily habits for better focus and health"]),
-                ("Focus stats", "Show my timer summary and focus minutes", Loc.Board["Focus stats"], Loc.Board["Show my timer summary and focus minutes"])
-            };
-            foreach (var (title, prompt, titleText, promptText) in quickAiPrompts)
-            {
-                if (string.IsNullOrWhiteSpace(q) || title.Contains(q, StringComparison.OrdinalIgnoreCase))
-                {
-                    items.Add(new CommandItem(
-                        Id: $"quick-ai-{title.GetHashCode(StringComparison.Ordinal):x}",
-                        Title: titleText,
-                        Subtitle: promptText,
-                        Category: "AI assistant",
-                        Icon: Icons.Material.Filled.SmartToy,
-                        Action: () =>
-                        {
-                            PaletteService.Close();
-                            PaletteService.BuildAskAiCommand(prompt)?.Action?.Invoke();
-                            return Task.CompletedTask;
-                        }));
-                }
-            }
-            return items;
+            items.Add(askAiCmd);
         }
-
-        // 1. Matching root commands with fuzzy ranking.
-        if (!isTagMode && !isUrgentMode && !isSectionMode)
+        var quickAiPrompts = new[]
         {
-            items.AddRange(FindMatchingRootCommands(q));
-
-            // 2. Quick-add: "add <section> <title> #tag".
-            items.AddRange(PaletteService.BuildQuickAddCommands(q));
-
-            // 3. Ask AI handoff.
-            if (PaletteService.BuildAskAiCommand(q) is { } askAi)
+            ("Plan my day", "Plan my day based on today dailies and active todos", Loc.Board["Plan my day"], Loc.Board["Plan my day based on today dailies and active todos"]),
+            ("What is pending?", "What dailies and todos do I have left for today?", Loc.Board["What is pending?"], Loc.Board["What dailies and todos do I have left for today?"]),
+            ("Suggest habits", "Suggest 3 positive daily habits for better focus and health", Loc.Board["Suggest habits"], Loc.Board["Suggest 3 positive daily habits for better focus and health"]),
+            ("Focus stats", "Show my timer summary and focus minutes", Loc.Board["Focus stats"], Loc.Board["Show my timer summary and focus minutes"])
+        };
+        foreach (var (title, prompt, titleText, promptText) in quickAiPrompts)
+        {
+            if (string.IsNullOrWhiteSpace(q) || title.Contains(q, StringComparison.OrdinalIgnoreCase))
             {
-                items.Add(askAi);
+                items.Add(new CommandItem(
+                    Id: $"quick-ai-{title.GetHashCode(StringComparison.Ordinal):x}",
+                    Title: titleText,
+                    Subtitle: promptText,
+                    Category: "AI assistant",
+                    Icon: Icons.Material.Filled.SmartToy,
+                    Action: () =>
+                    {
+                        PaletteService.Close();
+                        PaletteService.BuildAskAiCommand(prompt)?.Action?.Invoke();
+                        return Task.CompletedTask;
+                    }));
             }
         }
-
-        if (commandOnly)
-        {
-            return items
-                .Select(i => (Item: i, Score: CommandPaletteScoring.ScoreItem(i, q)))
-                .Where(x => x.Score > 0)
-                .OrderByDescending(x => x.Score)
-                .Select(x => x.Item)
-                .ToList();
-        }
-
-        // 4. Search board items.
-        var boardResults = await SearchBoardItemsSafeAsync(isTagMode ? $"#{q}" : q, token);
-        if (boardResults is null)
-        {
-            return null;
-        }
-
-        if (!token.IsCancellationRequested)
-        {
-            if (isTagMode)
-            {
-                items.AddRange(boardResults.Where(b => b.Subtitle?.Contains('#', StringComparison.Ordinal) == true || b.Title.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            }
-            else if (isUrgentMode)
-            {
-                items.AddRange(boardResults.Where(b =>
-                    b.IsUrgent || b.Title.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            }
-            else if (isSectionMode && targetSection is not null)
-            {
-                items.AddRange(boardResults.Where(b =>
-                    (targetSection.StartsWith("habit", StringComparison.Ordinal) && b.Category == "Habits") ||
-                    (targetSection.StartsWith("dail", StringComparison.Ordinal) && b.Category == "Dailies") ||
-                    (targetSection.StartsWith("todo", StringComparison.Ordinal) && b.Category == "To-dos")));
-            }
-            else
-            {
-                items.AddRange(boardResults);
-            }
-        }
-
         return items;
     }
+
+    private void AddRootCommandMatches(List<CommandItem> items, string q)
+    {
+        // 1. Matching root commands with fuzzy ranking.
+        items.AddRange(FindMatchingRootCommands(q));
+
+        // 2. Quick-add: "add <section> <title> #tag".
+        items.AddRange(PaletteService.BuildQuickAddCommands(q));
+
+        // 3. Ask AI handoff.
+        if (PaletteService.BuildAskAiCommand(q) is { } askAi)
+        {
+            items.Add(askAi);
+        }
+    }
+
+    private static IEnumerable<CommandItem> FilterBoardResults(List<CommandItem> boardResults, PaletteQuery modes)
+    {
+        if (modes.IsTagMode)
+        {
+            return boardResults.Where(b => MatchesTag(b, modes.Effective));
+        }
+
+        if (modes.IsUrgentMode)
+        {
+            return boardResults.Where(b => MatchesUrgent(b, modes.Effective));
+        }
+
+        if (modes.IsSectionMode && modes.TargetSection is { } targetSection)
+        {
+            return boardResults.Where(b => MatchesSection(b, targetSection));
+        }
+
+        return boardResults;
+    }
+
+    private static bool MatchesTag(CommandItem item, string q) =>
+        item.Subtitle?.Contains('#', StringComparison.Ordinal) == true
+        || item.Title.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+    private static bool MatchesUrgent(CommandItem item, string q) =>
+        item.IsUrgent || item.Title.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+    private static bool MatchesSection(CommandItem item, string targetSection) =>
+        (targetSection.StartsWith("habit", StringComparison.Ordinal) && item.Category == "Habits")
+        || (targetSection.StartsWith("dail", StringComparison.Ordinal) && item.Category == "Dailies")
+        || (targetSection.StartsWith("todo", StringComparison.Ordinal) && item.Category == "To-dos");
+
+    private static List<CommandItem> RankByScore(List<CommandItem> items, string q) =>
+        [.. items
+            .Select(i => (Item: i, Score: CommandPaletteScoring.ScoreItem(i, q)))
+            .Where(x => x.Score > 0)
+            .OrderByDescending(x => x.Score)
+            .Select(x => x.Item)];
 
     private List<CommandItem> BuildBrowseItems()
     {
@@ -892,5 +917,23 @@ public partial class CommandPalette : IDisposable
         public IEnumerator<CommandItem> GetEnumerator() => _items.GetEnumerator();
 
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _items.GetEnumerator();
+    }
+
+    /// <summary>The parsed mode prefixes and the remaining search text.</summary>
+    private sealed record PaletteQuery(
+        string Effective,
+        bool CommandOnly,
+        bool IsAiMode,
+        bool IsTagMode,
+        bool IsUrgentMode,
+        bool IsSectionMode,
+        string? TargetSection)
+    {
+        public bool IsBrowseMode =>
+            string.IsNullOrWhiteSpace(Effective) && !IsUrgentMode && !IsTagMode && !IsSectionMode && !IsAiMode;
+
+        public bool IncludesRootCommands => !IsTagMode && !IsUrgentMode && !IsSectionMode;
+
+        public string BoardSearchQuery => IsTagMode ? $"#{Effective}" : Effective;
     }
 }

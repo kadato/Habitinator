@@ -67,10 +67,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.ArchiveItemAsync(section, itemId, CancellationToken.None);
                 },
                 [ItemKey(itemId)],
-                itemId,
-                section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, section, item, result));
         }
         return result;
     }
@@ -94,10 +91,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                         await _inner.UnarchiveItemAsync(section, itemId, CancellationToken.None);
                     },
                     [ItemKey(itemId)],
-                    itemId,
-                    section,
-                    item,
-                    result);
+                    new UndoReplayTarget(itemId, section, item, result));
             }
             else
             {
@@ -132,10 +126,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await RestoreSectionFieldsAsync(result);
                 },
                 [ItemKey(itemId)],
-                itemId,
-                section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, section, item, result));
         }
         return result;
     }
@@ -171,10 +162,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.CreateItemAsync(section, item.Title, item.Id, CancellationToken.None);
                 },
                 [ItemKey(item.Id)],
-                item.Id,
-                section,
-                null,
-                item);
+                new UndoReplayTarget(item.Id, section, null, item));
         }
         return item;
     }
@@ -202,10 +190,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.RenameItemAsync(section, itemId, result.Title, CancellationToken.None);
                 },
                 [$"item:{itemId:N}:title"],
-                itemId,
-                section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, section, item, result));
         }
         return result;
     }
@@ -232,10 +217,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.DeleteItemAsync(section, itemId, CancellationToken.None);
                 },
                 [ItemKey(item.Id)],
-                itemId,
-                section,
-                item,
-                null);
+                new UndoReplayTarget(itemId, section, item, null));
         }
         return success;
     }
@@ -351,10 +333,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.IncrementHabitPlusAsync(itemId, CancellationToken.None);
                 },
                 [$"item:{itemId:N}:counter"],
-                itemId,
-                BoardSection.Habit,
-                item,
-                result);
+                new UndoReplayTarget(itemId, BoardSection.Habit, item, result));
         }
         return result;
     }
@@ -388,10 +367,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.IncrementHabitMinusAsync(itemId, CancellationToken.None);
                 },
                 [$"item:{itemId:N}:counter"],
-                itemId,
-                BoardSection.Habit,
-                item,
-                result);
+                new UndoReplayTarget(itemId, BoardSection.Habit, item, result));
         }
         return result;
     }
@@ -420,10 +396,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.UpdateHabitAsync(itemId, args, CancellationToken.None);
                 },
                 KeysFor(itemId, diff),
-                itemId,
-                item.Section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, item.Section, item, result));
         }
         return result;
     }
@@ -452,10 +425,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.UpdateTodoAsync(itemId, args, CancellationToken.None);
                 },
                 KeysFor(itemId, diff),
-                itemId,
-                item.Section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, item.Section, item, result));
         }
         return result;
     }
@@ -484,10 +454,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     await _inner.UpdateDailyAsync(itemId, args, CancellationToken.None);
                 },
                 KeysFor(itemId, diff),
-                itemId,
-                item.Section,
-                item,
-                result);
+                new UndoReplayTarget(itemId, item.Section, item, result));
         }
         return result;
     }
@@ -498,6 +465,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
     private const string FieldPriority = "priority";
     private const string FieldCounter = "counter";
     private const string FieldNegativeCounter = "negcounter";
+    private const string FieldWeekdays = "weekdays";
     private const string ChecklistFieldPrefix = "checklist:";
 
     private static string ItemKey(Guid itemId) => $"item:{itemId:N}";
@@ -559,7 +527,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
         }
         if (HabitSchedule.Normalize(item.HabitWeekdays) != HabitSchedule.Normalize(args.Weekdays))
         {
-            diff["weekdays"] = item.HabitWeekdays;
+            diff[FieldWeekdays] = item.HabitWeekdays;
         }
         DiffChecklist(diff, item.ChecklistJson, args.ChecklistJson);
         return diff;
@@ -625,7 +593,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
         }
         if (item.DailyWeekdays != args.Weekdays)
         {
-            diff["weekdays"] = item.DailyWeekdays;
+            diff[FieldWeekdays] = item.DailyWeekdays;
         }
         if (item.Counter != args.Counter)
         {
@@ -722,7 +690,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
             Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, habit.Counter) : habit.Counter,
             NegativeCounter = diff.TryGetValue(FieldNegativeCounter, out var negativeCounter) ? DiffCast(negativeCounter, habit.NegativeCounter) : habit.NegativeCounter,
             TargetCount = diff.TryGetValue("targetcount", out var targetCount) ? (int?)targetCount : habit.TargetCount,
-            Weekdays = diff.TryGetValue("weekdays", out var weekdays) ? DiffCast(weekdays, habit.HabitWeekdays) : habit.HabitWeekdays,
+            Weekdays = diff.TryGetValue(FieldWeekdays, out var weekdays) ? DiffCast(weekdays, habit.HabitWeekdays) : habit.HabitWeekdays,
             ChecklistJson = ApplyChecklistDiff(habit.ChecklistJson, diff)
         }, CancellationToken.None);
     }
@@ -764,7 +732,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
             StartDate = diff.TryGetValue("startdate", out var startDate) ? (DateOnly?)startDate : daily.DailyStartDate,
             Repeat = diff.TryGetValue("repeat", out var repeat) ? DiffCast(repeat, daily.DailyRepeat) : daily.DailyRepeat,
             RepeatInterval = diff.TryGetValue("interval", out var interval) ? DiffCast(interval, daily.DailyRepeatInterval) : daily.DailyRepeatInterval,
-            Weekdays = diff.TryGetValue("weekdays", out var weekdays) ? DiffCast(weekdays, daily.DailyWeekdays) : daily.DailyWeekdays,
+            Weekdays = diff.TryGetValue(FieldWeekdays, out var weekdays) ? DiffCast(weekdays, daily.DailyWeekdays) : daily.DailyWeekdays,
             ChecklistJson = ApplyChecklistDiff(daily.ChecklistJson, diff),
             Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, daily.Counter) : daily.Counter
         }, CancellationToken.None);
@@ -775,10 +743,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
         Func<Task> undoFunc,
         Func<Task> redoFunc,
         IReadOnlyCollection<string> conflictKeys,
-        Guid itemId,
-        BoardSection section,
-        BoardItem? before,
-        BoardItem? after)
+        UndoReplayTarget target)
     {
         _undoService.RegisterUndo(
             description,
@@ -787,8 +752,10 @@ public sealed class UndoableBoardDataService : IBoardDataService
             conflictKeys,
             new UndoReplayGroup(
                 description,
-                [new UndoReplayRecord(itemId, section, before, after)]));
+                [new UndoReplayRecord(target.ItemId, target.Section, target.Before, target.After)]));
     }
+
+    private sealed record UndoReplayTarget(Guid ItemId, BoardSection Section, BoardItem? Before, BoardItem? After);
 
     /// <summary>
     ///     Applies one persisted record. The item must still be in the state the change left it in,

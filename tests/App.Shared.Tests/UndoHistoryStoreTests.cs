@@ -107,7 +107,7 @@ public sealed class UndoHistoryStoreTests
 
     private sealed class MemorySettingsStore : ILocalSettingsStore
     {
-        private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _values = [with(StringComparer.Ordinal)];
 
         public string? Read(string key, string? defaultValue = null) =>
             _values.TryGetValue(key, out var value) ? value : defaultValue;

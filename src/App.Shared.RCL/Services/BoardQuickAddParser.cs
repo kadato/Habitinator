@@ -31,27 +31,9 @@ public static class BoardQuickAddParser
             }
             else if (word.StartsWith("due:", StringComparison.OrdinalIgnoreCase) && word.Length > 4)
             {
-                var value = word[4..].Trim();
-                if (value.Equals("today", StringComparison.OrdinalIgnoreCase))
+                if (TryParseDueValue(word[4..].Trim(), currentDay, out var parsedDue))
                 {
-                    dueDate = currentDay;
-                }
-                else if (value.Equals("tomorrow", StringComparison.OrdinalIgnoreCase))
-                {
-                    dueDate = currentDay.AddDays(1);
-                }
-                else if (DateOnly.TryParseExact(
-                             value,
-                             "yyyy-MM-dd",
-                             System.Globalization.CultureInfo.InvariantCulture,
-                             System.Globalization.DateTimeStyles.None,
-                             out var parsed))
-                {
-                    dueDate = parsed;
-                }
-                else if (TryParseWeekday(value, currentDay, out var weekdayDate))
-                {
-                    dueDate = weekdayDate;
+                    dueDate = parsedDue;
                 }
                 else
                 {
@@ -66,16 +48,7 @@ public static class BoardQuickAddParser
             {
                 dueDate = currentDay.AddDays(1);
             }
-            else if (word.Equals("!urgent", StringComparison.OrdinalIgnoreCase)
-                     || word.Equals("!p1", StringComparison.OrdinalIgnoreCase))
-            {
-                priority = BoardPriority.Urgent;
-            }
-            else if (word.Equals("!high", StringComparison.OrdinalIgnoreCase))
-            {
-                priority = priority > BoardPriority.High ? priority : BoardPriority.High;
-            }
-            else
+            else if (!TryApplyPriorityWord(word, ref priority))
             {
                 kept.Add(word);
             }
@@ -83,6 +56,59 @@ public static class BoardQuickAddParser
 
         var title = kept.Count > 0 ? string.Join(' ', kept) : input.Trim();
         return (title, tags.Count > 0 ? string.Join(", ", tags) : null, dueDate, priority);
+    }
+
+    private static bool TryParseDueValue(string value, DateOnly currentDay, out DateOnly dueDate)
+    {
+        if (value.Equals("today", StringComparison.OrdinalIgnoreCase))
+        {
+            dueDate = currentDay;
+            return true;
+        }
+
+        if (value.Equals("tomorrow", StringComparison.OrdinalIgnoreCase))
+        {
+            dueDate = currentDay.AddDays(1);
+            return true;
+        }
+
+        if (DateOnly.TryParseExact(
+                value,
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsed))
+        {
+            dueDate = parsed;
+            return true;
+        }
+
+        if (TryParseWeekday(value, currentDay, out var weekdayDate))
+        {
+            dueDate = weekdayDate;
+            return true;
+        }
+
+        dueDate = default;
+        return false;
+    }
+
+    private static bool TryApplyPriorityWord(string word, ref BoardPriority priority)
+    {
+        if (word.Equals("!urgent", StringComparison.OrdinalIgnoreCase)
+            || word.Equals("!p1", StringComparison.OrdinalIgnoreCase))
+        {
+            priority = BoardPriority.Urgent;
+            return true;
+        }
+
+        if (word.Equals("!high", StringComparison.OrdinalIgnoreCase))
+        {
+            priority = priority > BoardPriority.High ? priority : BoardPriority.High;
+            return true;
+        }
+
+        return false;
     }
 
     private static bool TryParseWeekday(string value, DateOnly today, out DateOnly targetDate)

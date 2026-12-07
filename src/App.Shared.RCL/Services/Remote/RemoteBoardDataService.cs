@@ -548,7 +548,9 @@ public sealed class RemoteBoardDataService : IBoardDataService
         }
 
         throw new HttpRequestException(
-            $"Board API returned {(int)res.StatusCode} {res.ReasonPhrase}. Response body: {body}");
+            $"Board API returned {(int)res.StatusCode} {res.ReasonPhrase}. Response body: {body}",
+            inner: null,
+            res.StatusCode);
     }
 
     /// <summary>

@@ -302,44 +302,66 @@ public partial class UpcomingPanel : IDisposable
 
     private void RebuildCaches()
     {
-        if (_snapshot is null)
+        var snapshot = _snapshot;
+        if (snapshot is null)
         {
-            _todayRemainingCache = 0;
-            _selectedDailiesCache = [];
-            _selectedTodosCache = [];
-            _cellCache = new();
+            ClearCaches();
             return;
         }
-        if (_visibleYear <= 0 || _visibleMonth <= 0)
+        if (!EnsureVisibleMonth())
         {
-            if (_today != default)
-            {
-                _visibleYear = _today.Year;
-                _visibleMonth = _today.Month;
-                if (_selected == default)
-                {
-                    _selected = _today;
-                }
-            }
-            else
-            {
-                return;
-            }
+            return;
         }
+
         var showDailies = ShowDailies;
         var showTodos = ShowTodos;
-        _todayRemainingCache = (showDailies ? _snapshot.Dailies.Count(d => DailySchedule.IsDueOnDate(d, _today)) : 0)
-            + (showTodos ? _snapshot.Todos.Count(t => !t.IsCompleted && t.TodoDueDate == _today) : 0);
+        RefreshTodayRemainingCache(snapshot, showDailies, showTodos);
+        _cellCache = BuildCellCache(snapshot, showDailies, showTodos);
+        RefreshSelectedCaches(snapshot, showDailies, showTodos);
+    }
 
-        // Build only the dates the current view renders. Day and Week need a strip, not the
-        // 42 cells of the month grid.
-        var allDates = _view switch
+    private void ClearCaches()
+    {
+        _todayRemainingCache = 0;
+        _selectedDailiesCache = [];
+        _selectedTodosCache = [];
+        _cellCache = new();
+    }
+
+    /// <summary>Seeds the visible month from today when the calendar has no month yet.</summary>
+    private bool EnsureVisibleMonth()
+    {
+        if (_visibleYear > 0 && _visibleMonth > 0)
         {
-            CalView.Month => new HashSet<DateOnly>(GridCells()),
-            CalView.Week => new HashSet<DateOnly>(WeekCells()),
-            _ => new HashSet<DateOnly>(DayStripCells())
-        };
+            return true;
+        }
+        if (_today == default)
+        {
+            return false;
+        }
 
+        _visibleYear = _today.Year;
+        _visibleMonth = _today.Month;
+        if (_selected == default)
+        {
+            _selected = _today;
+        }
+
+        return true;
+    }
+
+    private void RefreshTodayRemainingCache(BoardSnapshot snapshot, bool showDailies, bool showTodos)
+    {
+        _todayRemainingCache = (showDailies ? snapshot.Dailies.Count(d => DailySchedule.IsDueOnDate(d, _today)) : 0)
+            + (showTodos ? snapshot.Todos.Count(t => !t.IsCompleted && t.TodoDueDate == _today) : 0);
+    }
+
+    private Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)> BuildCellCache(
+        BoardSnapshot snapshot,
+        bool showDailies,
+        bool showTodos)
+    {
+        var allDates = CellDatesForView();
         var byDate = new Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)>(allDates.Count);
         foreach (var date in allDates)
         {
@@ -347,41 +369,82 @@ public partial class UpcomingPanel : IDisposable
         }
         if (showDailies)
         {
-            foreach (var item in _snapshot.Dailies)
-            {
-                foreach (var date in allDates.Where(date => DailySchedule.IsScheduledOrPostponedOn(item, date)))
-                {
-                    byDate[date].Dailies.Add(item);
-                }
-            }
+            AddDailiesToCells(snapshot, allDates, byDate);
         }
         if (showTodos)
         {
-            foreach (var todo in _snapshot.Todos)
+            AddTodosToCells(snapshot, allDates, byDate);
+        }
+
+        SortCellBuckets(byDate);
+        return ToReadOnlyCellCache(byDate);
+    }
+
+    /// <summary>Builds only the dates the current view renders. Day and Week need a strip, not the 42 cells of the month grid.</summary>
+    private HashSet<DateOnly> CellDatesForView() => _view switch
+    {
+        CalView.Month => new HashSet<DateOnly>(GridCells()),
+        CalView.Week => new HashSet<DateOnly>(WeekCells()),
+        _ => new HashSet<DateOnly>(DayStripCells())
+    };
+
+    private static void AddDailiesToCells(
+        BoardSnapshot snapshot,
+        HashSet<DateOnly> allDates,
+        Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
+    {
+        foreach (var item in snapshot.Dailies)
+        {
+            foreach (var date in allDates.Where(date => DailySchedule.IsScheduledOrPostponedOn(item, date)))
             {
-                foreach (var date in allDates.Where(date => UpcomingSchedule.TodoAppearsOn(todo, date, _today)))
-                {
-                    byDate[date].Todos.Add(todo);
-                }
+                byDate[date].Dailies.Add(item);
             }
         }
+    }
+
+    private void AddTodosToCells(
+        BoardSnapshot snapshot,
+        HashSet<DateOnly> allDates,
+        Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
+    {
+        foreach (var todo in snapshot.Todos)
+        {
+            foreach (var date in allDates.Where(date => UpcomingSchedule.TodoAppearsOn(todo, date, _today)))
+            {
+                byDate[date].Todos.Add(todo);
+            }
+        }
+    }
+
+    private static void SortCellBuckets(Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
+    {
         foreach (var k in byDate.Keys.ToList())
         {
             var b = byDate[k];
             b.Dailies.Sort((a, b2) => string.Compare(a.Title, b2.Title, StringComparison.Ordinal));
             b.Todos.Sort((a, b2) => string.Compare(a.Title, b2.Title, StringComparison.Ordinal));
         }
+    }
+
+    private static Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)> ToReadOnlyCellCache(
+        Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
+    {
         var next = new Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)>(byDate.Count);
         foreach (var kv in byDate)
         {
             next[kv.Key] = (kv.Value.Dailies, kv.Value.Todos);
         }
-        _cellCache = next;
-        List<DailyItem> allDailiesForSelected = [.. _snapshot.Dailies
+
+        return next;
+    }
+
+    private void RefreshSelectedCaches(BoardSnapshot snapshot, bool showDailies, bool showTodos)
+    {
+        List<DailyItem> allDailiesForSelected = [.. snapshot.Dailies
             .Where(d => DailySchedule.IsScheduledOrPostponedOn(d, _selected)
                         && (_selected != _today || !DailySchedule.IsSkippedOn(d, _today)))
             .OrderBy(d => d.Title, StringComparer.Ordinal)];
-        List<TodoItem> allTodosForSelected = [.. _snapshot.Todos
+        List<TodoItem> allTodosForSelected = [.. snapshot.Todos
             .Where(t => UpcomingSchedule.TodoAppearsOn(t, _selected, _today))
             .OrderBy(t => t.Title, StringComparer.Ordinal)];
         _selectedAllDailies = allDailiesForSelected.Count;

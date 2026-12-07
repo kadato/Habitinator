@@ -49,223 +49,243 @@ internal static class McpRegistration
         .WithCompleteHandler(HandleCompleteAsync)
         .WithRequestFilters(b =>
         {
-#pragma warning disable S2139 // Filters must log and rethrow so the protocol returns the error to the caller.
-            b.AddCallToolFilter(next => async (ctx, ct) =>
-            {
-                var scope = ctx.User?.FindFirst("scope")?.Value;
-                EnforceToolScope(ctx.Params.Name, scope);
-
-                var logger = GetLogger(ctx.Server.Services);
-                var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
-                var argCount = ctx.Params.Arguments?.Count ?? 0;
-                using var activity = AppTelemetry.Activity.StartActivity("mcp.tool");
-                activity?.SetTag("mcp.tool", ctx.Params.Name);
-                activity?.SetTag("mcp.arg_count", argCount);
-                activity?.SetTag("user.id", userId);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    // Convert native arrays to strings before argument binding.
-                    if (ctx.Params.Arguments is not null)
-                    {
-                        McpArgumentNormalization.Normalize(ctx.Params.Name, ctx.Params.Arguments);
-                    }
-
-                    var result = await next(ctx, ct);
-                    AppTelemetry.RecordMcpTool(ctx.Params.Name, "ok", sw.ElapsedMilliseconds);
-                    logger?.LogInformation("MCP tool {Tool} user {User} args {Args} took {Ms}ms",
-                        ctx.Params.Name, userId, argCount, sw.ElapsedMilliseconds);
-                    return result;
-                }
-                catch (InputRequiredException)
-                {
-                    AppTelemetry.RecordMcpTool(ctx.Params.Name, "elicitation", sw.ElapsedMilliseconds);
-                    throw;
-                }
-                catch (McpProtocolException)
-                {
-                    // Already actionable: message names the field, the expected
-                    // format, and the received value. Never append raw inputs here.
-                    AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
-                    throw;
-                }
-                catch (System.Text.Json.JsonException ex)
-                {
-                    // Argument binding failed (wrong JSON shape). Name the tool and
-                    // the flexible fields so the agent can fix the input and retry.
-                    AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
-                    logger?.LogWarning(ex, "MCP tool {Tool} argument binding failed", ctx.Params.Name);
-                    throw new McpProtocolException(
-                        $"Invalid arguments for tool '{ctx.Params.Name}': {TrimBindingMessage(ex.Message)} " +
-                        "tags accepts a comma-separated string or an array of strings " +
-                        "(max 500 chars); checklistJson and json accept a JSON string or an " +
-                        "array of {text, isDone} (max 8000 chars). Fix the input and retry.",
-                        McpErrorCode.InvalidParams);
-                }
-                catch (Exception ex)
-                {
-                    // Unexpected failure: log the full detail server-side, return a
-                    // safe message. Never leak tokens, secrets, or connection details.
-                    AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
-                    logger?.LogError(ex, "MCP tool {Tool} failed", ctx.Params.Name);
-                    throw new McpProtocolException(
-                        $"Tool '{ctx.Params.Name}' failed unexpectedly. Retry once; " +
-                        "if it repeats, report the tool name and time.",
-                        McpErrorCode.InternalError);
-                }
-            });
-            b.AddGetPromptFilter(next => async (ctx, ct) =>
-            {
-                var logger = GetLogger(ctx.Server.Services);
-                var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
-                using var activity = AppTelemetry.Activity.StartActivity("mcp.prompt");
-                activity?.SetTag("mcp.prompt", ctx.Params.Name);
-                activity?.SetTag("user.id", userId);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    return await next(ctx, ct);
-                }
-                catch (Exception ex)
-                {
-                    logger?.LogError(ex, "MCP prompt {Prompt} failed", ctx.Params.Name);
-                    throw;
-                }
-                finally
-                {
-                    sw.Stop();
-                    logger?.LogInformation("MCP prompt {Prompt} user {User} took {Ms}ms",
-                        ctx.Params.Name, userId, sw.ElapsedMilliseconds);
-                }
-            });
-            b.AddReadResourceFilter(next => async (ctx, ct) =>
-            {
-                var logger = GetLogger(ctx.Server.Services);
-                var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
-                using var activity = AppTelemetry.Activity.StartActivity("mcp.resource");
-                activity?.SetTag("mcp.uri", ctx.Params.Uri);
-                activity?.SetTag("user.id", userId);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    return await next(ctx, ct);
-                }
-                catch (Exception ex)
-                {
-                    logger?.LogError(ex, "MCP resource {Uri} failed", ctx.Params.Uri);
-                    throw;
-                }
-                finally
-                {
-                    sw.Stop();
-                    logger?.LogInformation("MCP resource {Uri} user {User} took {Ms}ms",
-                        ctx.Params.Uri, userId, sw.ElapsedMilliseconds);
-                }
-            });
-#pragma warning restore S2139
+            b.AddCallToolFilter(CallToolFilter);
+            b.AddGetPromptFilter(GetPromptFilter);
+            b.AddReadResourceFilter(ReadResourceFilter);
         });
 
         return services;
     }
+
+#pragma warning disable S2139 // Filters must log and rethrow so the protocol returns the error to the caller.
+    private static McpRequestHandler<CallToolRequestParams, CallToolResult> CallToolFilter(
+        McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
+        (ctx, ct) => HandleCallToolAsync(next, ctx, ct);
+
+    private static async ValueTask<CallToolResult> HandleCallToolAsync(
+        McpRequestHandler<CallToolRequestParams, CallToolResult> next,
+        RequestContext<CallToolRequestParams> ctx,
+        CancellationToken ct)
+    {
+        var scope = ctx.User?.FindFirst("scope")?.Value;
+        EnforceToolScope(ctx.Params.Name, scope);
+
+        var logger = GetLogger(ctx.Server.Services);
+        var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
+        var argCount = ctx.Params.Arguments?.Count ?? 0;
+        using var activity = AppTelemetry.Activity.StartActivity("mcp.tool");
+        activity?.SetTag("mcp.tool", ctx.Params.Name);
+        activity?.SetTag("mcp.arg_count", argCount);
+        activity?.SetTag("user.id", userId);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            // Convert native arrays to strings before argument binding.
+            if (ctx.Params.Arguments is not null)
+            {
+                McpArgumentNormalization.Normalize(ctx.Params.Name, ctx.Params.Arguments);
+            }
+
+            var result = await next(ctx, ct);
+            AppTelemetry.RecordMcpTool(ctx.Params.Name, "ok", sw.ElapsedMilliseconds);
+            logger?.LogInformation("MCP tool {Tool} user {User} args {Args} took {Ms}ms",
+                ctx.Params.Name, userId, argCount, sw.ElapsedMilliseconds);
+            return result;
+        }
+        catch (InputRequiredException)
+        {
+            AppTelemetry.RecordMcpTool(ctx.Params.Name, "elicitation", sw.ElapsedMilliseconds);
+            throw;
+        }
+        catch (McpProtocolException)
+        {
+            // The message is already actionable. It names the field, the expected
+            // format, and the received value. Never append raw inputs here.
+            AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
+            throw;
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            // Argument binding failed because the JSON shape is wrong. Name the
+            // tool and the flexible fields so the agent can fix the input and retry.
+            AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
+            logger?.LogWarning(ex, "MCP tool {Tool} argument binding failed", ctx.Params.Name);
+            throw new McpProtocolException(
+                $"Invalid arguments for tool '{ctx.Params.Name}': {TrimBindingMessage(ex.Message)} " +
+                "tags accepts a comma-separated string or an array of strings, up to 500 characters. " +
+                "checklistJson and json accept a JSON string or an array of {text, isDone}, " +
+                "up to 8000 characters. Fix the input and retry.",
+                McpErrorCode.InvalidParams);
+        }
+        catch (Exception ex)
+        {
+            // On an unexpected failure, log the full detail server-side and return
+            // a safe message. Never leak tokens, secrets, or connection details.
+            AppTelemetry.RecordMcpTool(ctx.Params.Name, "error", sw.ElapsedMilliseconds);
+            logger?.LogError(ex, "MCP tool {Tool} failed", ctx.Params.Name);
+            throw new McpProtocolException(
+                $"Tool '{ctx.Params.Name}' failed unexpectedly. Retry once. " +
+                "If it repeats, report the tool name and time.",
+                McpErrorCode.InternalError);
+        }
+    }
+
+    private static McpRequestHandler<GetPromptRequestParams, GetPromptResult> GetPromptFilter(
+        McpRequestHandler<GetPromptRequestParams, GetPromptResult> next) =>
+        (ctx, ct) => HandleGetPromptAsync(next, ctx, ct);
+
+    private static async ValueTask<GetPromptResult> HandleGetPromptAsync(
+        McpRequestHandler<GetPromptRequestParams, GetPromptResult> next,
+        RequestContext<GetPromptRequestParams> ctx,
+        CancellationToken ct)
+    {
+        var logger = GetLogger(ctx.Server.Services);
+        var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
+        using var activity = AppTelemetry.Activity.StartActivity("mcp.prompt");
+        activity?.SetTag("mcp.prompt", ctx.Params.Name);
+        activity?.SetTag("user.id", userId);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            return await next(ctx, ct);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "MCP prompt {Prompt} failed", ctx.Params.Name);
+            throw;
+        }
+        finally
+        {
+            sw.Stop();
+            logger?.LogInformation("MCP prompt {Prompt} user {User} took {Ms}ms",
+                ctx.Params.Name, userId, sw.ElapsedMilliseconds);
+        }
+    }
+
+    private static McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> ReadResourceFilter(
+        McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> next) =>
+        (ctx, ct) => HandleReadResourceAsync(next, ctx, ct);
+
+    private static async ValueTask<ReadResourceResult> HandleReadResourceAsync(
+        McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> next,
+        RequestContext<ReadResourceRequestParams> ctx,
+        CancellationToken ct)
+    {
+        var logger = GetLogger(ctx.Server.Services);
+        var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
+        using var activity = AppTelemetry.Activity.StartActivity("mcp.resource");
+        activity?.SetTag("mcp.uri", ctx.Params.Uri);
+        activity?.SetTag("user.id", userId);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            return await next(ctx, ct);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "MCP resource {Uri} failed", ctx.Params.Uri);
+            throw;
+        }
+        finally
+        {
+            sw.Stop();
+            logger?.LogInformation("MCP resource {Uri} user {User} took {Ms}ms",
+                ctx.Params.Uri, userId, sw.ElapsedMilliseconds);
+        }
+    }
+#pragma warning restore S2139
+
+    private static readonly string[] PeriodValues = ["last_7_days", "last_30_days", "this_month", "last_month"];
 
     private static async ValueTask<CompleteResult> HandleCompleteAsync(
         RequestContext<CompleteRequestParams> ctx, CancellationToken ct)
     {
         // Tool arguments do not support completions in the spec, only prompt
         // arguments and resource template parameters.
-        if (ctx.Params.Ref is PromptReference pr)
+        if (ctx.Params.Ref is PromptReference prompt)
         {
-            if ((string.Equals(pr.Name, "plan_day", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "review_week", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "daily_standup", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "weekly_retro", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "backlog_triage", StringComparison.Ordinal))
-                && string.Equals(ctx.Params.Argument?.Name, "tag", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var tags = await GetTagsAsync(ctx, ct);
-                var values = tags
-                    .Where(t => t.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-                    .Take(20)
-                    .ToList();
-                return Complete(values);
-            }
-
-            if ((string.Equals(pr.Name, "plan_day", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "daily_standup", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "evening_review", StringComparison.Ordinal))
-                && string.Equals(ctx.Params.Argument?.Name, "date", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var today = await GetTodayAsync(ctx, ct);
-                var dates = new List<string> { today.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
-                dates.AddRange(Enumerable.Range(0, 7)
-                    .Select(i => today.AddDays(-i).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
-                var values = dates
-                    .Where(d => d.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-                return Complete(values);
-            }
-
-            if ((string.Equals(pr.Name, "review_week", StringComparison.Ordinal)
-                    || string.Equals(pr.Name, "weekly_retro", StringComparison.Ordinal))
-                && string.Equals(ctx.Params.Argument?.Name, "period", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                string[] periods = ["last_7_days", "last_30_days", "this_month", "last_month"];
-                return Complete(periods.Where(p => p.StartsWith(partial, StringComparison.OrdinalIgnoreCase)).ToList());
-            }
-
-            if (string.Equals(pr.Name, "habit_coach", StringComparison.Ordinal)
-                && string.Equals(ctx.Params.Argument?.Name, "habitId", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var ids = await GetHabitIdsAsync(ctx, partial, ct);
-                return Complete(ids);
-            }
-
-            if (string.Equals(pr.Name, "break_down_todo", StringComparison.Ordinal)
-                && string.Equals(ctx.Params.Argument?.Name, "todoId", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var ids = await GetTodoIdsAsync(ctx, partial, ct);
-                return Complete(ids);
-            }
-
-            if (string.Equals(pr.Name, "streak_recovery", StringComparison.Ordinal)
-                && string.Equals(ctx.Params.Argument?.Name, "dailyId", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var ids = await GetDailyIdsAsync(ctx, partial, ct);
-                return Complete(ids);
-            }
+            return await CompletePromptArgumentAsync(ctx, prompt, ct);
         }
 
-        if (ctx.Params.Ref is ResourceTemplateReference rr)
+        if (ctx.Params.Ref is ResourceTemplateReference resource)
         {
-            if ((rr.Uri ?? "").StartsWith("board://item/", StringComparison.Ordinal)
-                && string.Equals(ctx.Params.Argument?.Name, "id", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var ids = await GetItemIdsAsync(ctx, partial, ct);
-                return Complete(ids);
-            }
-
-            if ((rr.Uri ?? "").StartsWith("activity://day/", StringComparison.Ordinal)
-                && string.Equals(ctx.Params.Argument?.Name, "date", StringComparison.Ordinal))
-            {
-                var partial = ctx.Params.Argument?.Value ?? "";
-                var today = await GetTodayAsync(ctx, ct);
-                var recentDates = Enumerable.Range(0, 7)
-                    .Select(i => today.AddDays(-i).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
-                    .Where(d => d.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-                return Complete(recentDates);
-            }
+            return await CompleteResourceArgumentAsync(ctx, resource, ct);
         }
 
         return Complete([]);
     }
+
+    private static async ValueTask<CompleteResult> CompletePromptArgumentAsync(
+        RequestContext<CompleteRequestParams> ctx,
+        PromptReference prompt,
+        CancellationToken ct)
+    {
+        var partial = ctx.Params.Argument?.Value ?? "";
+        return (prompt.Name, ctx.Params.Argument?.Name) switch
+        {
+            ("plan_day" or "review_week" or "daily_standup" or "weekly_retro" or "backlog_triage", "tag")
+                => CompleteMatches(await GetTagsAsync(ctx, ct), partial),
+            ("plan_day" or "daily_standup" or "evening_review", "date")
+                => CompleteMatches(await GetPromptDatesAsync(ctx, ct), partial),
+            ("review_week" or "weekly_retro", "period")
+                => CompleteMatches(PeriodValues, partial),
+            ("habit_coach", "habitId") => Complete(await GetHabitIdsAsync(ctx, partial, ct)),
+            ("break_down_todo", "todoId") => Complete(await GetTodoIdsAsync(ctx, partial, ct)),
+            ("streak_recovery", "dailyId") => Complete(await GetDailyIdsAsync(ctx, partial, ct)),
+            _ => Complete([]),
+        };
+    }
+
+    private static async ValueTask<CompleteResult> CompleteResourceArgumentAsync(
+        RequestContext<CompleteRequestParams> ctx,
+        ResourceTemplateReference resource,
+        CancellationToken ct)
+    {
+        var uri = resource.Uri ?? "";
+        var argumentName = ctx.Params.Argument?.Name;
+        var partial = ctx.Params.Argument?.Value ?? "";
+        if (uri.StartsWith("board://item/", StringComparison.Ordinal)
+            && string.Equals(argumentName, "id", StringComparison.Ordinal))
+        {
+            return Complete(await GetItemIdsAsync(ctx, partial, ct));
+        }
+
+        if (uri.StartsWith("activity://day/", StringComparison.Ordinal)
+            && string.Equals(argumentName, "date", StringComparison.Ordinal))
+        {
+            return CompleteMatches(await GetRecentDatesAsync(ctx, ct), partial);
+        }
+
+        return Complete([]);
+    }
+
+    private static CompleteResult CompleteMatches(IEnumerable<string> values, string partial)
+    {
+        var matches = values
+            .Where(value => value.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
+            .Take(20)
+            .ToList();
+        return Complete(matches);
+    }
+
+    private static async Task<IReadOnlyList<string>> GetPromptDatesAsync(
+        RequestContext<CompleteRequestParams> ctx, CancellationToken ct)
+    {
+        var today = await GetTodayAsync(ctx, ct);
+        var dates = new List<string> { FormatDate(today.AddDays(1)) };
+        dates.AddRange(Enumerable.Range(0, 7).Select(i => FormatDate(today.AddDays(-i))));
+        return dates;
+    }
+
+    private static async Task<IReadOnlyList<string>> GetRecentDatesAsync(
+        RequestContext<CompleteRequestParams> ctx, CancellationToken ct)
+    {
+        var today = await GetTodayAsync(ctx, ct);
+        return [.. Enumerable.Range(0, 7).Select(i => FormatDate(today.AddDays(-i)))];
+    }
+
+    private static string FormatDate(DateOnly date) =>
+        date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static CompleteResult Complete(IReadOnlyList<string> values) => new()
     {

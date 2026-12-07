@@ -16,7 +16,7 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
 {
     [McpServerTool(Name = BoardToolCatalog.Names.UpdateTodo, Title = "Update todo", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates todo fields: title, notes, tags, due date, repeat rule, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, due date, repeat end date, or the checklist.")]
-    public async Task<BoardItem> UpdateTodo(
+    public async Task<BoardItem> UpdateTodo( // NOSONAR: MCP tool parameters form the public tool schema.
         [Description("Todo item id.")] Guid itemId,
         [Description("Title, 1 to 200 chars, or null to keep.")] string? title = null,
         [Description("Notes up to 4000 chars, or null to keep. Empty string clears.")] string? notes = null,
@@ -37,26 +37,10 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
         McpInput.CheckNotes(notes);
         var canonicalTags = tags is null ? null : McpInput.CanonicalTags(tags);
         McpInput.CheckTags(canonicalTags);
-        if (repeatInterval is { } interval && interval is < 1 or > TodoRepeatSchedule.MaxInterval)
-        {
-            throw new McpFieldException("repeatInterval",
-                $"expected 1 to {TodoRepeatSchedule.MaxInterval}, got {interval.ToString(CultureInfo.InvariantCulture)}.");
-        }
-
-        var due = dueDate is null ? current.TodoDueDate : McpInput.ParseNullableDate(dueDate, nameof(dueDate));
-        var repeatRule = repeat is null ? current.TodoRepeat : TodoRepeatSchedule.Normalize(repeat.Value);
-        if (repeat is not null && repeatRule != TodoRepeatType.None && due is null)
-        {
-            throw new McpFieldException("dueDate", "a repeat needs a due date. Set dueDate first.");
-        }
-
-        var end = repeatEndDate is null
-            ? current.TodoRepeatEndDate
-            : McpInput.ParseNullableDate(repeatEndDate, nameof(repeatEndDate));
-        if (end is { } last && due is { } first && last < first)
-        {
-            throw new McpFieldException("repeatEndDate", "repeatEndDate must be on or after dueDate.");
-        }
+        CheckRepeatInterval(repeatInterval);
+        var due = ResolveDueDate(current, dueDate);
+        var repeatRule = ResolveRepeat(current, repeat, due);
+        var end = ResolveRepeatEnd(current, repeatEndDate, due);
 
         var args = UpdateTodoArgs.From(current) with
         {
@@ -81,6 +65,42 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
                 $"no todo found with id {itemId:D}. Check it with get_snapshot or search_items."),
             _ => throw new McpProtocolException("Version conflict. Read the item again and retry.", McpErrorCode.InvalidRequest),
         };
+    }
+
+    private static void CheckRepeatInterval(int? repeatInterval)
+    {
+        if (repeatInterval is { } interval && interval is < 1 or > TodoRepeatSchedule.MaxInterval)
+        {
+            throw new McpFieldException("repeatInterval",
+                $"expected 1 to {TodoRepeatSchedule.MaxInterval}, got {interval.ToString(CultureInfo.InvariantCulture)}.");
+        }
+    }
+
+    private static DateOnly? ResolveDueDate(TodoItem current, string? dueDate) =>
+        dueDate is null ? current.TodoDueDate : McpInput.ParseNullableDate(dueDate, nameof(dueDate));
+
+    private static TodoRepeatType ResolveRepeat(TodoItem current, TodoRepeatType? repeat, DateOnly? due)
+    {
+        var rule = repeat is null ? current.TodoRepeat : TodoRepeatSchedule.Normalize(repeat.Value);
+        if (repeat is not null && rule != TodoRepeatType.None && due is null)
+        {
+            throw new McpFieldException("dueDate", "a repeat needs a due date. Set dueDate first.");
+        }
+
+        return rule;
+    }
+
+    private static DateOnly? ResolveRepeatEnd(TodoItem current, string? repeatEndDate, DateOnly? due)
+    {
+        var end = repeatEndDate is null
+            ? current.TodoRepeatEndDate
+            : McpInput.ParseNullableDate(repeatEndDate, nameof(repeatEndDate));
+        if (end is { } last && due is { } first && last < first)
+        {
+            throw new McpFieldException("repeatEndDate", "repeatEndDate must be on or after dueDate.");
+        }
+
+        return end;
     }
 
     private static string? EmptyToNull(string? value) => value is not null && value.Length == 0 ? null : value;

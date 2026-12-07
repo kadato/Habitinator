@@ -20,6 +20,8 @@ public sealed class BoardTools(
     BoardIdempotencyService idem,
     IHttpContextAccessor http)
 {
+    private const string ConfirmField = "confirm";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetBoardSummary, Title = "Get board summary", ReadOnly = true, OpenWorld = false, Destructive = false)]
@@ -45,33 +47,51 @@ public sealed class BoardTools(
         if (!string.IsNullOrWhiteSpace(tag))
         {
             var wanted = tag.Trim();
-            habits = [.. habits.Where(h => BoardTagUtil.ParseTags(h.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)))];
-            dailies = [.. dailies.Where(d => BoardTagUtil.ParseTags(d.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)))];
-            todos = [.. todos.Where(t => BoardTagUtil.ParseTags(t.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)))];
+            habits = FilterByTag(habits, wanted, h => h.Tags);
+            dailies = FilterByTag(dailies, wanted, d => d.Tags);
+            todos = FilterByTag(todos, wanted, t => t.Tags);
         }
 
-        if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
+        return string.Equals(format, "json", StringComparison.OrdinalIgnoreCase)
+            ? BuildSummaryJson(habits, dailies, todos, today)
+            : BuildSummaryMarkdown(habits, dailies, todos, today);
+    }
+
+    private static IReadOnlyList<T> FilterByTag<T>(IReadOnlyList<T> items, string tag, Func<T, string?> tags) =>
+        [.. items.Where(item => BoardTagUtil.ParseTags(tags(item)).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)))];
+
+    private static string BuildSummaryJson(
+        IReadOnlyList<HabitItem> habits,
+        IReadOnlyList<DailyItem> dailies,
+        IReadOnlyList<TodoItem> todos,
+        DateOnly today)
+    {
+        var summary = new
         {
-            var summary = new
-            {
-                HabitsCount = habits.Count,
-                TotalHabitTicks = habits.Sum(h => h.Counter),
-                DailiesCount = dailies.Count,
-                DailiesCompletedToday = dailies.Count(d => d.IsCompleted),
-                DailiesPendingToday = dailies.Count(d => !d.IsCompleted),
-                TodosActiveCount = todos.Count(t => !t.IsCompleted),
-                TodosCompletedCount = todos.Count(t => t.IsCompleted),
-                TodosOverdueCount = todos.Count(t => !t.IsCompleted && t.TodoDueDate.HasValue && t.TodoDueDate.Value < today),
-                TopStreaks = dailies
-                    .Where(d => d.Counter > 0)
-                    .OrderByDescending(d => d.Counter)
-                    .Take(5)
-                    .Select(d => new { d.Title, Streak = d.Counter })
-                    .ToList()
-            };
-            return JsonSerializer.Serialize(summary, Json);
-        }
+            HabitsCount = habits.Count,
+            TotalHabitTicks = habits.Sum(h => h.Counter),
+            DailiesCount = dailies.Count,
+            DailiesCompletedToday = dailies.Count(d => d.IsCompleted),
+            DailiesPendingToday = dailies.Count(d => !d.IsCompleted),
+            TodosActiveCount = todos.Count(t => !t.IsCompleted),
+            TodosCompletedCount = todos.Count(t => t.IsCompleted),
+            TodosOverdueCount = todos.Count(t => !t.IsCompleted && t.TodoDueDate.HasValue && t.TodoDueDate.Value < today),
+            TopStreaks = dailies
+                .Where(d => d.Counter > 0)
+                .OrderByDescending(d => d.Counter)
+                .Take(5)
+                .Select(d => new { d.Title, Streak = d.Counter })
+                .ToList()
+        };
+        return JsonSerializer.Serialize(summary, Json);
+    }
 
+    private static string BuildSummaryMarkdown(
+        IReadOnlyList<HabitItem> habits,
+        IReadOnlyList<DailyItem> dailies,
+        IReadOnlyList<TodoItem> todos,
+        DateOnly today)
+    {
         var pendingDailies = dailies.Where(d => !d.IsCompleted).ToList();
         var doneDailies = dailies.Where(d => d.IsCompleted).ToList();
         var overdueTodos = todos.Where(t => !t.IsCompleted && t.TodoDueDate.HasValue && t.TodoDueDate.Value < today).ToList();
@@ -81,33 +101,52 @@ public sealed class BoardTools(
         sb.AppendLine(CultureInfo.InvariantCulture, $"# Board Summary ({today:yyyy-MM-dd})");
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Dailies:** {doneDailies.Count}/{dailies.Count} done");
-        if (pendingDailies.Count > 0)
-        {
-            sb.AppendLine("### Pending Dailies");
-            foreach (var d in pendingDailies.Take(10))
-            {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- {d.Title} (streak: {d.Counter})");
-            }
-        }
+        AppendPendingDailies(sb, pendingDailies);
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Todos:** {activeTodos.Count} active, {overdueTodos.Count} overdue");
-        if (overdueTodos.Count > 0)
-        {
-            sb.AppendLine("### Overdue Todos");
-            foreach (var t in overdueTodos.Take(10))
-            {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})");
-            }
-        }
+        AppendOverdueTodos(sb, overdueTodos);
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Habits:** {habits.Count} tracked");
+        AppendHabitLines(sb, habits);
+        return sb.ToString();
+    }
+
+    private static void AppendPendingDailies(System.Text.StringBuilder sb, List<DailyItem> pendingDailies)
+    {
+        if (pendingDailies.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine("### Pending Dailies");
+        foreach (var d in pendingDailies.Take(10))
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {d.Title} (streak: {d.Counter})");
+        }
+    }
+
+    private static void AppendOverdueTodos(System.Text.StringBuilder sb, List<TodoItem> overdueTodos)
+    {
+        if (overdueTodos.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine("### Overdue Todos");
+        foreach (var t in overdueTodos.Take(10))
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})");
+        }
+    }
+
+    private static void AppendHabitLines(System.Text.StringBuilder sb, IReadOnlyList<HabitItem> habits)
+    {
         foreach (var h in habits.Take(5))
         {
             var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $", due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{(h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty)}{schedule}");
+            var goal = h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty;
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{goal}{schedule}");
         }
-
-        return sb.ToString();
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetSnapshot, Title = "Get board snapshot", ReadOnly = true, OpenWorld = false, Destructive = false)]
@@ -130,31 +169,56 @@ public sealed class BoardTools(
         if (string.Equals(format, "markdown", StringComparison.OrdinalIgnoreCase))
         {
             var today = await boards.TodayAsync(userId, cancellationToken);
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine(CultureInfo.InvariantCulture, $"# Board Snapshot ({today:yyyy-MM-dd})");
-            sb.AppendLine();
-            sb.AppendLine("### Habits");
-            foreach (var h in snapshot.Habits)
-            {
-                var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $" due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{h.Id:D}` **{h.Title}** (+{h.Counter}/-{h.NegativeCounter}){(h.TargetCount is > 0 ? $" goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)}" : string.Empty)}{schedule}{(string.IsNullOrWhiteSpace(h.Tags) ? "" : $" [Tags: {h.Tags}]")}");
-            }
-            sb.AppendLine();
-            sb.AppendLine("### Dailies");
-            foreach (var d in snapshot.Dailies)
-            {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{d.Id:D}` [{(d.IsCompleted ? "x" : " ")}] **{d.Title}** (streak: {d.Counter}){(string.IsNullOrWhiteSpace(d.Tags) ? "" : $" [Tags: {d.Tags}]")}");
-            }
-            sb.AppendLine();
-            sb.AppendLine("### Todos");
-            foreach (var t in snapshot.Todos)
-            {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- `{t.Id:D}` [{(t.IsCompleted ? "x" : " ")}] **{t.Title}**{(t.TodoDueDate.HasValue ? $" (due: {t.TodoDueDate.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})" : "")}{(string.IsNullOrWhiteSpace(t.Tags) ? "" : $" [Tags: {t.Tags}]")}");
-            }
-            return sb.ToString();
+            return BuildSnapshotMarkdown(snapshot, today);
         }
 
         return snapshot;
+    }
+
+    private static string BuildSnapshotMarkdown(BoardSnapshot snapshot, DateOnly today)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(CultureInfo.InvariantCulture, $"# Board Snapshot ({today:yyyy-MM-dd})");
+        sb.AppendLine();
+        sb.AppendLine("### Habits");
+        AppendHabitSnapshotLines(sb, snapshot.Habits);
+        sb.AppendLine();
+        sb.AppendLine("### Dailies");
+        AppendDailySnapshotLines(sb, snapshot.Dailies);
+        sb.AppendLine();
+        sb.AppendLine("### Todos");
+        AppendTodoSnapshotLines(sb, snapshot.Todos);
+        return sb.ToString();
+    }
+
+    private static void AppendHabitSnapshotLines(System.Text.StringBuilder sb, IReadOnlyList<HabitItem> habits)
+    {
+        foreach (var h in habits)
+        {
+            var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $" due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
+            var goal = h.TargetCount is > 0 ? $" goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)}" : string.Empty;
+            var tags = string.IsNullOrWhiteSpace(h.Tags) ? "" : $" [Tags: {h.Tags}]";
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- `{h.Id:D}` **{h.Title}** (+{h.Counter}/-{h.NegativeCounter}){goal}{schedule}{tags}");
+        }
+    }
+
+    private static void AppendDailySnapshotLines(System.Text.StringBuilder sb, IReadOnlyList<DailyItem> dailies)
+    {
+        foreach (var d in dailies)
+        {
+            var tags = string.IsNullOrWhiteSpace(d.Tags) ? "" : $" [Tags: {d.Tags}]";
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- `{d.Id:D}` [{(d.IsCompleted ? "x" : " ")}] **{d.Title}** (streak: {d.Counter}){tags}");
+        }
+    }
+
+    private static void AppendTodoSnapshotLines(System.Text.StringBuilder sb, IReadOnlyList<TodoItem> todos)
+    {
+        foreach (var t in todos)
+        {
+            var due = t.TodoDueDate.HasValue ? $" (due: {t.TodoDueDate.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})" : "";
+            var tags = string.IsNullOrWhiteSpace(t.Tags) ? "" : $" [Tags: {t.Tags}]";
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- `{t.Id:D}` [{(t.IsCompleted ? "x" : " ")}] **{t.Title}**{due}{tags}");
+        }
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetItem, Title = "Get board item", ReadOnly = true, OpenWorld = false, Destructive = false)]
@@ -221,7 +285,7 @@ public sealed class BoardTools(
 
     [McpServerTool(Name = BoardToolCatalog.Names.SearchItems, Title = "Search board items", ReadOnly = true, OpenWorld = false, Destructive = false)]
     [Description("Searches board items by title, exact tag, and section. Use this to find an item without pulling the full snapshot. Output format is json or markdown.")]
-    public async Task<object> SearchItems(
+    public async Task<object> SearchItems( // NOSONAR: MCP tool parameters form the public tool schema.
         McpServer server,
         RequestContext<CallToolRequestParams> ctx,
         [Description("Free text matched against title, notes, and tags. Null matches all.")] string? query = null,
@@ -299,7 +363,7 @@ public sealed class BoardTools(
 
     [McpServerTool(Name = BoardToolCatalog.Names.CreateItem, Title = "Create board item", OpenWorld = true, Destructive = false)]
     [Description("Creates a habit, daily, or todo with title, schedule, tracking, and optional checklist. Warns on near-duplicate titles unless force or allowDuplicate is true.")]
-    public async Task<BoardItem> CreateItem(
+    public async Task<BoardItem> CreateItem( // NOSONAR: MCP tool parameters form the public tool schema.
         McpServer server,
         [Description("Section: Habit, Daily, or Todo.")]
         BoardSection section,
@@ -333,10 +397,26 @@ public sealed class BoardTools(
     {
         var userId = McpUser.RequireId(http);
         var today = await boards.TodayAsync(userId, cancellationToken);
-        var validated = ValidateCreateFields(
-            section, title, notes, tags, date, checklistJson, repeat, repeatInterval,
-            weekdays, weekdayNames, resetPeriod, trackPlus, trackMinus, counter, negativeCounter, targetCount,
-            today: today);
+        var validated = ValidateCreateFields(new CreateFieldInput
+        {
+            Section = section,
+            Title = title,
+            Notes = notes,
+            Tags = tags,
+            Date = date,
+            ChecklistJson = checklistJson,
+            Repeat = repeat,
+            RepeatInterval = repeatInterval,
+            Weekdays = weekdays,
+            WeekdayNames = weekdayNames,
+            ResetPeriod = resetPeriod,
+            TrackPlus = trackPlus,
+            TrackMinus = trackMinus,
+            Counter = counter,
+            NegativeCounter = negativeCounter,
+            TargetCount = targetCount,
+            Today = today,
+        });
 
         if (dryRun)
         {
@@ -447,11 +527,23 @@ public sealed class BoardTools(
         try
         {
             var today = await boards.TodayAsync(userId, cancellationToken);
-            var validated = ValidateCreateFields(
-                item.Section, item.Title, item.Notes, item.Tags, item.Date, item.ChecklistJson,
-                item.Repeat, item.RepeatInterval, null, item.WeekdayNames, item.ResetPeriod,
-                item.TrackPlus, item.TrackMinus, null, null, item.TargetCount, "checklistJson",
-                today);
+            var validated = ValidateCreateFields(new CreateFieldInput
+            {
+                Section = item.Section,
+                Title = item.Title,
+                Notes = item.Notes,
+                Tags = item.Tags,
+                Date = item.Date,
+                ChecklistJson = item.ChecklistJson,
+                Repeat = item.Repeat,
+                RepeatInterval = item.RepeatInterval,
+                WeekdayNames = item.WeekdayNames,
+                ResetPeriod = item.ResetPeriod,
+                TrackPlus = item.TrackPlus,
+                TrackMinus = item.TrackMinus,
+                TargetCount = item.TargetCount,
+                Today = today,
+            });
 
             if (dryRun)
             {
@@ -514,61 +606,70 @@ public sealed class BoardTools(
         int? NegativeCounter,
         int? TargetCount);
 
-    private static ValidatedCreate ValidateCreateFields(
-        BoardSection section,
-        string title,
-        string? notes,
-        string? tags,
-        string? date,
-        string? checklistJson,
-        DailyRepeatType? repeat,
-        int? repeatInterval,
-        int? weekdays,
-        IReadOnlyList<string>? weekdayNames,
-        HabitResetPeriod? resetPeriod,
-        bool? trackPlus,
-        bool? trackMinus,
-        int? counter,
-        int? negativeCounter,
-        int? targetCount = null,
-        string checklistField = "checklistJson",
-        DateOnly? today = null)
+    private sealed record CreateFieldInput
     {
-        var cleanTitle = McpInput.CleanTitle(title);
-        McpInput.CheckNotes(notes);
-        var canonicalTags = McpInput.CanonicalTags(tags);
+        public required BoardSection Section { get; init; }
+        public required string Title { get; init; }
+        public string? Notes { get; init; }
+        public string? Tags { get; init; }
+        public string? Date { get; init; }
+        public string? ChecklistJson { get; init; }
+        public DailyRepeatType? Repeat { get; init; }
+        public int? RepeatInterval { get; init; }
+        public int? Weekdays { get; init; }
+        public IReadOnlyList<string>? WeekdayNames { get; init; }
+        public HabitResetPeriod? ResetPeriod { get; init; }
+        public bool? TrackPlus { get; init; }
+        public bool? TrackMinus { get; init; }
+        public int? Counter { get; init; }
+        public int? NegativeCounter { get; init; }
+        public int? TargetCount { get; init; }
+        public DateOnly? Today { get; init; }
+    }
+
+    private static ValidatedCreate ValidateCreateFields(CreateFieldInput input)
+    {
+        var cleanTitle = McpInput.CleanTitle(input.Title);
+        McpInput.CheckNotes(input.Notes);
+        var canonicalTags = McpInput.CanonicalTags(input.Tags);
         McpInput.CheckTags(canonicalTags);
-        var normalizedChecklist = checklistJson is not null ? McpInput.NormalizedChecklist(checklistJson, checklistField) : null;
-
-        DateOnly? parsedDate = null;
-        if (date is not null)
-        {
-            if (section == BoardSection.Habit)
-            {
-                throw new McpFieldException("date", "expected no date for Habit, got one. Omit the date for Habit.");
-            }
-
-            parsedDate = McpInput.ParseDate(date, nameof(date), today);
-        }
+        var normalizedChecklist = input.ChecklistJson is not null
+            ? McpInput.NormalizedChecklist(input.ChecklistJson, "checklistJson")
+            : null;
 
         return new ValidatedCreate(
-            section,
+            input.Section,
             cleanTitle,
-            notes,
+            input.Notes,
             canonicalTags,
-            parsedDate,
+            ParseCreateDate(input.Section, input.Date, input.Today),
             normalizedChecklist,
-            repeat,
-            repeatInterval.HasValue ? McpInput.ResolveRepeatInterval(repeatInterval, 1) : null,
-            (weekdays.HasValue || weekdayNames is { Count: > 0 })
-                ? McpInput.ResolveWeekdaysWithNames(weekdays, weekdayNames, 0)
+            input.Repeat,
+            input.RepeatInterval.HasValue ? McpInput.ResolveRepeatInterval(input.RepeatInterval, 1) : null,
+            (input.Weekdays.HasValue || input.WeekdayNames is { Count: > 0 })
+                ? McpInput.ResolveWeekdaysWithNames(input.Weekdays, input.WeekdayNames, 0)
                 : null,
-            resetPeriod,
-            trackPlus,
-            trackMinus,
-            counter.HasValue ? McpInput.ResolveDailyCounter(counter, 0) : null,
-            negativeCounter.HasValue ? McpInput.ResolveHabitCounter(negativeCounter, 0, "Negative counter") : null,
-            section == BoardSection.Habit ? HabitGoal.Normalize(targetCount) : null);
+            input.ResetPeriod,
+            input.TrackPlus,
+            input.TrackMinus,
+            input.Counter.HasValue ? McpInput.ResolveDailyCounter(input.Counter, 0) : null,
+            input.NegativeCounter.HasValue ? McpInput.ResolveHabitCounter(input.NegativeCounter, 0, "Negative counter") : null,
+            input.Section == BoardSection.Habit ? HabitGoal.Normalize(input.TargetCount) : null);
+    }
+
+    private static DateOnly? ParseCreateDate(BoardSection section, string? date, DateOnly? today)
+    {
+        if (date is null)
+        {
+            return null;
+        }
+
+        if (section == BoardSection.Habit)
+        {
+            throw new McpFieldException("date", "expected no date for Habit, got one. Omit the date for Habit.");
+        }
+
+        return McpInput.ParseDate(date, nameof(date), today);
     }
 
     private static object FingerprintOf(ValidatedCreate validated) => new
@@ -1020,7 +1121,7 @@ public sealed class BoardTools(
             return false;
         }
 
-        return elicit.Content.TryGetValue("confirm", out var value)
+        return elicit.Content.TryGetValue(ConfirmField, out var value)
             && value.ValueKind == JsonValueKind.True;
     }
 
@@ -1035,13 +1136,13 @@ public sealed class BoardTools(
                 {
                     Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
                     {
-                        ["confirm"] = new ElicitRequestParams.BooleanSchema
+                        [ConfirmField] = new ElicitRequestParams.BooleanSchema
                         {
                             Description = "Confirm delete",
                             Default = false,
                         },
                     },
-                    Required = ["confirm"],
+                    Required = [ConfirmField],
                 },
             }),
         }, requestState: JsonSerializer.Serialize(new { section = section.ToString(), itemId }));
@@ -1061,7 +1162,7 @@ public sealed class BoardTools(
             return false;
         }
 
-        return elicit.Content.TryGetValue("confirm", out var value)
+        return elicit.Content.TryGetValue(ConfirmField, out var value)
             && value.ValueKind == JsonValueKind.True;
     }
 
@@ -1076,13 +1177,13 @@ public sealed class BoardTools(
                 {
                     Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
                     {
-                        ["confirm"] = new ElicitRequestParams.BooleanSchema
+                        [ConfirmField] = new ElicitRequestParams.BooleanSchema
                         {
                             Description = "Confirm bulk archive",
                             Default = false,
                         },
                     },
-                    Required = ["confirm"],
+                    Required = [ConfirmField],
                 },
             }),
         }, requestState: JsonSerializer.Serialize(new { tool = "bulk_archive", count }));

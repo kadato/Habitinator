@@ -45,7 +45,7 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
 
     [McpServerTool(Name = BoardToolCatalog.Names.UpdateHabit, Title = "Update habit", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates habit fields: title, notes, tags, tracking flags, reset period, due weekdays, counters, goal, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, or the checklist. Pass 0 as targetCount to clear the goal.")]
-    public async Task<BoardItem> UpdateHabit(
+    public async Task<BoardItem> UpdateHabit( // NOSONAR: MCP tool parameters form the public tool schema.
         [Description("Habit item id.")] Guid itemId,
         [Description("Title, 1 to 200 chars.")] string? title = null,
         [Description("Notes up to 4000 chars, or null to keep. Empty string clears.")] string? notes = null,

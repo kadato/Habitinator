@@ -26,7 +26,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
 
     [McpServerTool(Name = BoardToolCatalog.Names.PutPreferences, Title = "Update preferences", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates user preferences field by field. Omit a field to keep its value. For a full replace use set_preferences_json.")]
-    public async Task<UserPreferences> PutPreferences(
+    public async Task<UserPreferences> PutPreferences( // NOSONAR: MCP tool parameters form the public tool schema.
         [Description("Date format or null to keep.")] string? dateFormat = null,
         [Description("Day start as HH:mm or null to keep.")] string? dayStartLocalTime = null,
         [Description("Timezone override id or null to keep. Empty string clears it.")] string? timeZoneOverrideId = null,
@@ -166,7 +166,7 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
 
     [McpServerTool(Name = BoardToolCatalog.Names.PutNotificationSettings, Title = "Update notification settings", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates notification settings field by field. Omit a field to keep its value. For a full replace use set_notification_settings_json.")]
-    public async Task<NotificationSettings> PutNotificationSettings(
+    public async Task<NotificationSettings> PutNotificationSettings( // NOSONAR: MCP tool parameters form the public tool schema.
         [Description("In-app messages on or off, or null to keep.")] bool? inAppMessagesEnabled = null,
         [Description("Success toasts on or off, or null to keep.")] bool? showSuccessToasts = null,
         [Description("Warning toasts on or off, or null to keep.")] bool? showWarningToasts = null,
@@ -183,29 +183,36 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        TimeSpan? reminder = null;
-        TimeSpan? quietStart = null;
-        TimeSpan? quietEnd = null;
-        if (dailyReminderTime is not null)
-        {
-            reminder = McpInput.ParseTimeOfDay(dailyReminderTime, "Daily reminder time");
-        }
-
-        if (quietHoursStartUtc is not null)
-        {
-            quietStart = McpInput.ParseTimeOfDay(quietHoursStartUtc, "Quiet hours start");
-        }
-
-        if (quietHoursEndUtc is not null)
-        {
-            quietEnd = McpInput.ParseTimeOfDay(quietHoursEndUtc, "Quiet hours end");
-        }
+        var reminder = ParseOptionalTime(dailyReminderTime, "Daily reminder time");
+        var quietStart = ParseOptionalTime(quietHoursStartUtc, "Quiet hours start");
+        var quietEnd = ParseOptionalTime(quietHoursEndUtc, "Quiet hours end");
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var row = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
             ?? throw McpUser.MissingAccount();
 
         var settings = row.NotificationSettings ?? NotificationSettings.CreateDefault();
+        ApplyToastSettings(settings, inAppMessagesEnabled, showSuccessToasts, showWarningToasts, showErrorToasts, toastDuration);
+        ApplyReminderSettings(settings, dailyReminderEnabled, reminder, focusTimerAlertsEnabled, syncFailureAlertsEnabled);
+        ApplyQuietHoursSettings(settings, soundEnabled, quietHoursEnabled, quietStart, quietEnd);
+
+        row.NotificationSettings = settings;
+        db.Entry(row).Property(r => r.NotificationSettings).IsModified = true;
+        await db.SaveChangesAsync(cancellationToken);
+        return settings;
+    }
+
+    private static TimeSpan? ParseOptionalTime(string? value, string label) =>
+        value is null ? null : McpInput.ParseTimeOfDay(value, label);
+
+    private static void ApplyToastSettings(
+        NotificationSettings settings,
+        bool? inAppMessagesEnabled,
+        bool? showSuccessToasts,
+        bool? showWarningToasts,
+        bool? showErrorToasts,
+        NotificationToastDuration? toastDuration)
+    {
         if (inAppMessagesEnabled.HasValue)
         {
             settings.InAppMessagesEnabled = inAppMessagesEnabled.Value;
@@ -230,15 +237,23 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         {
             settings.ToastDuration = toastDuration.Value;
         }
+    }
 
+    private static void ApplyReminderSettings(
+        NotificationSettings settings,
+        bool? dailyReminderEnabled,
+        TimeSpan? dailyReminderTime,
+        bool? focusTimerAlertsEnabled,
+        bool? syncFailureAlertsEnabled)
+    {
         if (dailyReminderEnabled.HasValue)
         {
             settings.DailyReminderEnabled = dailyReminderEnabled.Value;
         }
 
-        if (dailyReminderTime is not null)
+        if (dailyReminderTime.HasValue)
         {
-            settings.DailyReminderTime = reminder;
+            settings.DailyReminderTime = dailyReminderTime;
         }
 
         if (focusTimerAlertsEnabled.HasValue)
@@ -250,7 +265,15 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
         {
             settings.SyncFailureAlertsEnabled = syncFailureAlertsEnabled.Value;
         }
+    }
 
+    private static void ApplyQuietHoursSettings(
+        NotificationSettings settings,
+        bool? soundEnabled,
+        bool? quietHoursEnabled,
+        TimeSpan? quietHoursStartUtc,
+        TimeSpan? quietHoursEndUtc)
+    {
         if (soundEnabled.HasValue)
         {
             settings.SoundEnabledForDeviceNotifications = soundEnabled.Value;
@@ -261,20 +284,15 @@ public sealed class SettingsTools(IDbContextFactory<ApplicationDbContext> dbFact
             settings.QuietHoursEnabled = quietHoursEnabled.Value;
         }
 
-        if (quietHoursStartUtc is not null)
+        if (quietHoursStartUtc.HasValue)
         {
-            settings.QuietHoursStartUtc = quietStart;
+            settings.QuietHoursStartUtc = quietHoursStartUtc;
         }
 
-        if (quietHoursEndUtc is not null)
+        if (quietHoursEndUtc.HasValue)
         {
-            settings.QuietHoursEndUtc = quietEnd;
+            settings.QuietHoursEndUtc = quietHoursEndUtc;
         }
-
-        row.NotificationSettings = settings;
-        db.Entry(row).Property(r => r.NotificationSettings).IsModified = true;
-        await db.SaveChangesAsync(cancellationToken);
-        return settings;
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.SetNotificationSettingsJson, Title = "Replace notification settings", Idempotent = true, OpenWorld = true, Destructive = false)]

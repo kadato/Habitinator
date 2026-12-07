@@ -18,9 +18,12 @@ public sealed class BoardResources(
     ActivityStatisticsService stats,
     IHttpContextAccessor http)
 {
+    private const string JsonMimeType = "application/json";
+    private const string MarkdownMimeType = "text/markdown";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    [McpServerResource(UriTemplate = "board://snapshot", Name = "Board snapshot", Title = "Board snapshot", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://snapshot", Name = "Board snapshot", Title = "Board snapshot", MimeType = JsonMimeType)]
     [Description("Current board mirror, first 200 rows by sort order. Use get_snapshot for paging or search_items to find one item.")]
     public async Task<TextResourceContents> GetSnapshot(CancellationToken cancellationToken = default)
     {
@@ -29,12 +32,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://snapshot",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(snapshot, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://archived", Name = "Archived board", Title = "Archived board", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://archived", Name = "Archived board", Title = "Archived board", MimeType = JsonMimeType)]
     [Description("Archived items hidden from the active board, first 200 rows.")]
     public async Task<TextResourceContents> GetArchived(CancellationToken cancellationToken = default)
     {
@@ -43,12 +46,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://archived",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(snapshot, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://item/{id}", Name = "Board item", Title = "Board item", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://item/{id}", Name = "Board item", Title = "Board item", MimeType = JsonMimeType)]
     [Description("One board item by id.")]
     public async Task<TextResourceContents> GetItem(
         [Description("Board item id.")] string id,
@@ -71,12 +74,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = $"board://item/{id}",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(item, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://item/{id}.md", Name = "Board item markdown", Title = "Board item markdown", MimeType = "text/markdown")]
+    [McpServerResource(UriTemplate = "board://item/{id}.md", Name = "Board item markdown", Title = "Board item markdown", MimeType = MarkdownMimeType)]
     [Description("One board item formatted as Markdown.")]
     public async Task<TextResourceContents> GetItemMarkdown(
         [Description("Board item id.")] string id,
@@ -96,10 +99,37 @@ public sealed class BoardResources(
         var item = await boards.GetItemAsync(userId, itemId, cancellationToken)
             ?? throw new McpProtocolException($"Item not found: {id}", McpErrorCode.InvalidParams);
 
+        return new TextResourceContents
+        {
+            Uri = $"board://item/{id}.md",
+            MimeType = MarkdownMimeType,
+            Text = BuildItemMarkdown(item),
+        };
+    }
+
+    private static string BuildItemMarkdown(BoardItem item)
+    {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"# {item.Title}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **ID:** `{item.Id:D}`");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Section:** {item.Section}");
+        AppendSectionDetails(sb, item);
+        if (!string.IsNullOrWhiteSpace(item.Tags))
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Tags:** {item.Tags}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Notes))
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Notes:** {item.Notes}");
+        }
+
+        AppendChecklist(sb, item.ChecklistJson);
+        return sb.ToString();
+    }
+
+    private static void AppendSectionDetails(System.Text.StringBuilder sb, BoardItem item)
+    {
         switch (item)
         {
             case HabitItem habit:
@@ -128,39 +158,29 @@ public sealed class BoardResources(
 
                 break;
         }
-
-        if (!string.IsNullOrWhiteSpace(item.Tags))
-        {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Tags:** {item.Tags}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(item.Notes))
-        {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- **Notes:** {item.Notes}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(item.ChecklistJson))
-        {
-            var checklist = DailyChecklistJson.Parse(item.ChecklistJson);
-            if (checklist.Count > 0)
-            {
-                sb.AppendLine("- **Checklist:**");
-                foreach (var c in checklist)
-                {
-                    sb.AppendLine(CultureInfo.InvariantCulture, $"  - [{(c.IsDone ? "x" : " ")}] {c.Text}");
-                }
-            }
-        }
-
-        return new TextResourceContents
-        {
-            Uri = $"board://item/{id}.md",
-            MimeType = "text/markdown",
-            Text = sb.ToString(),
-        };
     }
 
-    [McpServerResource(UriTemplate = "activity://dashboard", Name = "Activity dashboard", Title = "Activity dashboard", MimeType = "application/json")]
+    private static void AppendChecklist(System.Text.StringBuilder sb, string? checklistJson)
+    {
+        if (string.IsNullOrWhiteSpace(checklistJson))
+        {
+            return;
+        }
+
+        var checklist = DailyChecklistJson.Parse(checklistJson);
+        if (checklist.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine("- **Checklist:**");
+        foreach (var item in checklist)
+        {
+            sb.AppendLine(CultureInfo.InvariantCulture, $"  - [{(item.IsDone ? "x" : " ")}] {item.Text}");
+        }
+    }
+
+    [McpServerResource(UriTemplate = "activity://dashboard", Name = "Activity dashboard", Title = "Activity dashboard", MimeType = JsonMimeType)]
     [Description("Activity dashboard heatmap data with default period.")]
     public async Task<TextResourceContents> GetDashboard(CancellationToken cancellationToken = default)
     {
@@ -169,12 +189,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "activity://dashboard",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(dashboard, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "activity://day/{date}", Name = "Activity day", Title = "Activity day", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "activity://day/{date}", Name = "Activity day", Title = "Activity day", MimeType = JsonMimeType)]
     [Description("Activity detail for one date in yyyy-MM-dd form.")]
     public async Task<TextResourceContents> GetDay(
         [Description("Date as yyyy-MM-dd.")] string date,
@@ -195,12 +215,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = $"activity://day/{date}",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(detail, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "activity://day/{date}.md", Name = "Activity day markdown", Title = "Activity day markdown", MimeType = "text/markdown")]
+    [McpServerResource(UriTemplate = "activity://day/{date}.md", Name = "Activity day markdown", Title = "Activity day markdown", MimeType = MarkdownMimeType)]
     [Description("Activity detail for one date in Markdown format.")]
     public async Task<TextResourceContents> GetDayMarkdown(
         [Description("Date as yyyy-MM-dd.")] string date,
@@ -238,12 +258,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = $"activity://day/{date}.md",
-            MimeType = "text/markdown",
+            MimeType = MarkdownMimeType,
             Text = sb.ToString(),
         };
     }
 
-    [McpServerResource(UriTemplate = "activity://dashboard.md", Name = "Activity dashboard markdown", Title = "Activity dashboard markdown", MimeType = "text/markdown")]
+    [McpServerResource(UriTemplate = "activity://dashboard.md", Name = "Activity dashboard markdown", Title = "Activity dashboard markdown", MimeType = MarkdownMimeType)]
     [Description("Activity dashboard summary in compact Markdown format.")]
     public async Task<TextResourceContents> GetDashboardMarkdown(CancellationToken cancellationToken = default)
     {
@@ -271,12 +291,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "activity://dashboard.md",
-            MimeType = "text/markdown",
+            MimeType = MarkdownMimeType,
             Text = sb.ToString(),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://summary", Name = "Board summary", Title = "Board summary", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://summary", Name = "Board summary", Title = "Board summary", MimeType = JsonMimeType)]
     [Description("Summary of active habits, completed and pending dailies, active and overdue todos, and streaks.")]
     public async Task<TextResourceContents> GetSummary(CancellationToken cancellationToken = default)
     {
@@ -305,12 +325,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://summary",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(summary, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://summary.md", Name = "Board summary markdown", Title = "Board summary markdown", MimeType = "text/markdown")]
+    [McpServerResource(UriTemplate = "board://summary.md", Name = "Board summary markdown", Title = "Board summary markdown", MimeType = MarkdownMimeType)]
     [Description("Markdown overview of today's status, pending dailies, overdue todos, and top habits.")]
     public async Task<TextResourceContents> GetSummaryMarkdown(CancellationToken cancellationToken = default)
     {
@@ -355,12 +375,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://summary.md",
-            MimeType = "text/markdown",
+            MimeType = MarkdownMimeType,
             Text = sb.ToString(),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://tags", Name = "Board tags", Title = "Board tags list", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://tags", Name = "Board tags", Title = "Board tags list", MimeType = JsonMimeType)]
     [Description("List of distinct tags currently in use across board items.")]
     public async Task<TextResourceContents> GetTags(CancellationToken cancellationToken = default)
     {
@@ -369,12 +389,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://tags",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(tags, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://streaks", Name = "Daily streaks", Title = "Daily streaks map", MimeType = "application/json")]
+    [McpServerResource(UriTemplate = "board://streaks", Name = "Daily streaks", Title = "Daily streaks map", MimeType = JsonMimeType)]
     [Description("Current streak count for each daily item.")]
     public async Task<TextResourceContents> GetStreaksResource(CancellationToken cancellationToken = default)
     {
@@ -383,12 +403,12 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://streaks",
-            MimeType = "application/json",
+            MimeType = JsonMimeType,
             Text = JsonSerializer.Serialize(streaks, Json),
         };
     }
 
-    [McpServerResource(UriTemplate = "board://archived.md", Name = "Archived board markdown", Title = "Archived board markdown", MimeType = "text/markdown")]
+    [McpServerResource(UriTemplate = "board://archived.md", Name = "Archived board markdown", Title = "Archived board markdown", MimeType = MarkdownMimeType)]
     [Description("Archived board items formatted as Markdown.")]
     public async Task<TextResourceContents> GetArchivedMarkdown(CancellationToken cancellationToken = default)
     {
@@ -427,7 +447,7 @@ public sealed class BoardResources(
         return new TextResourceContents
         {
             Uri = "board://archived.md",
-            MimeType = "text/markdown",
+            MimeType = MarkdownMimeType,
             Text = sb.ToString(),
         };
     }

@@ -1,7 +1,7 @@
 namespace App.Web.Tooling;
 
 [Flags]
-internal enum ToolSurface
+internal enum ToolSurfaces
 {
     None = 0,
     Ai = 1,
@@ -19,9 +19,9 @@ internal sealed record ToolDefinition(
     bool OpenWorld = false,
     bool Idempotent = false)
 {
-    public ToolSurface Surfaces =>
-        (AiName is null ? ToolSurface.None : ToolSurface.Ai)
-        | (McpName is null ? ToolSurface.None : ToolSurface.Mcp);
+    public ToolSurfaces Surfaces =>
+        (AiName is null ? ToolSurfaces.None : ToolSurfaces.Ai)
+        | (McpName is null ? ToolSurfaces.None : ToolSurfaces.Mcp);
 }
 
 /// <summary>

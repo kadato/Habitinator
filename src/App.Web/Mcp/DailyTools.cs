@@ -60,7 +60,7 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
 
     [McpServerTool(Name = BoardToolCatalog.Names.UpdateDaily, Title = "Update daily", Idempotent = true, OpenWorld = true, Destructive = false)]
     [Description("Updates daily fields: title, notes, tags, start date, repeat schedule, streak counter, weekdays mask, checklist, sort order. Omit a field to keep its value. Pass an empty string to clear notes, tags, start date, or the checklist.")]
-    public async Task<BoardItem> UpdateDaily(
+    public async Task<BoardItem> UpdateDaily( // NOSONAR: MCP tool parameters form the public tool schema.
         [Description("Daily item id.")] Guid itemId,
         [Description("Title, 1 to 200 chars, or null to keep.")] string? title = null,
         [Description("Notes up to 4000 chars, or null to keep. Empty string clears.")] string? notes = null,

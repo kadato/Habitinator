@@ -22,7 +22,6 @@ public static class OAuthApiRoutes
     private const string DeviceCodeGrantType = "urn:ietf:params:oauth:grant-type:device_code";
     private const string ScopeParam = "scope";
     private const string HtmlContentType = "text/html; charset=utf-8";
-    private const string AuthorizeTitleKey = "Authorize {0}";
 
     private static readonly string[] ResponseTypesSupported = ["code"];
     private static readonly string[] GrantTypesSupported = ["authorization_code", RefreshTokenParam, DeviceCodeGrantType];
@@ -725,10 +724,10 @@ public static class OAuthApiRoutes
             <!DOCTYPE html>
             <html lang="{{AppCulture.CurrentLanguage}}">
             <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>{{Loc.System[AuthorizeTitleKey, safeClient]}} - Habitinator</title></head>
+            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title></head>
             <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
             <div style="max-width:24rem;width:90%;text-align:center;">
-            <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
+            <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
             <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
             <p><strong>{{Loc.System["Scope: {0}", safeScope]}}</strong><br />{{scopeDesc}}</p>
             <form method="post" action="/oauth/device/approve">
@@ -827,7 +826,7 @@ public static class OAuthApiRoutes
         <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>{{Loc.System[AuthorizeTitleKey, safeClient]}} - Habitinator</title>
+            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title>
             <style>
                 :root {
                     --bg: #0f172a;
@@ -943,7 +942,7 @@ public static class OAuthApiRoutes
             <div class="card">
                 <div class="header">
                     <span class="badge">{{Loc.System["Habitinator AI Access"]}}</span>
-                    <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
+                    <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
                     <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
                 </div>
                 <div class="permissions">

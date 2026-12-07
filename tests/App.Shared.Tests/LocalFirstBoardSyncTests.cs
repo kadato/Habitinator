@@ -224,6 +224,182 @@ public sealed class LocalFirstBoardSyncTests
     }
 
     [Fact]
+    public async Task PullMirrorAsync_StaleFullMirrorWithPendingOperation_StillPullsDeltaAndPreservesLocalRow()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var pendingId = Guid.NewGuid();
+        var ghostId = Guid.NewGuid();
+        var deltaId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = pendingId,
+                Title = "Before edit",
+                ServerUpdatedAtUtc = now.AddHours(-2),
+                CreatedAtUtc = now.AddHours(-2),
+            }, false), ct);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = ghostId,
+                Title = "Ghost",
+                ServerUpdatedAtUtc = now.AddHours(-2),
+                CreatedAtUtc = now.AddHours(-2),
+            }, false), ct);
+        await harness.Board.RenameItemAsync(BoardSection.Todo, pendingId, "Local edit", ct);
+
+        await harness.Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = Harness.UserKey,
+            LastSyncCursorUtc = now.AddHours(-1).ToString("O"),
+            LastFullMirrorUtc = now.AddHours(-25)
+        }, ct);
+
+        var hitPaths = new List<string>();
+        harness.Server.Responder = request =>
+        {
+            hitPaths.Add(request.RequestUri!.AbsolutePath);
+            if (request.RequestUri.AbsolutePath.EndsWith("/api/board/sync", StringComparison.Ordinal))
+            {
+                return JsonResponse(HttpStatusCode.OK, new BoardSyncDelta(
+                    [new BoardSyncItem(BoardSection.Todo, new TodoItem
+                    {
+                        Id = deltaId,
+                        Title = "From delta",
+                        ServerUpdatedAtUtc = now,
+                        CreatedAtUtc = now,
+                    })],
+                    [],
+                    now.ToString("O")));
+            }
+
+            return JsonResponse(HttpStatusCode.OK, new BoardSnapshot([], [], [
+                new TodoItem
+                {
+                    Id = pendingId,
+                    Title = "Server edit",
+                    ServerUpdatedAtUtc = now.AddMinutes(1),
+                    CreatedAtUtc = now.AddHours(-2),
+                },
+                new TodoItem
+                {
+                    Id = deltaId,
+                    Title = "From delta",
+                    ServerUpdatedAtUtc = now,
+                    CreatedAtUtc = now,
+                }
+            ]));
+        };
+
+        var ok = await harness.Board.TryPullRemoteMirrorAsync(ct);
+
+        ok.Should().BeTrue();
+        hitPaths.Should().Contain(p => p.EndsWith("/api/board/sync", StringComparison.Ordinal));
+        hitPaths.Should().Contain(p => p.EndsWith("/api/board", StringComparison.Ordinal));
+        (await harness.Store.FindItemAsync(Harness.UserKey, pendingId, ct))!.Title
+            .Should().Be("Local edit", "the pending outbox operation still owns this row");
+        (await harness.Store.FindItemAsync(Harness.UserKey, deltaId, ct)).Should().NotBeNull();
+        (await harness.Store.FindItemAsync(Harness.UserKey, ghostId, ct)).Should().BeNull();
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle()
+            .Which.Kind.Should().Be(BoardOutboxOperationKind.Rename);
+    }
+
+    [Fact]
+    public async Task PullMirrorAsync_StaleFullMirrorWithPendingOperation_AppliesDeltaWhenSnapshotFails()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var pendingId = Guid.NewGuid();
+        var deltaId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = pendingId,
+                Title = "Before edit",
+                ServerUpdatedAtUtc = now.AddHours(-2),
+                CreatedAtUtc = now.AddHours(-2),
+            }, false), ct);
+        await harness.Board.RenameItemAsync(BoardSection.Todo, pendingId, "Local edit", ct);
+
+        await harness.Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = Harness.UserKey,
+            LastSyncCursorUtc = now.AddHours(-1).ToString("O"),
+            LastFullMirrorUtc = now.AddHours(-25)
+        }, ct);
+
+        harness.Server.Responder = request =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/api/board/sync", StringComparison.Ordinal))
+            {
+                return JsonResponse(HttpStatusCode.OK, new BoardSyncDelta(
+                    [new BoardSyncItem(BoardSection.Todo, new TodoItem
+                    {
+                        Id = deltaId,
+                        Title = "From delta",
+                        ServerUpdatedAtUtc = now,
+                        CreatedAtUtc = now,
+                    })],
+                    [],
+                    now.ToString("O")));
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        };
+
+        var ok = await harness.Board.TryPullRemoteMirrorAsync(ct);
+
+        ok.Should().BeTrue("the delta succeeded even though the snapshot did not");
+        (await harness.Store.FindItemAsync(Harness.UserKey, deltaId, ct)).Should().NotBeNull();
+        (await harness.Store.FindItemAsync(Harness.UserKey, pendingId, ct))!.Title.Should().Be("Local edit");
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task PullMirrorAsync_FreshFullMirrorWithPendingOperation_UsesDeltaOnly()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var pendingId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = pendingId,
+                Title = "Before edit",
+                ServerUpdatedAtUtc = now.AddHours(-2),
+                CreatedAtUtc = now.AddHours(-2),
+            }, false), ct);
+        await harness.Board.RenameItemAsync(BoardSection.Todo, pendingId, "Local edit", ct);
+
+        await harness.Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = Harness.UserKey,
+            LastSyncCursorUtc = now.AddHours(-1).ToString("O"),
+            LastFullMirrorUtc = now
+        }, ct);
+
+        var hitPaths = new List<string>();
+        harness.Server.Responder = request =>
+        {
+            hitPaths.Add(request.RequestUri!.AbsolutePath);
+            return JsonResponse(HttpStatusCode.OK, new BoardSyncDelta([], [], now.ToString("O")));
+        };
+
+        var ok = await harness.Board.TryPullRemoteMirrorAsync(ct);
+
+        ok.Should().BeTrue();
+        hitPaths.Should().ContainSingle().Which.Should().EndWith("/api/board/sync");
+        (await harness.Store.FindItemAsync(Harness.UserKey, pendingId, ct))!.Title.Should().Be("Local edit");
+    }
+
+    [Fact]
     public async Task PullMirrorAsync_StaleFullMirror_PullsSnapshotAndDropsGhosts()
     {
         var harness = new Harness();
@@ -246,16 +422,23 @@ public sealed class LocalFirstBoardSyncTests
             LastSyncCursorUtc = DateTimeOffset.UtcNow.AddHours(-1).ToString("O")
         }, ct);
         var hitPaths = new List<string>();
+        var syncCursor = DateTimeOffset.UtcNow.ToString("O");
         harness.Server.Responder = request =>
         {
             hitPaths.Add(request.RequestUri!.AbsolutePath);
+            if (request.RequestUri.AbsolutePath.EndsWith("/api/board/sync", StringComparison.Ordinal))
+            {
+                return JsonResponse(HttpStatusCode.OK, new BoardSyncDelta([], [], syncCursor));
+            }
+
             return JsonResponse(HttpStatusCode.OK, new BoardSnapshot([current], [], []));
         };
 
         var ok = await harness.Board.TryPullRemoteMirrorAsync(ct);
 
         ok.Should().BeTrue();
-        hitPaths.Should().NotContain(p => p.EndsWith("/api/board/sync", StringComparison.Ordinal));
+        hitPaths.Should().Contain(p => p.EndsWith("/api/board/sync", StringComparison.Ordinal));
+        hitPaths.Should().Contain(p => p.EndsWith("/api/board", StringComparison.Ordinal));
         (await harness.Store.FindItemAsync(Harness.UserKey, ghostId, ct)).Should().BeNull();
         (await harness.Board.GetSnapshotAsync(ct)).Habits.Should().ContainSingle(x => x.Id == current.Id);
     }
@@ -675,6 +858,83 @@ public sealed class LocalFirstBoardSyncTests
     }
 
     [Fact]
+    public async Task ConflictKeepServer_PersistsTheLosingVersionInTheJournal()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Local title", null, null, null, null),
+            ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        (await harness.Board.TryDrainOneOutboxOperationAsync(ct)).Should().BeFalse();
+
+        var journal = await harness.Board.GetConflictJournalAsync(ct);
+        var conflict = journal.Should().ContainSingle().Subject;
+        conflict.Outcome.Should().Be(BoardSyncConflictOutcome.KeptServer);
+        conflict.ConflictId.Should().NotBe(Guid.Empty);
+        conflict.LosingItem.Should().NotBeNull();
+        conflict.LosingItem.Item.Title.Should().Be("Local title");
+        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct))!.Title.Should().Be("Server title");
+    }
+
+    [Fact]
+    public async Task RestoreConflictVersion_QueuesTheLosingVersionAndClearsTheJournal()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Local title", null, null, null, null),
+            ct);
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+        (await harness.Board.TryDrainOneOutboxOperationAsync(ct)).Should().BeFalse();
+        var conflict = (await harness.Board.GetConflictJournalAsync(ct)).Should().ContainSingle().Subject;
+
+        var restored = await harness.Board.RestoreConflictVersionAsync(conflict.ConflictId, ct);
+
+        restored.Should().BeTrue();
+        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct))!.Title.Should().Be("Local title");
+        var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
+        pending.Should().ContainSingle().Which.Kind.Should().Be(BoardOutboxOperationKind.UpdateTodo);
+        (await harness.Board.GetConflictJournalAsync(ct)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task DrainConflictAsync_KeepsDeviceVersionWhenServerClockRunsAhead()
     {
         var harness = new Harness();
@@ -933,7 +1193,7 @@ public sealed class LocalFirstBoardSyncTests
     {
         var harness = new Harness();
         await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", Guid.NewGuid(), CancellationToken.None);
-        harness.Server.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        harness.Server.Responder = _ => new HttpResponseMessage(HttpStatusCode.BadRequest);
 
         (await harness.Board.TryGetStuckOutboxHintAsync(1, CancellationToken.None)).Should().BeNull();
 
@@ -952,6 +1212,40 @@ public sealed class LocalFirstBoardSyncTests
     }
 
     [Fact]
+    public async Task DrainFailureAsync_ServerErrorIsTransientAndNeverQuarantines()
+    {
+        var harness = new Harness();
+        await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", Guid.NewGuid(), CancellationToken.None);
+        harness.Server.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+        (await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None)).Should().BeFalse();
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Single();
+        pending.LastFailureWasTransient.Should().BeTrue();
+
+        pending.AttemptCount = LocalFirstBoardDataService.QuarantineAfterAttempts;
+        pending.LastAttemptUtc = DateTime.UtcNow.AddMinutes(-1);
+        await harness.Store.UpdateOutboxAsync(pending, CancellationToken.None);
+
+        (await harness.Board.TryGetStuckOutboxHintAsync(
+            LocalFirstBoardDataService.QuarantineAfterAttempts, CancellationToken.None)).Should().BeNull(
+            "a server outage must not look like a stuck change");
+    }
+
+    [Fact]
+    public async Task DrainFailureAsync_ClientErrorIsPermanent()
+    {
+        var harness = new Harness();
+        await harness.Board.CreateItemAsync(BoardSection.Habit, "Read", Guid.NewGuid(), CancellationToken.None);
+        harness.Server.Responder = _ => new HttpResponseMessage(HttpStatusCode.BadRequest);
+
+        (await harness.Board.TryDrainOneOutboxOperationAsync(CancellationToken.None)).Should().BeFalse();
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Single();
+        pending.LastFailureWasTransient.Should().BeFalse();
+        pending.LastError.Should().Contain("400");
+    }
+
+    [Fact]
     public async Task DrainFailureAsync_NetworkExceptionRecordedLikeServerError()
     {
         var harness = new Harness();
@@ -965,6 +1259,7 @@ public sealed class LocalFirstBoardSyncTests
         pending.Should().ContainSingle();
         pending[0].AttemptCount.Should().Be(1);
         pending[0].LastError.Should().Contain("Network down");
+        pending[0].LastFailureWasTransient.Should().BeTrue();
     }
 
     [Fact]
@@ -1049,6 +1344,137 @@ public sealed class LocalFirstBoardSyncTests
 
         (await harness.Store.ListOutboxAsync(Harness.UserKey))
             .Should().ContainSingle(x => x.OperationId == activeId);
+    }
+
+    [Fact]
+    public async Task LastSyncedTime_PersistsAndRestoresAtStartup()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var stamp = new DateTimeOffset(2026, 12, 6, 10, 0, 0, TimeSpan.Zero);
+
+        await harness.Board.SetLastSyncedUtcAsync(stamp, ct);
+
+        (await harness.Store.GetMetaAsync(ct)).LastSyncedUtc.Should().Be(stamp);
+
+        harness.Status.SetLastSynced(null);
+        await harness.Board.EnsureStoreReadyAsync(ct);
+
+        harness.Status.LastSyncedUtc.Should().Be(stamp);
+    }
+
+    [Fact]
+    public async Task RetryOutboxOperation_ClearsBackoffAndLastError()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Draft", Guid.NewGuid(), ct);
+        var op = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        op.AttemptCount = 5;
+        op.LastAttemptUtc = DateTime.UtcNow;
+        op.LastError = "HTTP 500";
+        await harness.Store.UpdateOutboxAsync(op, ct);
+
+        var retried = await harness.Board.RetryOutboxOperationAsync(op.OperationId, ct);
+
+        retried.Should().BeTrue();
+        var refreshed = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        refreshed.AttemptCount.Should().Be(0);
+        refreshed.LastAttemptUtc.Should().BeNull();
+        refreshed.LastError.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DiscardPendingCreate_RemovesLocalItemAndEveryOperation()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        await harness.Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = Harness.UserKey,
+            LastSyncCursorUtc = DateTimeOffset.UtcNow.ToString("O"),
+            LastFullMirrorUtc = DateTimeOffset.UtcNow
+        }, ct);
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Draft", id, ct);
+        await harness.Board.RenameItemAsync(BoardSection.Todo, id, "Draft renamed", ct);
+        var create = (await harness.Store.ListOutboxAsync(Harness.UserKey))
+            .Should().ContainSingle(x => x.Kind == BoardOutboxOperationKind.Create).Subject;
+
+        var discarded = await harness.Board.DiscardOutboxOperationAsync(create.OperationId, ct);
+
+        discarded.Should().BeTrue();
+        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct)).Should().BeNull();
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().BeEmpty();
+        (await harness.Store.GetMetaAsync(ct)).LastSyncCursorUtc.Should().BeNull(
+            "the next pull must reconcile anything the skipped deltas hid");
+    }
+
+    [Fact]
+    public async Task DiscardPendingUpdate_RestoresTheBaseRowAndResetsTheCursor()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Original",
+                ServerUpdatedAtUtc = now.AddHours(-1),
+                CreatedAtUtc = now.AddHours(-1),
+            }, false), ct);
+        await harness.Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = Harness.UserKey,
+            LastSyncCursorUtc = now.ToString("O"),
+            LastFullMirrorUtc = now
+        }, ct);
+        await harness.Board.RenameItemAsync(BoardSection.Todo, id, "Edited", ct);
+        var op = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+
+        var discarded = await harness.Board.DiscardOutboxOperationAsync(op.OperationId, ct);
+
+        discarded.Should().BeTrue();
+        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct))!.Title.Should().Be("Original");
+        (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().BeEmpty();
+        (await harness.Store.GetMetaAsync(ct)).LastSyncCursorUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task DiscardPendingOperation_WhileInFlight_IsRefused()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        await harness.Board.CreateItemAsync(BoardSection.Todo, "Draft", id, ct);
+        var op = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+
+        var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Server.AsyncResponder = async _ =>
+        {
+            requestStarted.TrySetResult();
+            await releaseRequest.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            return JsonResponse(HttpStatusCode.OK, new TodoItem
+            {
+                Id = id,
+                Title = "Draft",
+                ServerUpdatedAtUtc = DateTimeOffset.UtcNow,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+        };
+
+        var drain = harness.Board.TryDrainOneOutboxOperationAsync(ct);
+        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var discarded = await harness.Board.DiscardOutboxOperationAsync(op.OperationId, ct);
+
+        discarded.Should().BeFalse();
+        releaseRequest.TrySetResult();
+        (await drain).Should().BeTrue();
+        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct)).Should().NotBeNull();
     }
 
     private static Task EnqueueStuckOperationAsync(Harness harness, Guid id, DateTime lastAttemptUtc) =>
@@ -1166,6 +1592,142 @@ public sealed class LocalFirstBoardSyncTests
     }
 
     [Fact]
+    public async Task DrainConflictAsync_TagMergeKeepsDeviceAndServerAdditions()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                Tags = "base",
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Base title", null, "base,local", null, null),
+            ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Base title",
+            Tags = "base,server",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        var payload = SharedJson.Deserialize<UpdateTodoOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        payload.Tags.Should().Be("base,local,server");
+    }
+
+    [Fact]
+    public async Task DrainConflictAsync_TagRemovalSurvivesAnUntouchedServerList()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                Tags = "a,b",
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Base title", null, "b", null, null),
+            ct);
+
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            Tags = "a,b",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        var payload = SharedJson.Deserialize<UpdateTodoOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        payload.Tags.Should().Be("b");
+        payload.Title.Should().Be("Server title", "the device did not change the title");
+    }
+
+    [Fact]
+    public async Task DrainConflictAsync_ChecklistMergeKeepsBothSidesCheckedRows()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var baseChecklist = DailyChecklistJson.Serialize([
+            new DailyChecklistItem(first, "First"),
+            new DailyChecklistItem(second, "Second")
+        ]);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                ChecklistJson = baseChecklist,
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+
+        var localChecklist = DailyChecklistJson.Serialize([
+            new DailyChecklistItem(first, "First", true, today),
+            new DailyChecklistItem(second, "Second")
+        ]);
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Base title", null, null, localChecklist, null),
+            ct);
+
+        var serverChecklist = DailyChecklistJson.Serialize([
+            new DailyChecklistItem(first, "First"),
+            new DailyChecklistItem(second, "Second", true, today)
+        ]);
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            ChecklistJson = serverChecklist,
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+
+        await harness.Board.TryDrainOneOutboxOperationAsync(ct);
+
+        var pending = (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().ContainSingle().Subject;
+        var payload = SharedJson.Deserialize<UpdateTodoOutboxPayload>(pending.PayloadJson);
+        Assert.NotNull(payload);
+        var rows = DailyChecklistJson.Parse(payload.ChecklistJson).ToDictionary(row => row.Id);
+        rows[first].IsDone.Should().BeTrue();
+        rows[second].IsDone.Should().BeTrue();
+        payload.Title.Should().Be("Server title");
+    }
+
+    [Fact]
     public async Task DrainConflictAsync_RenameSurvivesServerEditToAnotherField()
     {
         var harness = new Harness();
@@ -1256,20 +1818,26 @@ public sealed class LocalFirstBoardSyncTests
         {
             Server = new ScriptedBoardServer();
             Store = new InMemoryBoardLocalStore();
+            Settings = new FakeLocalSettingsStore();
+            Status = new BoardSyncStatus();
             var remote = new RemoteBoardDataService(new StubHttpFactory(Server));
             Board = new LocalFirstBoardDataService(
                 Store,
                 new FakeUserKeys(),
                 remote,
-                new FakeServices(),
+                new FakeServices(Settings),
                 new TestUserDayService(),
-                new BoardSyncStatus(),
+                Status,
                 NullLogger<LocalFirstBoardDataService>.Instance);
         }
 
         public ScriptedBoardServer Server { get; }
 
         public InMemoryBoardLocalStore Store { get; }
+
+        public FakeLocalSettingsStore Settings { get; }
+
+        public BoardSyncStatus Status { get; }
 
         public LocalFirstBoardDataService Board { get; }
     }
@@ -1299,12 +1867,29 @@ public sealed class LocalFirstBoardSyncTests
             Task.FromResult(true);
     }
 
-    private sealed class FakeServices : IServiceProvider
+    private sealed class FakeServices(FakeLocalSettingsStore settingsStore) : IServiceProvider
     {
         private readonly FakePreferences _prefs = new();
 
-        public object? GetService(Type serviceType) =>
-            serviceType == typeof(IUserPreferencesService) ? _prefs : null;
+        public object? GetService(Type serviceType)
+        {
+            if (serviceType == typeof(IUserPreferencesService))
+            {
+                return _prefs;
+            }
+
+            return serviceType == typeof(ILocalSettingsStore) ? settingsStore : null;
+        }
+    }
+
+    private sealed class FakeLocalSettingsStore : ILocalSettingsStore
+    {
+        private readonly Dictionary<string, string> _values = [with(StringComparer.Ordinal)];
+
+        public string? Read(string key, string? defaultValue = null) =>
+            _values.TryGetValue(key, out var value) ? value : defaultValue;
+
+        public void Write(string key, string value) => _values[key] = value;
     }
 
     private sealed class FakePreferences : IUserPreferencesService

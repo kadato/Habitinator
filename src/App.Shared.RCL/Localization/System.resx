@@ -117,6 +117,9 @@
   <data name="Couldn't sync." xml:space="preserve">
     <value>Couldn't sync.</value>
   </data>
+  <data name="Changes are not being saved on this device. Free space or export a backup." xml:space="preserve">
+    <value>Changes are not being saved on this device. Free space or export a backup.</value>
+  </data>
   <data name="counter" xml:space="preserve">
     <value>counter</value>
   </data>

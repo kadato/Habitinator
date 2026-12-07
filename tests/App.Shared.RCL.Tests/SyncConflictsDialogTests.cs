@@ -27,6 +27,7 @@ public sealed class SyncConflictsDialogTests : IAsyncDisposable
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         _ctx.Services.AddMudServices();
         _ctx.Services.AddSingleton(_dateFormat);
+        _ctx.Services.AddSingleton(Substitute.For<IUserNotifier>());
         _dateFormat.Format(Arg.Any<DateTime>()).Returns("2026-10-03");
     }
 

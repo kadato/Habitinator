@@ -1038,6 +1038,21 @@
   <data name="Stuck after {0} tries. Retry or discard it." xml:space="preserve">
     <value>Stuck after {0} tries. Retry or discard it.</value>
   </data>
+  <data name="That change is being sent. Try again in a moment." xml:space="preserve">
+    <value>That change is being sent. Try again in a moment.</value>
+  </data>
+  <data name="Couldn't retry the change." xml:space="preserve">
+    <value>Couldn't retry the change.</value>
+  </data>
+  <data name="Restore my version" xml:space="preserve">
+    <value>Restore my version</value>
+  </data>
+  <data name="Couldn't restore that version." xml:space="preserve">
+    <value>Couldn't restore that version.</value>
+  </data>
+  <data name="Your version is queued to sync." xml:space="preserve">
+    <value>Your version is queued to sync.</value>
+  </data>
   <data name="Sun" xml:space="preserve">
     <value>Sun</value>
   </data>

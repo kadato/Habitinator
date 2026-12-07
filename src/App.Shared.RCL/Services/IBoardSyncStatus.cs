@@ -20,6 +20,9 @@ public interface IBoardSyncStatus
     /// <summary>Non-null when the last sync try failed or operations are stuck after retries.</summary>
     string? SyncProblemMessage { get; }
 
+    /// <summary>Non-null when the device store refused a write, so local changes are not durable.</summary>
+    string? LocalStoreProblem { get; }
+
     /// <summary>Newest first. Holds the last auto-resolved sync conflicts.</summary>
     IReadOnlyList<BoardSyncConflict> RecentConflicts { get; }
 
@@ -35,6 +38,7 @@ public sealed class NoOpBoardSyncStatus : IBoardSyncStatus
     public DateTimeOffset? LastSyncedUtc => null;
     public int PendingCount => 0;
     public string? SyncProblemMessage => null;
+    public string? LocalStoreProblem => null;
     public IReadOnlyList<BoardSyncConflict> RecentConflicts => [];
 
     public event EventHandler? Changed

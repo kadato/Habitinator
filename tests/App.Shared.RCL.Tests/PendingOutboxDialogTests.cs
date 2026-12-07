@@ -29,6 +29,7 @@ public sealed class PendingOutboxDialogTests : IAsyncDisposable
         _ctx.Services.AddMudServices();
         _ctx.Services.AddSingleton(_syncRequestor);
         _ctx.Services.AddSingleton(Substitute.For<IBoardSyncStatus>());
+        _ctx.Services.AddSingleton(Substitute.For<IUserNotifier>());
     }
 
     public async ValueTask DisposeAsync()

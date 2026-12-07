@@ -1,3 +1,5 @@
+using App.Shared.RCL.Models;
+
 namespace App.Shared.RCL.Services.Board.Local;
 
 /// <summary>How one sync conflict was resolved.</summary>
@@ -19,4 +21,7 @@ public sealed record BoardSyncConflict(
     Guid ItemId,
     string Title,
     BoardSyncConflictOutcome Outcome,
-    string ChangedFields);
+    string ChangedFields,
+    Guid ConflictId = default,
+    BoardSyncItem? LosingItem = null,
+    BoardSyncItem? WinningItem = null);

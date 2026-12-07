@@ -37,16 +37,26 @@ public sealed partial class LocalFirstBoardDataService
             _gate.Release();
         }
 
-        if (!string.IsNullOrWhiteSpace(cursor) && !fullMirrorStale)
+        // A stale full mirror is a reason to also pull a snapshot, not a reason to
+        // skip the delta. Skipping the delta here used to stall every remote change
+        // whenever one outbox row stayed behind, because the snapshot path refused
+        // to replace the mirror while the outbox was non-empty.
+        var pulledDelta = false;
+        if (!string.IsNullOrWhiteSpace(cursor))
         {
             (var hasResult, var success) = await TryPullDeltaMirrorAsync(userKey, cursor, cancellationToken);
             if (hasResult)
             {
-                return success;
+                pulledDelta = success;
+                if (!fullMirrorStale || !success)
+                {
+                    return success;
+                }
             }
         }
 
-        return await TryPullSnapshotMirrorAsync(userKey, cancellationToken);
+        var pulledSnapshot = await TryPullSnapshotMirrorAsync(userKey, cancellationToken);
+        return pulledSnapshot || pulledDelta;
     }
 
     private async Task<(bool HasResult, bool Success)> TryPullDeltaMirrorAsync(string userKey, string cursor, CancellationToken cancellationToken)
@@ -76,22 +86,13 @@ public sealed partial class LocalFirstBoardDataService
                 return (true, false);
             }
 
-            if (pageDelta is null)
+            if (pageDelta is null || pageDelta.Items is null || pageDelta.DeletedItemIds is null)
             {
                 if (page == 0)
                 {
-                    await _gate.WaitAsync(cancellationToken);
-                    try
-                    {
-                        var meta = await store.GetMetaAsync(cancellationToken);
-                        meta.LastSyncCursorUtc = null;
-                        await store.SetMetaAsync(meta, cancellationToken);
-                    }
-                    finally
-                    {
-                        _gate.Release();
-                    }
-
+                    // A malformed delta must not advance the cursor. Clear it so the
+                    // next pull asks for a full snapshot instead.
+                    await ResetSyncCursorAsync(cancellationToken);
                     return (false, false);
                 }
 
@@ -125,6 +126,21 @@ public sealed partial class LocalFirstBoardDataService
             await store.SetMetaAsync(meta, cancellationToken);
             _cachedSnapshot = null;
             return (true, true);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task ResetSyncCursorAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var meta = await store.GetMetaAsync(cancellationToken);
+            meta.LastSyncCursorUtc = null;
+            await store.SetMetaAsync(meta, cancellationToken);
         }
         finally
         {
@@ -166,11 +182,6 @@ public sealed partial class LocalFirstBoardDataService
                 return false;
             }
 
-            if (await store.HasOutboxAsync(userKey, cancellationToken))
-            {
-                return false;
-            }
-
             await ReplaceMirrorAsync(userKey, snap, cancellationToken);
             return true;
         }
@@ -186,11 +197,48 @@ public sealed partial class LocalFirstBoardDataService
             .. snap.Habits.Select(h => BoardLocalRow.FromModel(userKey, h, false)),
             .. snap.Dailies.Select(d => BoardLocalRow.FromModel(userKey, d, false)),
             .. snap.Todos.Select(t => BoardLocalRow.FromModel(userKey, t, false))];
+        await PreservePendingRowsAsync(userKey, rows, cancellationToken);
         await store.ReplaceAllItemsAsync(userKey, rows, ComputeMirrorCursor(snap), cancellationToken);
         var meta = await store.GetMetaAsync(cancellationToken);
         meta.LastFullMirrorUtc = DateTimeOffset.UtcNow;
         await store.SetMetaAsync(meta, cancellationToken);
         _cachedSnapshot = null;
+    }
+
+    /// <summary>
+    ///     Keeps the local rows for items with pending outbox operations when a server
+    ///     snapshot replaces the mirror. The pending operations were built on those rows,
+    ///     and their server changes are filtered out of delta pulls for the same reason.
+    ///     Without this, a full refresh would overwrite optimistic edits that never reached
+    ///     the server.
+    /// </summary>
+    private async Task PreservePendingRowsAsync(
+        string userKey,
+        List<BoardLocalRow> rows,
+        CancellationToken cancellationToken)
+    {
+        var pending = await store.ListOutboxAsync(userKey, cancellationToken);
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        var pendingIds = BoardOutboxReferencedIds.CollectFromPayloads(
+            pending.Select(entry => (entry.Kind, entry.PayloadJson)));
+        if (pendingIds.Count == 0)
+        {
+            return;
+        }
+
+        var existing = await store.ListItemsAsync(userKey, includeArchived: true, cancellationToken);
+        var preserved = existing.Where(row => pendingIds.Contains(row.Id)).ToList();
+        if (preserved.Count == 0)
+        {
+            return;
+        }
+
+        rows.RemoveAll(row => pendingIds.Contains(row.Id));
+        rows.AddRange(preserved);
     }
 
     private static string ComputeMirrorCursor(BoardSnapshot snap)

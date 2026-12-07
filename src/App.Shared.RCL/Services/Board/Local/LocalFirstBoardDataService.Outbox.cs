@@ -69,7 +69,7 @@ public sealed partial class LocalFirstBoardDataService
             bool Available(BoardOutboxEntry entry) => attempted is null || !attempted.Contains(entry.OperationId);
 
             BoardOutboxEntry? pick = ordered.FirstOrDefault(o =>
-                Available(o) && o.AttemptCount < QuarantineAfterAttempts && IsDue(o));
+                Available(o) && !IsQuarantined(o) && IsDue(o));
 
             pick ??= ordered.FirstOrDefault(o => Available(o) && IsDue(o));
 
@@ -96,10 +96,14 @@ public sealed partial class LocalFirstBoardDataService
             var resolvedByRetry = await HandleRemoteConflictAsync(operationId, ex, cancellationToken);
             return (OutboxDrainResult.Drained, resolvedByRetry);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Outbox operation {OperationId} failed.", operationId);
-            await RecordOutboxFailureAsync(operationId, ex.Message, cancellationToken);
+            await RecordOutboxFailureAsync(operationId, ex.Message, IsTransientFailure(ex), cancellationToken);
             attempted?.Add(operationId);
             return (OutboxDrainResult.Failed, false);
         }
@@ -125,72 +129,7 @@ public sealed partial class LocalFirstBoardDataService
         maxBatchSize = Math.Min(maxBatchSize, RetroCompletionBatchMaxSize);
         await store.EnsureReadyAsync(cancellationToken);
 
-        List<Guid> batch;
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
-            if (userKey is null)
-            {
-                return 0;
-            }
-
-            await EnsureUserScopeAsync(userKey, cancellationToken);
-            var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
-                .OrderBy(o => o.CreatedAtUtc)
-                .ThenBy(o => o.OperationId)
-                .ToList();
-
-            batch = [];
-            DateOnly? completedOn = null;
-            var itemIds = new HashSet<Guid>();
-            foreach (var entry in ordered)
-            {
-                if (batch.Count >= maxBatchSize
-                    || entry.AttemptCount >= QuarantineAfterAttempts
-                    || !IsDue(entry)
-                    || entry.Kind != BoardOutboxOperationKind.CompleteDailyForDate)
-                {
-                    break;
-                }
-
-                CompleteDailyOutboxPayload? payload;
-                try
-                {
-                    payload = SharedJson.Deserialize<CompleteDailyOutboxPayload>(entry.PayloadJson);
-                }
-                catch (JsonException)
-                {
-                    break;
-                }
-
-                if (payload is null)
-                {
-                    break;
-                }
-
-                if (completedOn is null)
-                {
-                    completedOn = payload.CompletedOn;
-                }
-                else if (completedOn != payload.CompletedOn)
-                {
-                    break;
-                }
-
-                if (!itemIds.Add(payload.ItemId))
-                {
-                    break;
-                }
-
-                batch.Add(entry.OperationId);
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
-
+        var batch = await CollectRetroCompletionBatchAsync(maxBatchSize, cancellationToken);
         if (batch.Count < 2)
         {
             return 0;
@@ -199,6 +138,84 @@ public sealed partial class LocalFirstBoardDataService
         var results = await Task.WhenAll(
             batch.Select(operationId => DrainOneForBatchAsync(operationId, cancellationToken)));
         return results.Count(success => success);
+    }
+
+    private async Task<List<Guid>> CollectRetroCompletionBatchAsync(int maxBatchSize, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
+            if (userKey is null)
+            {
+                return [];
+            }
+
+            await EnsureUserScopeAsync(userKey, cancellationToken);
+            var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
+                .OrderBy(o => o.CreatedAtUtc)
+                .ThenBy(o => o.OperationId)
+                .ToList();
+
+            return SelectRetroCompletionBatch(ordered, maxBatchSize);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private static List<Guid> SelectRetroCompletionBatch(IReadOnlyList<BoardOutboxEntry> ordered, int maxBatchSize)
+    {
+        List<Guid> batch = [];
+        DateOnly? completedOn = null;
+        var itemIds = new HashSet<Guid>();
+        foreach (var entry in ordered)
+        {
+            if (batch.Count >= maxBatchSize
+                || IsQuarantined(entry)
+                || !IsDue(entry)
+                || entry.Kind != BoardOutboxOperationKind.CompleteDailyForDate)
+            {
+                break;
+            }
+
+            var payload = ReadCompleteDailyPayload(entry.PayloadJson);
+            if (payload is null)
+            {
+                break;
+            }
+
+            if (completedOn is null)
+            {
+                completedOn = payload.CompletedOn;
+            }
+            else if (completedOn != payload.CompletedOn)
+            {
+                break;
+            }
+
+            if (!itemIds.Add(payload.ItemId))
+            {
+                break;
+            }
+
+            batch.Add(entry.OperationId);
+        }
+
+        return batch;
+    }
+
+    private static CompleteDailyOutboxPayload? ReadCompleteDailyPayload(string payloadJson)
+    {
+        try
+        {
+            return SharedJson.Deserialize<CompleteDailyOutboxPayload>(payloadJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -242,7 +259,7 @@ public sealed partial class LocalFirstBoardDataService
             foreach (var entry in ordered)
             {
                 if (batch.Count >= maxBatchSize
-                    || entry.AttemptCount >= QuarantineAfterAttempts
+                    || IsQuarantined(entry)
                     || !IsDue(entry)
                     || entry.Kind == BoardOutboxOperationKind.Create)
                 {
@@ -281,6 +298,14 @@ public sealed partial class LocalFirstBoardDataService
             batch.Select(operationId => DrainOneForBatchAsync(operationId, cancellationToken)));
         return results.Count(success => success);
     }
+
+    /// <summary>
+    ///     A failed operation is quarantined after repeated deterministic failures. A
+    ///     transient network or server failure never quarantines it, no matter how many
+    ///     times it retries.
+    /// </summary>
+    private static bool IsQuarantined(BoardOutboxEntry entry) =>
+        entry.AttemptCount >= QuarantineAfterAttempts && !entry.LastFailureWasTransient;
 
     private static bool IsDue(BoardOutboxEntry entry)
     {

@@ -16,4 +16,7 @@ public sealed class LocalBoardStoreMetaRow
 
     /// <summary>ISO-8601 timestamp of the last full snapshot mirror replace. Null means never.</summary>
     public string? LastFullMirrorUtc { get; set; }
+
+    /// <summary>ISO-8601 timestamp of the last sync pass that made progress. Null means never.</summary>
+    public string? LastSyncedUtc { get; set; }
 }

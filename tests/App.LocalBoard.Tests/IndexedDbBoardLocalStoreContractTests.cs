@@ -100,6 +100,27 @@ public sealed class IndexedDbBoardLocalStoreContractTests : BoardLocalStoreContr
     }
 
     [Fact]
+    public async Task FailedPersist_ReportsLocalStoreProblemUntilTheNextSuccessfulSave()
+    {
+        var status = new BoardSyncStatus();
+        await using var store = new IndexedDbBoardLocalStore(
+            _js,
+            NullLogger<IndexedDbBoardLocalStore>.Instance,
+            status);
+        await store.EnsureReadyAsync();
+        await store.UpsertItemAsync(Row("alice", "retry"));
+        _js.FailNextSave = true;
+
+        await store.FlushAsync();
+
+        status.LocalStoreProblem.Should().NotBeNullOrWhiteSpace();
+
+        await store.FlushAsync();
+
+        status.LocalStoreProblem.Should().BeNull();
+    }
+
+    [Fact]
     public async Task FailedPersist_RetriesThePendingRowsOnTheNextFlush()
     {
         var row = Row("alice", "retry");

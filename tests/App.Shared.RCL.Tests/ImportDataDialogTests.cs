@@ -118,6 +118,8 @@ public sealed class ImportDataDialogTests : IAsyncDisposable
 
         public string? SyncProblemMessage { get; set; }
 
+        public string? LocalStoreProblem { get; set; }
+
         public IReadOnlyList<BoardSyncConflict> RecentConflicts { get; set; } = [];
 
 #pragma warning disable CS0067

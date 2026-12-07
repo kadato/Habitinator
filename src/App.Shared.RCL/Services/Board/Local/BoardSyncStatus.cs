@@ -8,6 +8,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
     private bool _isSyncing;
     private DateTimeOffset? _lastSyncedUtc;
     private string? _syncProblemMessage;
+    private string? _localStoreProblem;
     private int _pendingCount;
 
     public bool IsOffline
@@ -102,6 +103,34 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
         }
     }
 
+    public string? LocalStoreProblem
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _localStoreProblem;
+            }
+        }
+        private set
+        {
+            var changed = false;
+            lock (_stateLock)
+            {
+                if (!string.Equals(_localStoreProblem, value, StringComparison.Ordinal))
+                {
+                    _localStoreProblem = value;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                OnChanged();
+            }
+        }
+    }
+
     public int PendingCount
     {
         get
@@ -159,6 +188,42 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
         OnChanged();
     }
 
+    /// <summary>Removes one resolved conflict after the user restores or dismisses its losing version.</summary>
+    public void RemoveConflict(Guid conflictId)
+    {
+        lock (_conflicts)
+        {
+            if (_conflicts.Count == 0)
+            {
+                return;
+            }
+
+            var kept = _conflicts.Where(conflict => conflict.ConflictId != conflictId).ToList();
+            _conflicts.Clear();
+            foreach (var conflict in kept)
+            {
+                _conflicts.Enqueue(conflict);
+            }
+        }
+
+        OnChanged();
+    }
+
+    public void ClearConflicts()
+    {
+        lock (_conflicts)
+        {
+            if (_conflicts.Count == 0)
+            {
+                return;
+            }
+
+            _conflicts.Clear();
+        }
+
+        OnChanged();
+    }
+
     public event EventHandler? Changed;
 
     internal void SetSyncing(bool value) => IsSyncing = value;
@@ -169,6 +234,8 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
 
     public void SetProblem(string? value) => SyncProblemMessage = value;
 
+    public void SetLocalStoreProblem(string? value) => LocalStoreProblem = value;
+
     public void SetPendingCount(int value) => PendingCount = Math.Max(0, value);
 
     public void ClearSyncState()
@@ -177,6 +244,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
         {
             _lastSyncedUtc = null;
             _syncProblemMessage = null;
+            _localStoreProblem = null;
             _pendingCount = 0;
         }
 

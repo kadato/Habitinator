@@ -13,6 +13,11 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 {
     private const int StuckAfterAttempts = 8;
 
+    private static readonly TimeSpan ActiveSyncInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan RetrySyncInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan IdleSyncInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan BackgroundSyncInterval = TimeSpan.FromMinutes(15);
+
     public static string PausedProblemMessage => Loc.System["Auto-sync is off."];
 
     private readonly LocalFirstBoardDataService _board;
@@ -26,7 +31,6 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private readonly Func<bool> _isOfflineProbe;
     private readonly IBoardSyncLeaseProvider? _leaseProvider;
     private readonly SemaphoreSlim _run = new(1, 1);
-    private readonly PeriodicTimer _timer = new(TimeSpan.FromSeconds(60));
     private readonly CancellationTokenSource _appStopping = new();
     private readonly Channel<SyncRequest> _syncChannel = Channel.CreateBounded<SyncRequest>(new BoundedChannelOptions(1)
     {
@@ -199,86 +203,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                 return;
             }
 
-            var progressed = false;
-            var attempted = new HashSet<Guid>();
-            while (true)
+            var progressed = await SyncOnceAsync(cancellationToken);
+            if (progressed)
             {
-                // A retro save queues several completion rows. They update
-                // separate dailies for the same day, so send them together.
-                if (await _board.TryDrainRetroCompletionBatchAsync(
-                        LocalFirstBoardDataService.RetroCompletionBatchMaxSize, cancellationToken) > 0)
-                {
-                    progressed = true;
-                    continue;
-                }
-
-                // Bulk archive, delete, move, and toggle commands queue one row
-                // per item. Each operation changes a separate row, so send the
-                // rows together.
-                if (await _board.TryDrainIndependentBatchAsync(
-                        LocalFirstBoardDataService.IndependentBatchMaxSize, cancellationToken) > 0)
-                {
-                    progressed = true;
-                    continue;
-                }
-
-                // Creates and mixed-kind runs stay in strict order. A failed
-                // operation is recorded and skipped for the rest of this pass,
-                // so it cannot block newer work until the next tick.
-                var drain = await _board.TryDrainNextOutboxOperationAsync(attempted, cancellationToken);
-                if (drain == OutboxDrainResult.Drained)
-                {
-                    progressed = true;
-                    continue;
-                }
-
-                if (drain == OutboxDrainResult.Failed)
-                {
-                    continue;
-                }
-
-                break;
+                await RecordProgressAsync(notifyOnProgress, cancellationToken);
             }
 
-            if (await _board.TryPullRemoteMirrorAsync(cancellationToken))
-            {
-                progressed = true;
-            }
-
-            try
-            {
-                await FlushPendingQueuesAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogTrace(ex, "Activity and settings pending flush failed.");
-            }
+            await ReportStuckAsync(cancellationToken);
 
             if (progressed)
             {
-                _status.SetLastSynced(DateTimeOffset.UtcNow);
-                if (notifyOnProgress)
-                {
-                    _ = NotifyRefreshInBackgroundAsync(cancellationToken);
-                }
-            }
-
-            var stuck = await _board.TryGetStuckOutboxHintAsync(StuckAfterAttempts, cancellationToken);
-            _status.SetProblem(stuck);
-            await RefreshPendingCountAsync(cancellationToken);
-
-            if (progressed)
-            {
-                try
-                {
-                    using var scope = _services.CreateScope();
-                    var stats = scope.ServiceProvider.GetService<IActivityStatisticsReader>();
-                    stats?.InvalidateCache();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogTrace(ex, "Could not invalidate stats cache after sync.");
-                }
+                InvalidateStatisticsCache();
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -293,6 +228,113 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         finally
         {
             _status.SetSyncing(false);
+        }
+    }
+
+    private async Task<bool> SyncOnceAsync(CancellationToken cancellationToken)
+    {
+        var progressed = await DrainOutboxAsync(cancellationToken);
+
+        if (await _board.TryPullRemoteMirrorAsync(cancellationToken))
+        {
+            progressed = true;
+        }
+
+        try
+        {
+            await FlushPendingQueuesAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogTrace(ex, "Activity and settings pending flush failed.");
+        }
+
+        return progressed;
+    }
+
+    private async Task<bool> DrainOutboxAsync(CancellationToken cancellationToken)
+    {
+        var progressed = false;
+        var attempted = new HashSet<Guid>();
+        while (true)
+        {
+            // A retro save queues several completion rows. They update
+            // separate dailies for the same day, so send them together.
+            if (await _board.TryDrainRetroCompletionBatchAsync(
+                    LocalFirstBoardDataService.RetroCompletionBatchMaxSize, cancellationToken) > 0)
+            {
+                progressed = true;
+                continue;
+            }
+
+            // Bulk archive, delete, move, and toggle commands queue one row
+            // per item. Each operation changes a separate row, so send the
+            // rows together.
+            if (await _board.TryDrainIndependentBatchAsync(
+                    LocalFirstBoardDataService.IndependentBatchMaxSize, cancellationToken) > 0)
+            {
+                progressed = true;
+                continue;
+            }
+
+            // Creates and mixed-kind runs stay in strict order. A failed
+            // operation is recorded and skipped for the rest of this pass,
+            // so it cannot block newer work until the next tick.
+            var drain = await _board.TryDrainNextOutboxOperationAsync(attempted, cancellationToken);
+            if (drain == OutboxDrainResult.Drained)
+            {
+                progressed = true;
+                continue;
+            }
+
+            if (drain == OutboxDrainResult.Failed)
+            {
+                continue;
+            }
+
+            break;
+        }
+
+        return progressed;
+    }
+
+    private async Task RecordProgressAsync(bool notifyOnProgress, CancellationToken cancellationToken)
+    {
+        var syncedAt = DateTimeOffset.UtcNow;
+        _status.SetLastSynced(syncedAt);
+        try
+        {
+            await _board.SetLastSyncedUtcAsync(syncedAt, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Persisting the last-synced time failed.");
+        }
+
+        if (notifyOnProgress)
+        {
+            _ = NotifyRefreshInBackgroundAsync(cancellationToken);
+        }
+    }
+
+    private async Task ReportStuckAsync(CancellationToken cancellationToken)
+    {
+        var stuck = await _board.TryGetStuckOutboxHintAsync(StuckAfterAttempts, cancellationToken);
+        _status.SetProblem(stuck);
+        await RefreshPendingCountAsync(cancellationToken);
+    }
+
+    private void InvalidateStatisticsCache()
+    {
+        try
+        {
+            using var scope = _services.CreateScope();
+            var stats = scope.ServiceProvider.GetService<IActivityStatisticsReader>();
+            stats?.InvalidateCache();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogTrace(ex, "Could not invalidate stats cache after sync.");
         }
     }
 
@@ -402,8 +444,8 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                 var allowWhileHidden = false;
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
-                var timerTask = _timer.WaitForNextTickAsync(cts.Token).AsTask();
-                var completed = await Task.WhenAny(channelTask, timerTask);
+                var delayTask = Task.Delay(NextSyncDelay(), cts.Token);
+                var completed = await Task.WhenAny(channelTask, delayTask);
                 await cts.CancelAsync();
 
                 if (completed == channelTask)
@@ -433,6 +475,43 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
     }
 
+    /// <summary>
+    ///     Picks the next poll gap. Work that is queued retries quickly. An idle client
+    ///     polls slowly so a background tab does not keep the server awake for nothing.
+    ///     The jitter spreads devices out so a server restart does not cause a burst of requests.
+    /// </summary>
+    private TimeSpan NextSyncDelay()
+    {
+        TimeSpan baseDelay;
+        if (_pausePreference.IsPaused)
+        {
+            baseDelay = IdleSyncInterval;
+        }
+        else if (_status.IsOffline)
+        {
+            baseDelay = BackgroundSyncInterval;
+        }
+        else if (!string.IsNullOrEmpty(_status.SyncProblemMessage))
+        {
+            baseDelay = RetrySyncInterval;
+        }
+        else if (!_isActive)
+        {
+            baseDelay = BackgroundSyncInterval;
+        }
+        else if (_status.PendingCount > 0)
+        {
+            baseDelay = ActiveSyncInterval;
+        }
+        else
+        {
+            baseDelay = IdleSyncInterval;
+        }
+
+        var jitter = 0.8 + (Random.Shared.NextDouble() * 0.4);
+        return TimeSpan.FromMilliseconds(baseDelay.TotalMilliseconds * jitter);
+    }
+
     private async Task NotifyRefreshInBackgroundAsync(CancellationToken cancellationToken)
     {
         try
@@ -459,7 +538,6 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         _disposed = true;
         _appStopping.Cancel();
         _appStopping.Dispose();
-        _timer.Dispose();
         _run.Dispose();
     }
 }

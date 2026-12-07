@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
@@ -22,10 +23,14 @@ public sealed partial class LocalFirstBoardDataService
         {
             return await HandleRemoteConflictAsync(operationId, ex, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Outbox operation {OperationId} failed.", operationId);
-            await RecordOutboxFailureAsync(operationId, ex.Message, cancellationToken);
+            await RecordOutboxFailureAsync(operationId, ex.Message, IsTransientFailure(ex), cancellationToken);
             return false;
         }
     }
@@ -310,7 +315,7 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    private async Task RecordOutboxFailureAsync(Guid operationId, string message, CancellationToken cancellationToken)
+    private async Task RecordOutboxFailureAsync(Guid operationId, string message, bool transient, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -321,6 +326,7 @@ public sealed partial class LocalFirstBoardDataService
                 still.AttemptCount++;
                 still.LastAttemptUtc = DateTime.UtcNow;
                 still.LastError = message;
+                still.LastFailureWasTransient = transient;
                 await store.UpdateOutboxAsync(still, cancellationToken);
             }
         }
@@ -329,6 +335,24 @@ public sealed partial class LocalFirstBoardDataService
             _gate.Release();
         }
     }
+
+    /// <summary>
+    ///     Problems that say nothing about the operation itself. They still back off, but
+    ///     they must not count toward the quarantine limit, or a short server outage would
+    ///     hold a user's edits behind a manual retry.
+    /// </summary>
+    private static bool IsTransientFailure(Exception ex) =>
+        ex switch
+        {
+            TaskCanceledException => true,
+            HttpRequestException { StatusCode: null } => true,
+            HttpRequestException { StatusCode: HttpStatusCode.RequestTimeout } => true,
+            HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => true,
+            HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => true,
+            HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => true,
+            HttpRequestException request => (int?)request.StatusCode >= 500,
+            _ => false
+        };
 
     private static TimeSpan Backoff(int attempt) =>
         TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, Math.Min(attempt, 8))));

@@ -131,6 +131,7 @@ public sealed class SyncStatusIndicatorTests : IAsyncDisposable
         public DateTimeOffset? LastSyncedUtc { get; set; }
         public int PendingCount { get; set; }
         public string? SyncProblemMessage { get; set; }
+        public string? LocalStoreProblem { get; set; }
         public IReadOnlyList<BoardSyncConflict> RecentConflicts { get; set; } = [];
 
 #pragma warning disable CS0067

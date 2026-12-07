@@ -196,6 +196,11 @@
 
         try
         {
+            if (LocalBoardLifecycle is LocalFirstBoardDataService localFirst)
+            {
+                await localFirst.ClearConflictJournalAsync();
+            }
+
             await LocalBoardLifecycle.ClearAllLocalStateAsync();
         }
         catch

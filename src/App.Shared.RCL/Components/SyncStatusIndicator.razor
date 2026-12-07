@@ -75,12 +75,13 @@ else
             if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
             {
                 var pending = await board.GetPendingOutboxAsync();
-                if (pending.Count > 0)
+                var conflicts = await board.GetConflictJournalAsync();
+                if (pending.Count > 0 || conflicts.Count > 0)
                 {
                     DialogParameters<PendingOutboxDialog> parameters = new()
                     {
                         { x => x.Pending, pending },
-                        { x => x.Conflicts, BoardSync.RecentConflicts }
+                        { x => x.Conflicts, conflicts }
                     };
                     await DialogService.ShowAsync<PendingOutboxDialog>(string.Empty, parameters, DialogDefaults.Wide);
                     return;
@@ -113,6 +114,7 @@ else
     {
         if (BoardSync.IsPaused) return SyncState.Paused;
         if (BoardSync.IsOffline) return SyncState.Offline;
+        if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem)) return SyncState.Error;
         if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage)) return SyncState.Error;
         if (BoardSync.IsSyncing) return SyncState.Syncing;
         if (BoardSync.LastSyncedUtc is not null) return SyncState.Synced;
@@ -145,6 +147,8 @@ else
             return Loc.Board["Auto-sync is off."];
         if (BoardSync.IsOffline)
             return Loc.Board["You're offline."];
+        if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem))
+            return BoardSync.LocalStoreProblem;
         if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
             return Loc.Board["Couldn't sync. Try again."];
         if (BoardSync.IsSyncing)
@@ -158,6 +162,8 @@ else
             return Loc.Board["Paused"];
         if (BoardSync.IsOffline)
             return Loc.Board["Offline"];
+        if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem))
+            return Loc.Board["Not saved"];
         if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
             return Loc.Board["Couldn't sync"];
         if (BoardSync.IsSyncing)
@@ -166,7 +172,9 @@ else
     }
 
     private bool CanRetry(SyncState state) =>
-        !BoardSync.IsSyncing && state is SyncState.Offline or SyncState.Paused or SyncState.Error;
+        !BoardSync.IsSyncing
+        && string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
+        && state is SyncState.Offline or SyncState.Paused or SyncState.Error;
 
     private static string GetRetryLabel(SyncState state) =>
         state is SyncState.Paused ? Loc.Board["Sync now"] : Loc.Board["Retry"];

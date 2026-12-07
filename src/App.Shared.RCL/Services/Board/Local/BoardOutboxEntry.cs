@@ -26,6 +26,13 @@ public sealed class BoardOutboxEntry
     public DateTime? LastAttemptUtc { get; set; }
 
     public string? LastError { get; set; }
+
+    /// <summary>
+    ///     True when the last failure looked temporary, for example a timeout, a
+    ///     connection failure, or a 5xx. Transient failures still back off, but the
+    ///     operation is never quarantined, so a server outage cannot block a user's edit.
+    /// </summary>
+    public bool LastFailureWasTransient { get; set; }
 }
 
 public sealed class BoardStoreMeta
@@ -36,4 +43,7 @@ public sealed class BoardStoreMeta
 
     /// <summary>When the mirror was last fully replaced from a server snapshot. A missing value means the mirror never refreshed.</summary>
     public DateTimeOffset? LastFullMirrorUtc { get; set; }
+
+    /// <summary>When the last sync pass made progress. Persisted so the indicator survives a reload.</summary>
+    public DateTimeOffset? LastSyncedUtc { get; set; }
 }

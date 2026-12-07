@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using App.Shared.RCL.Localization;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Board.Local;
@@ -25,6 +26,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
     private readonly InMemoryBoardLocalStore _inner = new();
     private readonly IJSRuntime _js;
     private readonly ILogger<IndexedDbBoardLocalStore> _logger;
+    private readonly BoardSyncStatus? _status;
     private readonly SemaphoreSlim _persistGate = new(1, 1);
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly Lock _dirtyGate = new();
@@ -46,10 +48,14 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
     private CancellationTokenSource? _pendingPersist;
     private DotNetObjectReference<IndexedDbBoardLocalStore>? _selfRef;
 
-    public IndexedDbBoardLocalStore(IJSRuntime js, ILogger<IndexedDbBoardLocalStore> logger)
+    public IndexedDbBoardLocalStore(
+        IJSRuntime js,
+        ILogger<IndexedDbBoardLocalStore> logger,
+        BoardSyncStatus? status = null)
     {
         _js = js;
         _logger = logger;
+        _status = status;
     }
 
     /// <summary>Raised when another tab changed the IndexedDB mirror.</summary>
@@ -591,8 +597,21 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
     private BoardLocalState ReadParts(BoardLocalLoadParts parts)
     {
-        var items = new List<BoardLocalRow>(parts.Items.Count);
-        foreach (var raw in parts.Items)
+        var items = ReadRows<BoardLocalRow>(
+            parts.Items,
+            ex => _logger.LogWarning(ex, "Skipping a corrupt local board row."));
+        var outbox = ReadRows<BoardOutboxEntry>(
+            parts.Outbox,
+            ex => _logger.LogWarning(ex, "Skipping a corrupt local outbox entry."));
+        var meta = ReadMeta(parts.Meta);
+        return new BoardLocalState(items, outbox, meta);
+    }
+
+    private static List<T> ReadRows<T>(List<string> rawValues, Action<JsonException> logCorrupt)
+        where T : class
+    {
+        var rows = new List<T>(rawValues.Count);
+        foreach (var raw in rawValues)
         {
             if (string.IsNullOrWhiteSpace(raw))
             {
@@ -601,53 +620,37 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
             try
             {
-                if (SharedJson.Deserialize<BoardLocalRow>(raw) is { } row)
+                if (SharedJson.Deserialize<T>(raw) is { } row)
                 {
-                    items.Add(row);
+                    rows.Add(row);
                 }
             }
             catch (JsonException ex)
             {
                 // One damaged row must not discard the rest of the mirror.
-                _logger.LogWarning(ex, "Skipping a corrupt local board row.");
+                logCorrupt(ex);
             }
         }
 
-        var outbox = new List<BoardOutboxEntry>(parts.Outbox.Count);
-        foreach (var raw in parts.Outbox)
+        return rows;
+    }
+
+    private BoardStoreMeta ReadMeta(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
         {
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                continue;
-            }
-
-            try
-            {
-                if (SharedJson.Deserialize<BoardOutboxEntry>(raw) is { } entry)
-                {
-                    outbox.Add(entry);
-                }
-            }
-            catch (JsonException ex)
-            {
-                _logger.LogWarning(ex, "Skipping a corrupt local outbox entry.");
-            }
+            return new BoardStoreMeta();
         }
 
-        BoardStoreMeta meta = new();
-        if (!string.IsNullOrWhiteSpace(parts.Meta))
+        try
         {
-            try
-            {
-                meta = SharedJson.Deserialize<BoardStoreMeta>(parts.Meta) ?? new BoardStoreMeta();
-            }
-            catch (JsonException ex)
-            {
-                _logger.LogWarning(ex, "Skipping a corrupt local board meta row.");
-            }
+            return SharedJson.Deserialize<BoardStoreMeta>(raw) ?? new BoardStoreMeta();
         }
-
-        return new BoardLocalState(items, outbox, meta);
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Skipping a corrupt local board meta row.");
+            return new BoardStoreMeta();
+        }
     }
 
     /// <summary>
@@ -945,6 +948,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
             var raw = await Task.Run(() => SharedJson.Serialize(payload), cancellationToken);
             await _js.InvokeVoidAsync("habBoardStore.save", cancellationToken, raw);
             _nextRetryDelay = TimeSpan.Zero;
+            _status?.SetLocalStoreProblem(null);
             return true;
         }
         catch (Exception ex)
@@ -955,6 +959,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
             }
 
             _logger.LogTrace(ex, "IndexedDB board persist failed.");
+            _status?.SetLocalStoreProblem(Loc.System["Changes are not being saved on this device. Free space or export a backup."]);
             return false;
         }
         finally

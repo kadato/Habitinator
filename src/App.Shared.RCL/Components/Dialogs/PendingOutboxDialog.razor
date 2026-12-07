@@ -5,6 +5,7 @@
 @inject IBoardSyncRequestor SyncRequestor
 @inject IBoardSyncStatus BoardSync
 @inject IServiceProvider Services
+@inject IUserNotifier Notifier
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
@@ -40,7 +41,7 @@
                         {
                             <li class="sync-conflict-row" @key="op.OperationId">
                                 <MudText Typo="Typo.body2" Class="font-weight-bold">@FormatOperation(op)</MudText>
-                                @if (op.AttemptCount >= LocalFirstBoardDataService.QuarantineAfterAttempts)
+                                @if (op.AttemptCount >= LocalFirstBoardDataService.QuarantineAfterAttempts && !op.LastFailureWasTransient)
                                 {
                                     <MudText Typo="Typo.caption" Style="color: var(--hab-type-todo-ink);">
                                         @Loc.Dialogs["Stuck after {0} tries. Retry or discard it.", op.AttemptCount]
@@ -50,8 +51,12 @@
                                 {
                                     <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Queued"]</MudText>
                                 }
+                                @if (!string.IsNullOrWhiteSpace(op.LastError))
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary" Style="overflow-wrap: anywhere;">@op.LastError</MudText>
+                                }
                                 <MudStack Row="true" Spacing="1" Class="mt-1">
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="RetryNow">@Loc.Dialogs["Retry"]</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Medium" OnClick="@(() => RetryAsync(op.OperationId))">@Loc.Dialogs["Retry"]</MudButton>
                                     @if (_confirmDiscardId == op.OperationId)
                                     {
                                         <MudButton Variant="Variant.Filled" Size="Size.Medium" Color="Color.Error" OnClick="@(() => DiscardAsync(op.OperationId))">@Loc.Dialogs["Confirm discard"]</MudButton>
@@ -66,7 +71,7 @@
                         }
                     </ul>
                     <div class="mt-3 d-flex justify-end">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" OnClick="RetryNow">@Loc.Dialogs["Sync all now"]</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" OnClick="RetryAllAsync">@Loc.Dialogs["Sync all now"]</MudButton>
                     </div>
                 }
                 @if (Conflicts.Count > 0)
@@ -78,6 +83,15 @@
                             <li class="sync-conflict-row" @key="conflict.ItemId">
                                 <MudText Typo="Typo.body2" Class="font-weight-bold">@conflict.Title</MudText>
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">@conflict.Outcome - @conflict.ChangedFields</MudText>
+                                @if (conflict.LosingItem is not null && conflict.ConflictId != Guid.Empty)
+                                {
+                                    <MudButton Variant="Variant.Outlined"
+                                               Size="Size.Medium"
+                                               Class="mt-1"
+                                               OnClick="@(() => RestoreAsync(conflict))">
+                                        @Loc.Dialogs["Restore my version"]
+                                    </MudButton>
+                                }
                             </li>
                         }
                     </ul>
@@ -177,11 +191,16 @@
         {
             if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
             {
-                await board.DiscardOutboxOperationAsync(operationId);
+                var discarded = await board.DiscardOutboxOperationAsync(operationId);
                 _confirmDiscardId = null;
-                var fresh = await board.GetPendingOutboxAsync();
-                Pending = fresh;
+                Pending = await board.GetPendingOutboxAsync();
                 StateHasChanged();
+                if (!discarded)
+                {
+                    await Notifier.NotifyAsync(
+                        Loc.Dialogs["That change is being sent. Try again in a moment."],
+                        Severity.Warning);
+                }
             }
         }
         catch (Exception ex)
@@ -190,15 +209,70 @@
         }
     }
 
-    private void RetryNow()
+    private async Task RetryAsync(Guid operationId)
     {
         try
         {
+            if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
+            {
+                await board.RetryOutboxOperationAsync(operationId);
+                Pending = await board.GetPendingOutboxAsync();
+                StateHasChanged();
+            }
+
             SyncRequestor.RequestSync();
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex.Message);
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't retry the change."], Severity.Error);
+        }
+    }
+
+    private async Task RetryAllAsync()
+    {
+        try
+        {
+            if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
+            {
+                await board.RetryAllOutboxOperationsAsync();
+                Pending = await board.GetPendingOutboxAsync();
+                StateHasChanged();
+            }
+
+            SyncRequestor.RequestSync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't retry the change."], Severity.Error);
+        }
+    }
+
+    private async Task RestoreAsync(BoardSyncConflict conflict)
+    {
+        try
+        {
+            if (Services.GetService(typeof(LocalFirstBoardDataService)) is not LocalFirstBoardDataService board)
+            {
+                return;
+            }
+
+            var restored = await board.RestoreConflictVersionAsync(conflict.ConflictId);
+            if (!restored)
+            {
+                await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version."], Severity.Error);
+                return;
+            }
+
+            Conflicts = await board.GetConflictJournalAsync();
+            await Notifier.NotifyAsync(Loc.Dialogs["Your version is queued to sync."], Severity.Success);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version."], Severity.Error);
         }
     }
 }

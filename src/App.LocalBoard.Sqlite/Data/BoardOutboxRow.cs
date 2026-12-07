@@ -24,4 +24,6 @@ public sealed class BoardOutboxRow
     public DateTime? LastAttemptUtc { get; set; }
 
     public string? LastError { get; set; }
+
+    public bool LastFailureWasTransient { get; set; }
 }

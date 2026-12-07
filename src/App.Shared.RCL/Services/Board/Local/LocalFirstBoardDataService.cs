@@ -23,6 +23,9 @@ public sealed partial class LocalFirstBoardDataService(
     /// <summary>Guards the one-time subscription to the local store's cross-tab events.</summary>
     private int _storeEventsWired;
 
+    /// <summary>Guards the one-time restore of the persisted last-synced time.</summary>
+    private int _lastSyncedHydrated;
+
     /// <summary>How long a background streak refresh waits for the server.</summary>
     private static readonly TimeSpan RemoteStreakBackgroundTimeout = TimeSpan.FromSeconds(10);
 
@@ -60,7 +63,45 @@ public sealed partial class LocalFirstBoardDataService(
     public Task EnsureStoreReadyAsync(CancellationToken cancellationToken = default)
     {
         WireStoreEvents();
-        return store.EnsureReadyAsync(cancellationToken);
+        return EnsureStoreReadyCoreAsync(cancellationToken);
+    }
+
+    private async Task EnsureStoreReadyCoreAsync(CancellationToken cancellationToken)
+    {
+        await store.EnsureReadyAsync(cancellationToken);
+        if (Interlocked.Exchange(ref _lastSyncedHydrated, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var meta = await store.GetMetaAsync(cancellationToken);
+            if (meta.LastSyncedUtc is { } lastSynced)
+            {
+                syncStatus.SetLastSynced(lastSynced);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not restore the last-synced time.");
+        }
+    }
+
+    /// <summary>Persists the last-synced time so the indicator survives a reload.</summary>
+    public async Task SetLastSyncedUtcAsync(DateTimeOffset value, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var meta = await store.GetMetaAsync(cancellationToken);
+            meta.LastSyncedUtc = value;
+            await store.SetMetaAsync(meta, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>
@@ -530,6 +571,7 @@ public sealed partial class LocalFirstBoardDataService(
         // another account. Reset the cursor so this user starts with a full pull
         // instead of continuing from the other account's position.
         _cachedSnapshot = null;
+        syncStatus.SetLastSynced(null);
         await store.SetMetaAsync(new BoardStoreMeta { BoundUserKey = userKey }, cancellationToken);
     }
 

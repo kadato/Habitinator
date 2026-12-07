@@ -1017,6 +1017,9 @@
   <data name="Offline" xml:space="preserve">
     <value>Offline</value>
   </data>
+  <data name="Not saved" xml:space="preserve">
+    <value>Nincs mentve</value>
+  </data>
   <data name="OK" xml:space="preserve">
     <value>OK</value>
   </data>

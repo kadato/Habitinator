@@ -13,10 +13,10 @@ public sealed class SqliteBoardLocalStore(
     ILogger<SqliteBoardLocalStore> logger) : IBoardLocalStore, IDisposable
 {
     /// <summary>Bump when <see cref="EnsureSqliteBoardColumnsAsync" /> gains a migration step.</summary>
-    internal const int CurrentSchemaVersion = 6;
+    internal const int CurrentSchemaVersion = 8;
 
     // PRAGMA does not accept parameters. Keep this in sync with CurrentSchemaVersion.
-    private const string SetSchemaVersionSql = "PRAGMA user_version = 6;";
+    private const string SetSchemaVersionSql = "PRAGMA user_version = 8;";
 
     private readonly SemaphoreSlim _schemaLock = new(1, 1);
     private volatile bool _schemaReady;
@@ -72,7 +72,8 @@ public sealed class SqliteBoardLocalStore(
         {
             BoundUserKey = meta?.BoundUserKey,
             LastSyncCursorUtc = meta?.LastSyncCursorUtc,
-            LastFullMirrorUtc = TryParseMirrorUtc(meta?.LastFullMirrorUtc)
+            LastFullMirrorUtc = TryParseMirrorUtc(meta?.LastFullMirrorUtc),
+            LastSyncedUtc = TryParseMirrorUtc(meta?.LastSyncedUtc)
         };
     }
 
@@ -87,7 +88,8 @@ public sealed class SqliteBoardLocalStore(
                 Id = 1,
                 BoundUserKey = meta.BoundUserKey,
                 LastSyncCursorUtc = meta.LastSyncCursorUtc,
-                LastFullMirrorUtc = FormatMirrorUtc(meta.LastFullMirrorUtc)
+                LastFullMirrorUtc = FormatMirrorUtc(meta.LastFullMirrorUtc),
+                LastSyncedUtc = FormatMirrorUtc(meta.LastSyncedUtc)
             });
         }
         else
@@ -95,6 +97,7 @@ public sealed class SqliteBoardLocalStore(
             row.BoundUserKey = meta.BoundUserKey;
             row.LastSyncCursorUtc = meta.LastSyncCursorUtc;
             row.LastFullMirrorUtc = FormatMirrorUtc(meta.LastFullMirrorUtc);
+            row.LastSyncedUtc = FormatMirrorUtc(meta.LastSyncedUtc);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -247,41 +250,10 @@ public sealed class SqliteBoardLocalStore(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
-            foreach (var idChunk in Chunk(deletedIds, 500))
-            {
-                await db.BoardItems
-                    .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                    .ExecuteDeleteAsync(cancellationToken);
-            }
-
+            await DeleteDeltaItemsAsync(db, userKey, deletedIds, cancellationToken);
             if (upserts.Count > 0)
             {
-                var ids = upserts.Select(item => item.Id).Distinct().ToList();
-                var existingById = new Dictionary<Guid, LocalBoardItemRow>();
-                foreach (var idChunk in Chunk(ids, 500))
-                {
-                    var chunkRows = await db.BoardItems
-                        .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                        .ToDictionaryAsync(x => x.Id, cancellationToken);
-                    foreach (var kv in chunkRows)
-                    {
-                        existingById[kv.Key] = kv.Value;
-                    }
-                }
-
-                foreach (var item in upserts)
-                {
-                    var local = BoardLocalRow.FromModel(userKey, item, awaitingCreate: false);
-                    if (existingById.TryGetValue(item.Id, out var existing))
-                    {
-                        existing.UserKey = userKey;
-                        existing.CopyFrom(local);
-                    }
-                    else
-                    {
-                        db.BoardItems.Add(LocalBoardItemRow.From(local));
-                    }
-                }
+                await UpsertDeltaItemsAsync(db, userKey, upserts, cancellationToken);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -292,6 +264,64 @@ public sealed class SqliteBoardLocalStore(
             await transaction.RollbackAsync(cancellationToken);
             throw;
         }
+    }
+
+    private static async Task DeleteDeltaItemsAsync(
+        LocalBoardDbContext db,
+        string userKey,
+        IReadOnlyList<Guid> deletedIds,
+        CancellationToken cancellationToken)
+    {
+        foreach (var idChunk in Chunk(deletedIds, 500))
+        {
+            await db.BoardItems
+                .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+    }
+
+    private static async Task UpsertDeltaItemsAsync(
+        LocalBoardDbContext db,
+        string userKey,
+        IReadOnlyList<BoardItem> upserts,
+        CancellationToken cancellationToken)
+    {
+        var ids = upserts.Select(item => item.Id).Distinct().ToList();
+        var existingById = await LoadItemsByIdAsync(db, userKey, ids, cancellationToken);
+        foreach (var item in upserts)
+        {
+            var local = BoardLocalRow.FromModel(userKey, item, awaitingCreate: false);
+            if (existingById.TryGetValue(item.Id, out var existing))
+            {
+                existing.UserKey = userKey;
+                existing.CopyFrom(local);
+            }
+            else
+            {
+                db.BoardItems.Add(LocalBoardItemRow.From(local));
+            }
+        }
+    }
+
+    private static async Task<Dictionary<Guid, LocalBoardItemRow>> LoadItemsByIdAsync(
+        LocalBoardDbContext db,
+        string userKey,
+        IReadOnlyList<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        var existingById = new Dictionary<Guid, LocalBoardItemRow>();
+        foreach (var idChunk in Chunk(ids, 500))
+        {
+            var chunkRows = await db.BoardItems
+                .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, cancellationToken);
+            foreach (var kv in chunkRows)
+            {
+                existingById[kv.Key] = kv.Value;
+            }
+        }
+
+        return existingById;
     }
 
     public async Task<IReadOnlyList<BoardOutboxEntry>> ListOutboxAsync(string userKey, CancellationToken cancellationToken = default)
@@ -452,6 +482,7 @@ public sealed class SqliteBoardLocalStore(
         row.AttemptCount = entry.AttemptCount;
         row.LastAttemptUtc = entry.LastAttemptUtc;
         row.LastError = entry.LastError;
+        row.LastFailureWasTransient = entry.LastFailureWasTransient;
     }
 
     public async Task DeleteOutboxAsync(Guid operationId, CancellationToken cancellationToken = default)
@@ -492,6 +523,7 @@ public sealed class SqliteBoardLocalStore(
             meta.BoundUserKey = null;
             meta.LastSyncCursorUtc = null;
             meta.LastFullMirrorUtc = null;
+            meta.LastSyncedUtc = null;
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -509,7 +541,8 @@ public sealed class SqliteBoardLocalStore(
         CreatedAtUtc = row.CreatedAtUtc,
         AttemptCount = row.AttemptCount,
         LastAttemptUtc = row.LastAttemptUtc,
-        LastError = row.LastError
+        LastError = row.LastError,
+        LastFailureWasTransient = row.LastFailureWasTransient
     };
 
     private static BoardOutboxRow ToRow(BoardOutboxEntry entry) => new()
@@ -522,7 +555,8 @@ public sealed class SqliteBoardLocalStore(
         CreatedAtUtc = entry.CreatedAtUtc,
         AttemptCount = entry.AttemptCount,
         LastAttemptUtc = entry.LastAttemptUtc,
-        LastError = entry.LastError
+        LastError = entry.LastError,
+        LastFailureWasTransient = entry.LastFailureWasTransient
     };
 
     private static async Task EnsureSqliteBoardColumnsAsync(LocalBoardDbContext db, CancellationToken cancellationToken)
@@ -533,67 +567,112 @@ public sealed class SqliteBoardLocalStore(
             var boardColumns = await GetTableColumnsAsync(db, "BoardItems", cancellationToken);
             var metaColumns = await GetTableColumnsAsync(db, "Meta", cancellationToken);
             var outboxColumns = await GetTableColumnsAsync(db, "Outbox", cancellationToken);
+            await EnsureBoardItemColumnsAsync(db, boardColumns, cancellationToken);
+            await EnsureMetaColumnsAsync(db, metaColumns, cancellationToken);
+            await EnsureOutboxColumnsAsync(db, outboxColumns, cancellationToken);
+        }
 
-            (string Column, string Ddl)[] boardMigrations =
-            [
-                ("ServerUpdatedAtUtc", "ALTER TABLE BoardItems ADD COLUMN ServerUpdatedAtUtc TEXT NULL;"),
-                ("CreatedAtUtc", "ALTER TABLE BoardItems ADD COLUMN CreatedAtUtc TEXT NULL;"),
-                ("IsArchived", "ALTER TABLE BoardItems ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;"),
-                ("HabitPeriodStart", "ALTER TABLE BoardItems ADD COLUMN HabitPeriodStart TEXT NULL;"),
-                ("HabitWeekdays", "ALTER TABLE BoardItems ADD COLUMN HabitWeekdays INTEGER NOT NULL DEFAULT 0;"),
-                ("DailyWeekdays", "ALTER TABLE BoardItems ADD COLUMN DailyWeekdays INTEGER NOT NULL DEFAULT 0;"),
-                ("DailyPostponedUntil", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedUntil TEXT NULL;"),
-                ("DailyPostponedFrom", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedFrom TEXT NULL;"),
-                ("TargetCount", "ALTER TABLE BoardItems ADD COLUMN TargetCount INTEGER NULL;"),
-                ("DailySkippedOn", "ALTER TABLE BoardItems ADD COLUMN DailySkippedOn TEXT NULL;"),
-                ("TodoRepeat", "ALTER TABLE BoardItems ADD COLUMN TodoRepeat INTEGER NOT NULL DEFAULT 0;"),
-                ("TodoRepeatInterval", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatInterval INTEGER NOT NULL DEFAULT 1;"),
-                ("TodoRepeatAnchorDay", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatAnchorDay INTEGER NULL;"),
-                ("TodoRepeatEndDate", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatEndDate TEXT NULL;"),
-                ("TodoLastCompletedOn", "ALTER TABLE BoardItems ADD COLUMN TodoLastCompletedOn TEXT NULL;"),
-                ("Priority", "ALTER TABLE BoardItems ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;")
-            ];
+        await EnsureBoardIndexesAsync(db, cancellationToken);
 
-            foreach (var (column, ddl) in boardMigrations)
+        if (schemaVersion < CurrentSchemaVersion)
+        {
+            await db.Database.ExecuteSqlRawAsync(SetSchemaVersionSql, cancellationToken);
+        }
+    }
+
+    private static async Task EnsureBoardItemColumnsAsync(
+        LocalBoardDbContext db,
+        HashSet<string> boardColumns,
+        CancellationToken cancellationToken)
+    {
+        (string Column, string Ddl)[] boardMigrations =
+        [
+            ("ServerUpdatedAtUtc", "ALTER TABLE BoardItems ADD COLUMN ServerUpdatedAtUtc TEXT NULL;"),
+            ("CreatedAtUtc", "ALTER TABLE BoardItems ADD COLUMN CreatedAtUtc TEXT NULL;"),
+            ("IsArchived", "ALTER TABLE BoardItems ADD COLUMN IsArchived INTEGER NOT NULL DEFAULT 0;"),
+            ("HabitPeriodStart", "ALTER TABLE BoardItems ADD COLUMN HabitPeriodStart TEXT NULL;"),
+            ("HabitWeekdays", "ALTER TABLE BoardItems ADD COLUMN HabitWeekdays INTEGER NOT NULL DEFAULT 0;"),
+            ("DailyWeekdays", "ALTER TABLE BoardItems ADD COLUMN DailyWeekdays INTEGER NOT NULL DEFAULT 0;"),
+            ("DailyPostponedUntil", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedUntil TEXT NULL;"),
+            ("DailyPostponedFrom", "ALTER TABLE BoardItems ADD COLUMN DailyPostponedFrom TEXT NULL;"),
+            ("TargetCount", "ALTER TABLE BoardItems ADD COLUMN TargetCount INTEGER NULL;"),
+            ("DailySkippedOn", "ALTER TABLE BoardItems ADD COLUMN DailySkippedOn TEXT NULL;"),
+            ("TodoRepeat", "ALTER TABLE BoardItems ADD COLUMN TodoRepeat INTEGER NOT NULL DEFAULT 0;"),
+            ("TodoRepeatInterval", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatInterval INTEGER NOT NULL DEFAULT 1;"),
+            ("TodoRepeatAnchorDay", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatAnchorDay INTEGER NULL;"),
+            ("TodoRepeatEndDate", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatEndDate TEXT NULL;"),
+            ("TodoLastCompletedOn", "ALTER TABLE BoardItems ADD COLUMN TodoLastCompletedOn TEXT NULL;"),
+            ("Priority", "ALTER TABLE BoardItems ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;")
+        ];
+
+        foreach (var (column, ddl) in boardMigrations)
+        {
+            if (!boardColumns.Contains(column))
             {
-                if (!boardColumns.Contains(column))
-                {
-                    await db.Database.ExecuteSqlRawAsync(ddl, cancellationToken);
-                }
-            }
-
-            if (!boardColumns.Contains("SortOrder"))
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "ALTER TABLE BoardItems ADD COLUMN SortOrder REAL NULL;",
-                    cancellationToken);
-                await db.Database.ExecuteSqlRawAsync(
-                    "UPDATE BoardItems SET SortOrder = rowid WHERE SortOrder IS NULL;",
-                    cancellationToken);
-            }
-
-            if (!metaColumns.Contains("LastSyncCursorUtc"))
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "ALTER TABLE Meta ADD COLUMN LastSyncCursorUtc TEXT NULL;",
-                    cancellationToken);
-            }
-
-            if (!metaColumns.Contains("LastFullMirrorUtc"))
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "ALTER TABLE Meta ADD COLUMN LastFullMirrorUtc TEXT NULL;",
-                    cancellationToken);
-            }
-
-            if (!outboxColumns.Contains("BaseItemJson"))
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "ALTER TABLE Outbox ADD COLUMN BaseItemJson TEXT NULL;",
-                    cancellationToken);
+                await db.Database.ExecuteSqlRawAsync(ddl, cancellationToken);
             }
         }
 
+        if (!boardColumns.Contains("SortOrder"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE BoardItems ADD COLUMN SortOrder REAL NULL;",
+                cancellationToken);
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE BoardItems SET SortOrder = rowid WHERE SortOrder IS NULL;",
+                cancellationToken);
+        }
+    }
+
+    private static async Task EnsureMetaColumnsAsync(
+        LocalBoardDbContext db,
+        HashSet<string> metaColumns,
+        CancellationToken cancellationToken)
+    {
+        if (!metaColumns.Contains("LastSyncCursorUtc"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Meta ADD COLUMN LastSyncCursorUtc TEXT NULL;",
+                cancellationToken);
+        }
+
+        if (!metaColumns.Contains("LastFullMirrorUtc"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Meta ADD COLUMN LastFullMirrorUtc TEXT NULL;",
+                cancellationToken);
+        }
+
+        if (!metaColumns.Contains("LastSyncedUtc"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Meta ADD COLUMN LastSyncedUtc TEXT NULL;",
+                cancellationToken);
+        }
+    }
+
+    private static async Task EnsureOutboxColumnsAsync(
+        LocalBoardDbContext db,
+        HashSet<string> outboxColumns,
+        CancellationToken cancellationToken)
+    {
+        if (!outboxColumns.Contains("BaseItemJson"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Outbox ADD COLUMN BaseItemJson TEXT NULL;",
+                cancellationToken);
+        }
+
+        if (!outboxColumns.Contains("LastFailureWasTransient"))
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE Outbox ADD COLUMN LastFailureWasTransient INTEGER NOT NULL DEFAULT 0;",
+                cancellationToken);
+        }
+    }
+
+    private static async Task EnsureBoardIndexesAsync(LocalBoardDbContext db, CancellationToken cancellationToken)
+    {
         // Indexes are idempotent and cheap. Keep them outside the version gate so
         // a database restored from an odd state still gets the expected indexes.
         await db.Database.ExecuteSqlRawAsync(
@@ -607,11 +686,6 @@ public sealed class SqliteBoardLocalStore(
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS IX_Outbox_UserKey_CreatedAtUtc ON Outbox (UserKey, CreatedAtUtc);",
             cancellationToken);
-
-        if (schemaVersion < CurrentSchemaVersion)
-        {
-            await db.Database.ExecuteSqlRawAsync(SetSchemaVersionSql, cancellationToken);
-        }
     }
 
     private static async Task<int> GetSchemaVersionAsync(LocalBoardDbContext db, CancellationToken cancellationToken)

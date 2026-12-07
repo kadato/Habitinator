@@ -50,11 +50,13 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
     public async Task Meta_RoundTrips()
     {
         var stamp = new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero);
+        var synced = new DateTimeOffset(2026, 5, 6, 8, 9, 10, TimeSpan.Zero);
         await Store.SetMetaAsync(new BoardStoreMeta
         {
             BoundUserKey = "alice@example.com",
             LastSyncCursorUtc = "cursor-1",
-            LastFullMirrorUtc = stamp
+            LastFullMirrorUtc = stamp,
+            LastSyncedUtc = synced
         });
 
         var meta = await Store.GetMetaAsync();
@@ -62,6 +64,7 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
         meta.BoundUserKey.Should().Be("alice@example.com");
         meta.LastSyncCursorUtc.Should().Be("cursor-1");
         meta.LastFullMirrorUtc.Should().Be(stamp);
+        meta.LastSyncedUtc.Should().Be(synced);
     }
 
     [Fact]
@@ -346,6 +349,7 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
 
         first.AttemptCount = 3;
         first.LastError = "boom";
+        first.LastFailureWasTransient = true;
         await Store.UpdateOutboxAsync(first);
         (await Store.FindOutboxAsync(first.OperationId)).Should().BeEquivalentTo(first);
 

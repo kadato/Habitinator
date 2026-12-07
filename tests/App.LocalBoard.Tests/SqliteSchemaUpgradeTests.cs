@@ -39,7 +39,10 @@ public sealed class SqliteSchemaUpgradeTests : IDisposable
                 "TodoRepeatEndDate", "TodoLastCompletedOn", "Priority"]);
 
             var metaColumns = await ReadColumnNamesAsync(connection, "Meta");
-            metaColumns.Should().Contain(["LastSyncCursorUtc", "LastFullMirrorUtc"]);
+            metaColumns.Should().Contain(["LastSyncCursorUtc", "LastFullMirrorUtc", "LastSyncedUtc"]);
+
+            var outboxColumns = await ReadColumnNamesAsync(connection, "Outbox");
+            outboxColumns.Should().Contain(["BaseItemJson", "LastFailureWasTransient"]);
 
             await using (var row = connection.CreateCommand())
             {

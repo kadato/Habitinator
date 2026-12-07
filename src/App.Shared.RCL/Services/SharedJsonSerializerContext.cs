@@ -57,6 +57,8 @@ namespace App.Shared.RCL.Services;
 [JsonSerializable(typeof(BoardSnapshot))]
 [JsonSerializable(typeof(BoardSyncDelta))]
 [JsonSerializable(typeof(BoardSyncItem))]
+[JsonSerializable(typeof(BoardSyncConflict))]
+[JsonSerializable(typeof(List<BoardSyncConflict>))]
 [JsonSerializable(typeof(DailyChecklistItem))]
 [JsonSerializable(typeof(DailyChecklistItem[]))]
 [JsonSerializable(typeof(List<DailyChecklistItem>))]

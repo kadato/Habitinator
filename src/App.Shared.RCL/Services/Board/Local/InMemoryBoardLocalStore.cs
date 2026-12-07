@@ -20,7 +20,8 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             {
                 BoundUserKey = _meta.BoundUserKey,
                 LastSyncCursorUtc = _meta.LastSyncCursorUtc,
-                LastFullMirrorUtc = _meta.LastFullMirrorUtc
+                LastFullMirrorUtc = _meta.LastFullMirrorUtc,
+                LastSyncedUtc = _meta.LastSyncedUtc
             });
         }
     }
@@ -33,7 +34,8 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             {
                 BoundUserKey = meta.BoundUserKey,
                 LastSyncCursorUtc = meta.LastSyncCursorUtc,
-                LastFullMirrorUtc = meta.LastFullMirrorUtc
+                LastFullMirrorUtc = meta.LastFullMirrorUtc,
+                LastSyncedUtc = meta.LastSyncedUtc
             };
         }
 
@@ -254,7 +256,8 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
                 {
                     BoundUserKey = _meta.BoundUserKey,
                     LastSyncCursorUtc = _meta.LastSyncCursorUtc,
-                    LastFullMirrorUtc = _meta.LastFullMirrorUtc
+                    LastFullMirrorUtc = _meta.LastFullMirrorUtc,
+                    LastSyncedUtc = _meta.LastSyncedUtc
                 });
         }
     }
@@ -315,7 +318,8 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             {
                 BoundUserKey = state.Meta?.BoundUserKey,
                 LastSyncCursorUtc = state.Meta?.LastSyncCursorUtc,
-                LastFullMirrorUtc = state.Meta?.LastFullMirrorUtc
+                LastFullMirrorUtc = state.Meta?.LastFullMirrorUtc,
+                LastSyncedUtc = state.Meta?.LastSyncedUtc
             };
         }
     }
@@ -330,6 +334,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         CreatedAtUtc = source.CreatedAtUtc,
         AttemptCount = source.AttemptCount,
         LastAttemptUtc = source.LastAttemptUtc,
-        LastError = source.LastError
+        LastError = source.LastError,
+        LastFailureWasTransient = source.LastFailureWasTransient
     };
 }

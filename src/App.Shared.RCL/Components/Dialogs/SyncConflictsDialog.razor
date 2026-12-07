@@ -1,5 +1,7 @@
 @using App.Shared.RCL.Services.Board.Local
 @inject IUserDateFormatService DateFormatService
+@inject IServiceProvider Services
+@inject IUserNotifier Notifier
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
     <DialogContent>
@@ -21,6 +23,15 @@
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@DateFormatService.Format(conflict.OccurredAtUtc.LocalDateTime)</MudText>
                             <MudText Typo="Typo.caption">@OutcomeText(conflict.Outcome)</MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@FieldsText(conflict.ChangedFields)</MudText>
+                            @if (conflict.LosingItem is not null && conflict.ConflictId != Guid.Empty)
+                            {
+                                <MudButton Variant="Variant.Outlined"
+                                           Size="Size.Medium"
+                                           Class="mt-1"
+                                           OnClick="@(() => RestoreAsync(conflict))">
+                                    @Loc.Dialogs["Restore my version"]
+                                </MudButton>
+                            }
                         </li>
                     }
                 </ul>
@@ -35,6 +46,33 @@
     [Parameter] public IReadOnlyList<BoardSyncConflict> Conflicts { get; set; } = [];
 
     private void Close() => MudDialog.Close();
+
+    private async Task RestoreAsync(BoardSyncConflict conflict)
+    {
+        try
+        {
+            if (Services.GetService(typeof(LocalFirstBoardDataService)) is not LocalFirstBoardDataService board)
+            {
+                return;
+            }
+
+            var restored = await board.RestoreConflictVersionAsync(conflict.ConflictId);
+            if (!restored)
+            {
+                await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version."], Severity.Error);
+                return;
+            }
+
+            Conflicts = await board.GetConflictJournalAsync();
+            await Notifier.NotifyAsync(Loc.Dialogs["Your version is queued to sync."], Severity.Success);
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version."], Severity.Error);
+        }
+    }
 
     private static string OutcomeText(BoardSyncConflictOutcome outcome) => outcome switch
     {

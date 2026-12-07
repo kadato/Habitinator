@@ -9,6 +9,7 @@
     private NotificationSettings? _settings;
     private bool _wasOffline;
     private string? _lastProblem;
+    private string? _lastStorageProblem;
 
     protected override async Task OnInitializedAsync()
     {
@@ -53,11 +54,16 @@
         var isOffline = BoardSync.IsOffline;
         var isPaused = BoardSync.IsPaused;
         var problem = BoardSync.SyncProblemMessage;
+        var storageProblem = BoardSync.LocalStoreProblem;
         var alertsEnabled = _settings is null || _settings.SyncFailureAlertsEnabled;
 
         try
         {
-            if (alertsEnabled && isOffline && !_wasOffline && !isPaused)
+            if (alertsEnabled && !string.IsNullOrEmpty(storageProblem) && !string.Equals(storageProblem, _lastStorageProblem, StringComparison.Ordinal))
+            {
+                await UserNotifier.NotifyAsync(storageProblem, Severity.Error);
+            }
+            else if (alertsEnabled && isOffline && !_wasOffline && !isPaused)
             {
                 await UserNotifier.NotifyAsync(Loc.Board["You're offline"], Severity.Warning);
             }
@@ -76,6 +82,7 @@
         {
             _wasOffline = isOffline;
             _lastProblem = problem;
+            _lastStorageProblem = storageProblem;
         }
     }
 

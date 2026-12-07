@@ -29,7 +29,7 @@ public sealed class ApiSession : IApiSession
     private readonly ILogger<ApiSession> _logger;
     private readonly Lazy<Task> _load;
 
-    public ApiSession(
+    public ApiSession( // NOSONAR: DI constructor. The container resolves each dependency, and a wrapper type would only hide the registrations.
         IAuthTokenStore store,
         MauiBoardHubService hub,
         IBoardLocalStoreLifecycle localBoard,
@@ -64,6 +64,9 @@ public sealed class ApiSession : IApiSession
     public string? Email { get; private set; }
 
     public Task LoadAsync(CancellationToken cancellationToken = default) => _load.Value;
+
+    public Task WaitForReadyAsync(CancellationToken cancellationToken = default) =>
+        LoadAsync(cancellationToken);
 
     private async Task LoadCoreAsync(CancellationToken cancellationToken)
     {
@@ -187,6 +190,11 @@ public sealed class ApiSession : IApiSession
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
+        }
+
+        if (_localBoard is LocalFirstBoardDataService localFirst)
+        {
+            await localFirst.ClearConflictJournalAsync(cancellationToken);
         }
 
         await _localBoard.ClearAllLocalStateAsync(cancellationToken);

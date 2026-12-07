@@ -75,8 +75,25 @@ public sealed partial class LocalFirstBoardDataService
 
         kept |= PickText(merged, local, server, baseRow, row => row.Title, (row, value) => row.Title = value ?? string.Empty, localWins);
         kept |= PickText(merged, local, server, baseRow, row => row.Notes, (row, value) => row.Notes = value, localWins);
-        kept |= PickText(merged, local, server, baseRow, row => row.Tags, (row, value) => row.Tags = value, localWins);
-        kept |= PickText(merged, local, server, baseRow, row => row.ChecklistJson, (row, value) => row.ChecklistJson = value, localWins);
+
+        var mergedTags = MergeTags(baseRow.Tags, local.Tags, server.Tags);
+        if (!string.Equals(mergedTags ?? string.Empty, server.Tags ?? string.Empty, StringComparison.Ordinal))
+        {
+            merged.Tags = mergedTags;
+            kept = true;
+        }
+
+        var mergedChecklist = MergeChecklistJson(
+            baseRow.ChecklistJson,
+            local.ChecklistJson,
+            server.ChecklistJson,
+            localWins);
+        if (!string.Equals(mergedChecklist ?? string.Empty, server.ChecklistJson ?? string.Empty, StringComparison.Ordinal))
+        {
+            merged.ChecklistJson = mergedChecklist;
+            kept = true;
+        }
+
         kept |= Pick(merged, local, server, baseRow, row => row.Priority, (row, value) => row.Priority = value, localWins);
         kept |= PickSortOrder(merged, local, server, baseRow, localWins);
 
@@ -285,5 +302,182 @@ public sealed partial class LocalFirstBoardDataService
 
         _cachedSnapshot = null;
         RequestSyncSoon();
+    }
+
+    /// <summary>
+    ///     Three-way set merge for comma-separated tags. A tag added on one side survives
+    ///     when the other side did not remove it, so two devices adding different tags keep
+    ///     both. Order follows the device list, then the server's additions.
+    /// </summary>
+    private static string? MergeTags(string? baseRaw, string? localRaw, string? serverRaw)
+    {
+        List<string> local = [.. BoardTagUtil.ParseTags(localRaw)];
+        List<string> server = [.. BoardTagUtil.ParseTags(serverRaw)];
+        List<string> baseTags = [.. BoardTagUtil.ParseTags(baseRaw)];
+
+        var baseSet = new HashSet<string>(baseTags, StringComparer.OrdinalIgnoreCase);
+        var localSet = new HashSet<string>(local, StringComparer.OrdinalIgnoreCase);
+        var serverSet = new HashSet<string>(server, StringComparer.OrdinalIgnoreCase);
+
+        bool Keep(string tag)
+        {
+            var inBase = baseSet.Contains(tag);
+            var inLocal = localSet.Contains(tag);
+            var inServer = serverSet.Contains(tag);
+
+            // A side that did not change the tag cannot decide it. When both sides
+            // changed the same tag they changed it in the same direction, because a
+            // tag is either present or absent.
+            if (inLocal != inBase)
+            {
+                return inLocal;
+            }
+
+            return inServer != inBase ? inServer : inLocal;
+        }
+
+        var merged = new List<string>(local.Count + server.Count + baseTags.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in local.Concat(server).Concat(baseTags).Where(Keep).Where(seen.Add))
+        {
+            merged.Add(tag);
+        }
+
+        return merged.Count == 0 ? null : string.Join(",", merged);
+    }
+
+    /// <summary>
+    ///     Three-way merge for checklist rows. Rows are matched by their stable ids, so one
+    ///     device checking item A and another checking item B keeps both checks. A row one
+    ///     side deleted stays deleted unless the other side edited it and its write is newer.
+    /// </summary>
+    private static string? MergeChecklistJson(
+        string? baseRaw,
+        string? localRaw,
+        string? serverRaw,
+        bool localWins)
+    {
+        var baseItems = DailyChecklistJson.Parse(baseRaw).ToDictionary(item => item.Id);
+        List<DailyChecklistItem> local = [.. DailyChecklistJson.Parse(localRaw)];
+        List<DailyChecklistItem> server = [.. DailyChecklistJson.Parse(serverRaw)];
+        var localById = local.ToDictionary(item => item.Id);
+        var serverById = server.ToDictionary(item => item.Id);
+
+        var merged = new List<DailyChecklistItem>(local.Count + server.Count);
+#pragma warning disable S3267 // DistinctBy keeps the first spelling and the loop needs the item, not only its id.
+        foreach (var item in local.Concat(server).DistinctBy(item => item.Id))
+#pragma warning restore S3267
+        {
+            baseItems.TryGetValue(item.Id, out var baseItem);
+            var localItem = localById.GetValueOrDefault(item.Id);
+            var serverItem = serverById.GetValueOrDefault(item.Id);
+            var result = MergeChecklistItem(baseItem, localItem, serverItem, localWins);
+            if (result is not null)
+            {
+                merged.Add(result);
+            }
+        }
+
+        return DailyChecklistJson.Serialize(merged);
+    }
+
+    private static DailyChecklistItem? MergeChecklistItem(
+        DailyChecklistItem? baseItem,
+        DailyChecklistItem? localItem,
+        DailyChecklistItem? serverItem,
+        bool localWins)
+    {
+        if (localItem is null)
+        {
+            return MergeDeviceDeletedItem(baseItem, serverItem, localWins);
+        }
+
+        if (serverItem is null)
+        {
+            return MergeServerDeletedItem(baseItem, localItem, localWins);
+        }
+
+        if (baseItem is null)
+        {
+            return localWins ? localItem : serverItem;
+        }
+
+        if (localItem == baseItem)
+        {
+            return serverItem;
+        }
+
+        if (serverItem == baseItem)
+        {
+            return localItem;
+        }
+
+        var text = MergeValue(baseItem.Text, localItem.Text, serverItem.Text, localWins);
+        var isDone = MergeValue(baseItem.IsDone, localItem.IsDone, serverItem.IsDone, localWins);
+        var doneOn = isDone
+            ? MergeValue(baseItem.DoneOn, localItem.DoneOn, serverItem.DoneOn, localWins)
+            : null;
+        return new DailyChecklistItem(localItem.Id, text, isDone, doneOn);
+    }
+
+    private static DailyChecklistItem? MergeDeviceDeletedItem(
+        DailyChecklistItem? baseItem,
+        DailyChecklistItem? serverItem,
+        bool localWins)
+    {
+        if (serverItem is null)
+        {
+            return null;
+        }
+
+        // The device removed the row. The removal wins when the server did not
+        // touch it, or when the device write is the later one.
+        if (baseItem is null)
+        {
+            return serverItem;
+        }
+
+        if (serverItem == baseItem)
+        {
+            return null;
+        }
+
+        return localWins ? null : serverItem;
+    }
+
+    private static DailyChecklistItem? MergeServerDeletedItem(
+        DailyChecklistItem? baseItem,
+        DailyChecklistItem? localItem,
+        bool localWins)
+    {
+        // The server removed the row. Keep it only when the device changed it
+        // and its write is the later one.
+        if (baseItem is null)
+        {
+            return localItem;
+        }
+
+        if (localItem == baseItem)
+        {
+            return null;
+        }
+
+        return localWins ? localItem : null;
+    }
+
+    private static T MergeValue<T>(T baseValue, T localValue, T serverValue, bool localWins)
+    {
+        var comparer = EqualityComparer<T>.Default;
+        if (comparer.Equals(localValue, baseValue))
+        {
+            return serverValue;
+        }
+
+        if (comparer.Equals(serverValue, baseValue))
+        {
+            return localValue;
+        }
+
+        return localWins ? localValue : serverValue;
     }
 }

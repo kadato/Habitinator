@@ -322,7 +322,7 @@ def run_theme(browser, base, theme):
                     "snippet": "",
                 }
             )
-        ax_missing, ax_unnamed, ax_nodes, aria = snapshot_names(page, ctx)
+        _, ax_unnamed, ax_nodes, _ = snapshot_names(page, ctx)
         for m in ax_unnamed[:20]:
             violations.append(
                 {

@@ -1,3 +1,4 @@
+# Starts a local SonarQube container, creates the project, and writes .sonar_token.
 # Check if SonarQube container is already running
 $containerName = "sonarqube"
 $port = 9900
@@ -71,6 +72,16 @@ try {
 $tokenRes = Invoke-RestMethod -Uri "http://localhost:$port/api/user_tokens/generate?name=HabitinatorScanner" -Method Post -Headers $newAuthHeader
 $token = $tokenRes.token
 Write-Host "Generated Token: $token"
+
+# SonarCloud uses the "Sonar way comprehensive" profile. Match it locally so the
+# analysis reports the same rules.
+$profiles = Invoke-RestMethod -Uri "http://localhost:$port/api/qualityprofiles/search" -Headers $newAuthHeader
+foreach ($profile in $profiles.profiles | Where-Object { $_.name -eq "Sonar way comprehensive" -and -not $_.isDefault }) {
+    $language = [uri]::EscapeDataString($profile.language)
+    $qualityProfile = [uri]::EscapeDataString($profile.name)
+    Invoke-RestMethod -Uri "http://localhost:$port/api/qualityprofiles/set_default?language=$language&qualityProfile=$qualityProfile" -Method Post -Headers $newAuthHeader | Out-Null
+    Write-Host "Default quality profile set to 'Sonar way comprehensive' for $($profile.language)."
+}
 
 # Save token to file for the scanner task
 $token | Out-File -FilePath ".sonar_token" -Encoding utf8

@@ -67,9 +67,13 @@ def write_entries(path, entries):
             .replace(">", "&gt;")
             .replace("\r\n", "\n")
         )
-        lines.append('  <data name="%s" xml:space="preserve">' % name)
-        lines.append("    <value>%s</value>" % value)
-        lines.append("  </data>")
+        lines.extend(
+            [
+                '  <data name="%s" xml:space="preserve">' % name,
+                "    <value>%s</value>" % value,
+                "  </data>",
+            ]
+        )
     lines.append("</root>")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -98,6 +102,7 @@ def add(path, tsv, overwrite):
 REFERENCE = re.compile(
     r'\b(Common|Auth|Board|Dialogs|Settings|Ai|Stats|System)\[\s*"((?:[^"\\]|\\.)*)"'
 )
+RESX_GLOB = "*.resx"
 
 
 def case_duplicates(entries):
@@ -107,9 +112,7 @@ def case_duplicates(entries):
     return [sorted(keys) for keys in groups.values() if len(keys) > 1]
 
 
-def check(root):
-    root = Path(root)
-    src = root / "src"
+def collect_references(src):
     references = {}
     for path in list(src.rglob("*.cs")) + list(src.rglob("*.razor")):
         if "/bin/" in str(path) or "/obj/" in str(path):
@@ -118,57 +121,78 @@ def check(root):
         for table, key in REFERENCE.findall(text):
             key = key.replace('\\"', '"').replace("\\\\", "\\")
             references.setdefault(table, {}).setdefault(key, set()).add(str(path))
+    return references
 
+
+def check_case_duplicates(localization_dir):
     failures = 0
-    tables = set()
-    localization_dir = src / "App.Shared.RCL" / "Localization"
-    neutral_files = sorted(
-        f for f in localization_dir.glob("*.resx") if f.stem.count(".") == 0
-    )
-    cultures = {
-        f.name[len(f.stem.split(".")[0]) + 1 : -len(".resx")]
-        for f in localization_dir.glob("*.resx")
-        if f.stem.count(".") > 0
-    }
-    for resx in sorted(localization_dir.glob("*.resx")):
+    for resx in sorted(localization_dir.glob(RESX_GLOB)):
         for keys in case_duplicates(read_entries(resx)):
             failures += 1
             print(
                 "case duplicate %s: %s"
                 % (resx.name, ", ".join('"%s"' % key for key in keys))
             )
-    for resx in neutral_files:
-        # Satellite files are named <Table>.<culture>.resx and are checked below.
-        if resx.stem.count(".") > 0:
+    return failures
+
+
+def check_translations(resx, table, entries, cultures):
+    failures = 0
+    for culture in sorted(cultures):
+        satellite = resx.parent / (table + "." + culture + ".resx")
+        if not satellite.exists():
+            failures += 1
+            print("missing satellite %s[%s]" % (table, culture))
             continue
-        table = resx.stem
-        tables.add(table)
-        entries = read_entries(resx)
-        used = references.get(table, {})
-        missing = sorted(set(used) - set(entries))
-        unused = sorted(set(entries) - set(used))
-        for key in missing:
+        translated = read_entries(satellite)
+        for key in sorted(set(entries) - set(translated)):
             failures += 1
-            print(
-                'missing  %s["%s"]  (%s)'
-                % (table, key, ", ".join(sorted(used[key])[:3]))
-            )
-        for key in unused:
+            print("untranslated %s[%s] %s" % (table, culture, key))
+        for key in sorted(set(translated) - set(entries)):
             failures += 1
-            print('unused   %s["%s"]' % (table, key))
-        for culture in sorted(cultures):
-            satellite = resx.parent / (table + "." + culture + ".resx")
-            if not satellite.exists():
-                failures += 1
-                print("missing satellite %s[%s]" % (table, culture))
-                continue
-            translated = read_entries(satellite)
-            for key in sorted(set(entries) - set(translated)):
-                failures += 1
-                print("untranslated %s[%s] %s" % (table, culture, key))
-            for key in sorted(set(translated) - set(entries)):
-                failures += 1
-                print("stale key    %s[%s] %s" % (table, culture, key))
+            print("stale key    %s[%s] %s" % (table, culture, key))
+    return failures
+
+
+def check_neutral_file(resx, references, cultures):
+    table = resx.stem
+    entries = read_entries(resx)
+    used = references.get(table, {})
+    missing = sorted(set(used) - set(entries))
+    unused = sorted(set(entries) - set(used))
+    failures = 0
+    for key in missing:
+        failures += 1
+        print(
+            'missing  %s["%s"]  (%s)' % (table, key, ", ".join(sorted(used[key])[:3]))
+        )
+    for key in unused:
+        failures += 1
+        print('unused   %s["%s"]' % (table, key))
+    failures += check_translations(resx, table, entries, cultures)
+    return failures
+
+
+def check(root):
+    root = Path(root)
+    src = root / "src"
+    references = collect_references(src)
+
+    failures = 0
+    tables = set()
+    localization_dir = src / "App.Shared.RCL" / "Localization"
+    neutral_files = sorted(
+        f for f in localization_dir.glob(RESX_GLOB) if f.stem.count(".") == 0
+    )
+    cultures = {
+        f.name[len(f.stem.split(".")[0]) + 1 : -len(".resx")]
+        for f in localization_dir.glob(RESX_GLOB)
+        if f.stem.count(".") > 0
+    }
+    failures += check_case_duplicates(localization_dir)
+    for resx in neutral_files:
+        tables.add(resx.stem)
+        failures += check_neutral_file(resx, references, cultures)
     for table in sorted(set(references) - tables):
         failures += 1
         print("unknown table %s" % table)

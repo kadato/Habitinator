@@ -74,6 +74,44 @@ public sealed class SqliteActivityEventLocalStore(
             .Select(x => x.Json)
             .ToListAsync(cancellationToken);
 
+        return DeserializeRows(rows);
+    }
+
+    public async Task<IReadOnlyList<UserActivityEventRecord>> ReadRangeAsync(
+        string userKey,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var fromTicks = fromUtc.UtcTicks;
+        var toTicks = toUtc.UtcTicks;
+        var rows = await db.ActivityEvents.AsNoTracking()
+            .Where(x => x.UserKey == userKey && x.OccurredAtUtcTicks >= fromTicks && x.OccurredAtUtcTicks < toTicks)
+            .OrderBy(x => x.OccurredAtUtcTicks)
+            .ThenBy(x => x.Id)
+            .Select(x => x.Json)
+            .ToListAsync(cancellationToken);
+
+        return DeserializeRows(rows);
+    }
+
+    public async Task PruneBeforeAsync(
+        string userKey,
+        DateTimeOffset cutoffUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureSchemaAsync(cancellationToken);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var cutoffTicks = cutoffUtc.UtcTicks;
+        await db.ActivityEvents
+            .Where(x => x.UserKey == userKey && x.OccurredAtUtcTicks < cutoffTicks)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private List<UserActivityEventRecord> DeserializeRows(List<string> rows)
+    {
         List<UserActivityEventRecord> events = [with(capacity: rows.Count)];
         foreach (var row in rows)
         {

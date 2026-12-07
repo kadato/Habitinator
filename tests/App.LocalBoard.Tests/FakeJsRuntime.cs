@@ -14,7 +14,7 @@ internal sealed class FakeJsRuntime : IJSRuntime
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, BoardLocalRow> _items = [];
     private readonly Dictionary<Guid, BoardOutboxEntry> _outbox = [];
-    private readonly Dictionary<string, List<string>> _activity = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _activity = [with(StringComparer.Ordinal)];
     private BoardStoreMeta _meta = new();
 
     public int SaveCount { get; private set; }
@@ -79,6 +79,34 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 lock (_gate)
                 {
                     result = _activity.TryGetValue(readUserKey, out var list) ? list.ToArray() : [];
+                }
+                break;
+            case "habActivityStore.readRange" when args is { Length: > 2 }
+                && args[0] is string rangeUserKey
+                && args[1] is long fromMs
+                && args[2] is long toMs:
+                lock (_gate)
+                {
+                    result = _activity.TryGetValue(rangeUserKey, out var rangeList)
+                        ? rangeList.Where(json =>
+                        {
+                            var record = SharedJson.Deserialize<UserActivityEventRecord>(json);
+                            var ms = record.OccurredAtUtc.ToUnixTimeMilliseconds();
+                            return ms >= fromMs && ms < toMs;
+                        }).ToArray()
+                        : [];
+                }
+                break;
+            case "habActivityStore.pruneBefore" when args is { Length: > 1 }
+                && args[0] is string pruneUserKey
+                && args[1] is long cutoffMs:
+                lock (_gate)
+                {
+                    if (_activity.TryGetValue(pruneUserKey, out var pruneList))
+                    {
+                        pruneList.RemoveAll(json =>
+                            SharedJson.Deserialize<UserActivityEventRecord>(json).OccurredAtUtc.ToUnixTimeMilliseconds() < cutoffMs);
+                    }
                 }
                 break;
             case "habActivityStore.clear" when args is { Length: > 0 } && args[0] is string clearUserKey:

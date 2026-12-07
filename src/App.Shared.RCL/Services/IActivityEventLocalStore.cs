@@ -22,5 +22,26 @@ public interface IActivityEventLocalStore
 
     Task<IReadOnlyList<UserActivityEventRecord>> ReadAllAsync(string userKey, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    ///     Reads events in [fromUtc, toUtc). Stores with an index override this so the
+    ///     statistics page does not have to load the full log to show one period.
+    /// </summary>
+    async Task<IReadOnlyList<UserActivityEventRecord>> ReadRangeAsync(
+        string userKey,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var all = await ReadAllAsync(userKey, cancellationToken);
+        return [.. all.Where(record => record.OccurredAtUtc >= fromUtc && record.OccurredAtUtc < toUtc)];
+    }
+
+    /// <summary>
+    ///     Drops events older than <paramref name="cutoffUtc" />. The server remains the
+    ///     long-range source once an event is out of the local retention window.
+    /// </summary>
+    Task PruneBeforeAsync(string userKey, DateTimeOffset cutoffUtc, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
     Task ClearAsync(string userKey, CancellationToken cancellationToken = default);
 }

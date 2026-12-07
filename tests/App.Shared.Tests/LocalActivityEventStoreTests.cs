@@ -28,6 +28,38 @@ public sealed class LocalActivityEventStoreTests
     }
 
     [Fact]
+    public async Task AppendAsync_PrunesEventsOlderThanTheRetentionWindow()
+    {
+        var local = new InMemoryActivityEventLocalStore();
+        using var events = new LocalActivityEventStore(local);
+        var now = DateTimeOffset.UtcNow;
+        await local.AppendAsync(
+            ActivityLocalKeys.Events(null),
+            new UserActivityEventRecord(now.AddDays(-401), ActivityEventType.HabitPlus, null, null, "Old"));
+
+        await events.AppendAsync(new UserActivityEventRecord(
+            now, ActivityEventType.HabitPlus, null, null, "Fresh"));
+
+        var all = await events.GetAllAsync();
+        all.Should().ContainSingle().Which.CustomLabel.Should().Be("Fresh");
+    }
+
+    [Fact]
+    public async Task GetInRangeAsync_ReadsOnlyTheRequestedWindow()
+    {
+        var local = new InMemoryActivityEventLocalStore();
+        using var events = new LocalActivityEventStore(local);
+        var now = DateTimeOffset.UtcNow;
+        await events.AppendAsync(new UserActivityEventRecord(now.AddHours(-2), ActivityEventType.HabitPlus, null, null, "Older"));
+        await events.AppendAsync(new UserActivityEventRecord(now.AddHours(-1), ActivityEventType.HabitPlus, null, null, "Inside"));
+        await events.AppendAsync(new UserActivityEventRecord(now.AddHours(1), ActivityEventType.HabitPlus, null, null, "Newer"));
+
+        var range = await events.GetInRangeAsync(now.AddMinutes(-90), now.AddMinutes(30));
+
+        range.Should().ContainSingle().Which.CustomLabel.Should().Be("Inside");
+    }
+
+    [Fact]
     public async Task ClearAsync_RemovesOnlyTheCurrentUserEvents()
     {
         var local = new InMemoryActivityEventLocalStore();

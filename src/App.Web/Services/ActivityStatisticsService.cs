@@ -107,6 +107,67 @@ public sealed class ActivityStatisticsService(
         var fromUtc = rangeStart.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = rangeEnd.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
+        var (availableTags, allowedIds) = await LoadTagFilterAsync(userId, tag, cancellationToken);
+
+        var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
+            .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
+            .ToListAsync(cancellationToken);
+
+        var itemQ = db.BoardItems.AsNoTracking()
+            .Where(b => b.UserId == userId && b.DeletedAtUtc == null &&
+                        (b.Section == BoardSection.Daily || b.Section == BoardSection.Habit));
+        if (allowedIds is not null)
+        {
+            itemQ = itemQ.Where(b => allowedIds.Contains(b.Id));
+        }
+
+        var allItems = await itemQ
+            .OrderBy(b => b.Title)
+            .Select(b => new BoardItemRef(b.Id, b.Section, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
+            .ToListAsync(cancellationToken);
+
+        var builtDashboard = ActivityStatisticsCalculator.BuildDashboard(
+            eventRows, key, rangeStart, rangeEnd, utcToday, timeZone, dayStart);
+        var dashboardResult = builtDashboard with { AvailableTags = availableTags };
+
+        var dailyResult = ActivityStatisticsCalculator.BuildDailyContributions(
+            eventRows,
+            BuildDailyItemStats(allItems),
+            new ContributionsRangeContext(
+                key,
+                periodOptions,
+                rangeStart,
+                rangeEnd,
+                utcToday,
+                timeZone,
+                dayStart));
+
+        var habitResult = ActivityStatisticsCalculator.BuildHabitContributions(
+            eventRows,
+            BuildHabitItemStats(allItems),
+            new ContributionsRangeContext(
+                key,
+                periodOptions,
+                rangeStart,
+                rangeEnd,
+                utcToday,
+                timeZone,
+                dayStart));
+
+        var overview = new ActivityOverviewDto(dashboardResult, dailyResult, habitResult);
+        userCache.Overview.Set(cacheKey, overview);
+        userCache.Dashboard.Set(cacheKey, dashboardResult);
+        userCache.DailyContributions.Set(cacheKey, dailyResult);
+        userCache.HabitContributions.Set(cacheKey, habitResult);
+
+        return overview;
+    }
+
+    private async Task<(IReadOnlyList<string> AvailableTags, HashSet<Guid>? AllowedIds)> LoadTagFilterAsync(
+        Guid userId,
+        string? tag,
+        CancellationToken cancellationToken)
+    {
         await using var dbTags = await dbFactory.CreateDbContextAsync(cancellationToken);
         var availableTagsTask = GetDistinctTagsForUserAsync(dbTags, userId, cancellationToken);
         Task<HashSet<Guid>?> allowedIdsTask;
@@ -137,28 +198,12 @@ public sealed class ActivityStatisticsService(
             }
         }
 
-        var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
-            .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
-            .ToListAsync(cancellationToken);
+        return (availableTags, allowedIds);
+    }
 
-        var itemQ = db.BoardItems.AsNoTracking()
-            .Where(b => b.UserId == userId && b.DeletedAtUtc == null &&
-                        (b.Section == BoardSection.Daily || b.Section == BoardSection.Habit));
-        if (allowedIds is not null)
-        {
-            itemQ = itemQ.Where(b => allowedIds.Contains(b.Id));
-        }
-
-        var allItems = await itemQ
-            .OrderBy(b => b.Title)
-            .Select(b => new { b.Id, b.Title, b.Section, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod })
-            .ToListAsync(cancellationToken);
-
-        var builtDashboard = ActivityStatisticsCalculator.BuildDashboard(
-            eventRows, key, rangeStart, rangeEnd, utcToday, timeZone, dayStart);
-        var dashboardResult = builtDashboard with { AvailableTags = availableTags };
-
-        List<DailyItemStatsDto> dailyItemRows = [.. allItems
+    private List<DailyItemStatsDto> BuildDailyItemStats(IReadOnlyList<BoardItemRef> items)
+    {
+        return [.. items
             .Where(b => b.Section == BoardSection.Daily)
             .Select(b => new DailyItemStatsDto(
                 b.Id,
@@ -169,20 +214,11 @@ public sealed class ActivityStatisticsService(
                 b.DailyRepeatInterval < 1 ? 1 : Math.Min(999, b.DailyRepeatInterval),
                 DailyWeekdays.Normalize(b.DailyWeekdays),
                 b.DailyLastCompletedOn != null ? DateOnly.FromDateTime(b.DailyLastCompletedOn.Value) : null))];
+    }
 
-        var dailyResult = ActivityStatisticsCalculator.BuildDailyContributions(
-            eventRows,
-            dailyItemRows,
-            new ContributionsRangeContext(
-                key,
-                periodOptions,
-                rangeStart,
-                rangeEnd,
-                utcToday,
-                timeZone,
-                dayStart));
-
-        List<HabitItemStatsDto> habitItemRows = [.. allItems
+    private List<HabitItemStatsDto> BuildHabitItemStats(IReadOnlyList<BoardItemRef> items)
+    {
+        return [.. items
             .Where(b => b.Section == BoardSection.Habit)
             .Select(b => new HabitItemStatsDto(
                 b.Id,
@@ -191,26 +227,6 @@ public sealed class ActivityStatisticsService(
                 b.TargetCount,
                 Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily,
                 HabitSchedule.Normalize(b.HabitWeekdays)))];
-
-        var habitResult = ActivityStatisticsCalculator.BuildHabitContributions(
-            eventRows,
-            habitItemRows,
-            new ContributionsRangeContext(
-                key,
-                periodOptions,
-                rangeStart,
-                rangeEnd,
-                utcToday,
-                timeZone,
-                dayStart));
-
-        var overview = new ActivityOverviewDto(dashboardResult, dailyResult, habitResult);
-        userCache.Overview.Set(cacheKey, overview);
-        userCache.Dashboard.Set(cacheKey, dashboardResult);
-        userCache.DailyContributions.Set(cacheKey, dailyResult);
-        userCache.HabitContributions.Set(cacheKey, habitResult);
-
-        return overview;
     }
 
     public async Task<ActivityDashboardDto> GetDashboardAsync(
@@ -408,7 +424,7 @@ public sealed class ActivityStatisticsService(
 
         var itemRows = await itemQ
             .OrderBy(b => b.Title)
-            .Select(b => new BoardItemRef(b.Id, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
+            .Select(b => new BoardItemRef(b.Id, b.Section, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
             .ToListAsync(cancellationToken);
 
         var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
@@ -420,6 +436,7 @@ public sealed class ActivityStatisticsService(
 
     private sealed record BoardItemRef(
         Guid Id,
+        BoardSection Section,
         string Title,
         DateTime? DailyStartDate,
         DateTimeOffset CreatedAtUtc,
@@ -552,7 +569,7 @@ public sealed class ActivityStatisticsService(
             ? null
             : periodKey;
 
-    public async Task<IReadOnlyList<ActivityDayEventDto>> GetActivityEventsAsync(
+    public async Task<IReadOnlyList<ActivityDayEventDto>> GetActivityEventsAsync( // NOSONAR: public API with a fixed paging signature used by MCP and assistant tools. A record parameter would break those callers.
         Guid userId,
         DateOnly startDate,
         DateOnly endDate,

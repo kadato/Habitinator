@@ -11,14 +11,21 @@ namespace App.Shared.RCL.Services;
 /// </summary>
 public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
 {
+    /// <summary>How much history stays on the device for offline statistics. The server is the long-range source.</summary>
+    private static readonly TimeSpan LocalRetention = TimeSpan.FromDays(400);
+
+    /// <summary>Pruning runs at most this often per process, so an append stays cheap.</summary>
+    private static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
+
     private readonly IActivityEventLocalStore _store;
     private readonly bool _ownsStore;
     private readonly ILocalSettingsStore? _legacyStore;
     private readonly IServiceProvider? _services;
     private readonly ILogger<LocalActivityEventStore>? _logger;
-    private readonly HashSet<string> _migrated = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _migrated = [with(StringComparer.Ordinal)];
     private readonly Lock _migratedGate = new();
     private readonly SemaphoreSlim _migrationLock = new(1, 1);
+    private long _lastPruneTicks;
     private bool _disposed;
 
     public LocalActivityEventStore(
@@ -41,6 +48,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         var key = await GetActiveKeyAsync(cancellationToken);
         await EnsureLegacyMigratedAsync(key, cancellationToken);
         await _store.AppendAsync(key, record, cancellationToken);
+        await PruneIfDueAsync(key);
 
         try
         {
@@ -64,8 +72,9 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         DateTimeOffset toUtc,
         CancellationToken cancellationToken = default)
     {
-        var all = await GetAllAsync(cancellationToken);
-        return [.. all.Where(e => e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < toUtc)];
+        var key = await GetActiveKeyAsync(cancellationToken);
+        await EnsureLegacyMigratedAsync(key, cancellationToken);
+        return await _store.ReadRangeAsync(key, fromUtc, toUtc, cancellationToken);
     }
 
     public async Task ClearAsync(CancellationToken cancellationToken = default)
@@ -153,6 +162,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
             foreach (var (sourceKey, events) in batches)
             {
                 await _store.AppendManyAsync(key, events, cancellationToken);
+                await PruneIfDueAsync(key);
 
                 try
                 {
@@ -215,6 +225,31 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         if (!string.Equals(key, ActivityLocalKeys.LegacyEvents, StringComparison.Ordinal))
         {
             yield return ActivityLocalKeys.LegacyEvents;
+        }
+    }
+
+    private async Task PruneIfDueAsync(string key)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var last = Interlocked.Read(ref _lastPruneTicks);
+        if (now.UtcTicks - last < PruneInterval.Ticks)
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _lastPruneTicks, now.UtcTicks, last) != last)
+        {
+            return;
+        }
+
+        try
+        {
+            await _store.PruneBeforeAsync(key, now - LocalRetention, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // A failed prune is harmless. The next append tries again after the interval.
+            _logger?.LogDebug(ex, "Pruning the local activity event log failed.");
         }
     }
 

@@ -52,6 +52,40 @@ public sealed class IndexedDbActivityEventLocalStore : IActivityEventLocalStore,
     {
         await EnsureScriptAsync(cancellationToken);
         var rows = await _js.InvokeAsync<string[]?>("habActivityStore.readAll", cancellationToken, userKey);
+        return DeserializeRows(rows);
+    }
+
+    public async Task<IReadOnlyList<UserActivityEventRecord>> ReadRangeAsync(
+        string userKey,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureScriptAsync(cancellationToken);
+        var rows = await _js.InvokeAsync<string[]?>(
+            "habActivityStore.readRange",
+            cancellationToken,
+            userKey,
+            fromUtc.ToUnixTimeMilliseconds(),
+            toUtc.ToUnixTimeMilliseconds());
+        return DeserializeRows(rows);
+    }
+
+    public async Task PruneBeforeAsync(
+        string userKey,
+        DateTimeOffset cutoffUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureScriptAsync(cancellationToken);
+        await _js.InvokeVoidAsync(
+            "habActivityStore.pruneBefore",
+            cancellationToken,
+            userKey,
+            cutoffUtc.ToUnixTimeMilliseconds());
+    }
+
+    private List<UserActivityEventRecord> DeserializeRows(string[]? rows)
+    {
         if (rows is null || rows.Length == 0)
         {
             return [];

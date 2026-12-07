@@ -291,7 +291,15 @@ public static class ActivityStatisticsCalculator
         var (commonStart, commonEnd) = FindCommonDates(dailyItemRows, byItem, range.RangeStart, range.RangeEnd, range.TodayCutoff);
         var streaksByItem = BuildDailyStreakDetailsMap(eventRowsInRange, dailyItemRows, range);
         var focusByItem = BuildFocusMinutesByItem(eventRowsInRange, dailyIds, commonStart, commonEnd, range.TimeZone, range.DayStartLocalTime);
-        var graphs = BuildDailyContributionGraphs(dailyItemRows, byItem, commonStart, commonEnd, range.TodayCutoff, range.Options, streaksByItem, focusByItem);
+        var graphs = BuildDailyContributionGraphs(new DailyContributionGraphRequest(
+            dailyItemRows,
+            byItem,
+            commonStart,
+            commonEnd,
+            range.TodayCutoff,
+            range.Options,
+            streaksByItem,
+            focusByItem));
 
         return new DailyContributionsViewDto(
             range.PeriodKey,
@@ -446,16 +454,27 @@ public static class ActivityStatisticsCalculator
         return (commonStart, commonEnd);
     }
 
-    private static List<DailyContributionGraphDto> BuildDailyContributionGraphs(
-        IReadOnlyList<DailyItemStatsDto> dailyItemRows,
-        Dictionary<Guid, Dictionary<DateOnly, int>> byItem,
-        DateOnly commonStart,
-        DateOnly commonEnd,
-        DateOnly todayCutoff,
-        IReadOnlyList<DailyGraphPeriodOption> options,
-        Dictionary<Guid, DailyStreakDetails>? streaksByItem = null,
-        IReadOnlyDictionary<Guid, int>? focusByItem = null)
+    private sealed record DailyContributionGraphRequest(
+        IReadOnlyList<DailyItemStatsDto> DailyItemRows,
+        Dictionary<Guid, Dictionary<DateOnly, int>> ByItem,
+        DateOnly CommonStart,
+        DateOnly CommonEnd,
+        DateOnly TodayCutoff,
+        IReadOnlyList<DailyGraphPeriodOption> Options,
+        Dictionary<Guid, DailyStreakDetails>? StreaksByItem = null,
+        IReadOnlyDictionary<Guid, int>? FocusByItem = null);
+
+    private static List<DailyContributionGraphDto> BuildDailyContributionGraphs(DailyContributionGraphRequest request)
     {
+        var dailyItemRows = request.DailyItemRows;
+        var byItem = request.ByItem;
+        var commonStart = request.CommonStart;
+        var commonEnd = request.CommonEnd;
+        var todayCutoff = request.TodayCutoff;
+        var options = request.Options;
+        var streaksByItem = request.StreaksByItem;
+        var focusByItem = request.FocusByItem;
+
         List<DailyContributionGraphDto> graphs = [with(capacity: dailyItemRows.Count)];
         foreach (var di in dailyItemRows)
         {
@@ -621,21 +640,7 @@ public static class ActivityStatisticsCalculator
             _ = byItem.TryGetValue(hi.Id, out var countByDay);
             countByDay ??= [];
 
-            var activeDays = 0;
-            var maxInRange = 0;
-            for (var d = commonStart; d <= commonEnd; d = d.AddDays(1))
-            {
-                if (!countByDay.TryGetValue(d, out var c))
-                {
-                    continue;
-                }
-
-                activeDays++;
-                if (c > maxInRange)
-                {
-                    maxInRange = c;
-                }
-            }
+            var (activeDays, maxInRange) = CountActiveDays(countByDay, commonStart, commonEnd);
 
             IReadOnlyList<ActivityHeatmapCellDto> graphHeat = BuildRangeContributionHeatmap(
                 commonStart,
@@ -660,15 +665,7 @@ public static class ActivityStatisticsCalculator
                 countByDay,
                 hi.Weekdays);
 
-            var dataStart = hi.CreatedAt;
-            if (countByDay.Count > 0)
-            {
-                var firstLog = countByDay.Keys.Min();
-                if (firstLog < dataStart)
-                {
-                    dataStart = firstLog;
-                }
-            }
+            var dataStart = ResolveDataStart(hi.CreatedAt, countByDay);
 
             graphs.Add(new HabitContributionGraphDto(
                 hi.Id,
@@ -691,6 +688,41 @@ public static class ActivityStatisticsCalculator
         }
 
         return graphs;
+    }
+
+    private static (int ActiveDays, int MaxInRange) CountActiveDays(
+        Dictionary<DateOnly, int> countByDay,
+        DateOnly commonStart,
+        DateOnly commonEnd)
+    {
+        var activeDays = 0;
+        var maxInRange = 0;
+        for (var d = commonStart; d <= commonEnd; d = d.AddDays(1))
+        {
+            if (!countByDay.TryGetValue(d, out var c))
+            {
+                continue;
+            }
+
+            activeDays++;
+            if (c > maxInRange)
+            {
+                maxInRange = c;
+            }
+        }
+
+        return (activeDays, maxInRange);
+    }
+
+    private static DateOnly ResolveDataStart(DateOnly createdAt, Dictionary<DateOnly, int> countByDay)
+    {
+        if (countByDay.Count == 0)
+        {
+            return createdAt;
+        }
+
+        var firstLog = countByDay.Keys.Min();
+        return firstLog < createdAt ? firstLog : createdAt;
     }
 
     public static ActivityDayDetailDto BuildDayDetail(

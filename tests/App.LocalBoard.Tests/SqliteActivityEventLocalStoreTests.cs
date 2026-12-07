@@ -47,6 +47,35 @@ public sealed class SqliteActivityEventLocalStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadRange_ReturnsOnlyTheRequestedWindow()
+    {
+        using var store = CreateStore();
+        var now = DateTimeOffset.UtcNow;
+        await store.AppendAsync("A", new UserActivityEventRecord(now.AddHours(-2), ActivityEventType.HabitPlus, null, null, "Older"));
+        await store.AppendAsync("A", new UserActivityEventRecord(now.AddHours(-1), ActivityEventType.HabitPlus, null, null, "Inside"));
+        await store.AppendAsync("A", new UserActivityEventRecord(now.AddHours(1), ActivityEventType.HabitPlus, null, null, "Newer"));
+
+        var range = await store.ReadRangeAsync("A", now.AddMinutes(-90), now.AddMinutes(30));
+
+        range.Should().ContainSingle().Which.CustomLabel.Should().Be("Inside");
+    }
+
+    [Fact]
+    public async Task PruneBefore_RemovesOldEventsForOnlyTheRequestedUser()
+    {
+        using var store = CreateStore();
+        var now = DateTimeOffset.UtcNow;
+        await store.AppendAsync("A", new UserActivityEventRecord(now.AddDays(-2), ActivityEventType.HabitPlus, null, null, "Old A"));
+        await store.AppendAsync("A", new UserActivityEventRecord(now, ActivityEventType.HabitPlus, null, null, "Fresh A"));
+        await store.AppendAsync("B", new UserActivityEventRecord(now.AddDays(-2), ActivityEventType.HabitPlus, null, null, "Old B"));
+
+        await store.PruneBeforeAsync("A", now.AddDays(-1));
+
+        (await store.ReadAllAsync("A")).Select(x => x.CustomLabel).Should().Equal("Fresh A");
+        (await store.ReadAllAsync("B")).Select(x => x.CustomLabel).Should().Equal("Old B");
+    }
+
+    [Fact]
     public async Task EventsSurvive_A_NewStoreInstance()
     {
         var path = NewDatabasePath();

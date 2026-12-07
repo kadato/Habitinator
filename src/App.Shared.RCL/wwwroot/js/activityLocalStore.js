@@ -2,9 +2,10 @@
 // so the C# model defines the shape. The user key is indexed for per-account reads.
 globalThis.habActivityStore = (function () {
   var DB_NAME = "habitinator-activity";
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var EVENT_STORE = "events";
   var USER_INDEX = "userKey";
+  var USER_SORT_INDEX = "userKeySort";
   var dbPromise = null;
 
   function openDb() {
@@ -17,9 +18,16 @@ globalThis.habActivityStore = (function () {
         var req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = function () {
           var db = req.result;
+          var store;
           if (!db.objectStoreNames.contains(EVENT_STORE)) {
-            var store = db.createObjectStore(EVENT_STORE, { keyPath: "id", autoIncrement: true });
+            store = db.createObjectStore(EVENT_STORE, { keyPath: "id", autoIncrement: true });
             store.createIndex(USER_INDEX, USER_INDEX, { unique: false });
+          } else {
+            store = req.transaction.objectStore(EVENT_STORE);
+          }
+
+          if (!store.indexNames.contains(USER_SORT_INDEX)) {
+            store.createIndex(USER_SORT_INDEX, [USER_INDEX, "sort"], { unique: false });
           }
         };
         req.onsuccess = function () {
@@ -53,11 +61,28 @@ globalThis.habActivityStore = (function () {
   function sortTicks(json) {
     try {
       var parsed = JSON.parse(json);
-      var parsedDate = Date.parse(parsed && parsed.occurredAtUtc);
+      var parsedDate = Date.parse(parsed?.occurredAtUtc);
       return Number.isNaN(parsedDate) ? 0 : parsedDate;
     } catch (err) {
-      return 0;
+      // An unreadable row sorts at the start and stays in the log.
     }
+    return 0;
+  }
+
+  function compareRows(a, b) {
+    if (a.sort !== b.sort) {
+      return a.sort - b.sort;
+    }
+
+    return a.id - b.id;
+  }
+
+  function rowJson(row) {
+    return row.json;
+  }
+
+  function isNonEmptyString(value) {
+    return typeof value === "string" && value.length > 0;
   }
 
   function append(userKey, json) {
@@ -168,20 +193,93 @@ globalThis.habActivityStore = (function () {
         var q = tx.objectStore(EVENT_STORE).index(USER_INDEX).getAll(userKey);
         q.onsuccess = function () {
           var rows = q.result || [];
-          rows.sort(function (a, b) {
-            if (a.sort !== b.sort) {
-              return a.sort - b.sort;
-            }
-
-            return a.id - b.id;
-          });
-          resolve(rows
-            .map(function (row) { return row.json; })
-            .filter(function (json) { return typeof json === "string" && json.length > 0; }));
+          rows.sort(compareRows);
+          resolve(rows.map(rowJson).filter(isNonEmptyString));
         };
         q.onerror = function () {
           reject(q.error);
         };
+      });
+    });
+  }
+
+  function readRange(userKey, from, to) {
+    if (!userKey) {
+      return Promise.resolve([]);
+    }
+
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx;
+        try {
+          tx = db.transaction(EVENT_STORE, "readonly");
+        } catch (err) {
+          reject(err);
+          return;
+        }
+
+        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
+        var range;
+        try {
+          range = IDBKeyRange.bound([userKey, from], [userKey, to], false, true);
+        } catch (err) {
+          reject(err);
+          return;
+        }
+
+        var rows = [];
+        var q = index.openCursor(range);
+        q.onsuccess = function () {
+          var cursor = q.result;
+          if (!cursor) {
+            resolve(rows);
+            return;
+          }
+
+          var row = cursor.value;
+          if (row && typeof row.json === "string" && row.json.length > 0) {
+            rows.push(row.json);
+          }
+
+          cursor.continue();
+        };
+        q.onerror = function () {
+          reject(q.error);
+        };
+      });
+    });
+  }
+
+  function pruneBefore(userKey, cutoff) {
+    if (!userKey) {
+      return Promise.resolve();
+    }
+
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx;
+        try {
+          tx = db.transaction(EVENT_STORE, "readwrite");
+        } catch (err) {
+          reject(err);
+          return;
+        }
+
+        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
+        var range = IDBKeyRange.bound([userKey, 0], [userKey, cutoff], false, true);
+        var q = index.openCursor(range);
+        q.onsuccess = function () {
+          var cursor = q.result;
+          if (cursor) {
+            cursor.delete();
+            cursor.continue();
+          }
+        };
+        q.onerror = function () {
+          reject(q.error);
+        };
+
+        txDone(tx).then(resolve, reject);
       });
     });
   }
@@ -229,6 +327,8 @@ globalThis.habActivityStore = (function () {
     append: append,
     appendMany: appendMany,
     readAll: readAll,
+    readRange: readRange,
+    pruneBefore: pruneBefore,
     clear: clear
   };
 })();

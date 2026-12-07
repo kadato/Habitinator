@@ -256,33 +256,15 @@ else if (!HasApiKey)
         var lines = content.Split('\n');
         foreach (var line in lines)
         {
-            var trimmed = line.Trim().TrimStart('-', '*', '•', '1', '2', '3', '4', '5', '.', ' ');
-            BoardSection? sec = null;
-            string? title = null;
-
-            if (trimmed.StartsWith("[Habit]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Habit:", StringComparison.OrdinalIgnoreCase))
+            if (!TryParseSuggestionLine(line, out var section, out var title))
             {
-                sec = BoardSection.Habit;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
-            }
-            else if (trimmed.StartsWith("[Daily]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Daily:", StringComparison.OrdinalIgnoreCase))
-            {
-                sec = BoardSection.Daily;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
-            }
-            else if (trimmed.StartsWith("[Todo]", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("Todo:", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("To-do:", StringComparison.OrdinalIgnoreCase))
-            {
-                sec = BoardSection.Todo;
-                title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
+                continue;
             }
 
-            if (sec.HasValue && !string.IsNullOrWhiteSpace(title) && title.Length < 60)
+            title = title.Trim('*', '"', '\'');
+            if (!results.Any(r => r.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
             {
-                title = title.Trim('*', '"', '\'');
-                if (!results.Any(r => r.Title.Equals(title, StringComparison.OrdinalIgnoreCase)))
-                {
-                    results.Add(new AiChatSuggestedItem(sec.Value, title));
-                }
+                results.Add(new AiChatSuggestedItem(section, title));
             }
 
             if (results.Count >= 4)
@@ -292,5 +274,37 @@ else if (!HasApiKey)
         }
 
         return results;
+    }
+
+    private static readonly (string Prefix, BoardSection Section)[] SuggestionPrefixes =
+    [
+        ("[Habit]", BoardSection.Habit),
+        ("Habit:", BoardSection.Habit),
+        ("[Daily]", BoardSection.Daily),
+        ("Daily:", BoardSection.Daily),
+        ("[Todo]", BoardSection.Todo),
+        ("Todo:", BoardSection.Todo),
+        ("To-do:", BoardSection.Todo),
+    ];
+
+    /// <summary>Reads a "[Habit] Title", "Daily: Title", or "To-do: Title" line from the reply.</summary>
+    private static bool TryParseSuggestionLine(string line, out BoardSection section, out string title)
+    {
+        var trimmed = line.Trim().TrimStart('-', '*', '•', '1', '2', '3', '4', '5', '.', ' ');
+        foreach (var (prefix, candidate) in SuggestionPrefixes)
+        {
+            if (!trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            section = candidate;
+            title = trimmed[(trimmed.IndexOfAny([']', ':']) + 1)..].Trim();
+            return !string.IsNullOrWhiteSpace(title) && title.Length < 60;
+        }
+
+        section = default;
+        title = string.Empty;
+        return false;
     }
 }

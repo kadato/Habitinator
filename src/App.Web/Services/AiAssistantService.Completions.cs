@@ -18,33 +18,36 @@ public sealed partial class AiAssistantService
 {
     private async Task<AiChatResponse> ChatCompletionsProtocolAsync(
         Guid userId,
-        string model,
-        string endpoint,
-        string apiKey,
-        bool sharedKey,
-        string systemInstructions,
+        ChatSetup setup,
         AiChatRequest request,
         CancellationToken cancellationToken)
     {
         var toolExecutions = new List<AiToolExecution>();
         var toolsSchema = GetToolsSchema();
 
-        var messagesArray = BuildCompletionsMessages(request, systemInstructions);
+        var messagesArray = BuildCompletionsMessages(request, setup.SystemInstructions);
 
         var client = CreateProviderClient();
+        var providerCall = new ProviderCallContext(
+            client,
+            setup.Endpoint,
+            setup.ApiKey,
+            setup.SharedKey,
+            userId,
+            toolExecutions);
 
         for (var iteration = 0; iteration < MaxToolIterations; iteration++)
         {
             var requestBody = new JsonObject
             {
-                ["model"] = model,
+                ["model"] = setup.Model,
                 ["messages"] = messagesArray.DeepClone(),
                 ["tools"] = toolsSchema.DeepClone(),
                 ["temperature"] = 0.3,
                 ["max_tokens"] = MaxOutputTokens
             };
 
-            var (root, failure) = await PostProviderJsonAsync(client, endpoint, apiKey, sharedKey, userId, requestBody, toolExecutions, cancellationToken);
+            var (root, failure) = await PostProviderJsonAsync(providerCall, requestBody, cancellationToken);
             if (failure is not null)
             {
                 return failure;
@@ -63,7 +66,7 @@ public sealed partial class AiAssistantService
             }
 
             var assistantRole = choiceMessage["role"]?.GetValue<string>() ?? "assistant";
-            var assistantContent = choiceMessage["content"]?.GetValue<string>() ?? string.Empty;
+            var assistantContent = choiceMessage[AiJsonKeys.Content]?.GetValue<string>() ?? string.Empty;
             var toolCallsNode = choiceMessage["tool_calls"]?.AsArray();
 
             if (toolCallsNode is null || toolCallsNode.Count == 0)
@@ -75,7 +78,7 @@ public sealed partial class AiAssistantService
                     {
                         Role = assistantRole,
                         Content = assistantContent,
-                        Model = model
+                        Model = setup.Model
                     },
                     ToolExecutions = toolExecutions
                 };
@@ -91,7 +94,7 @@ public sealed partial class AiAssistantService
             var assistantJsonObj = new JsonObject
             {
                 ["role"] = assistantRole,
-                ["content"] = string.IsNullOrWhiteSpace(assistantContent) ? null : assistantContent,
+                [AiJsonKeys.Content] = string.IsNullOrWhiteSpace(assistantContent) ? null : assistantContent,
                 ["tool_calls"] = toolCallsNode.DeepClone()
             };
             messagesArray.Add(assistantJsonObj);
@@ -99,13 +102,13 @@ public sealed partial class AiAssistantService
             foreach (var tcNode in toolCallsNode)
             {
                 var callId = tcNode?["id"]?.GetValue<string>() ?? Guid.NewGuid().ToString("N");
-                var fnName = tcNode?["function"]?["name"]?.GetValue<string>() ?? string.Empty;
-                var fnArgs = tcNode?["function"]?["arguments"]?.GetValue<string>() ?? "{}";
+                var fnName = tcNode?[AiJsonKeys.Function]?["name"]?.GetValue<string>() ?? string.Empty;
+                var fnArgs = tcNode?[AiJsonKeys.Function]?["arguments"]?.GetValue<string>() ?? "{}";
 
                 assistantMsgDto.ToolCalls.Add(new AiToolCall
                 {
                     Id = callId,
-                    Type = "function",
+                    Type = AiJsonKeys.Function,
                     Function = new AiToolFunction
                     {
                         Name = fnName,
@@ -121,7 +124,7 @@ public sealed partial class AiAssistantService
                     ["role"] = "tool",
                     ["tool_call_id"] = callId,
                     ["name"] = fnName,
-                    ["content"] = execution.Result
+                    [AiJsonKeys.Content] = execution.Result
                 });
             }
         }
@@ -133,7 +136,7 @@ public sealed partial class AiAssistantService
             {
                 Role = "assistant",
                 Content = "I completed the requested actions on your board.",
-                Model = model
+                Model = setup.Model
             },
             ToolExecutions = toolExecutions
         };
@@ -146,7 +149,7 @@ public sealed partial class AiAssistantService
             new JsonObject
             {
                 ["role"] = "system",
-                ["content"] = systemInstructions
+                [AiJsonKeys.Content] = systemInstructions
             }
         };
 
@@ -155,7 +158,7 @@ public sealed partial class AiAssistantService
             var node = new JsonObject
             {
                 ["role"] = msg.Role,
-                ["content"] = msg.Content ?? string.Empty
+                [AiJsonKeys.Content] = msg.Content ?? string.Empty
             };
             if (!string.IsNullOrWhiteSpace(msg.ToolCallId))
             {
@@ -174,7 +177,7 @@ public sealed partial class AiAssistantService
                     {
                         ["id"] = tc.Id,
                         ["type"] = tc.Type,
-                        ["function"] = new JsonObject
+                        [AiJsonKeys.Function] = new JsonObject
                         {
                             ["name"] = tc.Function.Name,
                             ["arguments"] = tc.Function.Arguments

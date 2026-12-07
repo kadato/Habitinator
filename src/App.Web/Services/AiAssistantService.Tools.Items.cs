@@ -19,436 +19,583 @@ public sealed partial class AiAssistantService
         switch (toolName)
         {
             case "rename_item":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    var title = root.TryGetProperty("title", out var tProp) ? tProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId) || string.IsNullOrWhiteSpace(title))
-                    {
-                        exec.Result = "Error: valid itemId GUID and non-empty title are required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var current = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = current.Habits.Cast<BoardItem>().Concat(current.Dailies).Concat(current.Todos).FirstOrDefault(i => i.Id == itemId);
-                    if (item is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var clean = title.Trim();
-                    BoardMutationResult result = item switch
-                    {
-                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Title = clean }, cancellationToken),
-                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Title = clean }, cancellationToken),
-                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Title = clean }, cancellationToken),
-                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
-                    };
-                    exec.Result = $"Renamed to '{clean}'.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunRenameItemAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "set_due_date":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    DateOnly? due = null;
-                    var dueProvided = root.TryGetProperty("dueDate", out var dProp);
-                    if (dueProvided && dProp.ValueKind != JsonValueKind.Null)
-                    {
-                        var dueStr = dProp.GetString() ?? string.Empty;
-                        if (!string.IsNullOrWhiteSpace(dueStr))
-                        {
-                            if (!DateOnly.TryParseExact(dueStr.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue))
-                            {
-                                exec.Result = "Error: dueDate must be yyyy-MM-dd or empty to clear.";
-                                exec.IsSuccess = false;
-                                break;
-                            }
-
-                            due = parsedDue;
-                        }
-                    }
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var todo = snapshot.Todos.FirstOrDefault(t => t.Id == itemId);
-                    if (todo is null)
-                    {
-                        exec.Result = $"Error: to-do {itemId} not found. set_due_date only applies to todos.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (!dueProvided)
-                    {
-                        due = todo.TodoDueDate;
-                    }
-
-                    var repeat = todo.TodoRepeat;
-                    var repeatRequested = false;
-                    if (root.TryGetProperty("repeat", out var repeatProp) && repeatProp.ValueKind != JsonValueKind.Null)
-                    {
-                        repeatRequested = true;
-                        if (repeatProp.ValueKind != JsonValueKind.String
-                            || !TryParseTodoRepeat(repeatProp.GetString(), out var parsedRepeat))
-                        {
-                            exec.Result = "Error: repeat must be None, Daily, Weekly, Monthly, or Yearly.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        repeat = parsedRepeat;
-                    }
-
-                    var interval = todo.TodoRepeatInterval;
-                    if (root.TryGetProperty("repeatInterval", out var intervalProp) && intervalProp.ValueKind != JsonValueKind.Null)
-                    {
-                        if (intervalProp.ValueKind != JsonValueKind.Number
-                            || !intervalProp.TryGetInt32(out var parsedInterval)
-                            || parsedInterval is < 1 or > TodoRepeatSchedule.MaxInterval)
-                        {
-                            exec.Result = $"Error: repeatInterval must be 1 to {TodoRepeatSchedule.MaxInterval}.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        interval = parsedInterval;
-                    }
-
-                    var end = todo.TodoRepeatEndDate;
-                    if (root.TryGetProperty("repeatEndDate", out var endProp) && endProp.ValueKind != JsonValueKind.Null)
-                    {
-                        var endStr = endProp.GetString() ?? string.Empty;
-                        if (string.IsNullOrWhiteSpace(endStr))
-                        {
-                            end = null;
-                        }
-                        else if (DateOnly.TryParseExact(endStr.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedEnd))
-                        {
-                            end = parsedEnd;
-                        }
-                        else
-                        {
-                            exec.Result = "Error: repeatEndDate must be yyyy-MM-dd or empty for no end.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-                    }
-
-                    if (repeatRequested && repeat != TodoRepeatType.None && due is null)
-                    {
-                        exec.Result = "Error: a repeat needs a due date. Set dueDate first.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (end is { } lastEnd && due is { } firstDue && lastEnd < firstDue)
-                    {
-                        exec.Result = "Error: repeatEndDate must be on or after dueDate.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (due is null)
-                    {
-                        repeat = TodoRepeatType.None;
-                        end = null;
-                    }
-                    else if (repeat == TodoRepeatType.None)
-                    {
-                        end = null;
-                    }
-
-                    var anchorDay = dueProvided || repeatRequested
-                        ? TodoRepeatSchedule.AnchorDayFor(repeat, due)
-                        : todo.TodoRepeatAnchorDay;
-                    var result = await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with
-                    {
-                        DueDate = due,
-                        Repeat = repeat,
-                        RepeatInterval = TodoRepeatSchedule.NormalizeInterval(interval),
-                        RepeatEndDate = end,
-                        RepeatAnchorDay = anchorDay
-                    }, cancellationToken);
-                    exec.Result = DescribeTodoSchedule(due, repeat, interval, end);
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunSetDueDateAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "set_priority":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (!root.TryGetProperty("priority", out var priorityProp)
-                        || priorityProp.ValueKind != JsonValueKind.String
-                        || !BoardPriorityRules.TryParse(priorityProp.GetString(), out var priority))
-                    {
-                        exec.Result = "Error: priority must be None, Low, Medium, High, or Urgent.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
-                    if (item is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    BoardMutationResult result = item switch
-                    {
-                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Priority = priority }, cancellationToken),
-                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Priority = priority }, cancellationToken),
-                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Priority = priority }, cancellationToken),
-                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
-                    };
-                    exec.Result = priority == BoardPriority.None
-                        ? "Priority cleared."
-                        : $"Priority set to {BoardPriorityRules.Label(priority)}.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunSetPriorityAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "archive_item":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var result = await boards.ArchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
-                    exec.Result = $"Archived item {itemId}.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunArchiveItemAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "unarchive_item":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var result = await boards.UnarchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
-                    exec.Result = result.Status == BoardMutationStatus.Ok
-                        ? $"Restored item {itemId}."
-                        : $"Error: item {itemId} returned {result.Status}.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunUnarchiveItemAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "update_tags":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    var tagsStr = root.TryGetProperty("tags", out var tgProp) ? tgProp.GetString() : null;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
-                    if (item is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    BoardMutationResult result = item switch
-                    {
-                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Tags = tagsStr }, cancellationToken),
-                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Tags = tagsStr }, cancellationToken),
-                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Tags = tagsStr }, cancellationToken),
-                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
-                    };
-                    exec.Result = $"Tags updated to '{tagsStr ?? "(cleared)"}'.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunUpdateTagsAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "append_notes":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    var notesToAppend = root.TryGetProperty("notes", out var nProp) ? nProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId) || string.IsNullOrWhiteSpace(notesToAppend))
-                    {
-                        exec.Result = "Error: valid itemId and non-empty notes are required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
-                    if (item is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var mergedNotes = string.IsNullOrWhiteSpace(item.Notes) ? notesToAppend.Trim() : $"{item.Notes}\n{notesToAppend.Trim()}";
-                    BoardMutationResult result = item switch
-                    {
-                        HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, UpdateHabitArgs.From(habit) with { Notes = mergedNotes }, cancellationToken),
-                        DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, UpdateDailyArgs.From(daily) with { Notes = mergedNotes }, cancellationToken),
-                        TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with { Notes = mergedNotes }, cancellationToken),
-                        _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
-                    };
-                    exec.Result = "Notes updated successfully.";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunAppendNotesAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "set_daily_weekdays":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (!TryReadWeekdayMask(root, out var mask))
-                    {
-                        exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var daily = snapshot.Dailies.FirstOrDefault(d => d.Id == itemId);
-                    if (daily is null)
-                    {
-                        exec.Result = $"Error: daily {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var result = await boards.UpdateDailyAsync(
-                        userId,
-                        itemId,
-                        UpdateDailyArgs.From(daily) with { Weekdays = mask, Repeat = DailyRepeatType.Weekly },
-                        cancellationToken);
-                    exec.Result = $"Daily schedule updated (mask {mask}).";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunSetDailyWeekdaysAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "set_habit_weekdays":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (!TryReadWeekdayMask(root, out var rawMask))
-                    {
-                        exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var mask = HabitSchedule.Normalize(rawMask);
-
-                    var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-                    var habit = snapshot.Habits.FirstOrDefault(h => h.Id == itemId);
-                    if (habit is null)
-                    {
-                        exec.Result = $"Error: habit {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var result = await boards.UpdateHabitAsync(
-                        userId,
-                        itemId,
-                        UpdateHabitArgs.From(habit) with { Weekdays = mask },
-                        cancellationToken);
-                    exec.Result = mask == HabitSchedule.EveryDay
-                        ? "Habit schedule set to every day."
-                        : $"Habit schedule updated ({HabitSchedule.Label(mask)}).";
-                    exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
-                    break;
-                }
+                await RunSetHabitWeekdaysAsync(root, userId, exec, cancellationToken);
+                break;
         }
+    }
+
+    private async Task RunRenameItemAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : string.Empty;
+        if (!TryReadItemId(root, out var itemId) || string.IsNullOrWhiteSpace(title))
+        {
+            exec.Result = "Error: valid itemId GUID and non-empty title are required.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (item, section) = await FindItemAsync(userId, itemId, cancellationToken);
+        if (item is null || section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var clean = title.Trim();
+        var result = await UpdateBoardItemAsync(userId, itemId, section, item, new BoardItemUpdate(
+            habit => UpdateHabitArgs.From(habit) with { Title = clean },
+            daily => UpdateDailyArgs.From(daily) with { Title = clean },
+            todo => UpdateTodoArgs.From(todo) with { Title = clean }), cancellationToken);
+        exec.Result = $"Renamed to '{clean}'.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunSetDueDateAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!TryReadDueDate(root, out var due, out var dueProvided, out var dueError))
+        {
+            exec.Result = dueError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+        var todo = snapshot.Todos.FirstOrDefault(t => t.Id == itemId);
+        if (todo is null)
+        {
+            exec.Result = $"Error: to-do {itemId} not found. set_due_date only applies to todos.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!dueProvided)
+        {
+            due = todo.TodoDueDate;
+        }
+
+        if (!TryReadTodoRepeatInput(root, todo, out var repeatInput, out var repeatError))
+        {
+            exec.Result = repeatError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var scheduleError = ValidateSchedule(due, repeatInput);
+        if (scheduleError is not null)
+        {
+            exec.Result = scheduleError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (repeat, end, anchorDay) = ResolveSchedule(due, repeatInput, dueProvided, todo.TodoRepeatAnchorDay);
+        var result = await boards.UpdateTodoAsync(userId, itemId, UpdateTodoArgs.From(todo) with
+        {
+            DueDate = due,
+            Repeat = repeat,
+            RepeatInterval = TodoRepeatSchedule.NormalizeInterval(repeatInput.Interval),
+            RepeatEndDate = end,
+            RepeatAnchorDay = anchorDay
+        }, cancellationToken);
+        exec.Result = DescribeTodoSchedule(due, repeat, repeatInput.Interval, end);
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunSetPriorityAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!root.TryGetProperty("priority", out var priorityProp)
+            || priorityProp.ValueKind != JsonValueKind.String
+            || !BoardPriorityRules.TryParse(priorityProp.GetString(), out var priority))
+        {
+            exec.Result = "Error: priority must be None, Low, Medium, High, or Urgent.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (item, section) = await FindItemAsync(userId, itemId, cancellationToken);
+        if (item is null || section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await UpdateBoardItemAsync(userId, itemId, section, item, new BoardItemUpdate(
+            habit => UpdateHabitArgs.From(habit) with { Priority = priority },
+            daily => UpdateDailyArgs.From(daily) with { Priority = priority },
+            todo => UpdateTodoArgs.From(todo) with { Priority = priority }), cancellationToken);
+        exec.Result = priority == BoardPriority.None
+            ? "Priority cleared."
+            : $"Priority set to {BoardPriorityRules.Label(priority)}.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunArchiveItemAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+        if (section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.ArchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
+        exec.Result = $"Archived item {itemId}.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunUnarchiveItemAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+        if (section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.UnarchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
+        exec.Result = result.Status == BoardMutationStatus.Ok
+            ? $"Restored item {itemId}."
+            : $"Error: item {itemId} returned {result.Status}.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunUpdateTagsAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        var tags = root.TryGetProperty("tags", out var tagsProp) ? tagsProp.GetString() : null;
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (item, section) = await FindItemAsync(userId, itemId, cancellationToken);
+        if (item is null || section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await UpdateBoardItemAsync(userId, itemId, section, item, new BoardItemUpdate(
+            habit => UpdateHabitArgs.From(habit) with { Tags = tags },
+            daily => UpdateDailyArgs.From(daily) with { Tags = tags },
+            todo => UpdateTodoArgs.From(todo) with { Tags = tags }), cancellationToken);
+        exec.Result = $"Tags updated to '{tags ?? "(cleared)"}'.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunAppendNotesAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        var notesToAppend = root.TryGetProperty("notes", out var notesProp) ? notesProp.GetString() : string.Empty;
+        if (!TryReadItemId(root, out var itemId) || string.IsNullOrWhiteSpace(notesToAppend))
+        {
+            exec.Result = "Error: valid itemId and non-empty notes are required.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (item, section) = await FindItemAsync(userId, itemId, cancellationToken);
+        if (item is null || section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var mergedNotes = string.IsNullOrWhiteSpace(item.Notes) ? notesToAppend.Trim() : $"{item.Notes}\n{notesToAppend.Trim()}";
+        var result = await UpdateBoardItemAsync(userId, itemId, section, item, new BoardItemUpdate(
+            habit => UpdateHabitArgs.From(habit) with { Notes = mergedNotes },
+            daily => UpdateDailyArgs.From(daily) with { Notes = mergedNotes },
+            todo => UpdateTodoArgs.From(todo) with { Notes = mergedNotes }), cancellationToken);
+        exec.Result = "Notes updated successfully.";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunSetDailyWeekdaysAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!TryReadWeekdayMask(root, out var mask))
+        {
+            exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+        var daily = snapshot.Dailies.FirstOrDefault(d => d.Id == itemId);
+        if (daily is null)
+        {
+            exec.Result = $"Error: daily {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.UpdateDailyAsync(
+            userId,
+            itemId,
+            UpdateDailyArgs.From(daily) with { Weekdays = mask, Repeat = DailyRepeatType.Weekly },
+            cancellationToken);
+        exec.Result = $"Daily schedule updated (mask {mask}).";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    private async Task RunSetHabitWeekdaysAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!TryReadWeekdayMask(root, out var rawMask))
+        {
+            exec.Result = "Error: weekdays must be 'weekdays', 'weekends', 'all', an integer bitmask 0-127, or day names.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var mask = HabitSchedule.Normalize(rawMask);
+
+        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+        var habit = snapshot.Habits.FirstOrDefault(h => h.Id == itemId);
+        if (habit is null)
+        {
+            exec.Result = $"Error: habit {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.UpdateHabitAsync(
+            userId,
+            itemId,
+            UpdateHabitArgs.From(habit) with { Weekdays = mask },
+            cancellationToken);
+        exec.Result = mask == HabitSchedule.EveryDay
+            ? "Habit schedule set to every day."
+            : $"Habit schedule updated ({HabitSchedule.Label(mask)}).";
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+    }
+
+    /// <summary>Reads an item id from the shared <c>itemId</c> property.</summary>
+    private static bool TryReadItemId(JsonElement root, out Guid itemId)
+    {
+        var idText = root.TryGetProperty(AiJsonKeys.ItemId, out var idProp) ? idProp.GetString() : string.Empty;
+        return Guid.TryParse(idText, out itemId);
+    }
+
+    /// <summary>Resolves the section and the item in one read so both callers share the same not-found path.</summary>
+    private async Task<(BoardItem? Item, BoardSection? Section)> FindItemAsync(
+        Guid userId,
+        Guid itemId,
+        CancellationToken cancellationToken)
+    {
+        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+        if (section is null)
+        {
+            return (null, null);
+        }
+
+        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
+        var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
+        return (item, section);
+    }
+
+    /// <summary>One edit expressed per section, so a single id works for habits, dailies, and todos.</summary>
+    private sealed record BoardItemUpdate(
+        Func<HabitItem, UpdateHabitArgs> Habit,
+        Func<DailyItem, UpdateDailyArgs> Daily,
+        Func<TodoItem, UpdateTodoArgs> Todo);
+
+    private async Task<BoardMutationResult> UpdateBoardItemAsync(
+        Guid userId,
+        Guid itemId,
+        BoardSection? section,
+        BoardItem item,
+        BoardItemUpdate update,
+        CancellationToken cancellationToken) =>
+        item switch
+        {
+            HabitItem habit when section == BoardSection.Habit => await boards.UpdateHabitAsync(userId, itemId, update.Habit(habit), cancellationToken),
+            DailyItem daily when section == BoardSection.Daily => await boards.UpdateDailyAsync(userId, itemId, update.Daily(daily), cancellationToken),
+            TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, update.Todo(todo), cancellationToken),
+            _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
+        };
+
+    private static bool TryReadDueDate(JsonElement root, out DateOnly? due, out bool provided, out string error)
+    {
+        due = null;
+        provided = root.TryGetProperty("dueDate", out var dueProp);
+        error = string.Empty;
+        if (!provided || dueProp.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        var dueText = dueProp.GetString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(dueText))
+        {
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(dueText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue))
+        {
+            error = "Error: dueDate must be yyyy-MM-dd or empty to clear.";
+            return false;
+        }
+
+        due = parsedDue;
+        return true;
+    }
+
+    /// <summary>Repeat rule, interval, and end date as sent by the model, before normalization.</summary>
+    private sealed record TodoRepeatInput(TodoRepeatType Repeat, int Interval, DateOnly? End, bool RepeatRequested);
+
+    private static bool TryReadTodoRepeatInput(JsonElement root, TodoItem todo, out TodoRepeatInput input, out string error)
+    {
+        input = new TodoRepeatInput(todo.TodoRepeat, todo.TodoRepeatInterval, todo.TodoRepeatEndDate, false);
+        error = string.Empty;
+        if (!TryReadRepeat(root, todo, out var repeat, out var requested, out error))
+        {
+            return false;
+        }
+
+        if (!TryReadRepeatInterval(root, todo, out var interval, out error))
+        {
+            return false;
+        }
+
+        if (!TryReadRepeatEnd(root, todo, out var end, out error))
+        {
+            return false;
+        }
+
+        input = new TodoRepeatInput(repeat, interval, end, requested);
+        return true;
+    }
+
+    private static bool TryReadRepeat(
+        JsonElement root,
+        TodoItem todo,
+        out TodoRepeatType repeat,
+        out bool requested,
+        out string error)
+    {
+        repeat = todo.TodoRepeat;
+        requested = false;
+        error = string.Empty;
+        if (!root.TryGetProperty("repeat", out var repeatProp) || repeatProp.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        requested = true;
+        if (repeatProp.ValueKind != JsonValueKind.String
+            || !TryParseTodoRepeat(repeatProp.GetString(), out var parsedRepeat))
+        {
+            error = "Error: repeat must be None, Daily, Weekly, Monthly, or Yearly.";
+            return false;
+        }
+
+        repeat = parsedRepeat;
+        return true;
+    }
+
+    private static bool TryReadRepeatInterval(JsonElement root, TodoItem todo, out int interval, out string error)
+    {
+        interval = todo.TodoRepeatInterval;
+        error = string.Empty;
+        if (!root.TryGetProperty("repeatInterval", out var intervalProp) || intervalProp.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (intervalProp.ValueKind != JsonValueKind.Number
+            || !intervalProp.TryGetInt32(out var parsedInterval)
+            || parsedInterval is < 1 or > TodoRepeatSchedule.MaxInterval)
+        {
+            error = $"Error: repeatInterval must be 1 to {TodoRepeatSchedule.MaxInterval}.";
+            return false;
+        }
+
+        interval = parsedInterval;
+        return true;
+    }
+
+    private static bool TryReadRepeatEnd(JsonElement root, TodoItem todo, out DateOnly? end, out string error)
+    {
+        end = todo.TodoRepeatEndDate;
+        error = string.Empty;
+        if (!root.TryGetProperty("repeatEndDate", out var endProp) || endProp.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        var endText = endProp.GetString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(endText))
+        {
+            end = null;
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(endText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedEnd))
+        {
+            error = "Error: repeatEndDate must be yyyy-MM-dd or empty for no end.";
+            return false;
+        }
+
+        end = parsedEnd;
+        return true;
+    }
+
+    private static string? ValidateSchedule(DateOnly? due, TodoRepeatInput input)
+    {
+        if (input.RepeatRequested && input.Repeat != TodoRepeatType.None && due is null)
+        {
+            return "Error: a repeat needs a due date. Set dueDate first.";
+        }
+
+        if (input.End is { } lastEnd && due is { } firstDue && lastEnd < firstDue)
+        {
+            return "Error: repeatEndDate must be on or after dueDate.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Clears repeat fields that no longer make sense. No due date means no repeat,
+    ///     and a one-off keeps no end date.
+    /// </summary>
+    private static (TodoRepeatType Repeat, DateOnly? End, int? AnchorDay) ResolveSchedule(
+        DateOnly? due,
+        TodoRepeatInput input,
+        bool dueProvided,
+        int? existingAnchorDay)
+    {
+        var repeat = input.Repeat;
+        var end = input.End;
+        if (due is null)
+        {
+            repeat = TodoRepeatType.None;
+            end = null;
+        }
+        else if (repeat == TodoRepeatType.None)
+        {
+            end = null;
+        }
+
+        var anchorDay = dueProvided || input.RepeatRequested
+            ? TodoRepeatSchedule.AnchorDayFor(repeat, due)
+            : existingAnchorDay;
+        return (repeat, end, anchorDay);
     }
 
     /// <summary>

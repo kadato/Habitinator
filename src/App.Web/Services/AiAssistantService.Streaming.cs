@@ -25,7 +25,7 @@ public sealed partial class AiAssistantService
         {
             yield return new AiChatStreamEvent
             {
-                Type = "error",
+                Type = AiJsonKeys.Error,
                 Error = preparation.Error ?? "Failed to prepare the AI request."
             };
             yield break;
@@ -53,19 +53,7 @@ public sealed partial class AiAssistantService
 
         for (var iteration = 0; iteration < MaxToolIterations; iteration++)
         {
-            var requestBody = new JsonObject
-            {
-                ["model"] = setup.Model,
-                ["messages"] = messages.DeepClone(),
-                ["tools"] = tools.DeepClone(),
-                ["temperature"] = 0.3,
-                ["max_tokens"] = MaxOutputTokens,
-                ["stream"] = true
-            };
-            if (setup.SharedKey)
-            {
-                requestBody["stream_options"] = new JsonObject { ["include_usage"] = true };
-            }
+            var requestBody = BuildCompletionsStreamRequest(setup, messages, tools);
 
             var (response, sendError) = await SendStreamingRequestAsync(
                 client,
@@ -79,129 +67,165 @@ public sealed partial class AiAssistantService
                 yield break;
             }
 
-            var content = new StringBuilder();
-            var toolCalls = new Dictionary<int, PendingToolCall>();
-            JsonNode? usageRoot = null;
-            string? streamError = null;
-
-            using (response)
+            var state = new CompletionsStreamState();
+            await foreach (var evt in ReadCompletionsStreamAsync(response, setup, state, cancellationToken))
             {
-                if (!response.IsSuccessStatusCode)
-                {
-                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                    var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
-                    yield return StreamError($"AI provider returned error: {message}");
-                    yield break;
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await foreach (var frame in ReadSseAsync(stream, cancellationToken))
-                {
-                    if (frame.Error is not null)
-                    {
-                        streamError = frame.Error;
-                        break;
-                    }
-
-                    var root = frame.Root;
-                    if (root?["usage"] is not null)
-                    {
-                        usageRoot = root;
-                    }
-
-                    var delta = root?["choices"]?[0]?["delta"];
-                    if (delta is null)
-                    {
-                        continue;
-                    }
-
-                    var text = ReadString(delta["content"]);
-                    if (!string.IsNullOrEmpty(text))
-                    {
-                        content.Append(text);
-                        yield return new AiChatStreamEvent
-                        {
-                            Type = "delta",
-                            Text = text,
-                            Model = setup.Model
-                        };
-                    }
-
-                    AccumulateCompletionsToolCalls(delta, toolCalls);
-                }
+                yield return evt;
             }
 
-            if (streamError is not null)
+            if (state.Error is not null)
             {
-                yield return StreamError(streamError);
+                yield return StreamError(state.Error);
                 yield break;
             }
 
-            await RecordStreamingUsageAsync(userId, setup.SharedKey, usageRoot, cancellationToken);
+            await RecordStreamingUsageAsync(userId, setup.SharedKey, state.UsageRoot, cancellationToken);
 
-            if (toolCalls.Count == 0)
+            if (state.ToolCalls.Count == 0)
             {
-                if (content.Length == 0)
-                {
-                    yield return StreamError("The AI provider returned an empty response.");
-                    yield break;
-                }
-
-                yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
+                yield return FinishTurn(state.Content, setup);
                 yield break;
             }
 
-            var assistantToolCalls = new JsonArray();
-            var assistantMessage = new JsonObject
+            await foreach (var evt in ApplyCompletionsToolCallsAsync(userId, state.ToolCalls, state.Content, messages, cancellationToken))
             {
-                ["role"] = "assistant",
-                ["content"] = content.Length > 0 ? content.ToString() : null,
-                ["tool_calls"] = assistantToolCalls
-            };
-            messages.Add(assistantMessage);
-
-            foreach (var call in toolCalls.OrderBy(x => x.Key).Select(x => x.Value))
-            {
-                if (string.IsNullOrWhiteSpace(call.Id))
-                {
-                    call.Id = Guid.NewGuid().ToString("N");
-                }
-
-                assistantToolCalls.Add(new JsonObject
-                {
-                    ["id"] = call.Id,
-                    ["type"] = "function",
-                    ["function"] = new JsonObject
-                    {
-                        ["name"] = call.Name,
-                        ["arguments"] = call.Arguments.ToString()
-                    }
-                });
-
-                var execution = await ExecuteToolAsync(userId, call.Name, call.Arguments.ToString(), cancellationToken);
-                messages.Add(new JsonObject
-                {
-                    ["role"] = "tool",
-                    ["tool_call_id"] = call.Id,
-                    ["name"] = call.Name,
-                    ["content"] = execution.Result
-                });
-
-                yield return new AiChatStreamEvent
-                {
-                    Type = "tool_end",
-                    ToolExecution = execution
-                };
+                yield return evt;
             }
         }
 
         yield return new AiChatStreamEvent
         {
-            Type = "delta",
+            Type = AiJsonKeys.Delta,
             Text = "I completed the requested actions on your board.",
             Model = setup.Model
         };
         yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
+    }
+
+    /// <summary>Builds one completions turn, asking for usage only when the operator pays for the key.</summary>
+    private static JsonObject BuildCompletionsStreamRequest(ChatSetup setup, JsonArray messages, JsonNode tools)
+    {
+        var requestBody = new JsonObject
+        {
+            ["model"] = setup.Model,
+            ["messages"] = messages.DeepClone(),
+            ["tools"] = tools.DeepClone(),
+            ["temperature"] = 0.3,
+            ["max_tokens"] = MaxOutputTokens,
+            ["stream"] = true
+        };
+        if (setup.SharedKey)
+        {
+            requestBody["stream_options"] = new JsonObject { ["include_usage"] = true };
+        }
+
+        return requestBody;
+    }
+
+    /// <summary>Consumes one completions SSE response into text deltas and accumulated tool calls.</summary>
+    private static async IAsyncEnumerable<AiChatStreamEvent> ReadCompletionsStreamAsync(
+        HttpResponseMessage response,
+        ChatSetup setup,
+        CompletionsStreamState state,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
+                state.Error = $"AI provider returned error: {message}";
+                yield break;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await foreach (var frame in ReadSseAsync(stream, cancellationToken))
+            {
+                if (frame.Error is not null)
+                {
+                    state.Error = frame.Error;
+                    yield break;
+                }
+
+                var root = frame.Root;
+                if (root?["usage"] is not null)
+                {
+                    state.UsageRoot = root;
+                }
+
+                var delta = root?["choices"]?[0]?[AiJsonKeys.Delta];
+                if (delta is null)
+                {
+                    continue;
+                }
+
+                var text = ReadString(delta[AiJsonKeys.Content]);
+                if (!string.IsNullOrEmpty(text))
+                {
+                    state.Content.Append(text);
+                    yield return new AiChatStreamEvent
+                    {
+                        Type = AiJsonKeys.Delta,
+                        Text = text,
+                        Model = setup.Model
+                    };
+                }
+
+                AccumulateCompletionsToolCalls(delta, state.ToolCalls);
+            }
+        }
+    }
+
+    /// <summary>Appends the assistant turn and each tool result, yielding one event per finished tool.</summary>
+    private async IAsyncEnumerable<AiChatStreamEvent> ApplyCompletionsToolCallsAsync(
+        Guid userId,
+        Dictionary<int, PendingToolCall> toolCalls,
+        StringBuilder content,
+        JsonArray messages,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var assistantToolCalls = new JsonArray();
+        messages.Add(new JsonObject
+        {
+            ["role"] = "assistant",
+            [AiJsonKeys.Content] = content.Length > 0 ? content.ToString() : null,
+            ["tool_calls"] = assistantToolCalls
+        });
+
+        foreach (var call in toolCalls.OrderBy(x => x.Key).Select(x => x.Value))
+        {
+            if (string.IsNullOrWhiteSpace(call.Id))
+            {
+                call.Id = Guid.NewGuid().ToString("N");
+            }
+
+            assistantToolCalls.Add(new JsonObject
+            {
+                ["id"] = call.Id,
+                ["type"] = AiJsonKeys.Function,
+                [AiJsonKeys.Function] = new JsonObject
+                {
+                    ["name"] = call.Name,
+                    [AiJsonKeys.Arguments] = call.Arguments.ToString()
+                }
+            });
+
+            var execution = await ExecuteToolAsync(userId, call.Name, call.Arguments.ToString(), cancellationToken);
+            messages.Add(new JsonObject
+            {
+                ["role"] = "tool",
+                ["tool_call_id"] = call.Id,
+                ["name"] = call.Name,
+                [AiJsonKeys.Content] = execution.Result
+            });
+
+            yield return new AiChatStreamEvent
+            {
+                Type = "tool_end",
+                ToolExecution = execution
+            };
+        }
     }
 
     private async IAsyncEnumerable<AiChatStreamEvent> StreamResponsesAsync(
@@ -238,146 +262,189 @@ public sealed partial class AiAssistantService
                 yield break;
             }
 
-            var content = new StringBuilder();
-            var toolCalls = new Dictionary<int, PendingResponseToolCall>();
-            JsonNode? completedResponse = null;
-            string? streamError = null;
-
-            using (response)
+            var state = new ResponsesStreamState();
+            await foreach (var evt in ReadResponsesStreamAsync(response, setup, state, cancellationToken))
             {
-                if (!response.IsSuccessStatusCode)
-                {
-                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                    var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
-                    yield return StreamError($"AI provider returned error: {message}");
-                    yield break;
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await foreach (var frame in ReadSseAsync(stream, cancellationToken))
-                {
-                    if (frame.Error is not null)
-                    {
-                        streamError = frame.Error;
-                        break;
-                    }
-
-                    var root = frame.Root;
-                    var type = ReadString(root?["type"]);
-                    switch (type)
-                    {
-                        case "response.output_text.delta":
-                            {
-                                var text = ReadString(root?["delta"]);
-                                if (!string.IsNullOrEmpty(text))
-                                {
-                                    content.Append(text);
-                                    yield return new AiChatStreamEvent
-                                    {
-                                        Type = "delta",
-                                        Text = text,
-                                        Model = setup.Model
-                                    };
-                                }
-                                break;
-                            }
-                        case "response.output_item.added":
-                            ApplyResponseItem(root?["item"], root?["output_index"], toolCalls);
-                            break;
-                        case "response.function_call_arguments.delta":
-                            {
-                                var index = ReadInt(root?["output_index"]);
-                                var call = GetResponseCall(toolCalls, index);
-                                call.Arguments.Append(ReadString(root?["delta"]) ?? string.Empty);
-                                break;
-                            }
-                        case "response.output_item.done":
-                            ApplyResponseItem(root?["item"], root?["output_index"], toolCalls);
-                            break;
-                        case "response.completed":
-                            completedResponse = root?["response"];
-                            break;
-                        case "response.failed":
-                            streamError = ReadString(root?["response"]?["error"]?["message"])
-                                ?? "The AI provider failed the request.";
-                            break;
-                        case "error":
-                            streamError = ReadString(root?["message"])
-                                ?? ReadString(root?["error"]?["message"])
-                                ?? "The AI provider returned an error.";
-                            break;
-                        default:
-                            break;
-                    }
-                }
+                yield return evt;
             }
 
-            if (streamError is not null)
+            if (state.Error is not null)
             {
-                yield return StreamError(streamError);
+                yield return StreamError(state.Error);
                 yield break;
             }
 
-            var completedText = ReadCompletedResponseText(completedResponse);
-            if (completedText is not null && content.Length == 0)
+            if (ExtractCompletedResponseText(state, setup) is { } completedEvent)
             {
-                content.Append(completedText);
-                yield return new AiChatStreamEvent
-                {
-                    Type = "delta",
-                    Text = completedText,
-                    Model = setup.Model
-                };
+                yield return completedEvent;
             }
 
-            ApplyCompletedResponseCalls(completedResponse, toolCalls);
-            await RecordStreamingUsageAsync(userId, setup.SharedKey, completedResponse, cancellationToken);
+            ApplyCompletedResponseCalls(state.CompletedResponse, state.ToolCalls);
+            await RecordStreamingUsageAsync(userId, setup.SharedKey, state.CompletedResponse, cancellationToken);
 
-            if (toolCalls.Count == 0)
+            if (state.ToolCalls.Count == 0)
             {
-                if (content.Length == 0)
-                {
-                    yield return StreamError("The AI provider returned an empty response.");
-                    yield break;
-                }
-
-                yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
+                yield return FinishTurn(state.Content, setup);
                 yield break;
             }
 
-            foreach (var call in toolCalls.OrderBy(x => x.Key).Select(x => x.Value))
+            await foreach (var evt in ApplyResponsesToolCallsAsync(userId, state.ToolCalls, input, cancellationToken))
             {
-                input.Add(new JsonObject
-                {
-                    ["type"] = "function_call",
-                    ["call_id"] = call.CallId,
-                    ["name"] = call.Name,
-                    ["arguments"] = call.ArgumentsText
-                });
-
-                var execution = await ExecuteToolAsync(userId, call.Name, call.ArgumentsText, cancellationToken);
-                input.Add(new JsonObject
-                {
-                    ["type"] = "function_call_output",
-                    ["call_id"] = call.CallId,
-                    ["output"] = execution.Result
-                });
-
-                yield return new AiChatStreamEvent
-                {
-                    Type = "tool_end",
-                    ToolExecution = execution
-                };
+                yield return evt;
             }
         }
 
         yield return new AiChatStreamEvent
         {
-            Type = "delta",
+            Type = AiJsonKeys.Delta,
             Text = "I completed the requested actions on your board.",
             Model = setup.Model
         };
         yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
+    }
+
+    /// <summary>Consumes one responses SSE response, including function-call argument deltas.</summary>
+    private static async IAsyncEnumerable<AiChatStreamEvent> ReadResponsesStreamAsync(
+        HttpResponseMessage response,
+        ChatSetup setup,
+        ResponsesStreamState state,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
+                state.Error = $"AI provider returned error: {message}";
+                yield break;
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await foreach (var frame in ReadSseAsync(stream, cancellationToken))
+            {
+                if (frame.Error is not null)
+                {
+                    state.Error = frame.Error;
+                    yield break;
+                }
+
+                if (HandleResponsesEvent(frame.Root, setup, state) is { } deltaEvent)
+                {
+                    yield return deltaEvent;
+                }
+            }
+        }
+    }
+
+    /// <summary>Applies one responses stream event and returns a text delta when the event carries one.</summary>
+    private static AiChatStreamEvent? HandleResponsesEvent(JsonNode? root, ChatSetup setup, ResponsesStreamState state)
+    {
+        var type = ReadString(root?["type"]);
+        switch (type)
+        {
+            case "response.output_text.delta":
+                return AppendOutputText(root, setup, state);
+            case "response.output_item.added":
+            case "response.output_item.done":
+                ApplyResponseItem(root?["item"], root?["output_index"], state.ToolCalls);
+                return null;
+            case "response.function_call_arguments.delta":
+                {
+                    var index = ReadInt(root?["output_index"]);
+                    var call = GetResponseCall(state.ToolCalls, index);
+                    call.Arguments.Append(ReadString(root?[AiJsonKeys.Delta]) ?? string.Empty);
+                    return null;
+                }
+            case "response.completed":
+                state.CompletedResponse = root?["response"];
+                return null;
+            case "response.failed":
+                state.Error = ReadResponseFailure(root);
+                return null;
+            case AiJsonKeys.Error:
+                state.Error = ReadResponseError(root);
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private static string ReadResponseFailure(JsonNode? root) =>
+        ReadString(root?["response"]?[AiJsonKeys.Error]?[AiJsonKeys.Message])
+        ?? "The AI provider failed the request.";
+
+    private static string ReadResponseError(JsonNode? root) =>
+        ReadString(root?[AiJsonKeys.Message])
+        ?? ReadString(root?[AiJsonKeys.Error]?[AiJsonKeys.Message])
+        ?? "The AI provider returned an error.";
+
+    private static AiChatStreamEvent? AppendOutputText(JsonNode? root, ChatSetup setup, ResponsesStreamState state)
+    {
+        var text = ReadString(root?[AiJsonKeys.Delta]);
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        state.Content.Append(text);
+        return new AiChatStreamEvent
+        {
+            Type = AiJsonKeys.Delta,
+            Text = text,
+            Model = setup.Model
+        };
+    }
+
+    /// <summary>Emits text that only arrived in the completed response, never as a delta.</summary>
+    private static AiChatStreamEvent? ExtractCompletedResponseText(ResponsesStreamState state, ChatSetup setup)
+    {
+        var completedText = ReadCompletedResponseText(state.CompletedResponse);
+        if (completedText is null || state.Content.Length > 0)
+        {
+            return null;
+        }
+
+        state.Content.Append(completedText);
+        return new AiChatStreamEvent
+        {
+            Type = AiJsonKeys.Delta,
+            Text = completedText,
+            Model = setup.Model
+        };
+    }
+
+    /// <summary>Appends the response function calls and each tool result to the next turn's input.</summary>
+    private async IAsyncEnumerable<AiChatStreamEvent> ApplyResponsesToolCallsAsync(
+        Guid userId,
+        Dictionary<int, PendingResponseToolCall> toolCalls,
+        JsonArray input,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        foreach (var call in toolCalls.OrderBy(x => x.Key).Select(x => x.Value))
+        {
+            input.Add(new JsonObject
+            {
+                ["type"] = "function_call",
+                ["call_id"] = call.CallId,
+                ["name"] = call.Name,
+                [AiJsonKeys.Arguments] = call.ArgumentsText
+            });
+
+            var execution = await ExecuteToolAsync(userId, call.Name, call.ArgumentsText, cancellationToken);
+            input.Add(new JsonObject
+            {
+                ["type"] = "function_call_output",
+                ["call_id"] = call.CallId,
+                ["output"] = execution.Result
+            });
+
+            yield return new AiChatStreamEvent
+            {
+                Type = "tool_end",
+                ToolExecution = execution
+            };
+        }
     }
 
     private async Task<(HttpResponseMessage? Response, string? Error)> SendStreamingRequestAsync(
@@ -442,59 +509,68 @@ public sealed partial class AiAssistantService
         using var reader = new StreamReader(stream, Encoding.UTF8);
         while (!cancellationToken.IsCancellationRequested)
         {
-            string? line = null;
-            string? readError = null;
-            try
+            var (frame, stop) = await ReadSseFrameAsync(reader, cancellationToken);
+            if (frame is not null)
             {
-                line = await reader.ReadLineAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                // The client stopped the stream.
-            }
-            catch (Exception ex)
-            {
-                readError = $"AI stream failed: {ex.Message}";
+                yield return frame;
             }
 
-            if (readError is not null)
-            {
-                yield return new SseFrame(null, readError);
-                yield break;
-            }
-
-            if (line is null)
+            if (stop)
             {
                 yield break;
             }
-            if (!line.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+        }
+    }
 
-            var payload = line[5..].Trim();
-            if (payload.Length == 0)
-            {
-                continue;
-            }
+    /// <summary>Reads one SSE line. <c>stop</c> ends the stream, either cleanly or with an error frame.</summary>
+    private static async Task<(SseFrame? Frame, bool Stop)> ReadSseFrameAsync(
+        StreamReader reader,
+        CancellationToken cancellationToken)
+    {
+        string? line;
+        try
+        {
+            line = await reader.ReadLineAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // The client stopped the stream.
+            return (null, true);
+        }
+        catch (Exception ex)
+        {
+            return (new SseFrame(null, $"AI stream failed: {ex.Message}"), true);
+        }
 
-            if (payload == "[DONE]")
-            {
-                yield break;
-            }
+        if (line is null)
+        {
+            return (null, true);
+        }
 
-            JsonNode? root;
-            try
-            {
-                root = JsonNode.Parse(payload);
-            }
-            catch
-            {
-                // Providers occasionally send keepalive or partial frames.
-                continue;
-            }
+        if (!line.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, false);
+        }
 
-            yield return new SseFrame(root, null);
+        var payload = line[5..].Trim();
+        if (payload.Length == 0)
+        {
+            return (null, false);
+        }
+
+        if (payload == "[DONE]")
+        {
+            return (null, true);
+        }
+
+        try
+        {
+            return (new SseFrame(JsonNode.Parse(payload), null), false);
+        }
+        catch
+        {
+            // Providers occasionally send keepalive or partial frames.
+            return (null, false);
         }
     }
 
@@ -521,13 +597,13 @@ public sealed partial class AiAssistantService
                 call.Id = id;
             }
 
-            var name = ReadString(item?["function"]?["name"]);
+            var name = ReadString(item?[AiJsonKeys.Function]?["name"]);
             if (!string.IsNullOrWhiteSpace(name))
             {
                 call.Name = name;
             }
 
-            var arguments = ReadString(item?["function"]?["arguments"]);
+            var arguments = ReadString(item?[AiJsonKeys.Function]?[AiJsonKeys.Arguments]);
             if (!string.IsNullOrEmpty(arguments))
             {
                 call.Arguments.Append(arguments);
@@ -555,7 +631,7 @@ public sealed partial class AiAssistantService
             call.Name = name;
         }
 
-        var arguments = ReadString(item?["arguments"]);
+        var arguments = ReadString(item?[AiJsonKeys.Arguments]);
         if (!string.IsNullOrEmpty(arguments))
         {
             call.FinalArguments = arguments;
@@ -587,34 +663,39 @@ public sealed partial class AiAssistantService
         var texts = new List<string>();
         foreach (var item in output)
         {
-            if (!string.Equals(ReadString(item?["type"]), "message", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var contentNode = item?["content"];
-            if (contentNode is JsonArray parts)
-            {
-                foreach (var part in parts)
-                {
-                    var text = ReadString(part?["text"]);
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        texts.Add(text);
-                    }
-                }
-            }
-            else
-            {
-                var text = ReadString(contentNode);
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    texts.Add(text);
-                }
-            }
+            AddCompletedMessageTexts(item, texts);
         }
 
         return texts.Count > 0 ? string.Join("\n\n", texts) : null;
+    }
+
+    private static void AddCompletedMessageTexts(JsonNode? item, List<string> texts)
+    {
+        if (!string.Equals(ReadString(item?["type"]), AiJsonKeys.Message, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var contentNode = item?[AiJsonKeys.Content];
+        if (contentNode is JsonArray parts)
+        {
+            foreach (var part in parts)
+            {
+                AddCompletedText(ReadString(part?["text"]), texts);
+            }
+
+            return;
+        }
+
+        AddCompletedText(ReadString(contentNode), texts);
+    }
+
+    private static void AddCompletedText(string? text, List<string> texts)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            texts.Add(text);
+        }
     }
 
     private static PendingResponseToolCall GetResponseCall(
@@ -656,9 +737,37 @@ public sealed partial class AiAssistantService
 
     private static AiChatStreamEvent StreamError(string? message) => new()
     {
-        Type = "error",
+        Type = AiJsonKeys.Error,
         Error = message ?? "Failed to receive response from the AI provider."
     };
+
+    /// <summary>Ends a turn with a done event when text arrived, or an error when the provider sent nothing.</summary>
+    private static AiChatStreamEvent FinishTurn(StringBuilder content, ChatSetup setup) =>
+        content.Length == 0
+            ? StreamError("The AI provider returned an empty response.")
+            : new AiChatStreamEvent { Type = "done", Model = setup.Model };
+
+    private sealed class CompletionsStreamState
+    {
+        public StringBuilder Content { get; } = new();
+
+        public Dictionary<int, PendingToolCall> ToolCalls { get; } = [];
+
+        public JsonNode? UsageRoot { get; set; }
+
+        public string? Error { get; set; }
+    }
+
+    private sealed class ResponsesStreamState
+    {
+        public StringBuilder Content { get; } = new();
+
+        public Dictionary<int, PendingResponseToolCall> ToolCalls { get; } = [];
+
+        public JsonNode? CompletedResponse { get; set; }
+
+        public string? Error { get; set; }
+    }
 
     private sealed class PendingToolCall
     {

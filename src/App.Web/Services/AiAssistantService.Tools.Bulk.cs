@@ -18,241 +18,318 @@ public sealed partial class AiAssistantService
         switch (toolName)
         {
             case "batch_toggle_items":
-                {
-                    if (!TryReadItemIds(root, out var itemIds, out var idsError))
-                    {
-                        exec.Result = idsError;
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    BoardSection? fixedSection = null;
-                    if (root.TryGetProperty("section", out var sectionProp) && sectionProp.ValueKind == JsonValueKind.String)
-                    {
-                        if (!ToolInputRules.TryParseSection(sectionProp.GetString(), out var parsedSection))
-                        {
-                            exec.Result = $"Error: unknown section '{sectionProp.GetString()}'. Use Daily or Todo.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        if (parsedSection == BoardSection.Habit)
-                        {
-                            exec.Result = "Error: habits cannot be toggled. Use habit_plus or habit_minus.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        fixedSection = parsedSection;
-                    }
-
-                    List<string> toggled = [];
-                    string? failure = null;
-                    foreach (var itemId in itemIds)
-                    {
-                        var section = fixedSection ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                        if (section is null)
-                        {
-                            failure = $"item {itemId} not found";
-                            break;
-                        }
-
-                        if (section == BoardSection.Habit)
-                        {
-                            failure = $"item {itemId} is a habit; use habit_plus or habit_minus";
-                            break;
-                        }
-
-                        var result = await boards.ToggleItemAsync(userId, section.Value, itemId, null, cancellationToken);
-                        if (result.Status != BoardMutationStatus.Ok || result.Item is null)
-                        {
-                            failure = $"item {itemId} returned {result.Status}";
-                            break;
-                        }
-
-                        var state = result.Item switch
-                        {
-                            DailyItem daily => daily.IsCompleted ? "done" : "open",
-                            TodoItem todo => todo.IsCompleted ? "done" : "open",
-                            _ => "unknown"
-                        };
-                        toggled.Add($"'{result.Item.Title}' ({state})");
-                    }
-
-                    if (failure is not null)
-                    {
-                        exec.Result = toggled.Count == 0
-                            ? $"Error: {failure}."
-                            : $"Toggled {toggled.Count} of {itemIds.Count} items: {string.Join(", ", toggled)}. Stopped at {failure}.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    exec.Result = $"Toggled {toggled.Count} items: {string.Join(", ", toggled)}.";
-                    exec.IsSuccess = true;
-                    break;
-                }
+                await RunBatchToggleItemsAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "reorder_item":
-                {
-                    var idStr = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : string.Empty;
-                    if (!Guid.TryParse(idStr, out var itemId))
-                    {
-                        exec.Result = "Error: valid itemId GUID is required.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (!root.TryGetProperty("position", out var positionProp)
-                        || positionProp.ValueKind != JsonValueKind.Number
-                        || !positionProp.TryGetInt32(out var position))
-                    {
-                        exec.Result = "Error: position must be a zero-based integer.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    BoardSection? requestedSection = null;
-                    if (root.TryGetProperty("section", out var sectionProp) && sectionProp.ValueKind == JsonValueKind.String)
-                    {
-                        if (!ToolInputRules.TryParseSection(sectionProp.GetString(), out var parsedSection))
-                        {
-                            exec.Result = $"Error: unknown section '{sectionProp.GetString()}'. Use Habit, Daily, or Todo.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        requestedSection = parsedSection;
-                    }
-
-                    var section = requestedSection ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-                    if (section is null)
-                    {
-                        exec.Result = $"Error: item {itemId} not found.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var result = await boards.ReorderItemAsync(userId, section.Value, itemId, position, cancellationToken);
-                    if (result.Status != BoardMutationStatus.Ok || result.Item is null)
-                    {
-                        exec.Result = result.Status == BoardMutationStatus.NotFound
-                            ? $"Error: item {itemId} is not on the active {section} list."
-                            : $"Error: item {itemId} returned {result.Status}.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    exec.Result = $"Moved '{result.Item.Title}' to position {position} in {section}.";
-                    exec.IsSuccess = true;
-                    break;
-                }
+                await RunReorderItemAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "bulk_archive":
-                {
-                    if (!TryReadItemIds(root, out var itemIds, out var idsError))
-                    {
-                        exec.Result = idsError;
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    if (itemIds.Count > MaxUnconfirmedArchiveItems)
-                    {
-                        // A large archive waits for the user's button, not the model's promise.
-                        // The signed token carries the exact ids, so the client cannot widen it.
-                        var snapshot = await boards.GetSnapshotAsync(userId, BoardPersistenceService.SnapshotMaxLimit, cancellationToken);
-                        var byId = snapshot.Habits
-                            .Concat<BoardItem>(snapshot.Dailies)
-                            .Concat(snapshot.Todos)
-                            .ToDictionary(item => item.Id);
-                        var titles = new List<string>(itemIds.Count);
-                        Guid? missing = null;
-                        foreach (var itemId in itemIds)
-                        {
-                            if (!byId.TryGetValue(itemId, out var item))
-                            {
-                                missing = itemId;
-                                break;
-                            }
-
-                            titles.Add(item.Title);
-                        }
-
-                        if (missing is { } missingId)
-                        {
-                            exec.Result = $"Error: item {missingId} is not on the active board. Nothing was archived.";
-                            exec.IsSuccess = false;
-                            break;
-                        }
-
-                        exec.Result = $"Confirmation required: archiving {itemIds.Count} items ({SummarizeTitles(titles)}) " +
-                            "has not happened. The user must press Confirm archive in the tool card. Do not retry this call.";
-                        exec.IsSuccess = true;
-                        exec.ConfirmationToken = bulkArchiveConfirmations.CreateToken(userId, itemIds);
-                        exec.ConfirmationPrompt = $"Archive {itemIds.Count} items? {SummarizeTitles(titles, 4)}. " +
-                            "They will hide from the active board.";
-                        break;
-                    }
-
-                    try
-                    {
-                        var updated = await boards.BulkArchiveAsync(userId, itemIds, cancellationToken);
-                        exec.Result = $"Archived {updated.Count} items: {SummarizeTitles(updated)}.";
-                        exec.IsSuccess = true;
-                    }
-                    catch (KeyNotFoundException ex)
-                    {
-                        exec.Result = $"Error: {ex.Message}. Nothing was archived.";
-                        exec.IsSuccess = false;
-                    }
-
-                    break;
-                }
+                await RunBulkArchiveAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "bulk_unarchive":
-                {
-                    if (!TryReadItemIds(root, out var itemIds, out var idsError))
-                    {
-                        exec.Result = idsError;
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    try
-                    {
-                        var updated = await boards.BulkUnarchiveAsync(userId, itemIds, cancellationToken);
-                        exec.Result = $"Restored {updated.Count} items: {SummarizeTitles(updated)}.";
-                        exec.IsSuccess = true;
-                    }
-                    catch (KeyNotFoundException ex)
-                    {
-                        exec.Result = $"Error: {ex.Message}. Nothing was restored.";
-                        exec.IsSuccess = false;
-                    }
-
-                    break;
-                }
+                await RunBulkUnarchiveAsync(root, userId, exec, cancellationToken);
+                break;
 
             case "rename_tag":
-                {
-                    var oldTag = root.TryGetProperty("oldTag", out var oldProp) ? oldProp.GetString() : null;
-                    var newTag = root.TryGetProperty("newTag", out var newProp) ? newProp.GetString() : null;
-                    if (string.IsNullOrWhiteSpace(oldTag) || string.IsNullOrWhiteSpace(newTag))
-                    {
-                        exec.Result = "Error: oldTag and newTag must both be non-empty.";
-                        exec.IsSuccess = false;
-                        break;
-                    }
-
-                    var count = await boards.RenameTagAsync(userId, oldTag.Trim(), newTag.Trim(), cancellationToken);
-                    exec.Result = count == 0
-                        ? $"No items carried the tag '{oldTag.Trim()}'."
-                        : $"Renamed tag '{oldTag.Trim()}' to '{newTag.Trim()}' on {count} items.";
-                    exec.IsSuccess = true;
-                    break;
-                }
+                await RunRenameTagAsync(root, userId, exec, cancellationToken);
+                break;
         }
+    }
+
+    private async Task RunBatchToggleItemsAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemIds(root, out var itemIds, out var idsError))
+        {
+            exec.Result = idsError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!TryReadToggleSection(root, out var fixedSection, out var sectionError))
+        {
+            exec.Result = sectionError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var (toggled, failure) = await ToggleItemsAsync(userId, itemIds, fixedSection, cancellationToken);
+        exec.Result = DescribeToggleOutcome(toggled, itemIds.Count, failure);
+        exec.IsSuccess = failure is null;
+    }
+
+    /// <summary>Reads the optional section that pins a batch toggle to one list.</summary>
+    private static bool TryReadToggleSection(JsonElement root, out BoardSection? section, out string error)
+    {
+        section = null;
+        error = string.Empty;
+        if (!root.TryGetProperty("section", out var sectionProp) || sectionProp.ValueKind != JsonValueKind.String)
+        {
+            return true;
+        }
+
+        if (!ToolInputRules.TryParseSection(sectionProp.GetString(), out var parsedSection))
+        {
+            error = $"Error: unknown section '{sectionProp.GetString()}'. Use Daily or Todo.";
+            return false;
+        }
+
+        if (parsedSection == BoardSection.Habit)
+        {
+            error = "Error: habits cannot be toggled. Use habit_plus or habit_minus.";
+            return false;
+        }
+
+        section = parsedSection;
+        return true;
+    }
+
+    /// <summary>
+    ///     Toggles each id in order, stops at the first failure, and returns the completed
+    ///     part so the caller can report how far it got.
+    /// </summary>
+    private async Task<(List<string> Toggled, string? Failure)> ToggleItemsAsync(
+        Guid userId,
+        List<Guid> itemIds,
+        BoardSection? fixedSection,
+        CancellationToken cancellationToken)
+    {
+        List<string> toggled = [];
+        foreach (var itemId in itemIds)
+        {
+            var section = fixedSection ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+            if (section is null)
+            {
+                return (toggled, $"item {itemId} not found");
+            }
+
+            if (section == BoardSection.Habit)
+            {
+                return (toggled, $"item {itemId} is a habit. Use habit_plus or habit_minus.");
+            }
+
+            var result = await boards.ToggleItemAsync(userId, section.Value, itemId, null, cancellationToken);
+            if (result.Status != BoardMutationStatus.Ok || result.Item is null)
+            {
+                return (toggled, $"item {itemId} returned {result.Status}");
+            }
+
+            toggled.Add($"'{result.Item.Title}' ({DescribeToggleState(result.Item)})");
+        }
+
+        return (toggled, null);
+    }
+
+    private static string DescribeToggleState(BoardItem item) => item switch
+    {
+        DailyItem daily => daily.IsCompleted ? "done" : "open",
+        TodoItem todo => todo.IsCompleted ? "done" : "open",
+        _ => "unknown"
+    };
+
+    private static string DescribeToggleOutcome(List<string> toggled, int requestedCount, string? failure)
+    {
+        if (failure is null)
+        {
+            return $"Toggled {toggled.Count} items: {string.Join(", ", toggled)}.";
+        }
+
+        return toggled.Count == 0
+            ? $"Error: {failure}."
+            : $"Toggled {toggled.Count} of {requestedCount} items: {string.Join(", ", toggled)}. Stopped at {failure}.";
+    }
+
+    private async Task RunReorderItemAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemId(root, out var itemId))
+        {
+            exec.Result = InvalidItemIdMessage;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!root.TryGetProperty("position", out var positionProp)
+            || positionProp.ValueKind != JsonValueKind.Number
+            || !positionProp.TryGetInt32(out var position))
+        {
+            exec.Result = "Error: position must be a zero-based integer.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (!TryReadReorderSection(root, out var requestedSection, out var sectionError))
+        {
+            exec.Result = sectionError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var section = requestedSection ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+        if (section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.ReorderItemAsync(userId, section.Value, itemId, position, cancellationToken);
+        if (result.Status != BoardMutationStatus.Ok || result.Item is null)
+        {
+            exec.Result = result.Status == BoardMutationStatus.NotFound
+                ? $"Error: item {itemId} is not on the active {section} list."
+                : $"Error: item {itemId} returned {result.Status}.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        exec.Result = $"Moved '{result.Item.Title}' to position {position} in {section}.";
+        exec.IsSuccess = true;
+    }
+
+    /// <summary>Reads the optional section that tells reorder where the item lives.</summary>
+    private static bool TryReadReorderSection(JsonElement root, out BoardSection? section, out string error)
+    {
+        section = null;
+        error = string.Empty;
+        if (!root.TryGetProperty("section", out var sectionProp) || sectionProp.ValueKind != JsonValueKind.String)
+        {
+            return true;
+        }
+
+        if (!ToolInputRules.TryParseSection(sectionProp.GetString(), out var parsedSection))
+        {
+            error = $"Error: unknown section '{sectionProp.GetString()}'. Use Habit, Daily, or Todo.";
+            return false;
+        }
+
+        section = parsedSection;
+        return true;
+    }
+
+    private async Task RunBulkArchiveAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemIds(root, out var itemIds, out var idsError))
+        {
+            exec.Result = idsError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (itemIds.Count > MaxUnconfirmedArchiveItems)
+        {
+            await RequestArchiveConfirmationAsync(userId, itemIds, exec, cancellationToken);
+            return;
+        }
+
+        try
+        {
+            var updated = await boards.BulkArchiveAsync(userId, itemIds, cancellationToken);
+            exec.Result = $"Archived {updated.Count} items: {SummarizeTitles(updated)}.";
+            exec.IsSuccess = true;
+        }
+        catch (KeyNotFoundException ex)
+        {
+            exec.Result = $"Error: {ex.Message}. Nothing was archived.";
+            exec.IsSuccess = false;
+        }
+    }
+
+    /// <summary>
+    ///     A large archive waits for the user's button, not the model's promise.
+    ///     The signed token carries the exact ids, so the client cannot widen it.
+    /// </summary>
+    private async Task RequestArchiveConfirmationAsync(
+        Guid userId,
+        List<Guid> itemIds,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        var snapshot = await boards.GetSnapshotAsync(userId, BoardPersistenceService.SnapshotMaxLimit, cancellationToken);
+        var byId = snapshot.Habits
+            .Concat<BoardItem>(snapshot.Dailies)
+            .Concat(snapshot.Todos)
+            .ToDictionary(item => item.Id);
+        var titles = new List<string>(itemIds.Count);
+        foreach (var itemId in itemIds)
+        {
+            if (!byId.TryGetValue(itemId, out var item))
+            {
+                exec.Result = $"Error: item {itemId} is not on the active board. Nothing was archived.";
+                exec.IsSuccess = false;
+                return;
+            }
+
+            titles.Add(item.Title);
+        }
+
+        exec.Result = $"Confirmation required: archiving {itemIds.Count} items ({SummarizeTitles(titles)}) " +
+            "has not happened. The user must press Confirm archive in the tool card. Do not retry this call.";
+        exec.IsSuccess = true;
+        exec.ConfirmationToken = bulkArchiveConfirmations.CreateToken(userId, itemIds);
+        exec.ConfirmationPrompt = $"Archive {itemIds.Count} items? {SummarizeTitles(titles, 4)}. " +
+            "They will hide from the active board.";
+    }
+
+    private async Task RunBulkUnarchiveAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadItemIds(root, out var itemIds, out var idsError))
+        {
+            exec.Result = idsError;
+            exec.IsSuccess = false;
+            return;
+        }
+
+        try
+        {
+            var updated = await boards.BulkUnarchiveAsync(userId, itemIds, cancellationToken);
+            exec.Result = $"Restored {updated.Count} items: {SummarizeTitles(updated)}.";
+            exec.IsSuccess = true;
+        }
+        catch (KeyNotFoundException ex)
+        {
+            exec.Result = $"Error: {ex.Message}. Nothing was restored.";
+            exec.IsSuccess = false;
+        }
+    }
+
+    private async Task RunRenameTagAsync(
+        JsonElement root,
+        Guid userId,
+        AiToolExecution exec,
+        CancellationToken cancellationToken)
+    {
+        var oldTag = root.TryGetProperty("oldTag", out var oldProp) ? oldProp.GetString() : null;
+        var newTag = root.TryGetProperty("newTag", out var newProp) ? newProp.GetString() : null;
+        if (string.IsNullOrWhiteSpace(oldTag) || string.IsNullOrWhiteSpace(newTag))
+        {
+            exec.Result = "Error: oldTag and newTag must both be non-empty.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var count = await boards.RenameTagAsync(userId, oldTag.Trim(), newTag.Trim(), cancellationToken);
+        exec.Result = count == 0
+            ? $"No items carried the tag '{oldTag.Trim()}'."
+            : $"Renamed tag '{oldTag.Trim()}' to '{newTag.Trim()}' on {count} items.";
+        exec.IsSuccess = true;
     }
 
     /// <summary>

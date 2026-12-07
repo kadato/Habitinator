@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 
 namespace App.Web.Services;
 
-public sealed partial class AiAssistantService(
+public sealed partial class AiAssistantService( // NOSONAR S107: DI constructor, each argument is a distinct registered service.
     BoardPersistenceService boards,
     BulkArchiveConfirmationService bulkArchiveConfirmations,
     ActivityStatisticsService stats,
@@ -27,6 +27,25 @@ public sealed partial class AiAssistantService(
     ILogger<AiAssistantService> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private const string ResponsesPath = "/responses";
+
+    private const string ChatCompletionsPath = "/chat/completions";
+
+    private const string InvalidItemIdMessage = "Error: valid itemId GUID is required.";
+
+    private static class AiJsonKeys
+    {
+        public const string Content = "content";
+        public const string Function = "function";
+        public const string Error = "error";
+        public const string Delta = "delta";
+        public const string Arguments = "arguments";
+        public const string Message = "message";
+        public const string CallId = "call_id";
+        public const string Assistant = "assistant";
+        public const string ItemId = "itemId";
+    }
 
     private const int MaxToolIterations = 5;
 
@@ -41,13 +60,14 @@ public sealed partial class AiAssistantService(
 
     private static readonly TimeSpan ModelListCacheLifetime = TimeSpan.FromHours(1);
 
-    private static readonly HashSet<string> SharedKeyProviderHosts = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SharedKeyProviderHosts =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "opencode.ai",
         "openrouter.ai",
         "api.openai.com",
         "api.groq.com"
-    };
+    ];
 
     public async Task<AiTestConnectionResponse> TestConnectionAsync(
         AiTestConnectionRequest request,
@@ -194,26 +214,10 @@ public sealed partial class AiAssistantService(
 
         if (IsResponsesProtocol(setup.Model, setup.Endpoint))
         {
-            return await ChatResponsesProtocolAsync(
-                userId,
-                setup.Model,
-                setup.Endpoint,
-                setup.ApiKey,
-                setup.SharedKey,
-                setup.SystemInstructions,
-                request,
-                cancellationToken);
+            return await ChatResponsesProtocolAsync(userId, setup, request, cancellationToken);
         }
 
-        return await ChatCompletionsProtocolAsync(
-            userId,
-            setup.Model,
-            setup.Endpoint,
-            setup.ApiKey,
-            setup.SharedKey,
-            setup.SystemInstructions,
-            request,
-            cancellationToken);
+        return await ChatCompletionsProtocolAsync(userId, setup, request, cancellationToken);
     }
 
     /// <summary>

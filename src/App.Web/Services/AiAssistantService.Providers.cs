@@ -36,33 +36,37 @@ public sealed partial class AiAssistantService
         httpRequest.Headers.TryAddWithoutValidation("x-opencode-session", $"ses_habitinator_{Guid.NewGuid():N}");
     }
 
+    /// <summary>Provider, credentials, and quota owner shared by every tool iteration of one chat turn.</summary>
+    private sealed record ProviderCallContext(
+        HttpClient Client,
+        string Endpoint,
+        string ApiKey,
+        bool SharedKey,
+        Guid UserId,
+        List<AiToolExecution> ToolExecutions);
+
     private async Task<(JsonNode? Root, AiChatResponse? Failure)> PostProviderJsonAsync(
-        HttpClient client,
-        string endpoint,
-        string apiKey,
-        bool sharedKey,
-        Guid userId,
+        ProviderCallContext call,
         JsonObject requestBody,
-        List<AiToolExecution> toolExecutions,
         CancellationToken cancellationToken)
     {
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, call.Endpoint);
         httpRequest.Content = new StringContent(requestBody.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-        AddProviderHeaders(httpRequest, apiKey);
+        AddProviderHeaders(httpRequest, call.ApiKey);
 
         HttpResponseMessage httpResponse;
         try
         {
-            httpResponse = await client.SendAsync(httpRequest, cancellationToken);
+            httpResponse = await call.Client.SendAsync(httpRequest, cancellationToken);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to call AI provider at {Endpoint}", endpoint);
+            logger.LogError(ex, "Failed to call AI provider at {Endpoint}", call.Endpoint);
             return (null, new AiChatResponse
             {
                 Success = false,
                 Error = $"AI request failed: {ex.Message}",
-                ToolExecutions = toolExecutions
+                ToolExecutions = call.ToolExecutions
             });
         }
 
@@ -74,17 +78,17 @@ public sealed partial class AiAssistantService
             {
                 Success = false,
                 Error = $"AI provider returned error: {errorMsg}",
-                ToolExecutions = toolExecutions
+                ToolExecutions = call.ToolExecutions
             });
         }
 
         try
         {
             var root = JsonNode.Parse(responseJson);
-            if (sharedKey)
+            if (call.SharedKey)
             {
                 var (inputTokens, outputTokens) = AiQuotaService.ReadUsage(root);
-                await quota.RecordUsageAsync(userId, inputTokens, outputTokens, cancellationToken);
+                await quota.RecordUsageAsync(call.UserId, inputTokens, outputTokens, cancellationToken);
             }
 
             return (root, null);
@@ -95,14 +99,14 @@ public sealed partial class AiAssistantService
             {
                 Success = false,
                 Error = $"Failed to parse AI response: {ex.Message}",
-                ToolExecutions = toolExecutions
+                ToolExecutions = call.ToolExecutions
             });
         }
     }
 
     private static bool IsResponsesProtocol(string model, string endpoint)
     {
-        if (endpoint.Contains("/responses", StringComparison.OrdinalIgnoreCase))
+        if (endpoint.Contains(ResponsesPath, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -125,25 +129,25 @@ public sealed partial class AiAssistantService
 
         if (IsResponsesProtocol(model, trimmed))
         {
-            if (trimmed.EndsWith("/responses", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.EndsWith(ResponsesPath, StringComparison.OrdinalIgnoreCase))
             {
                 return trimmed;
             }
-            if (trimmed.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.EndsWith(ChatCompletionsPath, StringComparison.OrdinalIgnoreCase))
             {
-                return trimmed[..^"/chat/completions".Length] + "/responses";
+                return trimmed[..^ChatCompletionsPath.Length] + ResponsesPath;
             }
             return $"{trimmed}/responses";
         }
         else
         {
-            if (trimmed.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.EndsWith(ChatCompletionsPath, StringComparison.OrdinalIgnoreCase))
             {
                 return trimmed;
             }
-            if (trimmed.EndsWith("/responses", StringComparison.OrdinalIgnoreCase))
+            if (trimmed.EndsWith(ResponsesPath, StringComparison.OrdinalIgnoreCase))
             {
-                return trimmed[..^"/responses".Length] + "/chat/completions";
+                return trimmed[..^ResponsesPath.Length] + ChatCompletionsPath;
             }
             return $"{trimmed}/chat/completions";
         }
@@ -304,44 +308,36 @@ public sealed partial class AiAssistantService
 
         try
         {
-            // Search upward from the current working directory.
-            var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
-            while (dir is not null)
-            {
-                var envPath = Path.Combine(dir.FullName, ".env");
-                if (File.Exists(envPath))
-                {
-                    var found = ParseApiKeyFromEnvFile(envPath);
-                    if (!string.IsNullOrWhiteSpace(found))
-                    {
-                        return found;
-                    }
-                }
-                dir = dir.Parent;
-            }
-
-            // Also search upward from the base directory.
-            dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir is not null)
-            {
-                var envPath = Path.Combine(dir.FullName, ".env");
-                if (File.Exists(envPath))
-                {
-                    var found = ParseApiKeyFromEnvFile(envPath);
-                    if (!string.IsNullOrWhiteSpace(found))
-                    {
-                        return found;
-                    }
-                }
-                dir = dir.Parent;
-            }
+            return FindApiKeyInDotEnvFile(Directory.GetCurrentDirectory())
+                ?? FindApiKeyInDotEnvFile(AppContext.BaseDirectory)
+                ?? string.Empty;
         }
         catch
         {
             // Ignore file access exceptions.
+            return string.Empty;
+        }
+    }
+
+    /// <summary>Walks up from <paramref name="startDirectory"/> looking for a .env that holds a key.</summary>
+    private static string? FindApiKeyInDotEnvFile(string startDirectory)
+    {
+        var dir = new DirectoryInfo(startDirectory);
+        while (dir is not null)
+        {
+            var envPath = Path.Combine(dir.FullName, ".env");
+            if (File.Exists(envPath))
+            {
+                var found = ParseApiKeyFromEnvFile(envPath);
+                if (!string.IsNullOrWhiteSpace(found))
+                {
+                    return found;
+                }
+            }
+            dir = dir.Parent;
         }
 
-        return string.Empty;
+        return null;
     }
 
     private static string? ParseApiKeyFromEnvFile(string path)

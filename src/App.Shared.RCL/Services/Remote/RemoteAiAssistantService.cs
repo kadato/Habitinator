@@ -140,7 +140,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         System.Threading.Channels.ChannelWriter<AiChatStreamEvent> writer,
         CancellationToken cancellationToken)
     {
-        var emittedAny = false;
+        var emission = new StreamEmissionState();
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, "api/ai/chat/stream");
@@ -150,46 +150,13 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             using var response = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
-                writer.TryWrite(new AiChatStreamEvent
-                {
-                    Type = "error",
-                    Error = string.IsNullOrWhiteSpace(errorText) ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}" : errorText
-                });
+                await WriteHttpErrorAsync(response, writer, cancellationToken);
                 return;
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
-
-            string? line;
-            while (!cancellationToken.IsCancellationRequested && (line = await reader.ReadLineAsync(cancellationToken)) is not null)
-            {
-                if (!line.StartsWith("data: ", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                var data = line[6..].Trim();
-                if (string.IsNullOrWhiteSpace(data) || data == "[DONE]")
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var evt = SharedJson.Deserialize<AiChatStreamEvent>(data);
-                    if (evt is not null)
-                    {
-                        emittedAny = true;
-                        writer.TryWrite(evt);
-                    }
-                }
-                catch
-                {
-                    // Ignore parse errors on partial frames
-                }
-            }
+            await ReadStreamEventsAsync(reader, writer, emission, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -197,31 +164,95 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         }
         catch (Exception ex)
         {
-            if (!emittedAny)
-            {
-                // Fallback to non-streaming endpoint
-                var fallback = await SendChatAsync(request, cancellationToken);
-                if (fallback.Success && fallback.Message is not null)
-                {
-                    foreach (var tool in fallback.ToolExecutions)
-                    {
-                        writer.TryWrite(new AiChatStreamEvent { Type = "tool_end", ToolExecution = tool });
-                    }
-                    writer.TryWrite(new AiChatStreamEvent { Type = "delta", Text = fallback.Message.Content });
-                    writer.TryWrite(new AiChatStreamEvent { Type = "done", Model = fallback.Message.Model });
-                    return;
-                }
-
-                writer.TryWrite(new AiChatStreamEvent { Type = "error", Error = fallback.Error ?? ex.Message });
-            }
-            else
-            {
-                writer.TryWrite(new AiChatStreamEvent { Type = "error", Error = ex.Message });
-            }
+            await WriteStreamFailureAsync(request, writer, ex, emission.EmittedAny, cancellationToken);
         }
         finally
         {
             writer.TryComplete();
         }
+    }
+
+    private sealed class StreamEmissionState
+    {
+        public bool EmittedAny { get; set; }
+    }
+
+    private static async Task WriteHttpErrorAsync(
+        HttpResponseMessage response,
+        System.Threading.Channels.ChannelWriter<AiChatStreamEvent> writer,
+        CancellationToken cancellationToken)
+    {
+        var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
+        writer.TryWrite(new AiChatStreamEvent
+        {
+            Type = "error",
+            Error = string.IsNullOrWhiteSpace(errorText) ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}" : errorText
+        });
+    }
+
+    private static async Task ReadStreamEventsAsync(
+        StreamReader reader,
+        System.Threading.Channels.ChannelWriter<AiChatStreamEvent> writer,
+        StreamEmissionState emission,
+        CancellationToken cancellationToken)
+    {
+        string? line;
+        while (!cancellationToken.IsCancellationRequested && (line = await reader.ReadLineAsync(cancellationToken)) is not null)
+        {
+            if (!line.StartsWith("data: ", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var data = line[6..].Trim();
+            if (string.IsNullOrWhiteSpace(data) || data == "[DONE]")
+            {
+                continue;
+            }
+
+            try
+            {
+                var evt = SharedJson.Deserialize<AiChatStreamEvent>(data);
+                if (evt is not null)
+                {
+                    emission.EmittedAny = true;
+                    writer.TryWrite(evt);
+                }
+            }
+            catch
+            {
+                // Ignore parse errors on partial frames
+            }
+        }
+    }
+
+    private async Task WriteStreamFailureAsync(
+        AiChatRequest request,
+        System.Threading.Channels.ChannelWriter<AiChatStreamEvent> writer,
+        Exception ex,
+        bool emittedAny,
+        CancellationToken cancellationToken)
+    {
+        if (emittedAny)
+        {
+            writer.TryWrite(new AiChatStreamEvent { Type = "error", Error = ex.Message });
+            return;
+        }
+
+        // Fall back to the non-streaming endpoint.
+        var fallback = await SendChatAsync(request, cancellationToken);
+        if (fallback.Success && fallback.Message is not null)
+        {
+            foreach (var tool in fallback.ToolExecutions)
+            {
+                writer.TryWrite(new AiChatStreamEvent { Type = "tool_end", ToolExecution = tool });
+            }
+
+            writer.TryWrite(new AiChatStreamEvent { Type = "delta", Text = fallback.Message.Content });
+            writer.TryWrite(new AiChatStreamEvent { Type = "done", Model = fallback.Message.Model });
+            return;
+        }
+
+        writer.TryWrite(new AiChatStreamEvent { Type = "error", Error = fallback.Error ?? ex.Message });
     }
 }

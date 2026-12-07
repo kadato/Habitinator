@@ -331,7 +331,7 @@ public sealed class AiChatThreadStoreTests
 
     private sealed class FakeJsRuntime : IJSRuntime
     {
-        public Dictionary<string, string?> Storage { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string?> Storage { get; } = [with(StringComparer.Ordinal)];
 
         public List<string> Calls { get; } = [];
 

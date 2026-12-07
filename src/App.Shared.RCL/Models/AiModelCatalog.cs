@@ -4,12 +4,15 @@ public sealed record AiModelOption(string Id, string DisplayName, string Descrip
 
 public static class AiModelCatalog
 {
+    private const string RecommendedBadge = "Recommended";
+    private const string MimoModelId = "mimo-v2.5";
+
     private static readonly Dictionary<string, List<AiModelOption>> ProviderModels = new(StringComparer.OrdinalIgnoreCase)
     {
         ["OpenCode Go"] =
         [
-            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", "Recommended"),
-            new("mimo-v2.5", "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
+            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", RecommendedBadge),
+            new(MimoModelId, "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
             new("qwen3.8-flash", "Qwen 3.8 Flash", "Fast response and tool execution", "Fast"),
             new("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High intelligence and fast execution"),
             new("minimax-m3.1-flash-free", "MiniMax M3.1 Flash", "Efficient free-tier model", "Free"),
@@ -21,8 +24,8 @@ public static class AiModelCatalog
         ],
         ["OpenCode"] =
         [
-            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", "Recommended"),
-            new("mimo-v2.5", "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
+            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", RecommendedBadge),
+            new(MimoModelId, "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
             new("qwen3.8-flash", "Qwen 3.8 Flash", "Fast response and tool execution", "Fast"),
             new("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High intelligence and fast execution"),
             new("minimax-m3.1-flash-free", "MiniMax M3.1 Flash", "Efficient free-tier model", "Free"),
@@ -34,7 +37,7 @@ public static class AiModelCatalog
         ],
         ["OpenRouter"] =
         [
-            new("anthropic/claude-3.7-sonnet", "Claude 3.7 Sonnet", "Advanced reasoning", "Recommended"),
+            new("anthropic/claude-3.7-sonnet", "Claude 3.7 Sonnet", "Advanced reasoning", RecommendedBadge),
             new("anthropic/claude-3.5-haiku", "Claude 3.5 Haiku", "Fast and lightweight responses"),
             new("google/gemini-2.0-flash-001", "Gemini 2.0 Flash", "Ultra-fast response time"),
             new("deepseek/deepseek-chat", "DeepSeek V3", "Powerful general assistant"),
@@ -42,7 +45,7 @@ public static class AiModelCatalog
         ],
         ["OpenAI"] =
         [
-            new("gpt-4o", "GPT-4o", "Flagship multimodal intelligence", "Recommended"),
+            new("gpt-4o", "GPT-4o", "Flagship multimodal intelligence", RecommendedBadge),
             new("gpt-4o-mini", "GPT-4o Mini", "Fast and cost-effective"),
             new("o3-mini", "o3-mini", "Advanced reasoning and problem solving")
         ],

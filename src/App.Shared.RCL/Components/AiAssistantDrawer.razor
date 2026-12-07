@@ -320,57 +320,61 @@
         if (UiSessionState.IsAiDrawerOpen)
         {
             _contentMounted = true;
-            _ = InvokeAsync(async () =>
-            {
-                await LoadPreferencesAsync();
-                await LoadThreadsAsync();
-                await RefreshQuickPromptsAsync();
-                var pending = UiSessionState.PendingAiPrompt;
-                if (!string.IsNullOrWhiteSpace(pending))
-                {
-                    UiSessionState.PendingAiPrompt = null;
-                    _inputText = pending.Trim();
-                    StateHasChanged();
-                    await SendMessageAsync();
-                }
-                else
-                {
-                    StateHasChanged();
-                }
-
-                try
-                {
-                    await JS.InvokeVoidAsync("HabitinatorAiChat.drawerEnter");
-                }
-                catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
-                {
-                    // Focus trap is best effort. The close button and the overlay still work.
-                }
-            });
+            _ = InvokeAsync(OnDrawerOpenedAsync);
         }
         else
         {
-            _ = InvokeAsync(async () =>
-            {
-                try
-                {
-                    await JS.InvokeVoidAsync("HabitinatorAiChat.clearActions");
-                }
-                catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
-                {
-                    // Ignore the error. JS is unavailable, so there is nothing to clear.
-                }
-                try
-                {
-                    await JS.InvokeVoidAsync("HabitinatorAiChat.drawerLeave");
-                }
-                catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
-                {
-                    // Focus restore is best effort.
-                }
-                StateHasChanged();
-            });
+            _ = InvokeAsync(OnDrawerClosedAsync);
         }
+    }
+
+    private async Task OnDrawerOpenedAsync()
+    {
+        await LoadPreferencesAsync();
+        await LoadThreadsAsync();
+        await RefreshQuickPromptsAsync();
+        var pending = UiSessionState.PendingAiPrompt;
+        if (!string.IsNullOrWhiteSpace(pending))
+        {
+            UiSessionState.PendingAiPrompt = null;
+            _inputText = pending.Trim();
+            StateHasChanged();
+            await SendMessageAsync();
+        }
+        else
+        {
+            StateHasChanged();
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("HabitinatorAiChat.drawerEnter");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // Focus trap is best effort. The close button and the overlay still work.
+        }
+    }
+
+    private async Task OnDrawerClosedAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("HabitinatorAiChat.clearActions");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // Ignore the error. JS is unavailable, so there is nothing to clear.
+        }
+        try
+        {
+            await JS.InvokeVoidAsync("HabitinatorAiChat.drawerLeave");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
+        {
+            // Focus restore is best effort.
+        }
+        StateHasChanged();
     }
 
     private async Task LoadPreferencesAsync()
@@ -687,87 +691,20 @@
 
         if (raw.Equals("/help", StringComparison.OrdinalIgnoreCase))
         {
-            _inputText = string.Empty;
-            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(raw) });
-            thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title."], _activeModel) });
-            await ThreadStore.PersistAsync(_threadsStorageKey);
-            StateHasChanged();
-            await ScrollToBottomAsync();
+            await SendHelpAsync(thread, raw);
             return;
         }
 
-        var text = ExpandSlashCommand(raw);
-        _inputText = string.Empty;
-        _mentionItems.Clear();
-        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(text) });
-        thread.Title = text.Length <= 32 ? text : string.Concat(text.AsSpan(0, 31).ToString(), "…");
-        thread.UpdatedAt = DateTime.UtcNow;
-        var assistantEntry = new AiChatEntry { Message = AiChatMessage.Assistant(string.Empty, _activeModel) };
-        thread.Entries.Add(assistantEntry);
-        _isSending = true;
-        _isStreaming = true;
+        var assistantEntry = BeginReply(thread, raw);
         StateHasChanged();
 
         await ScrollToBottomAsync();
         await ThreadStore.PersistAsync(_threadsStorageKey);
 
-        if (_streamCts is not null)
-        {
-            await _streamCts.CancelAsync();
-            _streamCts.Dispose();
-        }
-        _streamCts = new CancellationTokenSource();
-        var requestToken = _streamCts.Token;
-
+        var requestToken = await ResetStreamTokenAsync();
         try
         {
-            var request = new AiChatRequest
-            {
-                Messages = PruneContextMessages(thread.Entries.Take(thread.Entries.Count - 1).ToList()),
-                ModelOverride = _activeModel,
-                ClientTimeZoneId = TimeZoneInfo.Local.Id
-            };
-
-            var refreshedBoard = false;
-            await foreach (var evt in AiService.StreamChatAsync(request, requestToken))
-            {
-                if (evt.Type == "tool_end" && evt.ToolExecution is not null)
-                {
-                    assistantEntry.Tools.Add(evt.ToolExecution);
-                    _announcement = Loc.Ai["Board action finished: {0}.", evt.ToolExecution.ToolName];
-                    if (!refreshedBoard)
-                    {
-                        refreshedBoard = true;
-                        _ = NotifyBoardRefreshInBackgroundAsync();
-                    }
-                    StateHasChanged();
-                }
-                else if (evt.Type == "delta" && !string.IsNullOrEmpty(evt.Text))
-                {
-                    assistantEntry.Message.Content = (assistantEntry.Message.Content ?? string.Empty) + evt.Text;
-                    RequestStreamRender();
-                }
-                else if (evt.Type == "done")
-                {
-                    if (!string.IsNullOrWhiteSpace(evt.Model))
-                    {
-                        assistantEntry.Message.Model = evt.Model;
-                    }
-
-                    _announcement = Loc.Ai["Assistant reply ready."];
-                }
-                else if (evt.Type == "error")
-                {
-                    var errorMsg = evt.Error ?? Loc.Ai["Failed to receive response from AI provider."];
-                    assistantEntry.Message.Content = $"⚠️ {errorMsg}";
-                    _announcement = errorMsg;
-                    Snackbar.Add(errorMsg, Severity.Error);
-                }
-            }
-
-            // The first tool result already started a background refresh.
-            // Waiting for a second full sync here would keep the send button
-            // disabled long after the answer finished streaming.
+            await StreamReplyAsync(thread, assistantEntry, requestToken);
         }
         catch (OperationCanceledException)
         {
@@ -791,6 +728,94 @@
             await ThreadStore.PersistAsync(_threadsStorageKey);
             await ScrollToBottomIfNearAsync();
         }
+    }
+
+    private async Task SendHelpAsync(AiChatThread thread, string raw)
+    {
+        _inputText = string.Empty;
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(raw) });
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.Assistant(Loc.Ai["Try /plan, /review, /suggest, /retro, /week, or /timer. Use @ to mention a board item by title."], _activeModel) });
+        await ThreadStore.PersistAsync(_threadsStorageKey);
+        StateHasChanged();
+        await ScrollToBottomAsync();
+    }
+
+    /// <summary>Appends the user turn and the empty assistant turn, then arms the send state.</summary>
+    private AiChatEntry BeginReply(AiChatThread thread, string raw)
+    {
+        var text = ExpandSlashCommand(raw);
+        _inputText = string.Empty;
+        _mentionItems.Clear();
+        thread.Entries.Add(new AiChatEntry { Message = AiChatMessage.User(text) });
+        thread.Title = text.Length <= 32 ? text : string.Concat(text.AsSpan(0, 31).ToString(), "…");
+        thread.UpdatedAt = DateTime.UtcNow;
+        var assistantEntry = new AiChatEntry { Message = AiChatMessage.Assistant(string.Empty, _activeModel) };
+        thread.Entries.Add(assistantEntry);
+        _isSending = true;
+        _isStreaming = true;
+        return assistantEntry;
+    }
+
+    private async Task<CancellationToken> ResetStreamTokenAsync()
+    {
+        if (_streamCts is not null)
+        {
+            await _streamCts.CancelAsync();
+            _streamCts.Dispose();
+        }
+        _streamCts = new CancellationTokenSource();
+        return _streamCts.Token;
+    }
+
+    private async Task StreamReplyAsync(AiChatThread thread, AiChatEntry assistantEntry, CancellationToken requestToken)
+    {
+        var request = new AiChatRequest
+        {
+            Messages = PruneContextMessages(thread.Entries.Take(thread.Entries.Count - 1).ToList()),
+            ModelOverride = _activeModel,
+            ClientTimeZoneId = TimeZoneInfo.Local.Id
+        };
+
+        var refreshedBoard = false;
+        await foreach (var evt in AiService.StreamChatAsync(request, requestToken))
+        {
+            if (evt.Type == "tool_end" && evt.ToolExecution is not null)
+            {
+                assistantEntry.Tools.Add(evt.ToolExecution);
+                _announcement = Loc.Ai["Board action finished: {0}.", evt.ToolExecution.ToolName];
+                if (!refreshedBoard)
+                {
+                    refreshedBoard = true;
+                    _ = NotifyBoardRefreshInBackgroundAsync();
+                }
+                StateHasChanged();
+            }
+            else if (evt.Type == "delta" && !string.IsNullOrEmpty(evt.Text))
+            {
+                assistantEntry.Message.Content = (assistantEntry.Message.Content ?? string.Empty) + evt.Text;
+                RequestStreamRender();
+            }
+            else if (evt.Type == "done")
+            {
+                if (!string.IsNullOrWhiteSpace(evt.Model))
+                {
+                    assistantEntry.Message.Model = evt.Model;
+                }
+
+                _announcement = Loc.Ai["Assistant reply ready."];
+            }
+            else if (evt.Type == "error")
+            {
+                var errorMsg = evt.Error ?? Loc.Ai["Failed to receive response from AI provider."];
+                assistantEntry.Message.Content = $"⚠️ {errorMsg}";
+                _announcement = errorMsg;
+                Snackbar.Add(errorMsg, Severity.Error);
+            }
+        }
+
+        // The first tool result already started a background refresh.
+        // Waiting for a second full sync here would keep the send button
+        // disabled long after the answer finished streaming.
     }
 
     /// <summary>

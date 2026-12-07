@@ -23,7 +23,7 @@ globalThis.HabitinatorAiChat = {
                 if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
                 downX = e.clientX;
                 downY = e.clientY;
-            } catch (ignored) { /* never break taps */ }
+            } catch (error_) { /* never break taps */ }
         }, { passive: true });
 
         scrollArea.addEventListener("pointerup", function (e) {
@@ -33,15 +33,15 @@ globalThis.HabitinatorAiChat = {
                 var dy = e.clientY - downY;
                 if (dx * dx + dy * dy > 144) return; // moved: it was a scroll
                 var t = e.target;
-                if (!t || !t.closest) return;
+                if (!t?.closest) return;
                 if (t.closest(interactive)) return;
                 var message = t.closest(".ai-message");
                 if (!message || !scrollArea.contains(message)) return;
                 var wasOpen = message.classList.contains("show-actions");
                 var open = scrollArea.querySelectorAll(".ai-message.show-actions");
-                for (var i = 0; i < open.length; i++) open[i].classList.remove("show-actions");
+                for (const item of open) item.classList.remove("show-actions");
                 if (!wasOpen) message.classList.add("show-actions");
-            } catch (ignored) { /* never break taps */ }
+            } catch (error_) { /* never break taps */ }
         });
 
         // Reaching the bottom by hand dismisses the jump button.
@@ -50,7 +50,7 @@ globalThis.HabitinatorAiChat = {
                 if (globalThis.HabitinatorAiChat.isNearBottom(scrollArea)) {
                     globalThis.HabitinatorAiChat.hideJump(scrollArea);
                 }
-            } catch (ignored) { /* scroll hint is best effort */ }
+            } catch (error_) { /* scroll hint is best effort */ }
         }, { passive: true });
     },
     area: function () {
@@ -66,7 +66,7 @@ globalThis.HabitinatorAiChat = {
             if (!area) return;
             globalThis.HabitinatorAiChat.hideJump(area);
             area.scrollTop = area.scrollHeight;
-        } catch (ignored) { /* scroll is best effort */ }
+        } catch (error_) { /* scroll is best effort */ }
     },
     scrollIfNear: function () {
         try {
@@ -78,7 +78,7 @@ globalThis.HabitinatorAiChat = {
             } else {
                 globalThis.HabitinatorAiChat.showJump(area);
             }
-        } catch (ignored) { /* scroll is best effort */ }
+        } catch (error_) { /* scroll is best effort */ }
     },
     showJump: function (area) {
         var btn = area.querySelector(":scope > .ai-jump-latest");
@@ -103,12 +103,12 @@ globalThis.HabitinatorAiChat = {
     clearActions: function () {
         try {
             var open = document.querySelectorAll(".ai-drawer-container .ai-message.show-actions");
-            for (var i = 0; i < open.length; i++) open[i].classList.remove("show-actions");
+            for (const item of open) item.classList.remove("show-actions");
             var active = document.activeElement;
-            if (active && active.closest && active.closest(".ai-drawer-container")) {
+            if (active?.closest?.(".ai-drawer-container")) {
                 active.blur();
             }
-        } catch (ignored) { /* Clearing is best effort. */ }
+        } catch (error_) { /* Clearing is best effort. */ }
     },
     drawerPreviousActive: null,
     drawerKeyHandler: null,
@@ -119,7 +119,6 @@ globalThis.HabitinatorAiChat = {
             if (!this.drawerPreviousActive || !document.contains(this.drawerPreviousActive)) {
                 this.drawerPreviousActive = document.activeElement;
             }
-            var self = this;
             if (!this.drawerKeyHandler) {
                 this.drawerKeyHandler = function (e) {
                     if (e.key !== 'Tab') return;
@@ -127,12 +126,12 @@ globalThis.HabitinatorAiChat = {
                     if (!box) return;
                     var items = box.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
                     var focusable = [];
-                    for (var i = 0; i < items.length; i++) {
-                        if (items[i].getClientRects().length > 0) focusable.push(items[i]);
+                    for (const item of items) {
+                        if (item.getClientRects().length > 0) focusable.push(item);
                     }
                     if (focusable.length === 0) { e.preventDefault(); return; }
                     var first = focusable[0];
-                    var last = focusable[focusable.length - 1];
+                    var last = focusable.at(-1);
                     var active = document.activeElement;
                     if (e.shiftKey) {
                         if (!box.contains(active) || active === first) { e.preventDefault(); last.focus(); }
@@ -144,14 +143,17 @@ globalThis.HabitinatorAiChat = {
             try {
                 coarse = globalThis.habitinatorIsMaui === true ||
                     (typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches);
-            } catch (ignored) { /* Assume a fine pointer. */ }
+            } catch (error_) { /* Assume a fine pointer. */ }
             if (!coarse) {
                 var target = container.querySelector('.ai-text-field input:not([disabled])') ||
                     container.querySelector('button:not([disabled])');
                 if (target) target.focus();
             }
             return true;
-        } catch (ignored) { return false; }
+        } catch (error_) {
+            // A missing drawer means there is nothing to focus or trap.
+        }
+        return false;
     },
     drawerLeave: function () {
         try {
@@ -159,7 +161,7 @@ globalThis.HabitinatorAiChat = {
             var prev = this.drawerPreviousActive;
             this.drawerPreviousActive = null;
             if (prev && typeof prev.focus === 'function' && document.contains(prev)) prev.focus();
-        } catch (ignored) { /* Focus restore is best effort. */ }
+        } catch (error_) { /* Focus restore is best effort. */ }
     },
     initGlobalDismiss: function () {
         try {
@@ -172,7 +174,7 @@ globalThis.HabitinatorAiChat = {
                     if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
                     downX = e.clientX;
                     downY = e.clientY;
-                } catch (ignored) { /* never break taps */ }
+                } catch (error_) { /* never break taps */ }
             }, { passive: true });
             document.addEventListener("pointerup", function (e) {
                 try {
@@ -181,12 +183,12 @@ globalThis.HabitinatorAiChat = {
                     var dy = e.clientY - downY;
                     if (dx * dx + dy * dy > 144) return; // moved: it was a scroll
                     var t = e.target;
-                    if (!t || !t.closest) return;
+                    if (!t?.closest) return;
                     if (t.closest(".ai-message")) return; // bubbles toggle themselves
                     globalThis.HabitinatorAiChat.clearActions();
-                } catch (ignored) { /* never break taps */ }
+                } catch (error_) { /* never break taps */ }
             }, { passive: true });
-        } catch (ignored) { /* dismiss is best effort */ }
+        } catch (error_) { /* dismiss is best effort */ }
     }
 };
 
@@ -197,5 +199,5 @@ globalThis.habitinatorClearAiChatStorage = function (key) {
             localStorage.removeItem(key);
         }
         localStorage.removeItem("habitinator-ai-threads");
-    } catch (ignored) { /* storage may be unavailable */ }
+    } catch (error_) { /* storage may be unavailable */ }
 };

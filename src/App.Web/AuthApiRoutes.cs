@@ -20,6 +20,7 @@ internal static class AuthApiRoutes
 {
     private const string BoardOrJwtPolicy = "BoardOrJwt";
     private const string ReturnUrlQueryKey = "returnUrl";
+    private const string EmailField = "Email";
 
     internal static void MapAuthApi(this IEndpointRouteBuilder endpoints)
     {
@@ -85,7 +86,7 @@ internal static class AuthApiRoutes
         UserManager<ApplicationUser> userManager)
     {
         var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted);
-        var email = form["Email"].ToString();
+        var email = form[EmailField].ToString();
         var password = form["Password"].ToString();
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -105,7 +106,7 @@ internal static class AuthApiRoutes
         return Results.LocalRedirect("/auth/login?registered=1");
     }
 
-    private static async Task<IResult> ForgotPasswordAsync(
+    private static async Task<IResult> ForgotPasswordAsync( // NOSONAR: minimal API endpoint. The framework binds and injects the fixed parameter list.
         ForgotPasswordRequest request,
         UserManager<ApplicationUser> userManager,
         IEmailSender emailSender,
@@ -116,13 +117,14 @@ internal static class AuthApiRoutes
         CancellationToken cancellationToken)
     {
         await SendPasswordResetAsync(
-            request.Email,
-            httpContext,
-            site.Value,
-            environment,
-            userManager,
-            emailSender,
-            loggerFactory,
+            new PasswordResetContext(
+                request.Email,
+                httpContext,
+                site.Value,
+                environment,
+                userManager,
+                emailSender,
+                loggerFactory),
             cancellationToken);
         return Results.Ok(new { message = "If an account exists for this email, the server sent a reset link." });
     }
@@ -137,53 +139,57 @@ internal static class AuthApiRoutes
         CancellationToken cancellationToken)
     {
         var form = await httpContext.Request.ReadFormAsync(cancellationToken);
-        var email = form["Email"].ToString().Trim();
+        var email = form[EmailField].ToString().Trim();
         if (string.IsNullOrWhiteSpace(email))
         {
             return Results.LocalRedirect("/auth/forgot-password?error=1");
         }
 
         await SendPasswordResetAsync(
-            email,
-            httpContext,
-            site.Value,
-            environment,
-            userManager,
-            emailSender,
-            loggerFactory,
+            new PasswordResetContext(
+                email,
+                httpContext,
+                site.Value,
+                environment,
+                userManager,
+                emailSender,
+                loggerFactory),
             cancellationToken);
         return Results.LocalRedirect("/auth/forgot-password?sent=1");
     }
 
+    private sealed record PasswordResetContext(
+        string Email,
+        HttpContext HttpContext,
+        SitePublicOptions Site,
+        IWebHostEnvironment Environment,
+        UserManager<ApplicationUser> UserManager,
+        IEmailSender EmailSender,
+        ILoggerFactory LoggerFactory);
+
     private static async Task SendPasswordResetAsync(
-        string email,
-        HttpContext httpContext,
-        SitePublicOptions site,
-        IWebHostEnvironment environment,
-        UserManager<ApplicationUser> userManager,
-        IEmailSender emailSender,
-        ILoggerFactory loggerFactory,
+        PasswordResetContext context,
         CancellationToken cancellationToken)
     {
-        var user = await userManager.FindByEmailAsync(email);
+        var user = await context.UserManager.FindByEmailAsync(context.Email);
         if (user is null || string.IsNullOrWhiteSpace(user.Email))
         {
             // Same work as the real branch so unknown emails cannot be enumerated by timing.
-            RunDummyPasswordCheck(email);
+            RunDummyPasswordCheck(context.Email);
             return;
         }
 
-        var token = await userManager.GeneratePasswordResetTokenAsync(user);
-        var resetLink = BuildResetLink(httpContext, site, environment, user.Email, token);
+        var token = await context.UserManager.GeneratePasswordResetTokenAsync(user);
+        var resetLink = BuildResetLink(context.HttpContext, context.Site, context.Environment, user.Email, token);
 
         try
         {
-            await emailSender.SendPasswordResetAsync(user.Email, resetLink, cancellationToken);
+            await context.EmailSender.SendPasswordResetAsync(user.Email, resetLink, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The response must not reveal whether the address exists or whether delivery failed.
-            loggerFactory
+            context.LoggerFactory
                 .CreateLogger("App.Web.AuthApiRoutes")
                 .LogError(ex, "Failed to send a password reset email for {Email}.", user.Email);
         }
@@ -208,7 +214,7 @@ internal static class AuthApiRoutes
         CancellationToken cancellationToken)
     {
         var form = await httpContext.Request.ReadFormAsync(cancellationToken);
-        var email = form["Email"].ToString().Trim();
+        var email = form[EmailField].ToString().Trim();
         var token = form["Token"].ToString();
         var password = form["NewPassword"].ToString();
 
@@ -358,7 +364,7 @@ internal static class AuthApiRoutes
         UserManager<ApplicationUser> userManager)
     {
         var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted);
-        var email = form["Email"].ToString();
+        var email = form[EmailField].ToString();
         var password = form["Password"].ToString();
         var rememberMe = form["RememberMe"] == "true";
         var returnUrl = ExtractReturnUrl(httpContext.Request, form);
@@ -684,7 +690,7 @@ internal static class AuthApiRoutes
             "DuplicateUserName" or "DuplicateEmail" => "This email is already registered.",
             "InvalidUserName" or "InvalidEmail" => "Enter a valid email address.",
             _ => (e.Description ?? "Registration could not be completed.").Replace(
-                "Username", "Email", StringComparison.OrdinalIgnoreCase)
+                "Username", EmailField, StringComparison.OrdinalIgnoreCase)
         })];
 
     private static async Task<ApplicationUser?> ResolveSignedInCloneAsync(

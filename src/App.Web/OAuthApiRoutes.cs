@@ -20,6 +20,9 @@ public static class OAuthApiRoutes
     private const string ClientIdParam = "client_id";
     private const string RedirectUriParam = "redirect_uri";
     private const string DeviceCodeGrantType = "urn:ietf:params:oauth:grant-type:device_code";
+    private const string ScopeParam = "scope";
+    private const string HtmlContentType = "text/html; charset=utf-8";
+    private const string AuthorizeTitleKey = "Authorize {0}";
 
     private static readonly string[] ResponseTypesSupported = ["code"];
     private static readonly string[] GrantTypesSupported = ["authorization_code", RefreshTokenParam, DeviceCodeGrantType];
@@ -151,7 +154,7 @@ public static class OAuthApiRoutes
         var responseType = context.Request.Query["response_type"].ToString();
         var clientId = context.Request.Query[ClientIdParam].ToString();
         var redirectUri = context.Request.Query[RedirectUriParam].ToString();
-        var scope = context.Request.Query["scope"].ToString();
+        var scope = context.Request.Query[ScopeParam].ToString();
         var state = context.Request.Query["state"].ToString();
         var codeChallenge = context.Request.Query["code_challenge"].ToString();
         var codeChallengeMethod = context.Request.Query["code_challenge_method"].ToString();
@@ -183,7 +186,7 @@ public static class OAuthApiRoutes
             codeChallenge: codeChallenge,
             userName: userName);
 
-        return Results.Content(html, "text/html; charset=utf-8");
+        return Results.Content(html, HtmlContentType);
     }
 
     private static IResult? ValidateAuthorizeRequest(
@@ -244,7 +247,7 @@ public static class OAuthApiRoutes
         var action = form["action"].ToString();
         var clientId = form[ClientIdParam].ToString();
         var redirectUri = form[RedirectUriParam].ToString();
-        var scope = form["scope"].ToString();
+        var scope = form[ScopeParam].ToString();
         var state = form["state"].ToString();
         var codeChallenge = form["code_challenge"].ToString();
 
@@ -305,33 +308,50 @@ public static class OAuthApiRoutes
     {
         if (context.Request.HasFormContentType)
         {
-            var form = await context.Request.ReadFormAsync(cancellationToken);
-            return new TokenRequest(
-                GrantType: form["grant_type"].ToString(),
-                Code: form["code"].ToString(),
-                RedirectUri: form[RedirectUriParam].ToString(),
-                ClientId: form[ClientIdParam].ToString(),
-                CodeVerifier: form["code_verifier"].ToString(),
-                RefreshToken: form[RefreshTokenParam].ToString(),
-                DeviceCode: form["device_code"].ToString());
+            return await ReadTokenRequestFromFormAsync(context, cancellationToken);
         }
 
         if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
         {
-            using var doc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: cancellationToken);
-            var root = doc.RootElement;
-            return new TokenRequest(
-                GrantType: root.TryGetProperty("grant_type", out var gt) ? gt.GetString() : null,
-                Code: root.TryGetProperty("code", out var cd) ? cd.GetString() : null,
-                RedirectUri: root.TryGetProperty(RedirectUriParam, out var ru) ? ru.GetString() : null,
-                ClientId: root.TryGetProperty(ClientIdParam, out var ci) ? ci.GetString() : null,
-                CodeVerifier: root.TryGetProperty("code_verifier", out var cv) ? cv.GetString() : null,
-                RefreshToken: root.TryGetProperty(RefreshTokenParam, out var rt) ? rt.GetString() : null,
-                DeviceCode: root.TryGetProperty("device_code", out var dc) ? dc.GetString() : null);
+            return await ReadTokenRequestFromJsonAsync(context, cancellationToken);
         }
 
         return new TokenRequest(null, null, null, null, null, null, null);
     }
+
+    private static async Task<TokenRequest> ReadTokenRequestFromFormAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var form = await context.Request.ReadFormAsync(cancellationToken);
+        return new TokenRequest(
+            GrantType: form["grant_type"].ToString(),
+            Code: form["code"].ToString(),
+            RedirectUri: form[RedirectUriParam].ToString(),
+            ClientId: form[ClientIdParam].ToString(),
+            CodeVerifier: form["code_verifier"].ToString(),
+            RefreshToken: form[RefreshTokenParam].ToString(),
+            DeviceCode: form["device_code"].ToString());
+    }
+
+    private static async Task<TokenRequest> ReadTokenRequestFromJsonAsync(
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        using var doc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: cancellationToken);
+        var root = doc.RootElement;
+        return new TokenRequest(
+            GrantType: ReadString(root, "grant_type"),
+            Code: ReadString(root, "code"),
+            RedirectUri: ReadString(root, RedirectUriParam),
+            ClientId: ReadString(root, ClientIdParam),
+            CodeVerifier: ReadString(root, "code_verifier"),
+            RefreshToken: ReadString(root, RefreshTokenParam),
+            DeviceCode: ReadString(root, "device_code"));
+    }
+
+    private static string? ReadString(JsonElement root, string propertyName) =>
+        root.TryGetProperty(propertyName, out var value) ? value.GetString() : null;
 
     private static async Task<IResult> TokenAsync(
         HttpContext context,
@@ -390,19 +410,29 @@ public static class OAuthApiRoutes
         }
 
         var response = await MintOAuthTokensAsync(
-            user, authCode.ClientName, authCode.ClientId, authCode.Scope,
-            oauthService, jwtTokenService, dbContext, cancellationToken);
+            new OAuthTokenMintContext(
+                user,
+                authCode.ClientName,
+                authCode.ClientId,
+                authCode.Scope,
+                oauthService,
+                jwtTokenService,
+                dbContext),
+            cancellationToken);
         return Results.Ok(response);
     }
 
+    private sealed record OAuthTokenMintContext(
+        ApplicationUser User,
+        string ClientName,
+        string ClientId,
+        string Scope,
+        IOAuthService OAuthService,
+        JwtTokenService JwtTokenService,
+        ApplicationDbContext DbContext);
+
     private static async Task<OAuthTokenResponse> MintOAuthTokensAsync(
-        ApplicationUser user,
-        string clientName,
-        string clientId,
-        string scope,
-        IOAuthService oauthService,
-        JwtTokenService jwtTokenService,
-        ApplicationDbContext dbContext,
+        OAuthTokenMintContext context,
         CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
@@ -410,25 +440,25 @@ public static class OAuthApiRoutes
         var mcpTokenEntity = new McpTokenEntity
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Label = $"{clientName} (OAuth)",
-            Scope = scope,
+            UserId = context.User.Id,
+            Label = $"{context.ClientName} (OAuth)",
+            Scope = context.Scope,
             CreatedAtUtc = now,
             ExpiresAtUtc = now.Add(tokenLifetime)
         };
 
-        dbContext.McpTokens.Add(mcpTokenEntity);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        context.DbContext.McpTokens.Add(mcpTokenEntity);
+        await context.DbContext.SaveChangesAsync(cancellationToken);
 
-        var jwt = jwtTokenService.CreateToken(user, tokenLifetime, mcpTokenEntity.Id, scope);
-        var newRefreshToken = oauthService.CreateRefreshToken(mcpTokenEntity.Id, user.Id, clientId, scope, tokenLifetime);
+        var jwt = context.JwtTokenService.CreateToken(context.User, tokenLifetime, mcpTokenEntity.Id, context.Scope);
+        var newRefreshToken = context.OAuthService.CreateRefreshToken(mcpTokenEntity.Id, context.User.Id, context.ClientId, context.Scope, tokenLifetime);
 
         return new OAuthTokenResponse(
             AccessToken: jwt,
             TokenType: "Bearer",
             ExpiresIn: (int)tokenLifetime.TotalSeconds,
             RefreshToken: newRefreshToken,
-            Scope: scope);
+            Scope: context.Scope);
     }
 
     private static async Task<IResult> HandleRefreshTokenGrantAsync(
@@ -528,8 +558,15 @@ public static class OAuthApiRoutes
         }
 
         var response = await MintOAuthTokensAsync(
-            user, approved.ClientName, approved.ClientId, approved.Scope,
-            oauthService, jwtTokenService, dbContext, cancellationToken);
+            new OAuthTokenMintContext(
+                user,
+                approved.ClientName,
+                approved.ClientId,
+                approved.Scope,
+                oauthService,
+                jwtTokenService,
+                dbContext),
+            cancellationToken);
         return Results.Ok(response);
     }
 
@@ -567,7 +604,7 @@ public static class OAuthApiRoutes
         if (context.Request.HasFormContentType)
         {
             var form = await context.Request.ReadFormAsync(cancellationToken);
-            return (form[ClientIdParam].ToString(), form["scope"].ToString());
+            return (form[ClientIdParam].ToString(), form[ScopeParam].ToString());
         }
 
         if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
@@ -576,7 +613,7 @@ public static class OAuthApiRoutes
             var root = doc.RootElement;
             return (
                 root.TryGetProperty(ClientIdParam, out var ci) ? ci.GetString() ?? "" : "",
-                root.TryGetProperty("scope", out var sc) ? sc.GetString() : null);
+                root.TryGetProperty(ScopeParam, out var sc) ? sc.GetString() : null);
         }
 
         return ("", null);
@@ -589,7 +626,7 @@ public static class OAuthApiRoutes
         var code = context.Request.Query["code"].ToString();
         if (string.IsNullOrWhiteSpace(code))
         {
-            return Results.Content(DeviceEntryHtml, "text/html; charset=utf-8");
+            return Results.Content(DeviceEntryHtml, HtmlContentType);
         }
 
         var authorization = oauthService.FindDeviceAuthorizationByUserCode(code);
@@ -597,14 +634,14 @@ public static class OAuthApiRoutes
         {
             return Results.Content(
                 RenderDeviceMessageHtml(Loc.System["Code expired"], Loc.System["This code is unknown or expired. Ask your terminal agent for a new one."]),
-                "text/html; charset=utf-8");
+                HtmlContentType);
         }
 
         if (authorization.ApprovedUserId.HasValue || authorization.Denied)
         {
             return Results.Content(
                 RenderDeviceMessageHtml("Already decided", "This code was already approved or denied. You can close this tab."),
-                "text/html; charset=utf-8");
+                HtmlContentType);
         }
 
         var user = await EnsureAuthenticatedUserAsync(context);
@@ -617,7 +654,7 @@ public static class OAuthApiRoutes
         var userName = user.Identity?.Name ?? "User";
         return Results.Content(
             RenderDeviceConsentHtml(authorization, userName),
-            "text/html; charset=utf-8");
+            HtmlContentType);
     }
 
     private static async Task<IResult> DeviceApproveAsync(
@@ -645,14 +682,14 @@ public static class OAuthApiRoutes
         {
             return Results.Content(
                 RenderDeviceMessageHtml("Code expired", "This code is unknown or expired. Ask your terminal agent for a new one."),
-                "text/html; charset=utf-8");
+                HtmlContentType);
         }
 
         return Results.Content(
             approved
                 ? RenderDeviceMessageHtml(Loc.System["Approved"], Loc.System["Access granted. Return to your terminal: the agent picks up its token automatically."])
                 : RenderDeviceMessageHtml(Loc.System["Denied"], Loc.System["Access denied. Your terminal agent was notified."]),
-            "text/html; charset=utf-8");
+            HtmlContentType);
     }
 
     private static string DeviceEntryHtml =>
@@ -688,10 +725,10 @@ public static class OAuthApiRoutes
             <!DOCTYPE html>
             <html lang="{{AppCulture.CurrentLanguage}}">
             <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title></head>
+            <title>{{Loc.System[AuthorizeTitleKey, safeClient]}} - Habitinator</title></head>
             <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
             <div style="max-width:24rem;width:90%;text-align:center;">
-            <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
+            <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
             <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
             <p><strong>{{Loc.System["Scope: {0}", safeScope]}}</strong><br />{{scopeDesc}}</p>
             <form method="post" action="/oauth/device/approve">
@@ -790,7 +827,7 @@ public static class OAuthApiRoutes
         <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title>
+            <title>{{Loc.System[AuthorizeTitleKey, safeClient]}} - Habitinator</title>
             <style>
                 :root {
                     --bg: #0f172a;
@@ -906,7 +943,7 @@ public static class OAuthApiRoutes
             <div class="card">
                 <div class="header">
                     <span class="badge">{{Loc.System["Habitinator AI Access"]}}</span>
-                    <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
+                    <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
                     <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
                 </div>
                 <div class="permissions">
@@ -916,7 +953,7 @@ public static class OAuthApiRoutes
                 <form method="post" action="/oauth/authorize">
                     <input type="hidden" name="client_id" value="{{safeClientId}}" />
                     <input type="hidden" name="redirect_uri" value="{{safeRedirect}}" />
-                    <input type="hidden" name="scope" value="{{safeScope}}" />
+                    <input type="hidden" name=ScopeParam value="{{safeScope}}" />
                     <input type="hidden" name="state" value="{{safeState}}" />
                     <input type="hidden" name="code_challenge" value="{{safeChallenge}}" />
                     <div class="actions">

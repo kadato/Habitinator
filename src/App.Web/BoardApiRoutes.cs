@@ -34,90 +34,106 @@ internal static class BoardApiRoutes
 
     private static void MapReadRoutes(RouteGroupBuilder boardApi)
     {
-        boardApi.MapGet("/",
-            async (HttpContext http, CurrentUserId user, BoardPersistenceService boardPersistenceService,
-                CancellationToken cancellationToken) =>
+        boardApi.MapGet("/", ReadSnapshotAsync);
+        boardApi.MapGet("/sync", ReadSyncDeltaAsync);
+        boardApi.MapGet("/archived", ReadArchivedSnapshotAsync);
+        boardApi.MapGet("/items/{itemId:guid}", ReadItemAsync);
+        boardApi.MapGet("/streaks", ReadStreaksAsync);
+    }
+
+    private static async Task<IResult> ReadSnapshotAsync(
+        HttpContext http,
+        CurrentUserId user,
+        BoardPersistenceService boardPersistenceService,
+        CancellationToken cancellationToken)
+    {
+        if (!TryParseLimit(http.Request, out var limit, out var limitError))
+        {
+            return Results.BadRequest(new { detail = limitError });
+        }
+
+        http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var snapshot = await boardPersistenceService.GetSnapshotAsync(user.Value, limit, cancellationToken);
+
+        return Results.Json(snapshot, Json);
+    }
+
+    private static async Task<IResult> ReadSyncDeltaAsync(
+        HttpRequest request,
+        CurrentUserId user,
+        BoardSyncDeltaService boardSyncDeltaService,
+        CancellationToken cancellationToken)
+    {
+        request.HttpContext.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var cursorRaw = request.Query["cursor"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(cursorRaw))
+        {
+            return Results.BadRequest(new { detail = "Query parameter 'cursor' is required (ISO 8601 watermark)." });
+        }
+
+        int? limit = null;
+        var limitRaw = request.Query["limit"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(limitRaw))
+        {
+            if (!int.TryParse(limitRaw, CultureInfo.InvariantCulture, out var parsed)
+                || parsed < 1
+                || parsed > BoardSyncDeltaService.SyncMaxPageSize)
             {
-                if (!TryParseLimit(http.Request, out var limit, out var limitError))
-                {
-                    return Results.BadRequest(new { detail = limitError });
-                }
+                return Results.BadRequest(new { detail = $"Invalid limit. Expected an integer between 1 and {BoardSyncDeltaService.SyncMaxPageSize}." });
+            }
 
-                http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var snapshot = await boardPersistenceService.GetSnapshotAsync(user.Value, limit, cancellationToken);
+            limit = parsed;
+        }
 
-                return Results.Json(snapshot, Json);
-            });
+        BoardSyncDelta delta;
+        try
+        {
+            delta = await boardSyncDeltaService.GetSyncDeltaAsync(user.Value, cursorRaw, limit, cancellationToken);
+        }
+        catch (FormatException)
+        {
+            return Results.BadRequest(new { detail = "Invalid cursor. Expected ISO-8601 DateTimeOffset or a server-issued page cursor." });
+        }
 
-        boardApi.MapGet("/sync",
-            async (HttpRequest request, CurrentUserId user, BoardSyncDeltaService boardSyncDeltaService,
-                CancellationToken cancellationToken) =>
-            {
-                request.HttpContext.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var cursorRaw = request.Query["cursor"].FirstOrDefault();
-                if (string.IsNullOrWhiteSpace(cursorRaw))
-                {
-                    return Results.BadRequest(new { detail = "Query parameter 'cursor' is required (ISO 8601 watermark)." });
-                }
+        return Results.Json(delta, Json);
+    }
 
-                int? limit = null;
-                var limitRaw = request.Query["limit"].FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(limitRaw))
-                {
-                    if (!int.TryParse(limitRaw, CultureInfo.InvariantCulture, out var parsed)
-                        || parsed < 1
-                        || parsed > BoardSyncDeltaService.SyncMaxPageSize)
-                    {
-                        return Results.BadRequest(new { detail = $"Invalid limit; expected an integer between 1 and {BoardSyncDeltaService.SyncMaxPageSize}." });
-                    }
+    private static async Task<IResult> ReadArchivedSnapshotAsync(
+        HttpContext http,
+        CurrentUserId user,
+        BoardPersistenceService boardPersistenceService)
+    {
+        if (!TryParseLimit(http.Request, out var limit, out var limitError))
+        {
+            return Results.BadRequest(new { detail = limitError });
+        }
 
-                    limit = parsed;
-                }
+        http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var snapshot = await boardPersistenceService.GetArchivedSnapshotAsync(user.Value, limit, http.RequestAborted);
+        return Results.Json(snapshot, Json);
+    }
 
-                BoardSyncDelta delta;
-                try
-                {
-                    delta = await boardSyncDeltaService.GetSyncDeltaAsync(user.Value, cursorRaw, limit, cancellationToken);
-                }
-                catch (FormatException)
-                {
-                    return Results.BadRequest(new { detail = "Invalid cursor; expected ISO-8601 DateTimeOffset or a server-issued page cursor." });
-                }
+    private static async Task<IResult> ReadItemAsync(
+        Guid itemId,
+        CurrentUserId user,
+        BoardPersistenceService boardPersistenceService,
+        CancellationToken cancellationToken)
+    {
+        var item = await boardPersistenceService.GetItemAsync(user.Value, itemId, cancellationToken);
+        return item is null
+            ? Results.NotFound()
+            : Results.Json(item, Json);
+    }
 
-                return Results.Json(delta, Json);
-            });
-
-        boardApi.MapGet("/archived",
-            async (HttpContext http, CurrentUserId user, BoardPersistenceService boardPersistenceService) =>
-            {
-                if (!TryParseLimit(http.Request, out var limit, out var limitError))
-                {
-                    return Results.BadRequest(new { detail = limitError });
-                }
-
-                http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var snapshot = await boardPersistenceService.GetArchivedSnapshotAsync(user.Value, limit);
-                return Results.Json(snapshot, Json);
-            });
-
-        boardApi.MapGet("/items/{itemId:guid}",
-            async (Guid itemId, CurrentUserId user, BoardPersistenceService boardPersistenceService,
-                CancellationToken cancellationToken) =>
-            {
-                var item = await boardPersistenceService.GetItemAsync(user.Value, itemId, cancellationToken);
-                return item is null
-                    ? Results.NotFound()
-                    : Results.Json(item, Json);
-            });
-
-        boardApi.MapGet("/streaks",
-            async (HttpContext http, CurrentUserId user, BoardPersistenceService boardPersistenceService,
-                CancellationToken cancellationToken) =>
-            {
-                http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var streaks = await boardPersistenceService.GetDailyStreakMapAsync(user.Value, cancellationToken);
-                return Results.Json(streaks, Json);
-            });
+    private static async Task<IResult> ReadStreaksAsync(
+        HttpContext http,
+        CurrentUserId user,
+        BoardPersistenceService boardPersistenceService,
+        CancellationToken cancellationToken)
+    {
+        http.Response.Headers[BoardProtocolVersionHeader] = BoardProtocolVersion.Current.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var streaks = await boardPersistenceService.GetDailyStreakMapAsync(user.Value, cancellationToken);
+        return Results.Json(streaks, Json);
     }
 
     private static bool TryParseLimit(HttpRequest request, out int? limit, out string? error)
@@ -134,7 +150,7 @@ internal static class BoardApiRoutes
             || parsed < 1
             || parsed > BoardPersistenceService.SnapshotMaxLimit)
         {
-            error = $"Invalid limit; expected an integer between 1 and {BoardPersistenceService.SnapshotMaxLimit}.";
+            error = $"Invalid limit. Expected an integer between 1 and {BoardPersistenceService.SnapshotMaxLimit}.";
             return false;
         }
 

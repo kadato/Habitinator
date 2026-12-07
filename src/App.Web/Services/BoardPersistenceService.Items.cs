@@ -378,7 +378,7 @@ public sealed partial class BoardPersistenceService
         return canonical;
     }
 
-    public async Task<BoardItem> CreateItemDetailedAsync(
+    public async Task<BoardItem> CreateItemDetailedAsync( // NOSONAR: public board API whose positional parameter list is used by API routes, MCP tools, and tests.
         Guid userId,
         BoardSection section,
         string title,
@@ -398,10 +398,24 @@ public sealed partial class BoardPersistenceService
         int? habitTargetCount = null,
         CancellationToken cancellationToken = default)
     {
-        var cleanTitle = ZalgoSanitizer.SanitizeAndTrim(title);
-        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : ZalgoSanitizer.SanitizeAndTrim(notes);
-        var cleanTags = CanonicalizeTags(tags);
-        var dateUtc = startOrDueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var input = new ItemCreateInput
+        {
+            Title = ZalgoSanitizer.SanitizeAndTrim(title),
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : ZalgoSanitizer.SanitizeAndTrim(notes),
+            Tags = CanonicalizeTags(tags),
+            ChecklistJson = null,
+            DateUtc = startOrDueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            DailyRepeat = dailyRepeat,
+            DailyRepeatInterval = dailyRepeatInterval,
+            DailyWeekdays = dailyWeekdays,
+            HabitResetPeriod = habitResetPeriod,
+            TrackPlus = trackPlus,
+            TrackMinus = trackMinus,
+            Counter = counter,
+            NegativeCounter = negativeCounter,
+            HabitTargetCount = habitTargetCount
+        };
+
         var today = await TodayAsync(userId, cancellationToken);
         var cleanChecklist = DailyChecklistJson.Normalize(checklistJson);
         if (cleanChecklist is not null && section == BoardSection.Daily)
@@ -409,108 +423,164 @@ public sealed partial class BoardPersistenceService
             cleanChecklist = DailyChecklistJson.StampUndatedDone(cleanChecklist, today);
         }
 
+        input = input with { ChecklistJson = cleanChecklist };
+
         if (itemId is { } id)
         {
-            var existing = await dbContext.BoardItems
-                .FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken);
-            if (existing is not null)
+            var restored = await TryRestoreItemAsync(userId, section, id, input, cancellationToken);
+            if (restored is not null)
             {
-                existing.DeletedAtUtc = null;
-                existing.IsArchived = false;
-                existing.Section = section;
-                existing.Title = cleanTitle;
-                existing.Notes = cleanNotes;
-                existing.Tags = cleanTags;
-                if (cleanChecklist is not null)
-                {
-                    existing.ChecklistJson = cleanChecklist;
-                }
-                if (dailyRepeat.HasValue)
-                {
-                    existing.DailyRepeatType = (int)dailyRepeat.Value;
-                }
-
-                if (dailyRepeatInterval.HasValue)
-                {
-                    existing.DailyRepeatInterval = dailyRepeatInterval.Value;
-                }
-
-                if (dailyWeekdays.HasValue)
-                {
-                    if (section == BoardSection.Habit)
-                    {
-                        existing.HabitWeekdays = HabitSchedule.Normalize(dailyWeekdays.Value);
-                    }
-                    else
-                    {
-                        existing.DailyWeekdays = dailyWeekdays.Value;
-                    }
-                }
-
-                if (habitResetPeriod.HasValue)
-                {
-                    existing.ResetPeriod = (int)habitResetPeriod.Value;
-                }
-
-                if (trackPlus.HasValue)
-                {
-                    existing.TrackPlus = trackPlus.Value;
-                }
-
-                if (trackMinus.HasValue)
-                {
-                    existing.TrackMinus = trackMinus.Value;
-                }
-
-                if (counter.HasValue)
-                {
-                    existing.Counter = counter.Value;
-                }
-
-                if (negativeCounter.HasValue)
-                {
-                    existing.NegativeCounter = negativeCounter.Value;
-                }
-
-                if (habitTargetCount.HasValue)
-                {
-                    existing.TargetCount = HabitGoal.Normalize(habitTargetCount);
-                }
-
-                existing.DailyStartDate = section == BoardSection.Habit ? existing.DailyStartDate : dateUtc;
-                existing.UpdatedAtUtc = BoardTimestamps.UtcNow();
-                await dbContext.SaveChangesAsync(cancellationToken);
-                var restored = await ToModelWithDailyStreaksAsync(userId, existing, cancellationToken);
-                await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
                 return restored;
             }
         }
 
+        return await CreateNewItemAsync(userId, section, input, itemId, today, cancellationToken);
+    }
+
+    private sealed record ItemCreateInput
+    {
+        public required string Title { get; init; }
+        public required string? Notes { get; init; }
+        public required string? Tags { get; init; }
+        public required string? ChecklistJson { get; init; }
+        public required DateTime? DateUtc { get; init; }
+        public required DailyRepeatType? DailyRepeat { get; init; }
+        public required int? DailyRepeatInterval { get; init; }
+        public required int? DailyWeekdays { get; init; }
+        public required HabitResetPeriod? HabitResetPeriod { get; init; }
+        public required bool? TrackPlus { get; init; }
+        public required bool? TrackMinus { get; init; }
+        public required int? Counter { get; init; }
+        public required int? NegativeCounter { get; init; }
+        public required int? HabitTargetCount { get; init; }
+    }
+
+    private async Task<BoardItem?> TryRestoreItemAsync(
+        Guid userId,
+        BoardSection section,
+        Guid id,
+        ItemCreateInput input,
+        CancellationToken cancellationToken)
+    {
+        var existing = await dbContext.BoardItems
+            .FirstOrDefaultAsync(x => x.UserId == userId && x.Id == id, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        existing.DeletedAtUtc = null;
+        existing.IsArchived = false;
+        existing.Section = section;
+        existing.Title = input.Title;
+        existing.Notes = input.Notes;
+        existing.Tags = input.Tags;
+        if (input.ChecklistJson is not null)
+        {
+            existing.ChecklistJson = input.ChecklistJson;
+        }
+
+        ApplyExistingDailyOptions(existing, section, input);
+        ApplyExistingHabitOptions(existing, input);
+        existing.DailyStartDate = section == BoardSection.Habit ? existing.DailyStartDate : input.DateUtc;
+        existing.UpdatedAtUtc = BoardTimestamps.UtcNow();
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var restored = await ToModelWithDailyStreaksAsync(userId, existing, cancellationToken);
+        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        return restored;
+    }
+
+    private static void ApplyExistingDailyOptions(BoardItemEntity existing, BoardSection section, ItemCreateInput input)
+    {
+        if (input.DailyRepeat.HasValue)
+        {
+            existing.DailyRepeatType = (int)input.DailyRepeat.Value;
+        }
+
+        if (input.DailyRepeatInterval.HasValue)
+        {
+            existing.DailyRepeatInterval = input.DailyRepeatInterval.Value;
+        }
+
+        if (input.DailyWeekdays.HasValue)
+        {
+            if (section == BoardSection.Habit)
+            {
+                existing.HabitWeekdays = HabitSchedule.Normalize(input.DailyWeekdays.Value);
+            }
+            else
+            {
+                existing.DailyWeekdays = input.DailyWeekdays.Value;
+            }
+        }
+    }
+
+    private static void ApplyExistingHabitOptions(BoardItemEntity existing, ItemCreateInput input)
+    {
+        if (input.HabitResetPeriod.HasValue)
+        {
+            existing.ResetPeriod = (int)input.HabitResetPeriod.Value;
+        }
+
+        if (input.TrackPlus.HasValue)
+        {
+            existing.TrackPlus = input.TrackPlus.Value;
+        }
+
+        if (input.TrackMinus.HasValue)
+        {
+            existing.TrackMinus = input.TrackMinus.Value;
+        }
+
+        if (input.Counter.HasValue)
+        {
+            existing.Counter = input.Counter.Value;
+        }
+
+        if (input.NegativeCounter.HasValue)
+        {
+            existing.NegativeCounter = input.NegativeCounter.Value;
+        }
+
+        if (input.HabitTargetCount.HasValue)
+        {
+            existing.TargetCount = HabitGoal.Normalize(input.HabitTargetCount);
+        }
+    }
+
+    private async Task<BoardItem> CreateNewItemAsync(
+        Guid userId,
+        BoardSection section,
+        ItemCreateInput input,
+        Guid? itemId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
         var utcNow = BoardTimestamps.UtcNow();
         var entity = new BoardItemEntity
         {
             Id = itemId ?? Guid.NewGuid(),
             UserId = userId,
             Section = section,
-            Title = cleanTitle,
-            Notes = cleanNotes,
-            Tags = cleanTags,
-            TrackPlus = trackPlus ?? true,
-            TrackMinus = trackMinus ?? true,
-            ResetPeriod = (int)(habitResetPeriod ?? HabitResetPeriod.Daily),
+            Title = input.Title,
+            Notes = input.Notes,
+            Tags = input.Tags,
+            TrackPlus = input.TrackPlus ?? true,
+            TrackMinus = input.TrackMinus ?? true,
+            ResetPeriod = (int)(input.HabitResetPeriod ?? HabitResetPeriod.Daily),
             HabitPeriodStart = section == BoardSection.Habit
-                ? ToUtcDate(HabitResetSchedule.PeriodStartFor(today, habitResetPeriod ?? HabitResetPeriod.Daily))
+                ? ToUtcDate(HabitResetSchedule.PeriodStartFor(today, input.HabitResetPeriod ?? HabitResetPeriod.Daily))
                 : null,
             IsCompleted = false,
-            Counter = counter ?? 0,
-            NegativeCounter = negativeCounter ?? 0,
-            TargetCount = section == BoardSection.Habit ? HabitGoal.Normalize(habitTargetCount) : null,
-            HabitWeekdays = section == BoardSection.Habit ? HabitSchedule.Normalize(dailyWeekdays) : 0,
-            DailyStartDate = section == BoardSection.Habit ? null : dateUtc,
-            DailyRepeatType = (int)(dailyRepeat ?? DailyRepeatType.Daily),
-            DailyRepeatInterval = dailyRepeatInterval ?? 1,
-            DailyWeekdays = dailyWeekdays ?? 0,
-            ChecklistJson = cleanChecklist,
+            Counter = input.Counter ?? 0,
+            NegativeCounter = input.NegativeCounter ?? 0,
+            TargetCount = section == BoardSection.Habit ? HabitGoal.Normalize(input.HabitTargetCount) : null,
+            HabitWeekdays = section == BoardSection.Habit ? HabitSchedule.Normalize(input.DailyWeekdays) : 0,
+            DailyStartDate = section == BoardSection.Habit ? null : input.DateUtc,
+            DailyRepeatType = (int)(input.DailyRepeat ?? DailyRepeatType.Daily),
+            DailyRepeatInterval = input.DailyRepeatInterval ?? 1,
+            DailyWeekdays = input.DailyWeekdays ?? 0,
+            ChecklistJson = input.ChecklistJson,
             DailyLastCompletedOn = null,
             CreatedAtUtc = utcNow,
             UpdatedAtUtc = utcNow,

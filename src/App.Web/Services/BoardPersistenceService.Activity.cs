@@ -26,13 +26,14 @@ public sealed partial class BoardPersistenceService
         }
 
         await LogActivityCoreAsync(
-            userId,
-            ActivityEventType.TimerSession,
-            boardItemId,
-            sec,
-            customLabel,
-            eventId,
-            occurredAtUtc: null,
+            new ActivityLogWrite(
+                userId,
+                ActivityEventType.TimerSession,
+                boardItemId,
+                sec,
+                customLabel,
+                eventId,
+                OccurredAtUtc: null),
             cancellationToken);
     }
 
@@ -48,13 +49,14 @@ public sealed partial class BoardPersistenceService
         Guid? eventId = null,
         CancellationToken cancellationToken = default) =>
         LogActivityCoreAsync(
-            userId,
-            type,
-            boardItemId,
-            durationSeconds,
-            itemTitleSnapshot,
-            eventId,
-            occurredAtUtc: null,
+            new ActivityLogWrite(
+                userId,
+                type,
+                boardItemId,
+                durationSeconds,
+                itemTitleSnapshot,
+                eventId,
+                OccurredAtUtc: null),
             cancellationToken);
 
     /// <summary>
@@ -79,34 +81,45 @@ public sealed partial class BoardPersistenceService
         var occurredAtUtc = timeZone.ConvertToUtc(new DateTimeOffset(localTime, offset));
 
         await LogActivityCoreAsync(
-            userId,
-            type,
-            boardItemId,
-            durationSeconds: null,
-            customLabel,
-            eventId,
-            occurredAtUtc,
+            new ActivityLogWrite(
+                userId,
+                type,
+                boardItemId,
+                Duration: null,
+                customLabel,
+                eventId,
+                occurredAtUtc),
             cancellationToken);
     }
 
+    private sealed record ActivityLogWrite(
+        Guid UserId,
+        ActivityEventType Type,
+        Guid? BoardItemId,
+        int? Duration,
+        string? CustomLabel,
+        Guid? EventId,
+        DateTimeOffset? OccurredAtUtc);
+
     private async Task LogActivityCoreAsync(
-        Guid userId,
-        ActivityEventType type,
-        Guid? boardItemId,
-        int? durationSeconds,
-        string? customLabel,
-        Guid? eventId,
-        DateTimeOffset? occurredAtUtc,
+        ActivityLogWrite request,
         CancellationToken cancellationToken)
     {
-        if (eventId is { } id && await ActivityEventExistsAsync(userId, id, cancellationToken))
+        if (request.EventId is { } id && await ActivityEventExistsAsync(request.UserId, id, cancellationToken))
         {
             return;
         }
 
-        AddActivityEvent(userId, type, boardItemId, durationSeconds, customLabel, occurredAtUtc, eventId);
-        await SaveActivityEventAsync(eventId, cancellationToken);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        AddActivityEvent(
+            request.UserId,
+            request.Type,
+            request.BoardItemId,
+            request.Duration,
+            request.CustomLabel,
+            request.OccurredAtUtc,
+            request.EventId);
+        await SaveActivityEventAsync(request.EventId, cancellationToken);
+        await boardChangeNotifier.NotifyBoardChangedAsync(request.UserId, cancellationToken);
     }
 
     private Task<bool> ActivityEventExistsAsync(Guid userId, Guid eventId, CancellationToken cancellationToken) =>

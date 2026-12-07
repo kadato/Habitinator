@@ -282,64 +282,9 @@ public static class DependencyInjectionExtensions
             };
             options.Events = new JwtBearerEvents
             {
-                OnMessageReceived = context =>
-                {
-                    if (!string.IsNullOrEmpty(context.Token))
-                    {
-                        return Task.CompletedTask;
-                    }
-
-                    var accessToken = context.Request.Query["access_token"];
-                    var path = context.Request.Path;
-                    if (path.StartsWithSegments("/hubs") && !string.IsNullOrEmpty(accessToken))
-                    {
-                        context.Token = accessToken;
-                    }
-
-                    return Task.CompletedTask;
-                },
-                OnChallenge = context =>
-                {
-                    if (context.Request.Path.StartsWithSegments("/mcp"))
-                    {
-                        var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}".TrimEnd('/');
-                        var metadataUrl = $"{baseUrl}/.well-known/oauth-protected-resource";
-                        context.Response.Headers.Append("WWW-Authenticate", $"Bearer realm=\"habitinator\", error=\"invalid_token\", resource_metadata=\"{metadataUrl}\"");
-                    }
-
-                    return Task.CompletedTask;
-                },
-                OnTokenValidated = async context =>
-                {
-                    // Personal MCP tokens carry the registry row id as jti. Login JWTs
-                    // have no jti and skip this check. A missing or revoked row fails auth.
-                    var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
-                    if (jti is null || !Guid.TryParse(jti, out var tokenId))
-                    {
-                        return;
-                    }
-
-                    using var scope = context.HttpContext.RequestServices.CreateScope();
-                    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                    var row = await db.McpTokens.FindAsync([tokenId], context.HttpContext.RequestAborted);
-                    if (row is null || row.RevokedAtUtc is not null)
-                    {
-                        context.Fail("MCP token is revoked or unknown. Generate a new one.");
-                        return;
-                    }
-
-                    if (context.Principal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == "scope"))
-                    {
-                        identity.AddClaim(new Claim("scope", row.Scope ?? App.Shared.RCL.Models.McpTokenScopes.Full));
-                    }
-
-                    var now = DateTimeOffset.UtcNow;
-                    if (row.LastUsedAtUtc is null || (now - row.LastUsedAtUtc.Value) > TimeSpan.FromMinutes(1))
-                    {
-                        row.LastUsedAtUtc = now;
-                        await db.SaveChangesAsync(context.HttpContext.RequestAborted);
-                    }
-                }
+                OnMessageReceived = ReadJwtFromQueryWhenMissingAsync,
+                OnChallenge = AppendMcpChallengeAsync,
+                OnTokenValidated = ValidateMcpTokenAsync
             };
         });
 
@@ -351,6 +296,67 @@ public static class DependencyInjectionExtensions
             });
 
         return services;
+    }
+
+    private static Task ReadJwtFromQueryWhenMissingAsync(MessageReceivedContext context)
+    {
+        if (!string.IsNullOrEmpty(context.Token))
+        {
+            return Task.CompletedTask;
+        }
+
+        var accessToken = context.Request.Query["access_token"];
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/hubs") && !string.IsNullOrEmpty(accessToken))
+        {
+            context.Token = accessToken;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static Task AppendMcpChallengeAsync(JwtBearerChallengeContext context)
+    {
+        if (context.Request.Path.StartsWithSegments("/mcp"))
+        {
+            var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}".TrimEnd('/');
+            var metadataUrl = $"{baseUrl}/.well-known/oauth-protected-resource";
+            context.Response.Headers.Append("WWW-Authenticate", $"Bearer realm=\"habitinator\", error=\"invalid_token\", resource_metadata=\"{metadataUrl}\"");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static async Task ValidateMcpTokenAsync(TokenValidatedContext context)
+    {
+        // Personal MCP tokens carry the registry row id as jti. Login JWTs
+        // have no jti and skip this check. A missing or revoked row fails auth.
+        var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+        if (jti is null || !Guid.TryParse(jti, out var tokenId))
+        {
+            return;
+        }
+
+        using var scope = context.HttpContext.RequestServices.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var row = await db.McpTokens.FindAsync([tokenId], context.HttpContext.RequestAborted);
+        if (row is null || row.RevokedAtUtc is not null)
+        {
+            context.Fail("MCP token is revoked or unknown. Generate a new one.");
+            return;
+        }
+
+        if (context.Principal?.Identity is ClaimsIdentity identity && !identity.HasClaim(c => c.Type == "scope"))
+        {
+            identity.AddClaim(new Claim("scope", row.Scope ?? App.Shared.RCL.Models.McpTokenScopes.Full));
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (row.LastUsedAtUtc is null || (now - row.LastUsedAtUtc.Value) > TimeSpan.FromMinutes(1))
+        {
+            row.LastUsedAtUtc = now;
+            await db.SaveChangesAsync(context.HttpContext.RequestAborted);
+        }
     }
 
     private static void ConfigureAuthCookie(CookieAuthenticationOptions options, IWebHostEnvironment environment)

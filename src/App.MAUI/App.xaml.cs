@@ -22,7 +22,42 @@ public partial class App : Application
         return window;
     }
 
-    private static void OnWindowStopped(object? sender, EventArgs e) => SetSyncActive(false);
+    private static void OnWindowStopped(object? sender, EventArgs e) => _ = DrainBeforeStoppingAsync();
+
+    /// <summary>
+    ///     Runs one last best-effort sync when the window is backgrounded. The OS may
+    ///     suspend the process soon after, so the pass is short and respects the pause
+    ///     preference. It is not a replacement for a native background worker.
+    /// </summary>
+    private static async Task DrainBeforeStoppingAsync()
+    {
+        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        {
+            return;
+        }
+
+        var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("App");
+        try
+        {
+            if (sp.GetService(typeof(BoardSyncCoordinator)) is BoardSyncCoordinator sync)
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await sync.RunPullAndDrainAsync(notifyOnProgress: false, cts.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The OS suspended the app or the short budget ran out.
+        }
+        catch (Exception ex)
+        {
+            logger?.LogDebug(ex, "Final sync before backgrounding failed.");
+        }
+        finally
+        {
+            SetSyncActive(false);
+        }
+    }
 
     private static void OnWindowResumed(object? sender, EventArgs e) => SetSyncActive(true);
 

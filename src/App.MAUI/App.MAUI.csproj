@@ -113,6 +113,10 @@
       <PackageReference Include="System.Drawing.Common" />
     </ItemGroup>
 
+    <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+      <PackageReference Include="Xamarin.AndroidX.Work.Runtime" />
+    </ItemGroup>
+
   <ItemGroup>
     <Using Include="App.Shared.RCL.Localization" />
   </ItemGroup>

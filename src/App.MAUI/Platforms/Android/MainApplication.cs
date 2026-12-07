@@ -15,4 +15,10 @@ public class MainApplication : MauiApplication
     {
         return MauiProgram.CreateMauiApp();
     }
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        BoardSyncWorkScheduler.Schedule(this);
+    }
 }

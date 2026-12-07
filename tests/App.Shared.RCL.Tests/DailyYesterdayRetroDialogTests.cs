@@ -437,6 +437,8 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         public string? LocalStoreProblem { get; set; }
         public IReadOnlyList<App.Shared.RCL.Services.Board.Local.BoardSyncConflict> RecentConflicts { get; set; } = [];
 
+        public IReadOnlyList<App.Shared.RCL.Services.Board.Local.BoardSyncConflict> GetRecentConflicts() => RecentConflicts;
+
 #pragma warning disable CS0067
         public event EventHandler? Changed;
 #pragma warning restore CS0067

@@ -186,6 +186,8 @@ public sealed class GlobalSyncAlertHostTests : IAsyncDisposable
         public string? LocalStoreProblem { get; set; }
         public IReadOnlyList<BoardSyncConflict> RecentConflicts { get; set; } = [];
 
+        public IReadOnlyList<BoardSyncConflict> GetRecentConflicts() => RecentConflicts;
+
         public event EventHandler? Changed;
 
         public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);

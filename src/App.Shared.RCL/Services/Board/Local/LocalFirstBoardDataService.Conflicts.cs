@@ -28,7 +28,7 @@ public sealed partial class LocalFirstBoardDataService
         var settings = services.GetService<ILocalSettingsStore>();
         if (string.IsNullOrWhiteSpace(userKey) || settings is null)
         {
-            return syncStatus.RecentConflicts;
+            return syncStatus.GetRecentConflicts();
         }
 
         var journal = ReadConflictJournal(settings, userKey);
@@ -37,7 +37,7 @@ public sealed partial class LocalFirstBoardDataService
         // The in-memory queue also holds informational resolutions that are not worth
         // persisting, for example an identical copy on both sides. Keep those in the
         // live view without duplicating the persisted entries.
-        var liveOnly = syncStatus.RecentConflicts
+        var liveOnly = syncStatus.GetRecentConflicts()
             .Where(conflict => conflict.ConflictId == Guid.Empty || !journalIds.Contains(conflict.ConflictId));
         return journal
             .Concat(liveOnly)

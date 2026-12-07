@@ -93,11 +93,12 @@ else
             System.Diagnostics.Debug.WriteLine(ex.Message);
         }
 
-        if (BoardSync.RecentConflicts.Count > 0)
+        var recentConflicts = BoardSync.GetRecentConflicts();
+        if (recentConflicts.Count > 0)
         {
             try
             {
-                DialogParameters<SyncConflictsDialog> parameters = new() { { x => x.Conflicts, BoardSync.RecentConflicts } };
+                DialogParameters<SyncConflictsDialog> parameters = new() { { x => x.Conflicts, recentConflicts } };
                 await DialogService.ShowAsync<SyncConflictsDialog>(string.Empty, parameters, DialogDefaults.Wide);
                 return;
             }

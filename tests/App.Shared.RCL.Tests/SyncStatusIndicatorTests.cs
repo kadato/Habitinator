@@ -134,6 +134,8 @@ public sealed class SyncStatusIndicatorTests : IAsyncDisposable
         public string? LocalStoreProblem { get; set; }
         public IReadOnlyList<BoardSyncConflict> RecentConflicts { get; set; } = [];
 
+        public IReadOnlyList<BoardSyncConflict> GetRecentConflicts() => RecentConflicts;
+
 #pragma warning disable CS0067
         public event EventHandler? Changed;
 #pragma warning restore CS0067

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using FluentAssertions;
 
@@ -7,9 +8,12 @@ using Microsoft.Playwright;
 namespace App.Web.E2E;
 
 /// <summary>Habit weekday schedules survive the dialog, the API, a reload, and the Due now filter.</summary>
-public sealed class HabitScheduleE2ETests
+public sealed partial class HabitScheduleE2ETests
 {
     private const string HabitTitle = "Drink a glass of water";
+
+    [GeneratedRegex("^Not due today\\. ")]
+    private static partial Regex NotDueTodayRegex();
 
     [SkippableFact]
     public async Task Habit_weekdays_save_reload_and_filter_due_now()
@@ -45,7 +49,7 @@ public sealed class HabitScheduleE2ETests
         var card = page.Locator(".board-card", new() { HasTextString = HabitTitle }).First;
         var badge = card.Locator(".board-habit-schedule");
         await Assertions.Expect(badge).ToHaveAttributeAsync(
-            "title", new System.Text.RegularExpressions.Regex("^Not due today\\. "));
+            "title", NotDueTodayRegex());
 
         await page.GetByRole(AriaRole.Button, new() { Name = "Due now", Exact = true })
             .ClickAsync(new LocatorClickOptions { Timeout = 10_000 });
@@ -61,7 +65,7 @@ public sealed class HabitScheduleE2ETests
         await Assertions.Expect(page.Locator(".board-card", new() { HasTextString = HabitTitle }).First
                 .Locator(".board-habit-schedule"))
             .ToHaveAttributeAsync("title",
-                new System.Text.RegularExpressions.Regex("^Not due today\\. "),
+                NotDueTodayRegex(),
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 45_000 });
     }
 

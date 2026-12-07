@@ -27,8 +27,10 @@ public sealed class ServiceWorkerOfflineCollectionDefinition
 ///     reload with the network off, and a queued log must reach the server after reconnect.
 /// </summary>
 [Collection(ServiceWorkerOfflineCollectionDefinition.Name)]
-public sealed class ServiceWorkerOfflineE2ETests
+public sealed partial class ServiceWorkerOfflineE2ETests
 {
+    [GeneratedRegex(@"Positive logs (\d+)")]
+    private static partial Regex PositiveLogsRegex();
     [SkippableFact]
     public async Task Offline_reload_boots_the_board_and_syncs_a_queued_log()
     {
@@ -269,7 +271,7 @@ public sealed class ServiceWorkerOfflineE2ETests
             .Locator("span[role='status']")
             .First;
         var text = await status.TextContentAsync(new LocatorTextContentOptions { Timeout = 60_000 });
-        var match = Regex.Match(text ?? string.Empty, @"Positive logs (\d+)");
+        var match = PositiveLogsRegex().Match(text ?? string.Empty);
         match.Success.Should().BeTrue("the habit card for '{0}' must expose its counter, got '{1}'", title, text);
         return int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
     }

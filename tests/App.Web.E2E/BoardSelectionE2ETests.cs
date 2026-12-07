@@ -13,7 +13,7 @@ namespace App.Web.E2E;
 public sealed class BoardSelectionE2ETests
 {
     private static readonly HashSet<string> MovedTitles =
-        new(StringComparer.Ordinal) { "Drink a glass of water", "Read 10 minutes" };
+        [with(StringComparer.Ordinal), "Drink a glass of water", "Read 10 minutes"];
     [SkippableFact]
     public async Task Bulk_archive_hides_the_selected_cards_and_undo_brings_them_back()
     {

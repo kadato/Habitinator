@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using FluentAssertions;
 
@@ -7,8 +8,11 @@ using Microsoft.Playwright;
 namespace App.Web.E2E;
 
 /// <summary>Board interactions that cross the editor, the API, and navigation.</summary>
-public sealed class BoardFlowE2ETests
+public sealed partial class BoardFlowE2ETests
 {
+    [GeneratedRegex(@"/$")]
+    private static partial Regex RootUrlRegex();
+
     [SkippableFact]
     public async Task Daily_check_off_reaches_the_server_and_survives_reload()
     {
@@ -78,7 +82,7 @@ public sealed class BoardFlowE2ETests
         after.Should().NotBe(before, "the timer must keep counting while the user is on another page");
 
         await chip.ClickAsync();
-        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex(@"/$"),
+        await page.WaitForURLAsync(RootUrlRegex(),
             new PageWaitForURLOptions { Timeout = 15_000 });
         await Assertions.Expect(page.Locator("button[aria-label='Pause timer']:visible").First)
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });

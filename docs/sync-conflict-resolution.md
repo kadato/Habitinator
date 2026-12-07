@@ -2,6 +2,10 @@
 
 Habitinator is local-first with an outbound outbox queue. MAUI keeps the local mirror in SQLite. The web app keeps it in IndexedDB with an in-memory read cache. Both hosts run the same data service, `LocalFirstBoardDataService`, over the `IBoardLocalStore` contract. Sync runs in the background. On HTTP 409, the client resolves the conflict without blocking you or prompting you.
 
+The background loop is adaptive. It polls every 30 seconds while work is queued. It polls every 60 seconds after an error, every 5 minutes when idle or paused, and every 15 minutes while offline or backgrounded. Each gap has 20% jitter. A mutation, a visibility change, a reconnect, and a hub event wake it immediately. When the MAUI window stops, the app runs one last drain with a five-second budget before it marks sync inactive.
+
+Android also schedules a unique WorkManager job every 15 minutes with a network constraint. The worker runs a short hidden drain and respects the pause preference and the coordinator lease. When the MAUI container is not ready, it asks for a retry. iOS and the web still rely on resume, reconnect, and visibility triggers.
+
 A mutation commits the local row and its outbox entry together before the UI call returns. So a killed tab or process cannot show a change that never reached the device store. On the web, open tabs take a Web Locks lease so only one drains the outbox, and a `BroadcastChannel` message refreshes the other tabs. A registered background sync wakes a hidden client when the connection returns.
 
 Resolution runs in this order:
@@ -48,11 +52,17 @@ A conflict with no base snapshot, for example an entry queued by an older build,
 
 * **Device edit is newer and cannot be merged, `LocalTime >= ServerTime`.** The client keeps the local device version. It rewrites the outbox entry with the server concurrency version and retries it. The server accepts the retry.
 * **Server edit is newer and cannot be merged, `LocalTime < ServerTime`.** The client keeps the server version. It deletes the conflicting local outbox operation and writes the server properties into the local mirror.
-* **The client never drops additive operations.** `HabitIncrement`, `HabitDecrement`, and `CompleteDailyForDate` retry on top of the server version. Both sides count. Merges stay silent. The **sync icon** opens the merge log.
+* **The client never drops additive operations.** `HabitIncrement`, `HabitDecrement`, and `CompleteDailyForDate` retry on top of the server version. Both sides count. Merges stay silent. The **sync icon** opens the merge log. When the server wins, the losing device row is kept in a per-user journal, capped at 20 entries, and the log offers **Restore my version** to queue it again.
+
+Checklist rows merge by their stable item id, and tags merge as a set. Two devices checking different subtasks, or adding different tags, keep both.
 
 ## Offline queue health
 
-The client quarantines operations that fail 8 times. One failed operation no longer blocks newer ones. The rest of the pass skips it and tries the next due operation. The **sync icon** shows the pending count. The icon opens a list with `AttemptCount`, `LastError`, **Retry**, and **Discard**. The pending count is the board outbox plus queued activity events. Failed settings writes stay on the device. The client sends them on the next read or save.
+The client quarantines operations that fail 8 times with a deterministic error, such as a 4xx response. Network failures, timeouts, and 5xx responses are transient. They back off but never quarantine, so a server outage cannot block your edits. One failed operation no longer blocks newer ones. The rest of the pass skips it and tries the next due operation.
+
+The **sync icon** shows the pending count. The icon opens a list with `AttemptCount`, `LastError`, **Retry**, and **Discard**. Retry clears the counter and backoff for that operation. Discard removes every operation for the item, restores the local row from its base snapshot or deletes a pending create, and forces a full pull. The pull makes the item converge from the server. The pending count is the board outbox plus queued activity events. Failed settings writes stay on the device. The client sends them on the next read or save.
+
+A failed device-store write sets `LocalStoreProblem`. The sync indicator shows **Not saved**, and a toast explains that changes are not durable on this device.
 
 ## Activity events and statistics
 
@@ -60,7 +70,9 @@ Activity events are append-only. The web client keeps them in IndexedDB. MAUI ke
 
 The statistics page reads the local event log before the network when no cached overview exists. After a successful activity flush, the client reads `GET /api/activity/cursor`. The cursor combines the event count and the newest event timestamp. The client drops its cached views only when the cursor changed, so a flush that added nothing new keeps the cache.
 
-The local log has no 5,000 event cap. The server stays the long-range source for periods the device has not stored.
+The local log keeps about 400 days. Appends prune older rows at most once per hour, so the local log does not grow without bound. The server stays the long-range source for periods the device has not stored.
+
+Range reads use the `(UserKey, OccurredAtUtcTicks)` index in SQLite and a `[userKey, sort]` compound index in IndexedDB. The statistics page therefore does not load the whole log to show one period.
 
 ## Offline shell
 

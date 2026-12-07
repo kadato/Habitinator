@@ -78,8 +78,8 @@
   <data name="Enter your email for a reset link." xml:space="preserve">
     <value>Enter your email for a reset link.</value>
   </data>
-  <data name="Essential cookies only. No trackers." xml:space="preserve">
-    <value>Essential cookies only. No trackers.</value>
+  <data name="Essential and preference cookies only. No trackers." xml:space="preserve">
+    <value>Essential and preference cookies only. No trackers.</value>
   </data>
   <data name="Export in Settings, Account." xml:space="preserve">
     <value>Export in Settings, Account.</value>

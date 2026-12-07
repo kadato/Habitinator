@@ -78,8 +78,8 @@
   <data name="Enter your email for a reset link." xml:space="preserve">
     <value>Add meg az e-mail-címedet a visszaállítási linkhez.</value>
   </data>
-  <data name="Essential cookies only. No trackers." xml:space="preserve">
-    <value>Csak nélkülözhetetlen sütiket használunk. Nyomkövetők nélkül.</value>
+  <data name="Essential and preference cookies only. No trackers." xml:space="preserve">
+    <value>Csak nélkülözhetetlen és beállítási sütiket használunk. Nyomkövetők nélkül.</value>
   </data>
   <data name="Export in Settings, Account." xml:space="preserve">
     <value>Exportálás a Beállításokban, a Fiók alatt.</value>

@@ -104,9 +104,12 @@
                     root.style.colorScheme = 'light';
                 }
 
-                // Sync the cookie so the server knows the theme on the next load
+                // Sync the render hint so the server can pick the matching palette on
+                // the next load. The saved preference stays in user settings.
                 const newTheme = isDark ? "dark" : "light";
-                document.cookie = "habitinator_theme=" + newTheme + "; path=/; max-age=31536000; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
+                if (!document.cookie.split("; ").includes("habitinator_theme=" + newTheme)) {
+                    document.cookie = "habitinator_theme=" + newTheme + "; path=/; max-age=31536000; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
+                }
 
                 // Check for mismatch between client-resolved theme and server-rendered theme.
                 // If mismatch occurs, reload once so the server renders the correct theme.

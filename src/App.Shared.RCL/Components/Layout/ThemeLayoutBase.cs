@@ -18,6 +18,8 @@ namespace App.Shared.RCL.Components.Layout;
 /// </summary>
 public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
 {
+    private const string LoadScriptFunction = "habitinatorLoadScript";
+
     [Inject] protected IUserPreferencesService PreferencesService { get; set; } = default!;
     [Inject] protected IUserDateFormatService DateFormatService { get; set; } = default!;
     [Inject] protected IJSRuntime JS { get; set; } = default!;
@@ -82,10 +84,10 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     {
         try
         {
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardVisibility.js");
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/dialogLabel.js");
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/commandPalette.js");
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/mobileBack.js");
+            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/boardVisibility.js");
+            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/dialogLabel.js");
+            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/commandPalette.js");
+            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/mobileBack.js");
             LayoutSelfRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("HabitinatorMobileBack.init", LayoutSelfRef, UseHistoryBack);
             await JS.InvokeVoidAsync("HabitinatorKeyboardShortcuts.startGlobal", LayoutSelfRef);
@@ -308,12 +310,19 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
 
     protected async Task OnSystemPreferenceChanged(bool isDarkMode)
     {
-        if (Preferences?.Theme == AppTheme.System)
+        // MudThemeProvider observes the OS theme itself and pushes the new value
+        // through the two-way IsDarkMode binding before this callback runs. Put an
+        // explicit Light or Dark choice back, or the palette drifts to the OS theme
+        // while the html class stays pinned, and leaves a half-switched page.
+        IsDarkMode = Preferences?.Theme switch
         {
-            IsDarkMode = isDarkMode;
-            await SyncHtmlThemeAsync();
-            StateHasChanged();
-        }
+            AppTheme.Light => false,
+            AppTheme.Dark => true,
+            _ => isDarkMode
+        };
+
+        await SyncHtmlThemeAsync();
+        StateHasChanged();
     }
 
     /// <summary>Reads the OS dark-mode preference. Platform-specific: JS matchMedia on web, MAUI app theme on mobile.</summary>

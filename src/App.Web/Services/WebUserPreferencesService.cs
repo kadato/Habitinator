@@ -12,7 +12,6 @@ public sealed class WebUserPreferencesService(
     AuthenticationStateProvider authenticationStateProvider,
     IDbContextFactory<ApplicationDbContext> dbFactory,
     IBoardChangeNotifier boardChangeNotifier,
-    IHttpContextAccessor httpContextAccessor,
     IUserTimeZoneService timeZone,
     AiApiKeyProtector apiKeyProtector,
     ILogger<WebUserPreferencesService> logger) : IUserPreferencesService
@@ -34,9 +33,7 @@ public sealed class WebUserPreferencesService(
                 _cachedUserId = null;
                 _cachedPreferences = null;
                 _lastReadFailed = false;
-                var guestPrefs = UserPreferences.CreateDefault();
-                ApplyThemeFromCookie(guestPrefs);
-                return guestPrefs;
+                return UserPreferences.CreateDefault();
             }
 
             if (_cachedUserId == userId && _cachedPreferences is not null)
@@ -48,11 +45,6 @@ public sealed class WebUserPreferencesService(
             var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
             var prefs = row?.UserPreferences ?? UserPreferences.CreateDefault();
             timeZone.SetOverride(prefs.TimeZoneOverrideId);
-
-            if (prefs.Theme == AppTheme.System)
-            {
-                ApplyThemeFromCookie(prefs);
-            }
 
             _cachedUserId = userId;
             _cachedPreferences = prefs;
@@ -69,30 +61,7 @@ public sealed class WebUserPreferencesService(
             // these defaults over the user's real preferences.
             _lastReadFailed = true;
             logger.LogWarning(ex, "Could not load user preferences; using defaults.");
-            var fallbackPrefs = UserPreferences.CreateDefault();
-            ApplyThemeFromCookie(fallbackPrefs);
-            return fallbackPrefs;
-        }
-    }
-
-    private void ApplyThemeFromCookie(UserPreferences prefs)
-    {
-        try
-        {
-            var httpContext = httpContextAccessor.HttpContext;
-            if (httpContext is not null && httpContext.Request.Cookies.TryGetValue(ThemeCookie.Name, out var themeCookie))
-            {
-                prefs.Theme = themeCookie switch
-                {
-                    "light" => AppTheme.Light,
-                    "dark" => AppTheme.Dark,
-                    _ => prefs.Theme
-                };
-            }
-        }
-        catch
-        {
-            // Ignore context or cookie reading issues during prerendering/tasks
+            return UserPreferences.CreateDefault();
         }
     }
 

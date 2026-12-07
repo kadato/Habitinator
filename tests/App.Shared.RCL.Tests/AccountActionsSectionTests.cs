@@ -40,6 +40,7 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         _ctx.Services.AddSingleton<IUserDataImportService>(_import);
         _ctx.Services.AddSingleton<IBoardReadService>(_boardData);
         _ctx.Services.AddSingleton<IUserDayService>(_userDay);
+        _ctx.Services.AddSingleton(Substitute.For<IClientSessionProvider>());
         var activityEvents = Substitute.For<IActivityEventStore>();
         activityEvents.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
         var preferences = Substitute.For<IUserPreferencesService>();
@@ -77,12 +78,13 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         inputs[2].Instance.Label.Should().Be("Confirm new password");
 
         var buttons = cut.FindComponents<MudButton>();
-        buttons.Should().HaveCount(5);
+        buttons.Should().HaveCount(6);
         cut.FindAll("button")[0].TextContent.Should().Contain("Change password");
         cut.FindAll("button")[1].TextContent.Should().Contain("Export data");
-        cut.FindAll("button")[2].TextContent.Should().Contain("Download calendar");
-        cut.FindAll("button")[3].TextContent.Should().Contain("Import data");
-        cut.FindAll("button")[4].TextContent.Should().Contain("Delete account");
+        cut.FindAll("button")[2].TextContent.Should().Contain("Export CSV + JSON");
+        cut.FindAll("button")[3].TextContent.Should().Contain("Download calendar");
+        cut.FindAll("button")[4].TextContent.Should().Contain("Import data");
+        cut.FindAll("button")[5].TextContent.Should().Contain("Delete account");
     }
 
     [Fact]
@@ -108,7 +110,7 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
 
         var cut = _ctx.Render<AccountActionsSection>();
         var buttons = cut.FindComponents<MudButton>();
-        await cut.InvokeAsync(() => buttons[2].Instance.OnClick.InvokeAsync(null));
+        await cut.InvokeAsync(() => buttons[3].Instance.OnClick.InvokeAsync(null));
 
         var invocation = _ctx.JSInterop.Invocations.Single(i => i.Identifier == "habitinatorDownloadText");
         invocation.Arguments[0].Should().Be("habitinator-calendar-20261201.ics");
@@ -329,6 +331,22 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         await _export.Received(1).ExportAsync(Arg.Any<CancellationToken>());
         var jsLog = string.Join(";", _ctx.JSInterop.Invocations.Select(i => i.Identifier));
         jsLog.Should().Contain("habitinatorLoadScript");
+    }
+
+    [Fact]
+    public async Task ExportBundle_CallsService_AndAttemptsBase64Download()
+    {
+        // Arrange
+        var cut = _ctx.Render<AccountActionsSection>();
+        var buttons = cut.FindComponents<MudButton>();
+
+        // Act: Click Export CSV + JSON, buttons[2]
+        await cut.InvokeAsync(() => buttons[2].Instance.OnClick.InvokeAsync(null));
+
+        // Assert
+        await _export.Received(1).ExportAsync(Arg.Any<CancellationToken>());
+        var jsLog = string.Join(";", _ctx.JSInterop.Invocations.Select(i => i.Identifier));
+        jsLog.Should().Contain("habitinatorDownloadBase64");
     }
 
     [Fact]

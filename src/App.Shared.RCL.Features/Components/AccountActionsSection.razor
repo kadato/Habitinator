@@ -1,5 +1,6 @@
 @using Microsoft.JSInterop
 @using App.Shared.RCL.Components.Dialogs
+@using App.Shared.RCL.Services.Board.Local
 @using App.Shared.RCL.Services.Remote
 @inject IUserNotifier Notifier
 @inject IAccountActionsService AccountActions
@@ -12,6 +13,8 @@
 @inject IUserDataImportService ImportService
 @inject IBoardReadService BoardData
 @inject IUserDayService UserDay
+@inject IClientSessionProvider Session
+@inject IServiceProvider Services
 
 <MudStack Spacing="3">
     @if (BoardSync.IsOffline)
@@ -66,9 +69,17 @@
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
                 @Loc.Settings["Download your data as JSON. Max 50,000 rows."]
             </MudText>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="align-self-end" Disabled="_exporting" OnClick="ExportDataAsync">
-                @Loc.Settings["Export data"]
-            </MudButton>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
+                @Loc.Settings["Or download a ZIP with the JSON backup plus CSV tables for spreadsheets and other apps."]
+            </MudText>
+            <div class="d-flex justify-end gap-2 flex-wrap">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_exporting" OnClick="ExportDataAsync">
+                    @Loc.Settings["Export data"]
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_exportingBundle" OnClick="ExportBundleAsync">
+                    @Loc.Settings["Export CSV + JSON"]
+                </MudButton>
+            </div>
         </MudStack>
     </MudPaper>
 
@@ -162,7 +173,33 @@
     private bool _savingPassword;
     private bool _deleting;
     private bool _exporting;
+    private bool _exportingBundle;
     private bool _downloadingCalendar;
+
+    private async Task<UserDataExportDto> LoadExportDataAsync()
+    {
+        try
+        {
+            return await Export.ExportAsync();
+        }
+        catch when (BoardSync.IsOffline)
+        {
+            try
+            {
+                // The local mirror includes writes the outbox has not sent yet.
+                var data = await LocalExport.ExportAsync();
+                await Notifier.NotifyAsync(Loc.Settings["Offline. Export includes changes not yet synced."], Severity.Warning);
+                return data;
+            }
+            catch when (Export is RemoteUserDataExportService cached && cached.TryGetCachedExport(out var cachedDto, out _) && cachedDto is not null)
+            {
+                await Notifier.NotifyAsync(Loc.Settings["Offline. Saved export."], Severity.Warning);
+                return cachedDto;
+            }
+        }
+
+        throw new InvalidOperationException(Loc.Settings["The export could not be loaded."]);
+    }
 
     private async Task ExportDataAsync()
     {
@@ -170,26 +207,7 @@
         _exporting = true;
         try
         {
-            UserDataExportDto data;
-            try
-            {
-                data = await Export.ExportAsync();
-            }
-            catch when (BoardSync.IsOffline)
-            {
-                try
-                {
-                    // The local mirror includes writes the outbox has not sent yet.
-                    data = await LocalExport.ExportAsync();
-                    await Notifier.NotifyAsync(Loc.Settings["Offline. Export includes changes not yet synced."], Severity.Warning);
-                }
-                catch when (Export is RemoteUserDataExportService cached && cached.TryGetCachedExport(out var cachedDto, out _) && cachedDto is not null)
-                {
-                    data = cachedDto;
-                    await Notifier.NotifyAsync(Loc.Settings["Offline. Saved export."], Severity.Warning);
-                }
-            }
-
+            var data = await LoadExportDataAsync();
             var json = await Task.Run(() => SharedExportJson.Serialize(data));
             var fileName = $"habitinator-export-{data.ExportedAtUtc:yyyyMMdd-HHmm}.json";
 
@@ -224,6 +242,87 @@
         finally
         {
             _exporting = false;
+        }
+    }
+
+    private async Task ExportBundleAsync()
+    {
+        if (_exportingBundle) return;
+        _exportingBundle = true;
+        try
+        {
+            var data = await LoadExportDataAsync();
+            var aiChatJson = await ReadAiChatJsonAsync();
+            var conflictsJson = await ReadConflictJournalJsonAsync();
+            var bytes = await Task.Run(() => UserDataExportBundle.Build(data, aiChatJson, conflictsJson));
+            var fileName = $"habitinator-export-{data.ExportedAtUtc:yyyyMMdd-HHmm}.zip";
+
+            bool downloaded;
+            try
+            {
+                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
+                downloaded = await JS.InvokeAsync<bool>(
+                    "habitinatorDownloadBase64",
+                    fileName,
+                    "application/zip",
+                    Convert.ToBase64String(bytes));
+            }
+            catch (Exception)
+            {
+                downloaded = false;
+            }
+
+            if (downloaded)
+            {
+                await Notifier.NotifyAsync(Loc.Settings["Export bundle downloaded."], Severity.Success);
+            }
+            else
+            {
+                await Notifier.NotifyAsync(
+                    Loc.Settings["ZIP download isn't available here. Use the JSON export."],
+                    Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            await Notifier.NotifyAsync(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _exportingBundle = false;
+        }
+    }
+
+    private async Task<string?> ReadAiChatJsonAsync()
+    {
+        try
+        {
+            var key = AiChatStorage.StorageKey(Session.Email);
+            return await JS.InvokeAsync<string?>("localStorage.getItem", key);
+        }
+        catch
+        {
+            // Chat history is optional. Export still includes the board and activity.
+            return null;
+        }
+    }
+
+    private async Task<string?> ReadConflictJournalJsonAsync()
+    {
+        try
+        {
+            if (Services.GetService(typeof(LocalFirstBoardDataService)) is not LocalFirstBoardDataService board)
+            {
+                return null;
+            }
+
+            var conflicts = await board.GetConflictJournalAsync();
+            return conflicts.Count == 0 ? null : SharedJson.Serialize(conflicts.ToList());
+        }
+        catch
+        {
+            // The journal is optional. Export still includes the board, events, and settings.
+            return null;
         }
     }
 

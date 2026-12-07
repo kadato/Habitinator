@@ -363,6 +363,21 @@
   <data name="Export data" xml:space="preserve">
     <value>Export data</value>
   </data>
+  <data name="Export CSV + JSON" xml:space="preserve">
+    <value>Export CSV + JSON</value>
+  </data>
+  <data name="Export bundle downloaded." xml:space="preserve">
+    <value>Export bundle downloaded.</value>
+  </data>
+  <data name="Or download a ZIP with the JSON backup plus CSV tables for spreadsheets and other apps." xml:space="preserve">
+    <value>Or download a ZIP with the JSON backup plus CSV tables for spreadsheets and other apps.</value>
+  </data>
+  <data name="ZIP download isn't available here. Use the JSON export." xml:space="preserve">
+    <value>ZIP download isn't available here. Use the JSON export.</value>
+  </data>
+  <data name="The export could not be loaded." xml:space="preserve">
+    <value>The export could not be loaded.</value>
+  </data>
   <data name="Export downloaded." xml:space="preserve">
     <value>Export downloaded.</value>
   </data>

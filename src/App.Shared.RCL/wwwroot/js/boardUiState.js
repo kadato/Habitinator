@@ -45,15 +45,38 @@ globalThis.habitinatorDownloadJson = function (fileName, jsonText) {
     return globalThis.habitinatorDownloadText(fileName, 'application/json', jsonText);
 };
 
+// Downloads a binary payload encoded as base64 for the ZIP export bundle.
+globalThis.habitinatorDownloadBase64 = function (fileName, mimeType, base64Text) {
+    try {
+        const binary = globalThis.atob(base64Text);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.codePointAt(i);
+        }
+        const blob = new Blob([bytes], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
 // Scrolls a message list to the bottom. CSP-safe replacement for eval-based scrolling.
 globalThis.habitinatorScrollToBottom = function (elementId) {
     try {
-        var el = document.getElementById(elementId);
+        const el = document.getElementById(elementId);
         if (!el) {
             return false;
         }
-        var behavior = globalThis.matchMedia
-            && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+        const behavior = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
             ? 'auto'
             : 'smooth';
         el.scrollTo({ top: el.scrollHeight, behavior: behavior });
@@ -64,7 +87,7 @@ globalThis.habitinatorScrollToBottom = function (elementId) {
 };
 
 globalThis.habitinatorCopyText = async function (text) {
-    var value = (text === null || text === undefined) ? '' : String(text);
+    const value = (text === null || text === undefined) ? '' : String(text);
     try {
         if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(value);

@@ -203,6 +203,43 @@ public sealed class LocalFirstSettingsSyncTests
         service.HasPending().Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Remote_Copy_Loads_When_The_Device_Has_No_Local_Copy()
+    {
+        var store = new MemoryLocalSettingsStore();
+        var server = UserPreferences.CreateDefault();
+        server.Theme = AppTheme.Dark;
+        var handler = new SettingsHandler<UserPreferences>(server);
+        using var service = CreatePreferencesService(store, handler);
+
+        var loaded = await service.GetAsync();
+
+        loaded.Theme.Should().Be(AppTheme.Dark);
+        var local = UserPreferencesJson.DeserializeOrDefault(store.Read(PreferencesKey));
+        local.Theme.Should().Be(AppTheme.Dark);
+    }
+
+    [Fact]
+    public async Task Background_Refresh_Notifies_Listeners_When_It_Applies_A_Server_Change()
+    {
+        var store = new MemoryLocalSettingsStore();
+        store.Write(PreferencesKey, UserPreferencesJson.Serialize(UserPreferences.CreateDefault()));
+
+        var server = UserPreferences.CreateDefault();
+        server.Theme = AppTheme.Dark;
+        var handler = new SettingsHandler<UserPreferences>(server);
+        using var service = CreatePreferencesService(store, handler);
+
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Changed += (_, _) => changed.TrySetResult();
+
+        (await service.GetAsync()).Theme.Should().Be(AppTheme.System);
+
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        (await service.GetAsync()).Theme.Should().Be(AppTheme.Dark);
+    }
+
     private static LocalFirstUserPreferencesService CreatePreferencesService(
         ILocalSettingsStore store,
         HttpMessageHandler handler) =>

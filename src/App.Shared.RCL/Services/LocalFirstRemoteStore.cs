@@ -57,10 +57,11 @@ public sealed class LocalFirstRemoteStore<T>(
         T local,
         Func<CancellationToken, Task<RemoteSettings<T>?>> fetchRemote,
         Action<RemoteSettings<T>> onApplied,
+        Action? onUpdated,
         CancellationToken cancellationToken)
     {
         var capturedJson = _serialize(local);
-        _ = RefreshAsync(key, capturedJson, fetchRemote, onApplied, cancellationToken);
+        _ = RefreshAsync(key, capturedJson, fetchRemote, onApplied, onUpdated, cancellationToken);
     }
 
     private async Task RefreshAsync(
@@ -68,6 +69,7 @@ public sealed class LocalFirstRemoteStore<T>(
         string capturedJson,
         Func<CancellationToken, Task<RemoteSettings<T>?>> fetchRemote,
         Action<RemoteSettings<T>> onApplied,
+        Action? onUpdated,
         CancellationToken cancellationToken)
     {
         try
@@ -84,22 +86,29 @@ public sealed class LocalFirstRemoteStore<T>(
                 return;
             }
 
+            var applied = false;
             await _gate.WaitAsync(cancellationToken);
             try
             {
-                if (_serialize(_readLocal(key)) != capturedJson)
+                if (_serialize(_readLocal(key)) == capturedJson)
                 {
-                    return;
+                    _writeLocal(key, remote.Value);
+                    // Run the applied callback inside the gate so a save cannot slip
+                    // between the local write and the base-version bookkeeping.
+                    onApplied(remote);
+                    applied = true;
                 }
-
-                _writeLocal(key, remote.Value);
-                // Run the applied callback inside the gate so a save cannot slip
-                // between the local write and the base-version bookkeeping.
-                onApplied(remote);
             }
             finally
             {
                 _gate.Release();
+            }
+
+            if (applied)
+            {
+                // Notify outside the gate. Listeners read the local copy, and one
+                // may save. A save made inside the gate would deadlock against it.
+                onUpdated?.Invoke();
             }
         }
         catch (OperationCanceledException)

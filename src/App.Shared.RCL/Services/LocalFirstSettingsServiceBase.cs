@@ -84,34 +84,71 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     private bool IsPaused() => BoardSyncPausePreference.IsPausedIn(_localStore);
 
-    public Task<TSettings> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<TSettings> GetAsync(CancellationToken cancellationToken = default)
     {
+        // The session email is part of the local key. Wait for the first auth read,
+        // or the client can look up the anonymous key before the sign-in state lands.
+        await _sessionProvider.WaitForReadyAsync(cancellationToken);
+
         var key = GetKey();
         var localSettings = _store.GetLocal(key);
 
-        if (_sessionProvider.IsLoggedIn && !IsPaused())
+        if (!_sessionProvider.IsLoggedIn || IsPaused())
         {
-            var pending = HasPending();
-            if (pending)
-            {
-                _ = FlushPendingInBackgroundAsync();
-            }
-            else if (DateTime.UtcNow - _lastRefreshStartedUtc >= TimeSpan.FromSeconds(2))
-            {
-                // Several startup consumers read the same settings, so one remote
-                // refresh serves them all. A pending local save is newer than
-                // anything the server can return, so the code skips the refresh.
-                _lastRefreshStartedUtc = DateTime.UtcNow;
-                _store.RefreshInBackground(
-                    key,
-                    localSettings,
-                    FetchRemoteAsync,
-                    ApplyRemoteSettings,
-                    cancellationToken);
-            }
+            return localSettings;
         }
 
-        return Task.FromResult(localSettings);
+        if (HasPending())
+        {
+            _ = FlushPendingInBackgroundAsync();
+            return localSettings;
+        }
+
+        if (!HasLocalValue(key))
+        {
+            // No local copy on this device. The server copy is the only real value,
+            // so wait for it instead of returning defaults that a later edit would
+            // save back over the user's settings.
+            var remote = await FetchRemoteAsync(cancellationToken);
+            if (remote is not null)
+            {
+                await _store.WriteLocalAsync(key, remote.Value, cancellationToken);
+                ApplyRemoteSettings(remote);
+                return remote.Value;
+            }
+
+            return localSettings;
+        }
+
+        if (DateTime.UtcNow - _lastRefreshStartedUtc >= TimeSpan.FromSeconds(2))
+        {
+            // Several startup consumers read the same settings, so one remote
+            // refresh serves them all. A pending local save is newer than
+            // anything the server can return, so the code skips the refresh.
+            _lastRefreshStartedUtc = DateTime.UtcNow;
+            _store.RefreshInBackground(
+                key,
+                localSettings,
+                FetchRemoteAsync,
+                ApplyRemoteSettings,
+                () => Changed?.Invoke(this, EventArgs.Empty),
+                cancellationToken);
+        }
+
+        return localSettings;
+    }
+
+    private bool HasLocalValue(string key)
+    {
+        try
+        {
+            return _localStore.Read(key) is not null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not read local settings key {Key}.", key);
+            return false;
+        }
     }
 
     public async Task SaveAsync(TSettings settings, CancellationToken cancellationToken = default)
@@ -258,18 +295,10 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
         for (var attempt = 0; attempt <= MaxConflictRetries; attempt++)
         {
-            PendingEnvelope? envelope;
-            lock (_pendingGate)
-            {
-                envelope = ReadPendingEnvelopeUnsafe();
-            }
-
+            var envelope = ReadPendingEnvelope();
             if (envelope is null)
             {
-                lock (_pendingGate)
-                {
-                    ClearPendingUnsafe();
-                }
+                ClearPending();
                 return;
             }
 
@@ -287,37 +316,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
                 return;
             }
 
-            var mergedJson = SettingsThreeWayMerge.Merge(envelope.Base, _serialize(value), _serialize(serverValue));
-            if (SettingsThreeWayMerge.AreEqual(mergedJson, _serialize(serverValue)))
-            {
-                await ApplySavedAsync(key, serverValue, serverVersion, capturedVersion, cancellationToken);
-                return;
-            }
-
-            var merged = _deserialize(mergedJson);
-            var superseded = false;
-            await _stateGate.WaitAsync(cancellationToken);
-            try
-            {
-                lock (_pendingGate)
-                {
-                    superseded = Volatile.Read(ref _saveVersion) != capturedVersion;
-                    UpdatePendingBaseUnsafe(serverValue, serverVersion, superseded ? null : merged);
-                }
-
-                if (!superseded)
-                {
-                    await _store.WriteLocalAsync(key, merged, cancellationToken);
-                }
-            }
-            finally
-            {
-                _stateGate.Release();
-            }
-
-            Changed?.Invoke(this, EventArgs.Empty);
-
-            if (superseded)
+            if (await MergeConflictAsync(key, envelope, value, serverValue, serverVersion, capturedVersion, cancellationToken))
             {
                 // A newer local save is waiting. It runs with the server version
                 // this merge learned, so stop and let it flush.
@@ -326,6 +325,64 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         }
 
         _logger.LogDebug("Settings merge did not settle after {Attempts} conflict retries.", MaxConflictRetries + 1);
+    }
+
+    private PendingEnvelope? ReadPendingEnvelope()
+    {
+        lock (_pendingGate)
+        {
+            return ReadPendingEnvelopeUnsafe();
+        }
+    }
+
+    private void ClearPending()
+    {
+        lock (_pendingGate)
+        {
+            ClearPendingUnsafe();
+        }
+    }
+
+    /// <summary>Merges the pending value into the server document and reports whether a newer local save superseded it.</summary>
+    private async Task<bool> MergeConflictAsync(
+        string key,
+        PendingEnvelope envelope,
+        TSettings value,
+        TSettings serverValue,
+        string? serverVersion,
+        int capturedVersion,
+        CancellationToken cancellationToken)
+    {
+        var mergedJson = SettingsThreeWayMerge.Merge(envelope.Base, _serialize(value), _serialize(serverValue));
+        if (SettingsThreeWayMerge.AreEqual(mergedJson, _serialize(serverValue)))
+        {
+            await ApplySavedAsync(key, serverValue, serverVersion, capturedVersion, cancellationToken);
+            return true;
+        }
+
+        var merged = _deserialize(mergedJson);
+        var superseded = false;
+        await _stateGate.WaitAsync(cancellationToken);
+        try
+        {
+            lock (_pendingGate)
+            {
+                superseded = Volatile.Read(ref _saveVersion) != capturedVersion;
+                UpdatePendingBaseUnsafe(serverValue, serverVersion, superseded ? null : merged);
+            }
+
+            if (!superseded)
+            {
+                await _store.WriteLocalAsync(key, merged, cancellationToken);
+            }
+        }
+        finally
+        {
+            _stateGate.Release();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return superseded;
     }
 
     private async Task FlushLegacyAsync(string raw, CancellationToken cancellationToken)

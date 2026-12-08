@@ -159,9 +159,6 @@
   <data name="Copied to clipboard." xml:space="preserve">
     <value>Vágólapra másolva.</value>
   </data>
-  <data name="Copy failed." xml:space="preserve">
-    <value>A másolás sikertelen.</value>
-  </data>
   <data name="Copy message" xml:space="preserve">
     <value>Üzenet másolása</value>
   </data>

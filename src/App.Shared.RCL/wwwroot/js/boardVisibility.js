@@ -300,7 +300,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     }
 
     if (handleTagPickerEscape(e, activeElement)) return;
-    if (handleTagsPopoverEscape(activeElement)) return;
+    if (handleTagsPopoverEscape()) return;
     if (handleOpenPopoverEscape(activeElement)) return;
     handleEditModeEscape(e, activeElement, isEdit);
   }

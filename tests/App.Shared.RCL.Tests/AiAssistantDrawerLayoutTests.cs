@@ -205,16 +205,20 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
             () => cut.FindAll(".ai-thread-chip-group").Should().HaveCount(2),
             TimeSpan.FromSeconds(5));
 
-        var newChip = cut.FindAll(".ai-thread-chip-group .mud-chip")
-            .Single(chip => chip.TextContent.Trim() == "New");
-        await newChip.ClickAsync();
+        // Find and click inside InvokeAsync so a pending render cannot invalidate
+        // the handler id between the lookup and the click.
+        await cut.InvokeAsync(() =>
+            cut.FindAll(".ai-thread-chip-group .mud-chip")
+                .Single(chip => chip.TextContent.Trim() == "New")
+                .Click());
         await cut.WaitForAssertionAsync(
             () => cut.Markup.Should().Contain("newer question"),
             TimeSpan.FromSeconds(5));
 
-        var deleteOld = cut.FindAll(".ai-thread-chip-delete")
-            .Single(button => button.GetAttribute("aria-label") == "Delete chat Old");
-        await deleteOld.ClickAsync();
+        await cut.InvokeAsync(() =>
+            cut.FindAll(".ai-thread-chip-delete")
+                .Single(button => button.GetAttribute("aria-label") == "Delete chat Old")
+                .Click());
 
         await cut.WaitForAssertionAsync(
             () => cut.FindAll(".ai-thread-chip-group").Should().BeEmpty(),

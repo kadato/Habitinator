@@ -132,6 +132,15 @@ public sealed class DemoGuestCloneService(
     private async Task MakeRoomAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var max = cloneOptions.Value.MaxActiveClones;
+        var active = await db.DemoGuestClones.AsNoTracking().CountAsync(cancellationToken);
+        if (active < max)
+        {
+            // Background DemoGuestCloneCleanupHostedService handles routine expiry, so
+            // guest login does not run a synchronous cascade DELETE while capacity remains.
+            return;
+        }
+
         var cutoff = DateTimeOffset.UtcNow.AddMinutes(-cloneOptions.Value.LifetimeMinutes);
         var expired = await db.DemoGuestClones.AsNoTracking()
             .Where(c => c.CreatedAtUtc < cutoff)
@@ -141,14 +150,12 @@ public sealed class DemoGuestCloneService(
             .ToListAsync(cancellationToken);
         if (expired.Count > 0)
         {
-            await DeleteUsersAsync(db, expired, cancellationToken);
-        }
-
-        var max = cloneOptions.Value.MaxActiveClones;
-        var active = await db.DemoGuestClones.AsNoTracking().CountAsync(cancellationToken);
-        if (active < max)
-        {
-            return;
+            var deleted = await DeleteUsersAsync(db, expired, cancellationToken);
+            active -= deleted;
+            if (active < max)
+            {
+                return;
+            }
         }
 
         var oldest = await db.DemoGuestClones.AsNoTracking()
@@ -255,7 +262,7 @@ public sealed class DemoGuestCloneService(
     {
         try
         {
-            using var scope = services.CreateScope();
+            await using var scope = services.CreateAsyncScope();
             var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var user = await manager.FindByIdAsync(clone.Id.ToString());
             if (user is not null)

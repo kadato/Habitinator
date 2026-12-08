@@ -44,6 +44,41 @@ public sealed class SecurityHeadersMiddlewareTests
         return context;
     }
 
+    [Fact]
+    public async Task SameOriginCsrfMiddleware_RejectsCrossSitePostToOAuthAuthorizeInProduction()
+    {
+        var middleware = new SameOriginCsrfMiddleware(_ => Task.CompletedTask, new FakeEnvironment(Environments.Production));
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/oauth/authorize";
+        context.Request.Host = new HostString("habitinator.app");
+        context.Request.Headers.Origin = "https://evil.example";
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+    }
+
+    [Fact]
+    public async Task SameOriginCsrfMiddleware_AllowsSameOriginDeleteOnAccountMcpTokensInProduction()
+    {
+        var called = false;
+        var middleware = new SameOriginCsrfMiddleware(_ =>
+        {
+            called = true;
+            return Task.CompletedTask;
+        }, new FakeEnvironment(Environments.Production));
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Delete;
+        context.Request.Path = "/api/account/mcp-tokens/abc";
+        context.Request.Host = new HostString("habitinator.app");
+        context.Request.Headers.Origin = "https://habitinator.app";
+
+        await middleware.InvokeAsync(context);
+
+        called.Should().BeTrue();
+    }
+
     private sealed class FakeEnvironment(string environmentName) : IWebHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;

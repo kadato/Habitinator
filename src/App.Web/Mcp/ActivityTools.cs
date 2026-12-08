@@ -16,7 +16,7 @@ public sealed class ActivityTools(
     IHttpContextAccessor http)
 {
     [McpServerTool(Name = BoardToolCatalog.Names.GetOverview, Title = "Get activity overview", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Reads activity overview: dashboard plus daily and habit contributions for a period and optional tag.")]
+    [Description(BoardToolCatalog.Descriptions.GetActivityOverview)]
     public async Task<ActivityOverviewDto> GetOverview(
         [Description("Period key such as last_7_days, last_30_days, or null for default.")] string? period = null,
         [Description("Tag filter, or null for all.")] string? tag = null,
@@ -62,14 +62,14 @@ public sealed class ActivityTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.ListActivityEvents, Title = "List activity events", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Queries activity events across a date range with optional filtering by event type and board item. Pass offset to read the next page.")]
+    [Description(BoardToolCatalog.Descriptions.ListActivityEvents)]
     public async Task<IReadOnlyList<ActivityDayEventDto>> ListActivityEvents(
-        [Description("Start date as yyyy-MM-dd.")] string startDate,
-        [Description("End date as yyyy-MM-dd.")] string endDate,
+        [Description(BoardToolCatalog.ParamDocs.StartDate)] string startDate,
+        [Description(BoardToolCatalog.ParamDocs.EndDate)] string endDate,
         [Description("Event type filter, or null for all.")] ActivityEventType? eventType = null,
         [Description("Board item ID filter, or null for all.")] Guid? boardItemId = null,
-        [Description("Maximum events to return, from 1 to 200. Default is 50.")] int? limit = 50,
-        [Description("Events to skip before the page, newest first. Default is 0.")] int? offset = null,
+        [Description(BoardToolCatalog.ParamDocs.ActivityLimit)] int? limit = 50,
+        [Description(BoardToolCatalog.ParamDocs.ActivityOffset)] int? offset = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);

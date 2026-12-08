@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 using Npgsql;
@@ -319,7 +320,10 @@ public static class DependencyInjectionExtensions
     {
         if (context.Request.Path.StartsWithSegments("/mcp"))
         {
-            var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}".TrimEnd('/');
+            var services = context.HttpContext.RequestServices;
+            var site = services.GetRequiredService<IOptions<SitePublicOptions>>().Value;
+            var environment = services.GetRequiredService<IHostEnvironment>();
+            var baseUrl = OAuthApiRoutes.ResolveBaseUrl(context.HttpContext, site, environment);
             var metadataUrl = $"{baseUrl}/.well-known/oauth-protected-resource";
             context.Response.Headers.Append("WWW-Authenticate", $"Bearer realm=\"habitinator\", error=\"invalid_token\", resource_metadata=\"{metadataUrl}\"");
         }

@@ -259,12 +259,8 @@ internal static class AuthApiRoutes
 
         // A deployed link must not trust the Host header that carried the reset request.
         // Development keeps the request origin so any local port works.
-        if (!environment.IsDevelopment())
-        {
-            return $"{site.PublicBaseUrl.OriginalString.TrimEnd('/')}/auth/reset-password?{query}";
-        }
-
-        return $"{httpContext.Request.Scheme}://{httpContext.Request.Host}/auth/reset-password?{query}";
+        var baseUrl = OAuthApiRoutes.ResolveBaseUrl(httpContext, site, environment);
+        return $"{baseUrl}/auth/reset-password?{query}";
     }
 
     private static async Task<(ApplicationUser? User, IdentityResult? CreateResult)> CreateUserCoreAsync(

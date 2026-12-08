@@ -115,6 +115,94 @@ internal static class BoardToolCatalog
         public const string LogTimerSession = "log_timer_session";
     }
 
+    /// <summary>Canonical tool descriptions shared between MCP attributes and the in-app AI tool catalog.</summary>
+    internal static class Descriptions
+    {
+        public const string GetBoardSummary =
+            "Returns a summary of active habits, completed and pending dailies, active and overdue todos, and streaks. Output format is markdown or json.";
+        public const string GetSnapshot =
+            "Reads the full board mirror: habits, dailies, and todos with their IDs for mutations.";
+        public const string GetArchived =
+            "Reads archived habits, dailies, and todos with their IDs hidden from the active board.";
+        public const string CreateItem =
+            "Creates a Habit, Daily, or Todo on the user's board.";
+        public const string CreateItems =
+            "Creates multiple Habits, Dailies, or Todos in a single batch operation.";
+        public const string ToggleItem =
+            "Toggles a Daily or Todo between done and pending for today. For habits, use habit_plus or habit_minus.";
+        public const string BatchToggleItems =
+            "Toggles multiple dailies or todos between done and pending for today in one call. Habits cannot be toggled; use habit_plus or habit_minus.";
+        public const string ReorderItem =
+            "Moves an item to a zero-based position within its section list. Position 0 puts it first, and a value past the end puts it last.";
+        public const string RenameItem =
+            "Renames any habit, daily, or todo by ID.";
+        public const string SetPriority =
+            "Sets or clears the priority of a habit, daily, or todo. None clears it.";
+        public const string ArchiveItem =
+            "Archives a habit, daily, or todo so it hides from the active board.";
+        public const string BulkArchive =
+            "Archives multiple habits, dailies, or todos in one call so they hide from the active board. Reversible with bulk_unarchive.";
+        public const string UnarchiveItem =
+            "Restores an archived habit, daily, or todo to the active board.";
+        public const string BulkUnarchive =
+            "Restores multiple archived habits, dailies, or todos to the active board in one call.";
+        public const string RenameTag =
+            "Renames a tag across all items for the current user. Renaming a tag into an existing tag merges them.";
+        public const string HabitPlus =
+            "Increments a habit's positive counter.";
+        public const string HabitMinus =
+            "Increments a habit's negative counter.";
+        public const string GetTimerSummary =
+            "Returns focus timer statistics, Pomodoro sessions, and total focus minutes.";
+        public const string GetActivityOverview =
+            "Reads activity totals, focus minutes, streaks, and consistency for a period and optional tag.";
+        public const string ListActivityEvents =
+            "Lists activity events between two dates, newest first. Pass offset to read the next page.";
+        public const string LogActivity =
+            "Logs a habit tick, daily completion, or todo completion on a past or current local date.";
+    }
+
+    /// <summary>Canonical parameter descriptions shared between MCP parameter attributes and AI tool schemas.</summary>
+    internal static class ParamDocs
+    {
+        public const string SummaryFormat = "Output format: 'markdown' or 'json'. Defaults to 'markdown'.";
+        public const string ItemId = "The GUID of the item.";
+        public const string ItemIds = "List of item GUIDs.";
+        public const string Section = "Section: 'Habit', 'Daily', or 'Todo'.";
+        public const string OptionalSection = "Optional section ('Habit', 'Daily', or 'Todo'). Auto-detected if omitted.";
+        public const string OptionalDailyOrTodoSection = "Optional section ('Daily' or 'Todo'). Auto-detected if omitted.";
+        public const string Title = "The title of the item (1 to 200 chars).";
+        public const string Position = "Zero-based position within the section list.";
+        public const string Priority = "Priority: None, Low, Medium, High, or Urgent. None clears it.";
+        public const string OldTag = "Current tag name to rename.";
+        public const string NewTag = "New tag name.";
+        public const string StartDate = "Start date as yyyy-MM-dd.";
+        public const string EndDate = "End date as yyyy-MM-dd.";
+        public const string ActivityLimit = "Maximum events to return, from 1 to 200. Default is 50.";
+        public const string ActivityOffset = "Events to skip before the page, newest first. Default is 0.";
+        public const string TagFilter = "Optional tag filter, such as 'work'.";
+    }
+
+    /// <summary>Canonical enum string values shared between AI tool schemas and validation.</summary>
+    internal static class Enums
+    {
+        public static readonly string[] SummaryFormats = ["markdown", "json"];
+        public static readonly string[] Sections = ["Habit", "Daily", "Todo"];
+        public static readonly string[] DailyOrTodoSections = ["Daily", "Todo"];
+        public static readonly string[] Priorities = ["None", "Low", "Medium", "High", "Urgent"];
+        public static readonly string[] RepeatRules = ["None", "Daily", "Weekly", "Monthly", "Yearly"];
+        public static readonly string[] LogActivityEventTypes =
+        [
+            "HabitPlus", "HabitMinus", "DailyComplete", "DailyUncomplete",
+            "TodoComplete", "TodoUncomplete", "DailySkip"
+        ];
+        public static readonly string[] AllActivityEventTypes =
+        [
+            "HabitPlus", "HabitMinus", "DailyComplete", "DailyUncomplete",
+            "TodoComplete", "TodoUncomplete", "DailySkip", "TimerSession"
+        ];
+    }
+
     internal static IReadOnlyList<ToolDefinition> All { get; } =
     [
         // Activity

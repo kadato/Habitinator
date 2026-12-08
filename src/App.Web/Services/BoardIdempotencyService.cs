@@ -58,8 +58,17 @@ public sealed class BoardIdempotencyService(
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var row = await FindExistingRowAsync(userId, idempotencyKey, cancellationToken);
+            var claim = CreateClaim(userId, idempotencyKey, fingerprintHex);
+            db.BoardRequestIdempotencies.Add(claim);
 
+            var (claimed, attempts) = await TrySaveClaimAsync(claim, userId, claimAttempts, cancellationToken);
+            claimAttempts = attempts;
+            if (claimed)
+            {
+                return await ExecuteAndSaveOutcomeAsync(claim, execute, idempotencyKey, cancellationToken);
+            }
+
+            var row = await FindExistingRowAsync(userId, idempotencyKey, cancellationToken);
             if (row is not null)
             {
                 var replay = await TryReplayExistingRowAsync(row, userId, idempotencyKey, fingerprintHex, cancellationToken);
@@ -67,21 +76,11 @@ public sealed class BoardIdempotencyService(
                 {
                     return replay.Value;
                 }
-
-                continue;
             }
-
-            var claim = CreateClaim(userId, idempotencyKey, fingerprintHex);
-            db.BoardRequestIdempotencies.Add(claim);
-
-            var (claimed, attempts) = await TrySaveClaimAsync(claim, userId, claimAttempts, cancellationToken);
-            claimAttempts = attempts;
-            if (!claimed)
+            else
             {
-                continue;
+                await Task.Delay(25, cancellationToken);
             }
-
-            return await ExecuteAndSaveOutcomeAsync(claim, execute, idempotencyKey, cancellationToken);
         }
     }
 
@@ -174,7 +173,6 @@ public sealed class BoardIdempotencyService(
                 throw;
             }
 
-            await Task.Delay(25, cancellationToken);
             return (false, attempts);
         }
     }

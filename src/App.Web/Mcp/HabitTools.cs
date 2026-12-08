@@ -14,7 +14,7 @@ namespace App.Web.Mcp;
 public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAccessor http)
 {
     [McpServerTool(Name = BoardToolCatalog.Names.HabitPlus, Title = "Add habit plus tick", OpenWorld = true, Destructive = false)]
-    [Description("Adds one plus tick to a habit. Resolves by itemId or title. Returns the updated habit. Throws when not found.")]
+    [Description(BoardToolCatalog.Descriptions.HabitPlus + " Resolves by itemId or title. Returns the updated habit.")]
     public async Task<BoardItem> HabitPlus(
         [Description("Habit item id. Optional if title is provided.")] Guid? itemId = null,
         [Description("Habit title to match if itemId is omitted.")] string? title = null,
@@ -29,7 +29,7 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.HabitMinus, Title = "Add habit minus tick", OpenWorld = true, Destructive = false)]
-    [Description("Adds one minus tick to a habit. Resolves by itemId or title. Returns the updated habit. Throws when not found.")]
+    [Description(BoardToolCatalog.Descriptions.HabitMinus + " Resolves by itemId or title. Returns the updated habit.")]
     public async Task<BoardItem> HabitMinus(
         [Description("Habit item id. Optional if title is provided.")] Guid? itemId = null,
         [Description("Habit title to match if itemId is omitted.")] string? title = null,

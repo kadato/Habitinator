@@ -12,11 +12,16 @@ public sealed class SameOriginCsrfMiddleware(RequestDelegate next, IWebHostEnvir
         "/api/auth/cookie-logout",
         "/api/account/change-password",
         "/api/account/delete",
+        "/api/account/import",
+        "/api/account/mcp-token",
+        "/api/account/mcp-tokens",
+        "/oauth/authorize",
+        "/oauth/device",
     ];
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (HttpMethods.IsPost(context.Request.Method)
+        if ((HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))
             && IsCookiePost(context)
             && !context.Request.Headers.ContainsKey("Authorization")
             && !HasValidOrigin(context))

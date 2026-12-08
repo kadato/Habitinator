@@ -25,9 +25,9 @@ public sealed class BoardTools(
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetBoardSummary, Title = "Get board summary", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Returns a summary of active habits, completed and pending dailies, active and overdue todos, and streaks. Output format is markdown or json. Optional tag filters to one exact tag (case-insensitive).")]
+    [Description(BoardToolCatalog.Descriptions.GetBoardSummary + " Optional tag filters to one exact tag (case-insensitive).")]
     public async Task<string> GetBoardSummary(
-        [Description("Output format: markdown or json. Defaults to markdown.")] string? format = "markdown",
+        [Description(BoardToolCatalog.ParamDocs.SummaryFormat)] string? format = "markdown",
         [Description("Exact tag to filter by (case-insensitive), or null for all. Max 500 chars.")] string? tag = null,
         CancellationToken cancellationToken = default)
     {
@@ -150,7 +150,7 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetSnapshot, Title = "Get board snapshot", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Reads the full board mirror: habits, dailies, and todos. Read this to get item IDs before mutations. Output format is json or markdown.")]
+    [Description(BoardToolCatalog.Descriptions.GetSnapshot + " Output format is json or markdown.")]
     public async Task<object> GetSnapshot(
         McpServer server,
         RequestContext<CallToolRequestParams> ctx,
@@ -239,7 +239,7 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.GetArchived, Title = "Get archived items", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Reads archived items hidden from the active board.")]
+    [Description(BoardToolCatalog.Descriptions.GetArchived)]
     public async Task<BoardSnapshot> GetArchived(
         [Description("Max rows to return, 1 to 10000. Default 200.")]
         int? limit = 200,
@@ -335,12 +335,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.ReorderItem, Title = "Reorder board item", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Moves an item to a zero-based position within its section list. Position 0 puts it first. Values past the end put it last. Returns the updated item. Throws when not found.")]
+    [Description(BoardToolCatalog.Descriptions.ReorderItem + " Returns the updated item. Throws when not found.")]
     public async Task<BoardItem> ReorderItem(
         McpServer server,
-        [Description("Item id.")] Guid itemId,
-        [Description("Zero-based position within the section list.")] int position,
-        [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.ItemId)] Guid itemId,
+        [Description(BoardToolCatalog.ParamDocs.Position)] int position,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -362,12 +362,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.CreateItem, Title = "Create board item", OpenWorld = true, Destructive = false)]
-    [Description("Creates a habit, daily, or todo with title, schedule, tracking, and optional checklist. Warns on near-duplicate titles unless force or allowDuplicate is true.")]
+    [Description(BoardToolCatalog.Descriptions.CreateItem + " Supports schedule, tracking, and optional checklist. Warns on near-duplicate titles unless force or allowDuplicate is true.")]
     public async Task<BoardItem> CreateItem( // NOSONAR: MCP tool parameters form the public tool schema.
         McpServer server,
-        [Description("Section: Habit, Daily, or Todo.")]
+        [Description(BoardToolCatalog.ParamDocs.Section)]
         BoardSection section,
-        [Description("Title, 1 to 200 chars.")]
+        [Description(BoardToolCatalog.ParamDocs.Title)]
         string title,
         [Description("Notes up to 4000 chars, or null.")] string? notes = null,
         [Description("Tags as comma-separated string or array of strings, up to 500 chars, or null. Example: \"work,urgent\" or [\"work\",\"urgent\"].")] string? tags = null,
@@ -787,12 +787,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.RenameItem, Title = "Rename board item", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Renames a board item. Returns the updated item. Throws when not found.")]
+    [Description(BoardToolCatalog.Descriptions.RenameItem + " Returns the updated item. Throws when not found.")]
     public async Task<BoardItem> RenameItem(
         McpServer server,
-        [Description("Item id.")] Guid itemId,
-        [Description("New title, 1 to 200 chars.")] string title,
-        [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.ItemId)] Guid itemId,
+        [Description(BoardToolCatalog.ParamDocs.Title)] string title,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -808,11 +808,11 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.SetPriority, Title = "Set item priority", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Sets the priority of a habit, daily, or todo. None clears it. Returns the updated item.")]
+    [Description(BoardToolCatalog.Descriptions.SetPriority + " Returns the updated item.")]
     public async Task<BoardItem> SetPriority(
         McpServer server,
-        [Description("Item id.")] Guid itemId,
-        [Description("Priority: None, Low, Medium, High, or Urgent.")] BoardPriority priority,
+        [Description(BoardToolCatalog.ParamDocs.ItemId)] Guid itemId,
+        [Description(BoardToolCatalog.ParamDocs.Priority)] BoardPriority priority,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -838,12 +838,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.ToggleItem, Title = "Toggle daily or todo", OpenWorld = true, Destructive = false)]
-    [Description("Toggles a daily or todo for today. Resolves by itemId or title. You cannot uncomplete a past date. Completion there is append-only. For habits, use habit_plus and habit_minus instead. Returns the updated item.")]
+    [Description(BoardToolCatalog.Descriptions.ToggleItem + " Resolves by itemId or title. Returns the updated item.")]
     public async Task<BoardItem> ToggleItem(
         McpServer server,
         [Description("Item id. Optional if title is provided.")] Guid? itemId = null,
         [Description("Item title to match if itemId is omitted.")] string? title = null,
-        [Description("Section: Daily or Todo. Optional; auto-detected if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.OptionalDailyOrTodoSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -863,11 +863,11 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.BatchToggleItems, Title = "Batch toggle dailies or todos", OpenWorld = true, Destructive = false)]
-    [Description("Toggles multiple dailies or todos for today in one call. Habits cannot be toggled. Returns array of updated items.")]
+    [Description(BoardToolCatalog.Descriptions.BatchToggleItems + " Returns array of updated items.")]
     public async Task<IReadOnlyList<BoardItem>> BatchToggleItems(
         McpServer server,
-        [Description("List of item GUIDs.")] IReadOnlyList<Guid> itemIds,
-        [Description("Section: Daily or Todo. Optional; auto-detected per item if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.ItemIds)] IReadOnlyList<Guid> itemIds,
+        [Description(BoardToolCatalog.ParamDocs.OptionalDailyOrTodoSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -897,12 +897,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.ArchiveItem, Title = "Archive board item", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Archives an item so it hides from the active board. Resolves by itemId or title. Returns the updated item.")]
+    [Description(BoardToolCatalog.Descriptions.ArchiveItem + " Resolves by itemId or title. Returns the updated item.")]
     public async Task<BoardItem> ArchiveItem(
         McpServer server,
         [Description("Item id. Optional if title is provided.")] Guid? itemId = null,
         [Description("Item title to match if itemId is omitted.")] string? title = null,
-        [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -917,12 +917,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.BulkArchive, Title = "Bulk archive items", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Archives multiple items so they hide from the active board. Returns array of updated items. Archiving more than 5 items requests confirmation.")]
+    [Description(BoardToolCatalog.Descriptions.BulkArchive + " Returns array of updated items. Archiving more than 5 items requests confirmation.")]
     public async Task<IReadOnlyList<BoardItem>> BulkArchive(
         McpServer server,
         RequestContext<CallToolRequestParams> ctx,
-        [Description("List of item GUIDs.")] IReadOnlyList<Guid> itemIds,
-        [Description("Section of the items. Optional; auto-detected per item if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.ItemIds)] IReadOnlyList<Guid> itemIds,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         [Description("Confirmation token. Pass CONFIRM to confirm bulk archive of >5 items.")] string? confirmToken = null,
         CancellationToken cancellationToken = default)
     {
@@ -955,12 +955,12 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.UnarchiveItem, Title = "Unarchive board item", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Restores an archived item to the active board. Resolves by itemId or title. Returns the updated item.")]
+    [Description(BoardToolCatalog.Descriptions.UnarchiveItem + " Resolves by itemId or title. Returns the updated item.")]
     public async Task<BoardItem> UnarchiveItem(
         McpServer server,
         [Description("Item id. Optional if title is provided.")] Guid? itemId = null,
         [Description("Item title to match if itemId is omitted.")] string? title = null,
-        [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -975,11 +975,11 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.BulkUnarchive, Title = "Bulk unarchive items", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Restores multiple archived items to the active board. Returns array of updated items.")]
+    [Description(BoardToolCatalog.Descriptions.BulkUnarchive + " Returns array of updated items.")]
     public async Task<IReadOnlyList<BoardItem>> BulkUnarchive(
         McpServer server,
-        [Description("List of item GUIDs.")] IReadOnlyList<Guid> itemIds,
-        [Description("Section of the items. Optional; auto-detected per item if omitted.")] BoardSection? section = null,
+        [Description(BoardToolCatalog.ParamDocs.ItemIds)] IReadOnlyList<Guid> itemIds,
+        [Description(BoardToolCatalog.ParamDocs.OptionalSection)] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
@@ -1001,11 +1001,11 @@ public sealed class BoardTools(
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.RenameTag, Title = "Rename tag across items", Idempotent = true, OpenWorld = true, Destructive = false)]
-    [Description("Renames a tag across all items for the current user. Returns status message.")]
+    [Description(BoardToolCatalog.Descriptions.RenameTag + " Returns status message.")]
     public async Task<string> RenameTag(
         McpServer server,
-        [Description("Current tag name to rename.")] string oldTag,
-        [Description("New tag name.")] string newTag,
+        [Description(BoardToolCatalog.ParamDocs.OldTag)] string oldTag,
+        [Description(BoardToolCatalog.ParamDocs.NewTag)] string newTag,
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);

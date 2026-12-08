@@ -14,7 +14,7 @@ public sealed class TimerTools(
     IHttpContextAccessor http)
 {
     [McpServerTool(Name = BoardToolCatalog.Names.GetTimerSummary, Title = "Get focus timer summary", ReadOnly = true, OpenWorld = false, Destructive = false)]
-    [Description("Returns a summary of focus timer sessions for a date: total focus minutes, session count, and breakdown. Defaults to today.")]
+    [Description(BoardToolCatalog.Descriptions.GetTimerSummary + " Defaults to today.")]
     public async Task<TimerSummaryDto> GetTimerSummary(
         [Description("Date as yyyy-MM-dd. Defaults to today.")] string? date = null,
         CancellationToken cancellationToken = default)

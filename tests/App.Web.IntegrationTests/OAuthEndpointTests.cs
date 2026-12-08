@@ -74,6 +74,20 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
     }
 
     [Fact]
+    public async Task DiscoveryMetadata_IgnoresSpoofedHostHeaderOutsideDevelopment()
+    {
+        var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/.well-known/oauth-protected-resource");
+        request.Headers.Host = "evil.example";
+
+        var response = await client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var doc = await response.Content.ReadFromJsonAsync<JsonElement>();
+        doc.GetProperty("resource").GetString().Should().Be("https://habitinator.app/mcp");
+    }
+
+    [Fact]
     public async Task McpWithoutToken_Returns401WithWwwAuthenticateMetadataHeader()
     {
         var client = factory.CreateClient();
@@ -149,6 +163,7 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
         var consentHtml = await consentRes.Content.ReadAsStringAsync();
         consentHtml.Should().Contain("Claude Desktop");
         consentHtml.Should().Contain("Full access");
+        consentHtml.Should().Contain("name=\"scope\"");
 
         // POST consent approve
         var authPostForm = new Dictionary<string, string>

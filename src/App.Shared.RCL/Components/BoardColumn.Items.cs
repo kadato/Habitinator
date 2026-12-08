@@ -16,6 +16,7 @@ public partial class BoardColumn
     private readonly Dictionary<Guid, BoardItem> _optimisticOverrides = [];
     private readonly HashSet<Guid> _optimisticDeletions = [];
     private readonly Dictionary<Guid, BoardItem> _optimisticCreations = [];
+    private readonly Dictionary<Guid, int> _itemMutationVersions = [];
     private IReadOnlyList<BoardItem> _visibleCache = [];
     private List<BoardItem> _effectiveCache = [];
     private bool _cachesBuilt;
@@ -24,6 +25,7 @@ public partial class BoardColumn
     private HabitListFilter? _lastHabitFilter;
     private DailyListFilter? _lastDailyFilter;
     private TodoListFilter? _lastTodoFilter;
+    private IReadOnlyDictionary<Guid, DateOnly> _overdueSinceByItemId = new Dictionary<Guid, DateOnly>();
 
     protected override void OnParametersSet()
     {
@@ -159,7 +161,8 @@ public partial class BoardColumn
                     && serverDaily.DailyRepeatInterval == overrideDaily.DailyRepeatInterval
                     && serverDaily.DailyWeekdays == overrideDaily.DailyWeekdays
                     && serverDaily.DailyPostponedUntil == overrideDaily.DailyPostponedUntil
-                    && serverDaily.DailyPostponedFrom == overrideDaily.DailyPostponedFrom,
+                    && serverDaily.DailyPostponedFrom == overrideDaily.DailyPostponedFrom
+                    && serverDaily.DailySkippedOn == overrideDaily.DailySkippedOn,
                 // The server increments the streak on completion, so Counter is not compared
                 // here. Otherwise a server-corrected streak would keep the override around.
                 BoardSection.Todo => serverItem is TodoItem serverTodo && overrideItem is TodoItem overrideTodo
@@ -222,13 +225,17 @@ public partial class BoardColumn
 
     private double GetInitialSortOrderForOptimisticCreation()
     {
-        var current = VisibleItems();
-        if (current.Count == 0)
+        double? min = null;
+        foreach (var item in EffectiveItems)
         {
-            return 1.0;
+            var order = GetEffectiveSortOrder(item);
+            if (min is null || (order ?? double.MaxValue) < min)
+            {
+                min = order;
+            }
         }
-        var max = current.Max(x => GetEffectiveSortOrder(x) ?? 0.0);
-        return max + 1.0;
+
+        return BoardItemReorder.SortOrderForNewItem(min);
     }
 
     private IEnumerable<BoardItem> EffectiveItems => _effectiveCache;
@@ -266,21 +273,22 @@ public partial class BoardColumn
     {
         var today = BoardToday();
         var dailies = EffectiveItems.OfType<DailyItem>().ToList();
-        var overdue = DailyRollover.GetOverdueSince(dailies, today, TimeZoneService);
+        _overdueSinceByItemId = DailyRollover.GetOverdueSince(dailies, today, TimeZoneService);
         return _dailyFilter switch
         {
             DailyListFilter.Due => [.. dailies.Where(d => !DailySchedule.IsPostponedAwayFrom(d, today)
-                && (DailySchedule.IsDueOnDate(d, today) || overdue.ContainsKey(d.Id)))],
+                && (DailySchedule.IsDueOnDate(d, today) || _overdueSinceByItemId.ContainsKey(d.Id)))],
             DailyListFilter.NotDue => [.. dailies.Where(d => DailySchedule.IsPostponedAwayFrom(d, today)
-                || (!DailySchedule.IsDueOnDate(d, today) && !overdue.ContainsKey(d.Id)))],
+                || (!DailySchedule.IsDueOnDate(d, today) && !_overdueSinceByItemId.ContainsKey(d.Id)))],
             _ => [.. dailies]
         };
     }
 
     private DateOnly? GetDailyOverdueSince(BoardItem item)
     {
-        return item is DailyItem daily
-            ? DailyRollover.GetOldestMiss(daily, BoardToday(), TimeZoneService)
+        return item is DailyItem
+            && _overdueSinceByItemId.TryGetValue(item.Id, out var oldestMiss)
+            ? oldestMiss
             : null;
     }
 
@@ -304,12 +312,20 @@ public partial class BoardColumn
             _ => [.. items.OrderBy(x => GetEffectiveSortOrder(x) ?? double.MaxValue).ThenBy(x => x.Id)]
         };
 
-    private bool IsItemBusy(Guid id) => _optimisticOverrides.ContainsKey(id);
-
     private bool IsItemDraggable() =>
         Section != BoardSection.Todo || _todoFilter == TodoListFilter.Active;
 
-    private async Task<bool> TryMutateAsync(Func<Task> work, string action)
+    private int NextItemMutationVersion(Guid itemId)
+    {
+        var next = _itemMutationVersions.TryGetValue(itemId, out var current) ? current + 1 : 1;
+        _itemMutationVersions[itemId] = next;
+        return next;
+    }
+
+    private bool IsCurrentMutationVersion(Guid itemId, int version) =>
+        _itemMutationVersions.TryGetValue(itemId, out var current) && current == version;
+
+    private async Task<bool> TryMutateAsync(Func<Task> work, string failureMessage)
     {
         try
         {
@@ -319,25 +335,44 @@ public partial class BoardColumn
         }
         catch (Exception)
         {
-            await Notifier.NotifyAsync($"Couldn't {action}. Reverted. Try again.", Severity.Error);
+            await Notifier.NotifyAsync(failureMessage, Severity.Error);
             return false;
         }
     }
 
     /// <summary>
-    ///     Applies the optimistic UI change, awaits the server mutation, and rolls the change
-    ///     back if the mutation fails. Send every board mutation through this method so
+    ///     Applies the optimistic UI change, awaits the local-first mutation, and rolls the
+    ///     change back if the mutation fails. The rollback does not clobber newer optimistic
+    ///     edits on the same item. Send every board mutation through this method so
     ///     optimistic state stays consistent.
     /// </summary>
-    private async Task<bool> ApplyMutationAsync(Action apply, Action rollback, Func<Task> mutation, string action)
+    private async Task<bool> ApplyMutationAsync(
+        Guid itemId,
+        Action apply,
+        Action onSuccess,
+        Action rollback,
+        Func<Task> mutation,
+        string failureMessage)
     {
+        var version = NextItemMutationVersion(itemId);
         apply();
         InvalidateVisibleCache();
         _needRefresh = true;
         StateHasChanged();
 
-        var ok = await TryMutateAsync(mutation, action);
-        if (!ok)
+        var ok = await TryMutateAsync(mutation, failureMessage);
+        if (!IsCurrentMutationVersion(itemId, version))
+        {
+            return ok;
+        }
+
+        if (ok)
+        {
+            onSuccess();
+            InvalidateVisibleCache();
+            StateHasChanged();
+        }
+        else
         {
             rollback();
             InvalidateVisibleCache();
@@ -348,31 +383,67 @@ public partial class BoardColumn
         return ok;
     }
 
-    private Task<bool> ApplyOverrideAsync(Guid itemId, BoardItem optimistic, Func<Task> mutation) =>
-        ApplyMutationAsync(
+    private Task<bool> ApplyOverrideAsync(Guid itemId, BoardItem optimistic, Func<Task> mutation)
+    {
+        var hadPrevious = _optimisticOverrides.TryGetValue(itemId, out var previous);
+        return ApplyMutationAsync(
+            itemId,
             () => _optimisticOverrides[itemId] = optimistic,
             () => _optimisticOverrides.Remove(itemId),
+            () =>
+            {
+                if (hadPrevious && previous is not null)
+                {
+                    _optimisticOverrides[itemId] = previous;
+                }
+                else
+                {
+                    _optimisticOverrides.Remove(itemId);
+                }
+            },
             mutation,
-            "save");
+            Loc.Board["Couldn't save. Reverted. Try again."]);
+    }
 
     private Task ApplyDeletionAsync(Guid itemId, Func<Task> mutation, string? subject = null) =>
         ApplyMutationAsync(
+            itemId,
             () => _optimisticDeletions.Add(itemId),
             () => _optimisticDeletions.Remove(itemId),
+            () => _optimisticDeletions.Remove(itemId),
             mutation,
-            subject is null ? "delete" : $"delete \"{subject}\"");
+            subject is null
+                ? Loc.Board["Couldn't delete. Reverted. Try again."]
+                : Loc.Board["Couldn't delete \"{0}\". Reverted. Try again.", subject]);
 
     private Task ApplyCreationAsync(Guid itemId, BoardItem optimistic, Func<Task> mutation) =>
         ApplyMutationAsync(
+            itemId,
             () => _optimisticCreations[itemId] = optimistic,
             () => _optimisticCreations.Remove(itemId),
+            () => _optimisticCreations.Remove(itemId),
             mutation,
-            "add");
+            Loc.Board["Couldn't add. Reverted. Try again."]);
 
-    private Task ApplySortOrderAsync(Guid itemId, double sortOrder, Func<Task> mutation) =>
-        ApplyMutationAsync(
+    private Task ApplySortOrderAsync(Guid itemId, double sortOrder, Func<Task> mutation)
+    {
+        var hadPrevious = _sortOrderOverrides.TryGetValue(itemId, out var previous);
+        return ApplyMutationAsync(
+            itemId,
             () => _sortOrderOverrides[itemId] = sortOrder,
             () => _sortOrderOverrides.Remove(itemId),
+            () =>
+            {
+                if (hadPrevious)
+                {
+                    _sortOrderOverrides[itemId] = previous;
+                }
+                else
+                {
+                    _sortOrderOverrides.Remove(itemId);
+                }
+            },
             mutation,
-            "reorder");
+            Loc.Board["Couldn't reorder. Reverted. Try again."]);
+    }
 }

@@ -173,7 +173,7 @@ public sealed partial class LocalFirstBoardDataService
                 await store.DeleteOutboxAsync(entry.OperationId, cancellationToken);
             }
 
-            _cachedSnapshot = null;
+            _cache.Invalidate();
         }
         finally
         {

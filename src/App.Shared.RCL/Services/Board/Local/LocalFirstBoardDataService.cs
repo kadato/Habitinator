@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 namespace App.Shared.RCL.Services.Board.Local;
 
 /// <summary>Shared local-first board. Reads and writes go to <see cref="IBoardLocalStore" /> with no network on the hot path. <see cref="BoardSyncCoordinator" /> moves queued writes and pulls remote changes.</summary>
-#pragma warning disable CA1001 // DI singleton: owns a long-lived SemaphoreSlim and is never disposed by the container.
 public sealed partial class LocalFirstBoardDataService(
     IBoardLocalStore store,
     ICurrentUserKeyProvider users,
@@ -16,9 +15,12 @@ public sealed partial class LocalFirstBoardDataService(
     IUserDayService userDay,
     BoardSyncStatus syncStatus,
     ILogger<LocalFirstBoardDataService> logger)
-    : IBoardDataService, IBoardLocalStoreLifecycle
+    : IBoardDataService, IBoardLocalStoreLifecycle, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>Guards idempotent disposal.</summary>
+    private int _disposed;
 
     /// <summary>Guards the one-time subscription to the local store's cross-tab events.</summary>
     private int _storeEventsWired;
@@ -41,15 +43,12 @@ public sealed partial class LocalFirstBoardDataService(
     /// <summary>Operations currently on the wire. Guarded by <see cref="_gate" />. Used to keep delete coalescing away from creates that may already have reached the server.</summary>
     private readonly HashSet<Guid> _inFlightOutboxOperations = [];
 
-    /// <summary>Last snapshot read from the local store. Serves the synchronous fast path in the board component. Cleared on every mutation and user switch.</summary>
-    private volatile CachedBoardSnapshot? _cachedSnapshot;
+    /// <summary>Caches the snapshot used by the synchronous fast path in the board component.</summary>
+    private readonly BoardSnapshotCache _cache = new();
 
-    /// <summary>
-    ///     Snapshot plus the local day and user it was built for. Daily completion is
-    ///     day-relative, and a quiet re-login can switch accounts, so neither an old day
-    ///     nor another user's rows may drive the board.
-    /// </summary>
-    private sealed record CachedBoardSnapshot(BoardSnapshot Snapshot, DateOnly Today, string UserKey);
+    private BoardLocalConflictJournal? _conflictJournal;
+
+    private BoardLocalConflictJournal Conflicts => _conflictJournal ??= new BoardLocalConflictJournal(services, syncStatus);
 
     /// <summary>Raised whenever a local board mutation is applied to the store.</summary>
     public event EventHandler? Mutated;
@@ -124,7 +123,7 @@ public sealed partial class LocalFirstBoardDataService(
     {
         // Another tab changed IndexedDB. Drop the warm snapshot so the next read reloads
         // the mirror, then ask the board to repaint through the existing refresh path.
-        _cachedSnapshot = null;
+        _cache.Invalidate();
         _ = NotifyExternalStoreChangeAsync();
     }
 
@@ -162,7 +161,7 @@ public sealed partial class LocalFirstBoardDataService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            _cachedSnapshot = null;
+            _cache.Invalidate();
             await store.ClearAllStateAsync(cancellationToken);
         }
         finally
@@ -173,18 +172,8 @@ public sealed partial class LocalFirstBoardDataService(
         await store.FlushAsync(cancellationToken);
     }
 
-    public bool TryGetCachedSnapshot(out BoardSnapshot? snapshot)
-    {
-        var cached = _cachedSnapshot;
-        if (cached is null || cached.Today != userDay.Today)
-        {
-            snapshot = null;
-            return false;
-        }
-
-        snapshot = cached.Snapshot;
-        return true;
-    }
+    public bool TryGetCachedSnapshot(out BoardSnapshot? snapshot) =>
+        _cache.TryGetForDay(userDay.Today, out snapshot);
 
     public async Task<BoardSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
@@ -204,9 +193,9 @@ public sealed partial class LocalFirstBoardDataService(
         // Resolving the user key is a memory read in the app; the row read it
         // avoids is not.
         var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
-        if (userKey is not null && IsWarm(_cachedSnapshot, userKey, today))
+        if (userKey is not null && _cache.TryGetWarm(userKey, today, out var warmSnap) && warmSnap is not null)
         {
-            return _cachedSnapshot!.Snapshot;
+            return warmSnap;
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -218,13 +207,13 @@ public sealed partial class LocalFirstBoardDataService(
                 return EmptySnapshot();
             }
 
-            if (IsWarm(_cachedSnapshot, userKey, today))
+            if (_cache.TryGetWarm(userKey, today, out var lockedWarm) && lockedWarm is not null)
             {
-                return _cachedSnapshot!.Snapshot;
+                return lockedWarm;
             }
 
             var snap = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
-            _cachedSnapshot = new CachedBoardSnapshot(snap, today, userKey);
+            _cache.Set(snap, today, userKey);
             return snap;
         }
         finally
@@ -232,11 +221,6 @@ public sealed partial class LocalFirstBoardDataService(
             _gate.Release();
         }
     }
-
-    private static bool IsWarm(CachedBoardSnapshot? cached, string userKey, DateOnly today) =>
-        cached is not null
-        && cached.Today == today
-        && string.Equals(cached.UserKey, userKey, StringComparison.Ordinal);
 
     // Only GetItemAsync uses this now (deep links into a fresh mirror).
     // GetSnapshotAsync stays local-only so first paint never waits on network.
@@ -271,13 +255,13 @@ public sealed partial class LocalFirstBoardDataService(
             var current = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
             if (!IsEmpty(current))
             {
-                _cachedSnapshot = new CachedBoardSnapshot(current, today, userKey);
+                _cache.Set(current, today, userKey);
                 return current;
             }
 
             await ReplaceMirrorAsync(userKey, fresh, cancellationToken);
             var replaced = ReadSnapshot(await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken), today);
-            _cachedSnapshot = new CachedBoardSnapshot(replaced, today, userKey);
+            _cache.Set(replaced, today, userKey);
             return replaced;
         }
         finally
@@ -536,7 +520,7 @@ public sealed partial class LocalFirstBoardDataService(
             try
             {
                 await store.UpsertItemsAsync(changedRows, CancellationToken.None);
-                _cachedSnapshot = null;
+                _cache.Invalidate();
             }
             finally
             {
@@ -570,7 +554,7 @@ public sealed partial class LocalFirstBoardDataService(
         // user, and an acknowledged local write must survive a device handed to
         // another account. Reset the cursor so this user starts with a full pull
         // instead of continuing from the other account's position.
-        _cachedSnapshot = null;
+        _cache.Invalidate();
         syncStatus.SetLastSynced(null);
         await store.SetMetaAsync(new BoardStoreMeta { BoundUserKey = userKey }, cancellationToken);
     }
@@ -651,5 +635,20 @@ public sealed partial class LocalFirstBoardDataService(
         s.Habits.Count == 0 && s.Dailies.Count == 0 && s.Todos.Count == 0;
 
     private static BoardSnapshot EmptySnapshot() => new([], [], []);
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        if (_storeEventsWired != 0 && store is IBoardLocalStoreExternalChanges external)
+        {
+            external.ExternalChange -= OnExternalStoreChange;
+            external.BackgroundSyncRequested -= OnBackgroundSyncRequested;
+        }
+
+        _gate.Dispose();
+    }
 }
-#pragma warning restore CA1001

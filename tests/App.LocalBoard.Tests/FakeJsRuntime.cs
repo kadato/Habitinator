@@ -36,6 +36,9 @@ internal sealed class FakeJsRuntime : IJSRuntime
             case "habBoardStore.save" when args is { Length: > 0 } && args[0] is string raw:
                 ApplySave(raw);
                 break;
+            case "habBoardStore.saveParts" when args is { Length: >= 10 }:
+                ApplySaveParts(args);
+                break;
             case "habBoardStore.clear":
                 Clear();
                 break;
@@ -124,14 +127,51 @@ internal sealed class FakeJsRuntime : IJSRuntime
 
     private void ApplySave(string raw)
     {
+        var payload = SharedJson.Deserialize<BoardLocalPersist>(raw)
+            ?? throw new InvalidOperationException("The save payload did not parse.");
+
+        ApplyPersist(payload);
+    }
+
+    private void ApplySaveParts(object?[] args)
+    {
+        var clearAll = args[0] is true;
+        var replaceItems = args[1] is true;
+        var deletedItemIds = ((args[2] as string[]) ?? []).Select(Guid.Parse).ToList();
+        var itemJsons = (args[4] as string[]) ?? [];
+        var items = itemJsons
+            .Select(json => SharedJson.Deserialize<BoardLocalRow>(json)
+                            ?? throw new InvalidOperationException("Item row did not parse."))
+            .ToList();
+        var replaceOutbox = args[5] is true;
+        var deletedOutboxIds = ((args[6] as string[]) ?? []).Select(Guid.Parse).ToList();
+        var outboxJsons = (args[8] as string[]) ?? [];
+        var outbox = outboxJsons
+            .Select(json => SharedJson.Deserialize<BoardOutboxEntry>(json)
+                            ?? throw new InvalidOperationException("Outbox entry did not parse."))
+            .ToList();
+        var meta = args[9] is string metaJson && metaJson.Length > 0
+            ? SharedJson.Deserialize<BoardStoreMeta>(metaJson)
+            : null;
+
+        ApplyPersist(new BoardLocalPersist(
+            clearAll,
+            replaceItems,
+            items,
+            deletedItemIds,
+            replaceOutbox,
+            outbox,
+            deletedOutboxIds,
+            meta));
+    }
+
+    private void ApplyPersist(BoardLocalPersist payload)
+    {
         if (FailNextSave)
         {
             FailNextSave = false;
             throw new InvalidOperationException("Simulated IndexedDB write failure.");
         }
-
-        var payload = SharedJson.Deserialize<BoardLocalPersist>(raw)
-            ?? throw new InvalidOperationException("The save payload did not parse.");
 
         lock (_gate)
         {

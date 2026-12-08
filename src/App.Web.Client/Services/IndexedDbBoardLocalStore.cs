@@ -79,13 +79,16 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
                 return;
             }
 
-            try
+            if (!IsBoardStoreLoadedInProcess())
             {
-                await _js.InvokeVoidAsync("habitinatorLoadScript", StoreScript);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Board store loader unavailable. Memory mirror still works.");
+                try
+                {
+                    await _js.InvokeVoidAsync("habitinatorLoadScript", StoreScript);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Board store loader unavailable. Memory mirror still works.");
+                }
             }
 
             var (loaded, state) = await TryLoadStateAsync(cancellationToken);
@@ -101,11 +104,37 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
             _loadGate.Release();
         }
 
-        await WireBrowserHelpersAsync(cancellationToken);
+        // Cross-tab sync, service worker sync, and persistent storage run off the first-paint path.
+        _ = InitializeHelpersInBackgroundAsync();
+    }
 
-        // An existing mirror still needs eviction protection before the next write.
-        // The browser decides whether the request needs a user gesture.
-        _ = RequestPersistentStorageAsync();
+    private bool IsBoardStoreLoadedInProcess()
+    {
+        if (_js is not IJSInProcessRuntime sync)
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = sync.Invoke<bool>("habBoardStore.isOnline");
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task InitializeHelpersInBackgroundAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        await WireBrowserHelpersAsync(CancellationToken.None);
+        await RequestPersistentStorageAsync();
     }
 
     public bool IsOnline()
@@ -378,8 +407,16 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
         {
             if (!_replaceItems)
             {
-                _deletedItemIds.Remove(row.Id);
-                _dirtyItemIds.Add(row.Id);
+                if (deleteItem)
+                {
+                    _dirtyItemIds.Remove(row.Id);
+                    _deletedItemIds.Add(row.Id);
+                }
+                else
+                {
+                    _deletedItemIds.Remove(row.Id);
+                    _dirtyItemIds.Add(row.Id);
+                }
             }
 
             if (!_replaceOutbox)
@@ -391,7 +428,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
         if (await PersistNowAsync(cancellationToken))
         {
-            await AfterDurableWriteAsync(cancellationToken);
+            _ = AfterDurableWriteAsync(CancellationToken.None);
         }
         else
         {
@@ -431,7 +468,64 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
         if (await PersistNowAsync(cancellationToken))
         {
-            await AfterDurableWriteAsync(cancellationToken);
+            _ = AfterDurableWriteAsync(CancellationToken.None);
+        }
+        else
+        {
+            ScheduleRetry();
+        }
+    }
+
+    public async Task ApplyBulkItemMutationsAsync(
+        IReadOnlyList<BoardLocalRow> upsertRows,
+        IReadOnlyList<Guid> deleteItemIds,
+        string userKey,
+        IReadOnlyList<BoardOutboxEntry> entries,
+        IReadOnlyList<Guid>? supersededOutboxIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _inner.ApplyBulkItemMutationsAsync(
+            upsertRows, deleteItemIds, userKey, entries, supersededOutboxIds, cancellationToken);
+
+        lock (_dirtyGate)
+        {
+            if (!_replaceItems)
+            {
+                foreach (var id in upsertRows.Select(row => row.Id))
+                {
+                    _deletedItemIds.Remove(id);
+                    _dirtyItemIds.Add(id);
+                }
+
+                foreach (var id in deleteItemIds)
+                {
+                    _dirtyItemIds.Remove(id);
+                    _deletedItemIds.Add(id);
+                }
+            }
+
+            if (!_replaceOutbox)
+            {
+                foreach (var id in entries.Select(entry => entry.OperationId))
+                {
+                    _deletedOutboxIds.Remove(id);
+                    _dirtyOutboxIds.Add(id);
+                }
+
+                if (supersededOutboxIds is not null)
+                {
+                    foreach (var id in supersededOutboxIds)
+                    {
+                        _dirtyOutboxIds.Remove(id);
+                        _deletedOutboxIds.Add(id);
+                    }
+                }
+            }
+        }
+
+        if (await PersistNowAsync(cancellationToken))
+        {
+            _ = AfterDurableWriteAsync(CancellationToken.None);
         }
         else
         {
@@ -538,7 +632,15 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
         _selfRef?.Dispose();
         _selfRef = null;
-        _persistGate.Dispose();
+        await _persistGate.WaitAsync(CancellationToken.None);
+        try
+        {
+            _persistGate.Dispose();
+        }
+        finally
+        {
+            // Dispose releases the gate lock. Nothing more to release.
+        }
         _loadGate.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -817,9 +919,19 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
     private void SchedulePersist()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         CancellationTokenSource cts;
         lock (_scheduleGate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             CancelPendingPersistLocked();
             cts = new CancellationTokenSource();
             _pendingPersist = cts;
@@ -830,8 +942,18 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
     private void ScheduleImmediatePersist()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         lock (_scheduleGate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             CancelPendingPersistLocked();
         }
 
@@ -924,10 +1046,20 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
 
     private async Task<bool> PersistNowAsync(CancellationToken cancellationToken)
     {
+        if (_disposed)
+        {
+            return true;
+        }
+
         await _persistGate.WaitAsync(cancellationToken);
         PendingPersist? pending = null;
         try
         {
+            if (_disposed)
+            {
+                return true;
+            }
+
             pending = TakePending();
             if (pending.IsEmpty)
             {
@@ -935,18 +1067,29 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
                 return true;
             }
 
-            var payload = new BoardLocalPersist(
+            var items = CollectItems(pending);
+            var outbox = CollectOutbox(pending);
+            var itemIds = items.Select(r => r.Id.ToString("D")).ToArray();
+            var itemJsons = items.Select(SharedJson.Serialize).ToArray();
+            var outboxIds = outbox.Select(e => e.OperationId.ToString("D")).ToArray();
+            var outboxJsons = outbox.Select(SharedJson.Serialize).ToArray();
+            var deletedItemIds = pending.DeletedItemIds.Select(id => id.ToString("D")).ToArray();
+            var deletedOutboxIds = pending.DeletedOutboxIds.Select(id => id.ToString("D")).ToArray();
+            var metaJson = pending.MetaDirty ? SharedJson.Serialize(await _inner.GetMetaAsync(cancellationToken)) : null;
+
+            await _js.InvokeVoidAsync(
+                "habBoardStore.saveParts",
+                cancellationToken,
                 pending.ClearAll,
                 pending.ReplaceItems,
-                CollectItems(pending),
-                [.. pending.DeletedItemIds],
+                deletedItemIds,
+                itemIds,
+                itemJsons,
                 pending.ReplaceOutbox,
-                CollectOutbox(pending),
-                [.. pending.DeletedOutboxIds],
-                pending.MetaDirty ? await _inner.GetMetaAsync(cancellationToken) : null);
-
-            var raw = await Task.Run(() => SharedJson.Serialize(payload), cancellationToken);
-            await _js.InvokeVoidAsync("habBoardStore.save", cancellationToken, raw);
+                deletedOutboxIds,
+                outboxIds,
+                outboxJsons,
+                metaJson);
             _nextRetryDelay = TimeSpan.Zero;
             _status?.SetLocalStoreProblem(null);
             return true;

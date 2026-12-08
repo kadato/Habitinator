@@ -44,6 +44,7 @@ public partial class BoardItemCard
 
     private bool _subtasksExpanded = true;
     private bool _tagsExpanded;
+    private bool _menuLoaded;
     private BoardItem? _parsedForItem;
     private IReadOnlyList<DailyChecklistItem> _checklist = [];
     private List<string> _tagsList = [];
@@ -95,12 +96,16 @@ public partial class BoardItemCard
                || _lastRenderedIsFocusTarget != IsFocusTarget
                || _lastRenderedSelectionMode != SelectionMode
                || _lastRenderedIsSelected != IsSelected
-               || _lastRenderedIsBusy != IsBusy;
+               || _lastRenderedIsBusy != IsBusy
+               || _lastRenderedIsPending != IsPending
+               || _lastRenderedMenuLoaded != _menuLoaded;
     }
 
     private bool? _lastRenderedIsBusy;
+    private bool? _lastRenderedIsPending;
     private bool? _lastRenderedSelectionMode;
     private bool? _lastRenderedIsSelected;
+    private bool? _lastRenderedMenuLoaded;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -116,6 +121,22 @@ public partial class BoardItemCard
         _lastRenderedSelectionMode = SelectionMode;
         _lastRenderedIsSelected = IsSelected;
         _lastRenderedIsBusy = IsBusy;
+        _lastRenderedIsPending = IsPending;
+        _lastRenderedMenuLoaded = _menuLoaded;
+    }
+
+    private Task OpenCardMenuAsync(MudBlazor.MenuContext menu, MouseEventArgs e)
+    {
+        _menuLoaded = true;
+        return menu.ToggleAsync(e);
+    }
+
+    private void OnMenuOpenChanged(bool open)
+    {
+        if (open)
+        {
+            _menuLoaded = true;
+        }
     }
 
     private MarkupString Highlight(string? text) => new(SearchHighlight.ToHtml(text, SearchQuery));

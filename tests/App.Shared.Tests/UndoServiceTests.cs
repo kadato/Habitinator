@@ -1599,4 +1599,69 @@ public sealed class UndoableBoardDataServiceTests
         // Assert
         counter.Should().Be(3);
     }
+
+    [Fact]
+    public async Task TodoEdit_Undo_RestoresRepeatSettings()
+    {
+        var itemId = Guid.NewGuid();
+        var originalDue = new DateOnly(2026, 3, 15);
+        var current = new TodoItem
+        {
+            Id = itemId,
+            Title = "Pay rent",
+            TodoDueDate = originalDue,
+            TodoRepeat = TodoRepeatType.Monthly,
+            TodoRepeatInterval = 1,
+            TodoRepeatAnchorDay = 15,
+            TodoRepeatEndDate = new DateOnly(2027, 3, 15),
+        };
+        _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(current));
+        _inner.UpdateTodoAsync(itemId, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(x =>
+            {
+                var a = (UpdateTodoArgs)x[1]!;
+                current = current with
+                {
+                    Title = a.Title,
+                    TodoDueDate = a.DueDate,
+                    TodoRepeat = a.Repeat,
+                    TodoRepeatInterval = a.RepeatInterval,
+                    TodoRepeatAnchorDay = a.RepeatAnchorDay,
+                    TodoRepeatEndDate = a.RepeatEndDate,
+                };
+                return Task.FromResult<BoardItem?>(current);
+            });
+
+        var snackbar = Substitute.For<ISnackbar>();
+        var settingsService = Substitute.For<INotificationSettingsService>();
+        var notificationRules = Substitute.For<INotificationSettingsRules>();
+        settingsService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new NotificationSettings()));
+        notificationRules.UndoVisibleStateDurationMs(Arg.Any<NotificationToastDuration>())
+            .Returns(12_000);
+        using var realUndoService = new UndoService(snackbar, settingsService, notificationRules, NullLogger<UndoService>.Instance);
+        var undoable = new UndoableBoardDataService(_inner, realUndoService);
+        var updatedArgs = new UpdateTodoArgs(
+            current.Title,
+            current.Notes,
+            current.Tags,
+            current.ChecklistJson,
+            new DateOnly(2026, 3, 20),
+            Repeat: TodoRepeatType.Weekly,
+            RepeatInterval: 2,
+            RepeatEndDate: null,
+            RepeatAnchorDay: null);
+
+        await undoable.UpdateTodoAsync(itemId, updatedArgs);
+        current.TodoRepeat.Should().Be(TodoRepeatType.Weekly);
+        current.TodoRepeatInterval.Should().Be(2);
+
+        await realUndoService.UndoAsync();
+
+        current.TodoDueDate.Should().Be(originalDue);
+        current.TodoRepeat.Should().Be(TodoRepeatType.Monthly);
+        current.TodoRepeatInterval.Should().Be(1);
+        current.TodoRepeatAnchorDay.Should().Be(15);
+        current.TodoRepeatEndDate.Should().Be(new DateOnly(2027, 3, 15));
+    }
 }

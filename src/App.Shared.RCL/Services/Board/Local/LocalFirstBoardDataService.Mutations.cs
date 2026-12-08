@@ -74,10 +74,11 @@ public sealed partial class LocalFirstBoardDataService
             {
                 if (await TryCoalesceDeletePendingCreateAsync(local, userKey, itemId, cancellationToken))
                 {
+                    _cache.RemoveItem(itemId);
                     return true;
                 }
 
-                return await UpdateRowAsync(
+                var deleted = await UpdateRowAsync(
                     local,
                     userKey,
                     new RowUpdateOp(itemId, null, BoardOutboxOperationKind.Delete, (row, expected) => new SectionItemOutboxPayload(section, itemId, expected)),
@@ -88,6 +89,12 @@ public sealed partial class LocalFirstBoardDataService
                     },
                     cancellationToken,
                     deleteAfterSave: true) is not null;
+                if (deleted)
+                {
+                    _cache.RemoveItem(itemId);
+                }
+
+                return deleted;
             },
             cancellationToken);
 
@@ -473,23 +480,32 @@ public sealed partial class LocalFirstBoardDataService
         var entry = BuildOutboxEntry(userKey, op.Kind, op.PayloadFactory(row, expected), baseRow);
         var (coalesced, superseded) = await PrepareCoalescedOutboxEntryAsync(local, userKey, entry, cancellationToken);
 
-        if (collateral.Count == 0)
+        if (collateral.Count == 0 && superseded.Count == 0)
         {
             await local.ApplyItemMutationAsync(row, deleteAfterSave, coalesced, cancellationToken);
+        }
+        else if (collateral.Count == 0)
+        {
+            // Commit the row, the coalesced outbox entry, and the superseded outbox deletes
+            // in one atomic local store transaction instead of two sequential commits.
+            await local.ApplyBulkItemMutationsAsync(
+                deleteAfterSave ? [] : [row],
+                deleteAfterSave ? [row.Id] : [],
+                userKey,
+                [coalesced],
+                superseded,
+                cancellationToken);
         }
         else
         {
             // Other rows in the section moved too. Drop the cached ordering and write
             // them together with the edited row so a crash cannot split the batch.
-            _cachedSnapshot = null;
+            _cache.Invalidate();
             await local.ApplyItemMutationBatchAsync([row, .. collateral], coalesced, cancellationToken);
-        }
-
-        // Superseded edits are removed after the new row and operation commit. A
-        // crash in between leaves a harmless duplicate, never a missing edit.
-        foreach (var operationId in superseded)
-        {
-            await local.DeleteOutboxAsync(operationId, cancellationToken);
+            if (superseded.Count > 0)
+            {
+                await local.DeleteOutboxBatchAsync(superseded, cancellationToken);
+            }
         }
 
         return row.ToModel();
@@ -677,6 +693,280 @@ public sealed partial class LocalFirstBoardDataService
                 cancellationToken),
             cancellationToken);
 
+    public Task<int> DeleteItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return Task.FromResult(0);
+        }
+
+        if (items.Count == 1)
+        {
+            return DeleteSingleAsCountAsync(items[0], cancellationToken);
+        }
+
+        return MutateWithSyncAsync(
+            async (local, userKey) =>
+            {
+                var pending = await local.ListOutboxAsync(userKey, cancellationToken);
+                List<Guid> deleteItemIds = [];
+                List<BoardOutboxEntry> entriesToAdd = [];
+                List<Guid> supersededOutboxIds = [];
+
+                foreach (var item in items)
+                {
+                    var row = await local.FindItemAsync(userKey, item.Id, cancellationToken);
+                    if (row is null)
+                    {
+                        continue;
+                    }
+
+                    deleteItemIds.Add(item.Id);
+
+                    // If the item has a pending Create that has never left the client, drop all
+                    // local outbox entries for it instead of sending Create+Delete.
+                    var pendingCreate = pending.FirstOrDefault(o =>
+                        o.Kind == BoardOutboxOperationKind.Create
+                        && !_inFlightOutboxOperations.Contains(o.OperationId)
+                        && o.AttemptCount == 0
+                        && SharedJson.Deserialize<CreateOutboxPayload>(o.PayloadJson)?.ClientItemId == item.Id);
+
+                    if (pendingCreate is not null)
+                    {
+                        supersededOutboxIds.Add(pendingCreate.OperationId);
+                        supersededOutboxIds.AddRange(pending
+                            .Where(o => o.OperationId != pendingCreate.OperationId
+                                && !_inFlightOutboxOperations.Contains(o.OperationId)
+                                && BoardOutboxReferencedIds.ReferencesItem(o.Kind, o.PayloadJson, item.Id))
+                            .Select(o => o.OperationId));
+                        continue;
+                    }
+
+                    var baseRow = row.Clone();
+                    var expected = row.ServerUpdatedAtUtc;
+                    entriesToAdd.Add(BuildOutboxEntry(
+                        userKey,
+                        BoardOutboxOperationKind.Delete,
+                        new SectionItemOutboxPayload(item.Section, item.Id, expected),
+                        baseRow));
+                }
+
+                if (deleteItemIds.Count > 0)
+                {
+                    await local.ApplyBulkItemMutationsAsync(
+                        [],
+                        deleteItemIds,
+                        userKey,
+                        entriesToAdd,
+                        supersededOutboxIds,
+                        cancellationToken);
+                    _cache.RemoveItems(deleteItemIds);
+                }
+
+                return deleteItemIds.Count;
+            },
+            cancellationToken);
+    }
+
+    private async Task<int> DeleteSingleAsCountAsync(BulkItemRef item, CancellationToken cancellationToken) =>
+        await DeleteItemAsync(item.Section, item.Id, cancellationToken) ? 1 : 0;
+
+    public Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default) =>
+        RunBatchRowUpdatesAsync(
+            items.Select(i => i.Id).ToList(),
+            async (local, userKey, row) =>
+            {
+                var baseRow = row.Clone();
+                var expected = row.ServerUpdatedAtUtc;
+                row.IsArchived = true;
+                row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
+                var entry = BuildOutboxEntry(
+                    userKey,
+                    BoardOutboxOperationKind.Archive,
+                    new SectionItemOutboxPayload(row.Section, row.Id, expected),
+                    baseRow);
+                return (row, entry, (List<Guid>?)null);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> MoveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default) =>
+        RunBatchRowUpdatesAsync(
+            items.Select(i => i.Id).ToList(),
+            async (local, userKey, row) =>
+            {
+                var today = await TodayAsync(cancellationToken);
+                var sourceSection = row.Section;
+                var baseRow = row.Clone();
+                var expected = row.ServerUpdatedAtUtc;
+                if (row.Section != targetSection)
+                {
+                    row.ChangeSection(targetSection, today);
+                }
+
+                row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
+                var entry = BuildOutboxEntry(
+                    userKey,
+                    BoardOutboxOperationKind.Move,
+                    new MoveOutboxPayload(sourceSection, targetSection, row.Id, expected),
+                    baseRow);
+                return (row, entry, (List<Guid>?)null);
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        IReadOnlyList<BulkItemTagUpdate> updates,
+        CancellationToken cancellationToken = default)
+    {
+        if (updates.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<BoardItem>>([]);
+        }
+
+        var tagsById = updates.ToDictionary(u => u.ItemId, u => CanonicalTags(u.Tags));
+        return RunBatchRowUpdatesAsync(
+            [.. tagsById.Keys],
+            (local, userKey, row) => BuildCoalescedUpdateEntryAsync(
+                local,
+                userKey,
+                row,
+                r => r.Tags = tagsById[r.Id],
+                cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        IReadOnlyList<TodoItem> items,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<BoardItem>>([]);
+        }
+
+        return RunBatchRowUpdatesAsync(
+            [.. items.Select(i => i.Id)],
+            (local, userKey, row) =>
+            {
+                if (row.Section != BoardSection.Todo)
+                {
+                    return Task.FromResult<(BoardLocalRow Row, BoardOutboxEntry Entry, List<Guid>? Superseded)?>(null);
+                }
+
+                return BuildCoalescedUpdateEntryAsync(
+                    local,
+                    userKey,
+                    row,
+                    r =>
+                    {
+                        r.TodoDueDate = dueDate;
+                        r.TodoRepeatAnchorDay = r.TodoRepeat == TodoRepeatType.None
+                            ? null
+                            : TodoRepeatSchedule.AnchorDayFor(r.TodoRepeat, dueDate);
+                    },
+                    cancellationToken)!;
+            },
+            cancellationToken);
+    }
+
+    private Task<IReadOnlyList<BoardItem>> RunBatchRowUpdatesAsync(
+        List<Guid> itemIds,
+        Func<IBoardLocalStore, string, BoardLocalRow, Task<(BoardLocalRow Row, BoardOutboxEntry Entry, List<Guid>? Superseded)?>> apply,
+        CancellationToken cancellationToken)
+    {
+        if (itemIds.Count == 0)
+        {
+            return Task.FromResult<IReadOnlyList<BoardItem>>([]);
+        }
+
+        return MutateWithSyncAsync<IReadOnlyList<BoardItem>>(
+            async (local, userKey) =>
+            {
+                List<BoardLocalRow> upsertRows = [];
+                List<BoardOutboxEntry> entries = [];
+                List<Guid> supersededIds = [];
+                List<BoardItem> updatedModels = [];
+
+                foreach (var id in itemIds)
+                {
+                    var row = await local.FindItemAsync(userKey, id, cancellationToken);
+                    if (row is null)
+                    {
+                        continue;
+                    }
+
+                    var result = await apply(local, userKey, row);
+                    if (result is null)
+                    {
+                        continue;
+                    }
+
+                    upsertRows.Add(result.Value.Row);
+                    entries.Add(result.Value.Entry);
+                    if (result.Value.Superseded is { Count: > 0 } superseded)
+                    {
+                        supersededIds.AddRange(superseded);
+                    }
+
+                    updatedModels.Add(result.Value.Row.ToModel());
+                }
+
+                if (upsertRows.Count > 0)
+                {
+                    await local.ApplyBulkItemMutationsAsync(
+                        upsertRows, [], userKey, entries, supersededIds, cancellationToken);
+                }
+
+                return updatedModels;
+            },
+            cancellationToken);
+    }
+
+    private async Task<(BoardLocalRow Row, BoardOutboxEntry Entry, List<Guid>? Superseded)?> BuildCoalescedUpdateEntryAsync(
+        IBoardLocalStore local,
+        string userKey,
+        BoardLocalRow row,
+        Action<BoardLocalRow> mutate,
+        CancellationToken cancellationToken)
+    {
+        var baseRow = row.Clone();
+        var expected = row.ServerUpdatedAtUtc;
+        mutate(row);
+
+        var (kind, payload) = row.Section switch
+        {
+            BoardSection.Habit => (
+                BoardOutboxOperationKind.UpdateHabit,
+                (object)new UpdateHabitOutboxPayload(
+                    row.Id, row.Title, row.Notes, row.Tags, row.TrackPlus, row.TrackMinus,
+                    row.ResetPeriod, row.Counter, row.NegativeCounter, row.ChecklistJson,
+                    expected, row.SortOrder, row.TargetCount, row.HabitWeekdays, row.Priority)),
+            BoardSection.Daily => (
+                BoardOutboxOperationKind.UpdateDaily,
+                (object)new UpdateDailyOutboxPayload(
+                    row.Id, row.Title, row.Notes, row.Tags, row.DailyStartDate, row.DailyRepeat,
+                    Math.Max(1, Math.Min(999, row.DailyRepeatInterval)), row.ChecklistJson,
+                    row.Counter, expected, row.SortOrder, row.DailyWeekdays, row.Priority)),
+            _ => (
+                BoardOutboxOperationKind.UpdateTodo,
+                (object)new UpdateTodoOutboxPayload(
+                    row.Id, row.Title, row.Notes, row.Tags, row.ChecklistJson, row.TodoDueDate,
+                    expected, row.SortOrder, row.TodoRepeat, row.TodoRepeatInterval,
+                    row.TodoRepeatEndDate, row.TodoRepeatAnchorDay, row.Priority))
+        };
+
+        var entry = BuildOutboxEntry(userKey, kind, payload, baseRow);
+        var (coalesced, superseded) = await PrepareCoalescedOutboxEntryAsync(local, userKey, entry, cancellationToken);
+        return (row, coalesced, superseded);
+    }
+
     private static string? CanonicalTags(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -737,7 +1027,7 @@ public sealed partial class LocalFirstBoardDataService
         if (kind is not (BoardOutboxOperationKind.UpdateHabit
                 or BoardOutboxOperationKind.UpdateTodo
                 or BoardOutboxOperationKind.UpdateDaily)
-            || NullableDoubleEquals(row.SortOrder, baseRow.SortOrder)
+            || BoardOutboxMerge.NullableDoubleEquals(row.SortOrder, baseRow.SortOrder)
             || row.SortOrder is not { } sortOrder)
         {
             return [];
@@ -767,7 +1057,7 @@ public sealed partial class LocalFirstBoardDataService
             {
                 row.SortOrder = item.SortOrder;
             }
-            else if (!NullableDoubleEquals(item.SortOrder, previous))
+            else if (!BoardOutboxMerge.NullableDoubleEquals(item.SortOrder, previous))
             {
                 changed.Add(item);
             }
@@ -789,6 +1079,13 @@ public sealed partial class LocalFirstBoardDataService
 
             var rec = new UserActivityEventRecord(occurredAtUtc ?? clock.UtcNow, type, boardItemId, null, titleSnapshot);
             await storeService.AppendAsync(rec, cancellationToken);
+            if (services.GetService<IActivityStatisticsReader>() is { } stats)
+            {
+                var localDay = occurredAtUtc is null
+                    ? userDay.Today
+                    : DailySchedule.LocalDay(rec.OccurredAtUtc, services.GetService<IUserTimeZoneService>(), userDay.DayStartLocalTime);
+                stats.ApplyOptimisticActivity(type, boardItemId, localDay);
+            }
         }
         catch
         {
@@ -808,7 +1105,7 @@ public sealed partial class LocalFirstBoardDataService
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
             var result = await action(store, userKey);
-            UpdateCachedSnapshotAfterMutation(result);
+            _cache.UpdateAfterMutation(result);
             return result;
         }
         finally
@@ -862,7 +1159,7 @@ public sealed partial class LocalFirstBoardDataService
                 }
                 else
                 {
-                    stats.InvalidateCache();
+                    stats.MarkStale();
                 }
             }
 

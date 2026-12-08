@@ -850,6 +850,95 @@ public sealed class LocalFirstBoardDataServiceTests
             .Should().Be(2);
     }
 
+    [Fact]
+    public async Task BulkMutations_UpdateArchiveMoveTagAndDueDate_ModifyLocalSnapshotAndQueueOutbox()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var todo1 = Assert.IsType<TodoItem>(await harness.Board.CreateItemAsync(BoardSection.Todo, "Task 1", cancellationToken: ct));
+        var todo2 = Assert.IsType<TodoItem>(await harness.Board.CreateItemAsync(BoardSection.Todo, "Task 2", cancellationToken: ct));
+        var due = new DateOnly(2026, 12, 20);
+
+        await harness.Board.BulkUpdateTagsAsync(
+            [
+                new BulkItemTagUpdate(BoardSection.Todo, todo1.Id, "work,urgent"),
+                new BulkItemTagUpdate(BoardSection.Todo, todo2.Id, "work,urgent")
+            ],
+            ct);
+        await harness.Board.BulkUpdateTodoDueDatesAsync([todo1, todo2], due, ct);
+
+        var tagged = (await harness.Board.GetSnapshotAsync(ct)).Todos;
+        tagged.Should().HaveCount(2);
+        tagged.Should().AllSatisfy(x =>
+        {
+            x.Tags.Should().Contain("work");
+            x.TodoDueDate.Should().Be(due);
+        });
+
+        await harness.Board.MoveItemsAsync([new BulkItemRef(BoardSection.Todo, todo1.Id), new BulkItemRef(BoardSection.Todo, todo2.Id)], BoardSection.Daily, ct);
+        var moved = await harness.Board.GetSnapshotAsync(ct);
+        moved.Todos.Should().BeEmpty();
+        moved.Dailies.Should().HaveCount(2);
+
+        await harness.Board.ArchiveItemsAsync([new BulkItemRef(BoardSection.Daily, todo1.Id), new BulkItemRef(BoardSection.Daily, todo2.Id)], ct);
+        var afterArchive = await harness.Board.GetSnapshotAsync(ct);
+        afterArchive.Dailies.Should().BeEmpty();
+        (await harness.Board.GetArchivedSnapshotAsync(ct)).Dailies.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task DeleteItemsAsync_RemovesLocalRowsAndDrainsViaBulkEndpoint()
+    {
+        var recording = new RecordingBulkDeleteHandler();
+        var harness = new Harness(recording);
+        var ct = CancellationToken.None;
+        var todo1 = await harness.Board.CreateItemAsync(BoardSection.Todo, "A", cancellationToken: ct);
+        var todo2 = await harness.Board.CreateItemAsync(BoardSection.Todo, "B", cancellationToken: ct);
+
+        // Mark creates as synced by clearing the outbox so DeleteItemsAsync queues real Delete ops.
+        var existingOps = (await harness.Store.ListOutboxAsync(Harness.UserKey, ct)).Select(x => x.OperationId).ToList();
+        await ((IBoardLocalStore)harness.Store).DeleteOutboxBatchAsync(existingOps, ct);
+
+        await harness.Board.DeleteItemsAsync([new BulkItemRef(BoardSection.Todo, todo1.Id), new BulkItemRef(BoardSection.Todo, todo2.Id)], ct);
+
+        (await harness.Board.GetSnapshotAsync(ct)).Todos.Should().BeEmpty();
+        var pending = await harness.Store.ListOutboxAsync(Harness.UserKey, ct);
+        pending.Should().HaveCount(2).And.AllSatisfy(x => x.Kind.Should().Be(BoardOutboxOperationKind.Delete));
+
+        var drainedCount = await harness.Board.TryDrainIndependentBatchAsync(maxBatchSize: 8, ct);
+
+        drainedCount.Should().Be(2);
+        recording.BulkDeleteCalls.Should().Be(1);
+        recording.SingleDeleteCalls.Should().Be(0);
+        (await harness.Store.ListOutboxAsync(Harness.UserKey, ct)).Should().BeEmpty();
+    }
+
+    private sealed class RecordingBulkDeleteHandler : HttpMessageHandler
+    {
+        public int BulkDeleteCalls { get; private set; }
+        public int SingleDeleteCalls { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path.EndsWith("/api/board/bulk-delete", StringComparison.Ordinal))
+            {
+                BulkDeleteCalls++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new BulkDeleteResponse(2), options: JsonDefaults.Api)
+                });
+            }
+
+            if (path.Contains("/delete", StringComparison.Ordinal))
+            {
+                SingleDeleteCalls++;
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        }
+    }
+
     private sealed class Harness
     {
         public const string UserKey = "WEBTEST@LOCAL";

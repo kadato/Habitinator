@@ -97,6 +97,38 @@ public interface IBoardLocalStore
         await EnqueueOutboxAsync(entry, cancellationToken);
     }
 
+    /// <summary>
+    ///     Applies a bulk mutation across many rows and outbox entries in one transaction.
+    /// </summary>
+    async Task ApplyBulkItemMutationsAsync(
+        IReadOnlyList<BoardLocalRow> upsertRows,
+        IReadOnlyList<Guid> deleteItemIds,
+        string userKey,
+        IReadOnlyList<BoardOutboxEntry> entries,
+        IReadOnlyList<Guid>? supersededOutboxIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (upsertRows.Count > 0)
+        {
+            await UpsertItemsAsync(upsertRows, cancellationToken);
+        }
+
+        foreach (var id in deleteItemIds)
+        {
+            await DeleteItemAsync(userKey, id, cancellationToken);
+        }
+
+        if (entries.Count > 0)
+        {
+            await UpdateOutboxBatchAsync(entries, cancellationToken);
+        }
+
+        if (supersededOutboxIds is { Count: > 0 })
+        {
+            await DeleteOutboxBatchAsync(supersededOutboxIds, cancellationToken);
+        }
+    }
+
     Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default);
 
     /// <summary>Updates many outbox rows. A store that can batch overrides this to commit them together.</summary>
@@ -109,6 +141,15 @@ public interface IBoardLocalStore
     }
 
     Task DeleteOutboxAsync(Guid operationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes many outbox rows. A store that can batch should override this to commit them together.</summary>
+    async Task DeleteOutboxBatchAsync(IReadOnlyList<Guid> operationIds, CancellationToken cancellationToken = default)
+    {
+        foreach (var operationId in operationIds)
+        {
+            await DeleteOutboxAsync(operationId, cancellationToken);
+        }
+    }
 
     Task ClearOutboxForUserAsync(string userKey, CancellationToken cancellationToken = default);
 

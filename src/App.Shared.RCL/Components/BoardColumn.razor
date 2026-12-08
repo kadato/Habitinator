@@ -295,7 +295,6 @@
                        CanReorder="IsItemDraggable()"
                        Today="@BoardToday()"
                        OverdueSince="@GetDailyOverdueSince(item)"
-                       IsBusy="@IsItemBusy(item.Id)"
                        IsPending="@(PendingItemIds?.Contains(item.Id) == true)"
                        SelectionMode="SelectionMode"
                        IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"

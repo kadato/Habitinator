@@ -9,6 +9,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
 {
     private readonly IHttpClientFactory _http;
     private readonly IActivityStatisticsReader? _statsReader;
+    private readonly bool _markStatsStaleOnly;
     private Dictionary<Guid, int>? _cachedStreaks;
     private DateTime _streaksCachedAtUtc = DateTime.MinValue;
     private static readonly TimeSpan StreaksCacheTtl = TimeSpan.FromSeconds(60);
@@ -20,10 +21,24 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
     public RemoteBoardDataService(
         IHttpClientFactory http,
-        IActivityStatisticsReader? statsReader = null)
+        IActivityStatisticsReader? statsReader = null,
+        bool markStatsStaleOnly = false)
     {
         _http = http;
         _statsReader = statsReader;
+        _markStatsStaleOnly = markStatsStaleOnly;
+    }
+
+    private void NotifyStatsMutated()
+    {
+        if (_markStatsStaleOnly)
+        {
+            _statsReader?.MarkStale();
+        }
+        else
+        {
+            _statsReader?.InvalidateCache();
+        }
     }
 
     private HttpClient Client => _http.CreateClient("api");
@@ -181,7 +196,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
         var item = await res.Content.ReadFromJsonAsync(SharedJson.Info<BoardItem>(), cancellationToken)
                ?? throw new InvalidOperationException("Server returned an empty create response.");
-        _statsReader?.InvalidateCache();
+        NotifyStatsMutated();
         InvalidateStreaksCache();
         return item;
     }
@@ -226,7 +241,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
         await ThrowIfConflictAsync(res, cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
-        _statsReader?.InvalidateCache();
+        NotifyStatsMutated();
         InvalidateStreaksCache();
         return true;
     }
@@ -521,6 +536,90 @@ public sealed class RemoteBoardDataService : IBoardDataService
             cancellationToken);
     }
 
+    public async Task<int> DeleteItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        var body = new BulkItemIdsRequest([.. items.Select(i => i.Id)]);
+        using HttpRequestMessage req = new(HttpMethod.Post, "api/board/bulk-delete")
+        {
+            Content = JsonContent.Create(body, SharedJson.Info<BulkItemIdsRequest>())
+        };
+        using var res = await Client.SendAsync(req, cancellationToken);
+        await EnsureSuccessWithBodyAsync(res, cancellationToken);
+        var payload = await res.Content.ReadFromJsonAsync(SharedJson.Info<BulkDeleteResponse>(), cancellationToken);
+        NotifyStatsMutated();
+        InvalidateStreaksCache();
+        return payload?.DeletedCount ?? 0;
+    }
+
+    public Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default) =>
+        items.Count == 0
+            ? Task.FromResult<IReadOnlyList<BoardItem>>([])
+            : SendBulkItemsPostAsync(
+                "api/board/bulk-archive",
+                JsonContent.Create(new BulkItemIdsRequest([.. items.Select(i => i.Id)]), SharedJson.Info<BulkItemIdsRequest>()),
+                cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> MoveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default) =>
+        items.Count == 0
+            ? Task.FromResult<IReadOnlyList<BoardItem>>([])
+            : SendBulkItemsPostAsync(
+                "api/board/bulk-move",
+                JsonContent.Create(new BulkMoveItemsRequest([.. items.Select(i => i.Id)], targetSection), SharedJson.Info<BulkMoveItemsRequest>()),
+                cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        IReadOnlyList<BulkItemTagUpdate> updates,
+        CancellationToken cancellationToken = default) =>
+        updates.Count == 0
+            ? Task.FromResult<IReadOnlyList<BoardItem>>([])
+            : SendBulkItemsPostAsync(
+                "api/board/bulk-tags",
+                JsonContent.Create(
+                    new BulkUpdateTagsRequest([.. updates.Select(u => new BulkTagEntry(u.ItemId, u.Tags))]),
+                    SharedJson.Info<BulkUpdateTagsRequest>()),
+                cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        IReadOnlyList<TodoItem> items,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default) =>
+        items.Count == 0
+            ? Task.FromResult<IReadOnlyList<BoardItem>>([])
+            : SendBulkItemsPostAsync(
+                "api/board/bulk-due-date",
+                JsonContent.Create(new BulkTodoDueDateRequest([.. items.Select(i => i.Id)], dueDate), SharedJson.Info<BulkTodoDueDateRequest>()),
+                cancellationToken);
+
+    private async Task<IReadOnlyList<BoardItem>> SendBulkItemsPostAsync(
+        string uri,
+        HttpContent content,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage req = new(HttpMethod.Post, uri) { Content = content };
+        using var res = await Client.SendAsync(req, cancellationToken);
+        await EnsureSuccessWithBodyAsync(res, cancellationToken);
+        var updated = await res.Content.ReadFromJsonAsync(SharedJson.Info<List<BoardItem>>(), cancellationToken) ?? [];
+        if (updated.Count > 0)
+        {
+            NotifyStatsMutated();
+            InvalidateStreaksCache();
+        }
+
+        return updated;
+    }
+
     /// <summary>
     ///     Fails with the server's response body included, so client logs and the stuck-sync hint show
     ///     the server-side exception instead of only the status code.
@@ -571,7 +670,7 @@ public sealed class RemoteBoardDataService : IBoardDataService
         var item = await ReadBoardItemOrNullAsync(res, cancellationToken);
         if (item is not null)
         {
-            _statsReader?.InvalidateCache();
+            NotifyStatsMutated();
             InvalidateStreaksCache();
         }
 

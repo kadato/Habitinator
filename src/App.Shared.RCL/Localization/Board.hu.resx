@@ -387,6 +387,9 @@
   <data name="Couldn't add the starter board. Try again." xml:space="preserve">
     <value>Nem sikerült hozzáadni a kezdőtáblát. Próbáld újra.</value>
   </data>
+  <data name="Couldn't add. Reverted. Try again." xml:space="preserve">
+    <value>Nem sikerült hozzáadni. Visszaállítva. Próbáld újra.</value>
+  </data>
   <data name="Couldn't archive the selected items. Try again." xml:space="preserve">
     <value>Nem sikerült archiválni a kijelölt elemeket. Próbáld újra.</value>
   </data>
@@ -396,6 +399,9 @@
   <data name="Couldn't create item." xml:space="preserve">
     <value>Nem sikerült létrehozni az elemet.</value>
   </data>
+  <data name="Couldn't delete &quot;{0}&quot;. Reverted. Try again." xml:space="preserve">
+    <value>Nem sikerült törölni: „{0}”. Visszaállítva. Próbáld újra.</value>
+  </data>
   <data name="Couldn't delete item." xml:space="preserve">
     <value>Nem sikerült törölni az elemet.</value>
   </data>
@@ -404,6 +410,9 @@
   </data>
   <data name="Couldn't delete to-dos." xml:space="preserve">
     <value>Nem sikerült törölni a teendőket.</value>
+  </data>
+  <data name="Couldn't delete. Reverted. Try again." xml:space="preserve">
+    <value>Nem sikerült törölni. Visszaállítva. Próbáld újra.</value>
   </data>
   <data name="Couldn't delete. Try again." xml:space="preserve">
     <value>Nem sikerült törölni. Próbáld újra.</value>
@@ -423,11 +432,14 @@
   <data name="Couldn't open yesterday's dailies check-in." xml:space="preserve">
     <value>Nem sikerült megnyitni a tegnapi napi teendők ellenőrzését.</value>
   </data>
+  <data name="Couldn't reorder. Reverted. Try again." xml:space="preserve">
+    <value>Nem sikerült átrendezni. Visszaállítva. Próbáld újra.</value>
+  </data>
   <data name="Couldn't reschedule the selected to-dos. Try again." xml:space="preserve">
     <value>Nem sikerült átütemezni a kijelölt teendőket. Próbáld újra.</value>
   </data>
-  <data name="Couldn't skip this daily. Try again." xml:space="preserve">
-    <value>Nem sikerült kihagyni ezt a napi teendőt. Próbáld újra.</value>
+  <data name="Couldn't save. Reverted. Try again." xml:space="preserve">
+    <value>Nem sikerült menteni. Visszaállítva. Próbáld újra.</value>
   </data>
   <data name="Couldn't sync" xml:space="preserve">
     <value>Nem sikerült a szinkronizálás</value>
@@ -948,6 +960,9 @@
   <data name="New habit" xml:space="preserve">
     <value>Új szokás</value>
   </data>
+  <data name="New Item" xml:space="preserve">
+    <value>Új elem</value>
+  </data>
   <data name="New to-do" xml:space="preserve">
     <value>Új teendő</value>
   </data>
@@ -1005,6 +1020,9 @@
   <data name="Not due today." xml:space="preserve">
     <value>Ma nem esedékes.</value>
   </data>
+  <data name="Not saved" xml:space="preserve">
+    <value>Nincs mentve</value>
+  </data>
   <data name="Nothing to redo." xml:space="preserve">
     <value>Nincs mit újraalkalmazni.</value>
   </data>
@@ -1016,9 +1034,6 @@
   </data>
   <data name="Offline" xml:space="preserve">
     <value>Offline</value>
-  </data>
-  <data name="Not saved" xml:space="preserve">
-    <value>Nincs mentve</value>
   </data>
   <data name="OK" xml:space="preserve">
     <value>OK</value>
@@ -1316,6 +1331,9 @@
   </data>
   <data name="Run stopwatch with no time alert" xml:space="preserve">
     <value>Stopper indítása időriasztás nélkül</value>
+  </data>
+  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
+    <value>Ezen az eszközön mentve. Szinkronizálásra vár.</value>
   </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Ütemezett</value>
@@ -1644,9 +1662,6 @@
   <data name="Switch to open Stopwatch focus mode" xml:space="preserve">
     <value>Váltás nyitott stopper fókuszmódra</value>
   </data>
-  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
-    <value>Ezen az eszközön mentve. Szinkronizálásra vár.</value>
-  </data>
   <data name="Sync app appearance with operating system" xml:space="preserve">
     <value>Az alkalmazás megjelenésének szinkronizálása az operációs rendszerrel</value>
   </data>
@@ -1697,9 +1712,6 @@
   </data>
   <data name="Theme set to {0}." xml:space="preserve">
     <value>Téma beállítva: {0}.</value>
-  </data>
-  <data name="This daily can't be skipped." xml:space="preserve">
-    <value>Ez a napi teendő nem hagyható ki.</value>
   </data>
   <data name="This removes {0} {1} from the board. You can undo this." xml:space="preserve">
     <value>Ezzel eltávolítod a tábláról: {0} {1}. Ez visszavonható.</value>
@@ -1754,6 +1766,9 @@
   </data>
   <data name="tomorrow" xml:space="preserve">
     <value>holnap</value>
+  </data>
+  <data name="Turn on the AI assistant in Settings to start from a goal." xml:space="preserve">
+    <value>Kapcsold be az AI asszisztenst a Beállításokban, hogy cél alapján indulhass.</value>
   </data>
   <data name="Type a custom free-text label for this session" xml:space="preserve">
     <value>Adj meg egyéni szöveges címkét ehhez a munkamenethez</value>

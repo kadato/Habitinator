@@ -81,22 +81,22 @@ public partial class BoardColumn
         }
 
         var optimistic = item with { ChecklistJson = json };
-        Task mutation;
+        Func<Task> mutation;
         if (item is DailyItem daily)
         {
-            mutation = BoardData.UpdateDailyAsync(
+            mutation = () => BoardData.UpdateDailyAsync(
                 item.Id,
                 UpdateDailyArgs.From(daily) with { ChecklistJson = json });
         }
         else if (item is TodoItem todo)
         {
-            mutation = BoardData.UpdateTodoAsync(
+            mutation = () => BoardData.UpdateTodoAsync(
                 item.Id,
                 UpdateTodoArgs.From(todo) with { ChecklistJson = json });
         }
         else if (item is HabitItem habit)
         {
-            mutation = BoardData.UpdateHabitAsync(
+            mutation = () => BoardData.UpdateHabitAsync(
                 item.Id,
                 UpdateHabitArgs.From(habit) with { ChecklistJson = json });
         }
@@ -105,7 +105,7 @@ public partial class BoardColumn
             return;
         }
 
-        await ApplyOverrideAsync(item.Id, optimistic, () => mutation);
+        await ApplyOverrideAsync(item.Id, optimistic, mutation);
     }
 
     private async Task OnDraftKeyAsync(KeyboardEventArgs e)
@@ -224,21 +224,16 @@ public partial class BoardColumn
 
     private async Task SkipTodayAsync(BoardItem item)
     {
-        try
+        if (item is not DailyItem daily)
         {
-            var updated = await BoardData.SkipDailyForDateAsync(item.Id, BoardToday());
-            if (updated is null)
-            {
-                await Notifier.NotifyAsync(Loc.Board["This daily can't be skipped."], Severity.Error);
-                return;
-            }
-
-            await Notifier.NotifyAsync(Loc.Board["Skipped '{0}'. The streak is safe.", item.Title], Severity.Success);
-            await OnChanged.InvokeAsync();
+            return;
         }
-        catch
+
+        var today = BoardToday();
+        var optimistic = daily with { IsCompleted = false, DailySkippedOn = today };
+        if (await ApplyOverrideAsync(item.Id, optimistic, () => BoardData.SkipDailyForDateAsync(item.Id, today)))
         {
-            await Notifier.NotifyAsync(Loc.Board["Couldn't skip this daily. Try again."], Severity.Error);
+            await Notifier.NotifyAsync(Loc.Board["Skipped '{0}'. The streak is safe.", item.Title], Severity.Success);
         }
     }
 
@@ -266,9 +261,39 @@ public partial class BoardColumn
 
     private Task ToggleAsync(BoardItem item)
     {
+        var today = BoardToday();
         if (item is TodoItem todo)
         {
-            var toggledTodo = todo with { IsCompleted = !todo.IsCompleted };
+            TodoItem toggledTodo;
+            if (TodoRepeatSchedule.RollForwardDueDate(
+                    todo.IsCompleted,
+                    todo.TodoDueDate,
+                    todo.TodoRepeat,
+                    todo.TodoRepeatInterval,
+                    todo.TodoLastCompletedOn,
+                    todo.TodoRepeatEndDate,
+                    today,
+                    todo.TodoRepeatAnchorDay) is { } nextDue)
+            {
+                // Matches LocalFirstBoardDataService.OutboxPatches.ApplyLocalToggle.
+                // Rolling forward resets completion and advances to the next occurrence, then flips.
+                toggledTodo = todo with
+                {
+                    IsCompleted = true,
+                    TodoDueDate = nextDue,
+                    TodoLastCompletedOn = today
+                };
+            }
+            else
+            {
+                var nextCompleted = !todo.IsCompleted;
+                toggledTodo = todo with
+                {
+                    IsCompleted = nextCompleted,
+                    TodoLastCompletedOn = nextCompleted ? today : null
+                };
+            }
+
             return ApplyOverrideAsync(item.Id, toggledTodo, () => BoardData.ToggleItemAsync(Section, item.Id));
         }
 
@@ -277,7 +302,6 @@ public partial class BoardColumn
             return Task.CompletedTask;
         }
 
-        var today = BoardToday();
         var (lastCompleted, isCompleted) = DailySchedule.ToggleForToday(
             daily.DailyLastCompletedOn, daily.IsCompleted, today);
         var optimistic = daily with
@@ -369,31 +393,42 @@ public partial class BoardColumn
             return;
         }
 
-        var deleted = 0;
+        var deletedCount = 0;
+        var ids = toDelete.Select(item => item.Id).ToList();
+        _optimisticDeletions.UnionWith(ids);
+
+        InvalidateVisibleCache();
+        StateHasChanged();
         try
         {
             using (UndoService.BeginBatch(Loc.Board["Delete {0} done to-dos", toDelete.Count]))
             {
-                foreach (var item in toDelete)
-                {
-                    if (await BoardData.DeleteItemAsync(BoardSection.Todo, item.Id))
-                    {
-                        deleted++;
-                    }
-                }
+                var refs = ids.Select(id => new BulkItemRef(BoardSection.Todo, id)).ToList();
+                deletedCount = await BoardData.DeleteItemsAsync(refs);
+            }
+
+            if (deletedCount < toDelete.Count)
+            {
+                // Keep any surviving rows if the server rejected part of the batch.
+                _optimisticDeletions.ExceptWith(ids);
+                InvalidateVisibleCache();
             }
 
             await OnChanged.InvokeAsync();
             // Full success is covered by the batch undo toast for "Delete N done to-dos".
-            if (deleted < toDelete.Count)
+            if (deletedCount < toDelete.Count)
             {
                 await Notifier.NotifyAsync(
-                    Loc.Board["Removed {0} of {1} to-dos. Some to-dos stayed. Try again.", deleted, toDelete.Count],
+                    Loc.Board["Removed {0} of {1} to-dos. Some to-dos stayed. Try again.", deletedCount, toDelete.Count],
                     Severity.Warning);
             }
         }
         catch (Exception)
         {
+            _optimisticDeletions.ExceptWith(ids);
+
+            InvalidateVisibleCache();
+            StateHasChanged();
             await Notifier.NotifyAsync(Loc.Board["Couldn't delete. Try again."], Severity.Error);
         }
     }

@@ -1,20 +1,16 @@
 using App.Shared.RCL.Models;
 
-using Microsoft.Extensions.Logging;
-
 namespace App.Shared.RCL.Services.Board.Local;
 
 /// <summary>
-///     Field-level merge for conflicting edits. The outbox entry keeps the row as it looked
-///     before the local edit, which gives a three-way base. A field only the device changed
-///     keeps the device value, a field only the server changed keeps the server value, and a
-///     field both sides changed follows the later write.
+///     Field-level three-way merge for conflicting board edits. The outbox entry preserves
+///     the baseline row before the local edit so non-overlapping fields from both sides survive.
 /// </summary>
-public sealed partial class LocalFirstBoardDataService
+internal static class BoardOutboxMerge
 {
-    private sealed record MergeResult(BoardLocalRow Merged, bool KeptLocalField);
+    public sealed record MergeResult(BoardLocalRow Merged, bool KeptLocalField);
 
-    private static BoardLocalRow? ParseBaseRow(BoardOutboxEntry? entry)
+    public static BoardLocalRow? ParseBaseRow(BoardOutboxEntry? entry)
     {
         if (entry is null || string.IsNullOrWhiteSpace(entry.BaseItemJson))
         {
@@ -31,24 +27,19 @@ public sealed partial class LocalFirstBoardDataService
         }
     }
 
-    private static bool IsUpdateOp(BoardOutboxOperationKind kind) =>
+    public static bool IsUpdateOp(BoardOutboxOperationKind kind) =>
         kind is BoardOutboxOperationKind.UpdateHabit
             or BoardOutboxOperationKind.UpdateTodo
             or BoardOutboxOperationKind.UpdateDaily;
 
-    private static bool IsFieldScopedOp(BoardOutboxOperationKind kind) =>
+    public static bool IsFieldScopedOp(BoardOutboxOperationKind kind) =>
         kind is BoardOutboxOperationKind.Rename
             or BoardOutboxOperationKind.Archive
             or BoardOutboxOperationKind.Unarchive
             or BoardOutboxOperationKind.Move
             or BoardOutboxOperationKind.Toggle;
 
-    /// <summary>
-    ///     True when the server changed the same field the local operation targets. If it did
-    ///     not, the local operation can be replayed on top of the server version without
-    ///     overwriting anything the server changed.
-    /// </summary>
-    private static bool ServerChangedTheOpField(
+    public static bool ServerChangedTheOpField(
         BoardOutboxOperationKind kind,
         BoardLocalRow baseRow,
         BoardLocalRow serverRow) =>
@@ -63,7 +54,7 @@ public sealed partial class LocalFirstBoardDataService
             _ => true
         };
 
-    private static MergeResult MergeUpdateRow(
+    public static MergeResult MergeUpdateRow(
         BoardOutboxOperationKind kind,
         BoardLocalRow baseRow,
         BoardLocalRow local,
@@ -125,6 +116,78 @@ public sealed partial class LocalFirstBoardDataService
         }
 
         return new MergeResult(merged, kept);
+    }
+
+    public static string BuildMergedUpdatePayload(
+        BoardOutboxOperationKind kind,
+        BoardLocalRow row,
+        DateTimeOffset? expectedVersion)
+    {
+        object payload = kind switch
+        {
+            BoardOutboxOperationKind.UpdateHabit => new UpdateHabitOutboxPayload(
+                row.Id,
+                row.Title,
+                row.Notes,
+                row.Tags,
+                row.TrackPlus,
+                row.TrackMinus,
+                row.ResetPeriod,
+                row.Counter,
+                row.NegativeCounter,
+                row.ChecklistJson,
+                expectedVersion,
+                row.SortOrder,
+                row.TargetCount,
+                row.HabitWeekdays,
+                row.Priority),
+            BoardOutboxOperationKind.UpdateTodo => new UpdateTodoOutboxPayload(
+                row.Id,
+                row.Title,
+                row.Notes,
+                row.Tags,
+                row.ChecklistJson,
+                row.TodoDueDate,
+                expectedVersion,
+                row.SortOrder,
+                row.TodoRepeat,
+                row.TodoRepeatInterval,
+                row.TodoRepeatEndDate,
+                row.TodoRepeatAnchorDay,
+                row.Priority),
+            BoardOutboxOperationKind.UpdateDaily => new UpdateDailyOutboxPayload(
+                row.Id,
+                row.Title,
+                row.Notes,
+                row.Tags,
+                row.DailyStartDate,
+                row.DailyRepeat,
+                row.DailyRepeatInterval,
+                row.ChecklistJson,
+                row.Counter,
+                expectedVersion,
+                row.SortOrder,
+                row.DailyWeekdays,
+                row.Priority),
+            _ => throw new InvalidOperationException($"Not an update operation: {kind}.")
+        };
+
+        return SharedJson.SerializeObject(payload);
+    }
+
+    public static bool NullableDoubleEquals(double? a, double? b)
+    {
+        if (a is null && b is null)
+        {
+            return true;
+        }
+
+        if (a is null || b is null)
+        {
+            return false;
+        }
+
+        return Math.Abs(a.Value - b.Value) < 0.0001;
     }
 
     private static bool Pick<T>(
@@ -197,118 +260,6 @@ public sealed partial class LocalFirstBoardDataService
         return false;
     }
 
-    /// <summary>Rebuilds a full update payload from the merged row and the server version.</summary>
-    private static string BuildMergedUpdatePayload(
-        BoardOutboxOperationKind kind,
-        BoardLocalRow row,
-        DateTimeOffset? expectedVersion)
-    {
-        object payload = kind switch
-        {
-            BoardOutboxOperationKind.UpdateHabit => new UpdateHabitOutboxPayload(
-                row.Id,
-                row.Title,
-                row.Notes,
-                row.Tags,
-                row.TrackPlus,
-                row.TrackMinus,
-                row.ResetPeriod,
-                row.Counter,
-                row.NegativeCounter,
-                row.ChecklistJson,
-                expectedVersion,
-                row.SortOrder,
-                row.TargetCount,
-                row.HabitWeekdays,
-                row.Priority),
-            BoardOutboxOperationKind.UpdateTodo => new UpdateTodoOutboxPayload(
-                row.Id,
-                row.Title,
-                row.Notes,
-                row.Tags,
-                row.ChecklistJson,
-                row.TodoDueDate,
-                expectedVersion,
-                row.SortOrder,
-                row.TodoRepeat,
-                row.TodoRepeatInterval,
-                row.TodoRepeatEndDate,
-                row.TodoRepeatAnchorDay,
-                row.Priority),
-            BoardOutboxOperationKind.UpdateDaily => new UpdateDailyOutboxPayload(
-                row.Id,
-                row.Title,
-                row.Notes,
-                row.Tags,
-                row.DailyStartDate,
-                row.DailyRepeat,
-                row.DailyRepeatInterval,
-                row.ChecklistJson,
-                row.Counter,
-                expectedVersion,
-                row.SortOrder,
-                row.DailyWeekdays,
-                row.Priority),
-            _ => throw new InvalidOperationException($"Not an update operation: {kind}.")
-        };
-
-        return SharedJson.SerializeObject(payload);
-    }
-
-    /// <summary>
-    ///     Sends the merged row on top of the server version, and updates the mirror so the
-    ///     board does not flash the pre-merge values while the retry runs.
-    /// </summary>
-    private async Task ResolveConflictKeepMergedAsync(
-        Guid operationId,
-        BoardOutboxOperationKind kind,
-        BoardItem serverItem,
-        BoardLocalRow serverRow,
-        BoardLocalRow mergedRow,
-        CancellationToken cancellationToken)
-    {
-        logger.LogInformation("Conflict auto-resolved: merged the device and server fields.");
-
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            var opRow = await store.FindOutboxAsync(operationId, cancellationToken);
-            if (opRow is not null)
-            {
-                opRow.PayloadJson = BuildMergedUpdatePayload(
-                    kind,
-                    mergedRow,
-                    serverItem.ServerUpdatedAtUtc ?? DateTimeOffset.UtcNow);
-                // The next comparison is against the same server version this merge used.
-                opRow.BaseItemJson = SharedJson.Serialize(serverRow);
-                opRow.AttemptCount++;
-                opRow.LastAttemptUtc = DateTime.UtcNow;
-                opRow.LastError = "409 Conflict. Merged with the server version.";
-                await store.UpdateOutboxAsync(opRow, cancellationToken);
-            }
-
-            var localRow = await FindItemAnyUserAsync(serverItem.Id, cancellationToken);
-            if (localRow is not null)
-            {
-                var updated = mergedRow.Clone();
-                updated.UserKey = localRow.UserKey;
-                await store.UpsertItemAsync(updated, cancellationToken);
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
-
-        _cachedSnapshot = null;
-        RequestSyncSoon();
-    }
-
-    /// <summary>
-    ///     Three-way set merge for comma-separated tags. A tag added on one side survives
-    ///     when the other side did not remove it, so two devices adding different tags keep
-    ///     both. Order follows the device list, then the server's additions.
-    /// </summary>
     private static string? MergeTags(string? baseRaw, string? localRaw, string? serverRaw)
     {
         List<string> local = [.. BoardTagUtil.ParseTags(localRaw)];
@@ -325,9 +276,6 @@ public sealed partial class LocalFirstBoardDataService
             var inLocal = localSet.Contains(tag);
             var inServer = serverSet.Contains(tag);
 
-            // A side that did not change the tag cannot decide it. When both sides
-            // changed the same tag they changed it in the same direction, because a
-            // tag is either present or absent.
             if (inLocal != inBase)
             {
                 return inLocal;
@@ -346,11 +294,6 @@ public sealed partial class LocalFirstBoardDataService
         return merged.Count == 0 ? null : string.Join(",", merged);
     }
 
-    /// <summary>
-    ///     Three-way merge for checklist rows. Rows are matched by their stable ids, so one
-    ///     device checking item A and another checking item B keeps both checks. A row one
-    ///     side deleted stays deleted unless the other side edited it and its write is newer.
-    /// </summary>
     private static string? MergeChecklistJson(
         string? baseRaw,
         string? localRaw,
@@ -430,8 +373,6 @@ public sealed partial class LocalFirstBoardDataService
             return null;
         }
 
-        // The device removed the row. The removal wins when the server did not
-        // touch it, or when the device write is the later one.
         if (baseItem is null)
         {
             return serverItem;
@@ -450,8 +391,6 @@ public sealed partial class LocalFirstBoardDataService
         DailyChecklistItem? localItem,
         bool localWins)
     {
-        // The server removed the row. Keep it only when the device changed it
-        // and its write is the later one.
         if (baseItem is null)
         {
             return localItem;

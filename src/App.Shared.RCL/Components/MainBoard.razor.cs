@@ -2,6 +2,7 @@
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -13,7 +14,6 @@ namespace App.Shared.RCL.Components;
 
 public partial class MainBoard : IAsyncDisposable
 {
-    private const string HabitinatorLoadScriptFunction = "habitinatorLoadScript";
     private IReadOnlyList<HabitItem> Habits { get; set; } = [];
     private IReadOnlyList<DailyItem> Dailies { get; set; } = [];
     private IReadOnlyList<TodoItem> Todos { get; set; } = [];
@@ -23,7 +23,7 @@ public partial class MainBoard : IAsyncDisposable
     private int _boardLoadVersion;
     private int _boardListsVersion;
     private Task _initialDataReady = Task.CompletedTask;
-    private IReadOnlySet<Guid> _pendingItemIds = new HashSet<Guid>();
+    private HashSet<Guid> _pendingItemIds = [];
     private string? _loadError;
     private PersistingComponentStateSubscription _subscription;
 
@@ -39,6 +39,7 @@ public partial class MainBoard : IAsyncDisposable
         _requireAllFilterTags = UiSessionState.RequireAllFilterTags;
         _quickFilter = UiSessionState.QuickFilter;
         _mobileSectionIndex = UiSessionState.MobileSectionIndex;
+        InitializeViewportFromSessionOrJs();
 
         if (TakeRestoredSnapshot() is { } restored
             && IsNonEmptySnapshot(restored))
@@ -82,7 +83,6 @@ public partial class MainBoard : IAsyncDisposable
         UserDay.DayChanged += OnUserDayChanged;
         QuickAddRequests.Requested += OnQuickAddRequested;
         RemoteBoardRefresh.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
-        UndoService.OnStateChanged += HandleUndoStateChanged;
         UndoService.OnUndoPerformed += HandleHistoryPerformed;
         UndoService.OnRedoPerformed += HandleHistoryPerformed;
         PreferencesService.Changed += OnPreferencesChanged;
@@ -157,19 +157,44 @@ public partial class MainBoard : IAsyncDisposable
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Boolean JS interop return value is primitive and trim-safe.")]
+    private void InitializeViewportFromSessionOrJs()
+    {
+        if (UiSessionState.IsMobileViewport is not null)
+        {
+            _isMobileViewport = UiSessionState.IsMobileViewport;
+            _isPhoneViewport = UiSessionState.IsPhoneViewport;
+            return;
+        }
+
+        if (JS is not IJSInProcessRuntime sync)
+        {
+            return;
+        }
+
+        try
+        {
+            _isMobileViewport = sync.Invoke<bool>("habitinatorViewport.isMobile");
+            _isPhoneViewport = sync.Invoke<bool>("habitinatorViewport.isPhone");
+            UiSessionState.IsMobileViewport = _isMobileViewport;
+            UiSessionState.IsPhoneViewport = _isPhoneViewport;
+        }
+        catch
+        {
+            // Keep null when the inline helper is missing, as in MAUI or unit tests.
+        }
+    }
+
     private async Task InitializeBoardAsync()
     {
-        // Initialize the shared day service first so "today" and the daily
-        // rollover use the user's local calendar, not UTC.
-        await SafeInitializeAsync(() => UserDay.InitializeAsync());
-
-        // Prefs and date format load off the critical path. The board read
-        // starts at once, so first paint shows the local mirror without
-        // waiting for settings.
+        // Start preferences, date format, and the local board read together so the
+        // first paint shows cached or IndexedDB rows without serializing behind settings.
+        var dayInitTask = SafeInitializeAsync(() => UserDay.InitializeAsync());
         var prefsTask = Task.WhenAll(
             SafeInitializeAsync(() => DateFormatService.InitializeAsync()),
             SafeInitializeAsync(LoadShortcutsPreferenceAsync));
 
+        var wasAlreadyLoaded = _initialLoadComplete;
         if (!_initialLoadComplete)
         {
             try
@@ -181,8 +206,20 @@ public partial class MainBoard : IAsyncDisposable
                 // LoadAsync records _loadError for the retry UI. Anything escaping
                 // here, like a disposed scope or a snackbar failure, must not stall init.
             }
+
+            // Paint the loaded local mirror immediately instead of holding skeletons
+            // behind day and preference initialization.
+            try
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+            catch
+            {
+                return;
+            }
         }
 
+        await dayInitTask;
         try
         {
             await prefsTask;
@@ -192,22 +229,35 @@ public partial class MainBoard : IAsyncDisposable
             // Best effort. Board renders with defaults.
         }
 
-        // The prerendered snapshot came from the server. Prefer the local mirror
-        // once it is readable, because the mirror also holds writes that the
-        // outbox has not sent yet. If the mirror is empty, keep the server rows
-        // instead of flashing an empty board until the first sync fills it.
-        if (_loadedFromPrerender)
+        // LoadInitialBoardAsync already refreshed pending markers via LoadBoardAsync.
+        // When starting from a cached or prerendered snapshot, read pending outbox entries
+        // once. Overlay the local mirror onto a fresh server prerender only when unsent
+        // local writes exist. Otherwise a stale mirror from an earlier day could replace
+        // fresh server rows or make yesterday's dailies look missed.
+        var changed = false;
+        if (wasAlreadyLoaded && await RefreshPendingMarkersAsync())
         {
-            await ApplyLocalMirrorAsync();
+            changed = true;
         }
 
-        await RefreshPendingMarkersAsync();
+        if (_loadedFromPrerender && _pendingItemIds.Count > 0 && await ApplyLocalMirrorAsync())
+        {
+            changed = true;
+        }
 
         // Preferences carry the day start. Re-normalize the rows already on screen and
         // recompute the due counts so the board and the retro prompt agree on
         // the current day, even when the prerendered snapshot is from just
         // before a rollover.
-        ApplyLocalDayToBoardLists();
+        if (ApplyLocalDayToBoardLists())
+        {
+            changed = true;
+        }
+
+        if (!changed)
+        {
+            return;
+        }
 
         try
         {
@@ -222,7 +272,7 @@ public partial class MainBoard : IAsyncDisposable
     private static bool IsNonEmptySnapshot(BoardSnapshot snapshot) =>
         snapshot.Habits.Count + snapshot.Dailies.Count + snapshot.Todos.Count > 0;
 
-    private async Task ApplyLocalMirrorAsync()
+    private async Task<bool> ApplyLocalMirrorAsync()
     {
         var version = Volatile.Read(ref _boardLoadVersion);
         try
@@ -230,23 +280,32 @@ public partial class MainBoard : IAsyncDisposable
             var snapshot = await BoardDataService.GetSnapshotAsync();
             if (!IsNonEmptySnapshot(snapshot))
             {
-                return;
+                return false;
             }
 
             // A sync or a mutation painted newer rows while the mirror loaded.
             if (Volatile.Read(ref _boardLoadVersion) != version)
             {
-                return;
+                return false;
+            }
+
+            if (Habits.SequenceEqual(snapshot.Habits)
+                && Dailies.SequenceEqual(snapshot.Dailies)
+                && Todos.SequenceEqual(snapshot.Todos))
+            {
+                return false;
             }
 
             Habits = snapshot.Habits;
             Dailies = snapshot.Dailies;
             Todos = snapshot.Todos;
             MarkBoardListsChanged();
+            return true;
         }
         catch
         {
             // Keep the prerendered rows. The sync loop retries the local read.
+            return false;
         }
     }
 
@@ -254,15 +313,27 @@ public partial class MainBoard : IAsyncDisposable
     ///     Applies the current local day to rows that may have been restored from
     ///     prerender or a cache built before the day boundary.
     /// </summary>
-    private void ApplyLocalDayToBoardLists()
+    private bool ApplyLocalDayToBoardLists()
     {
         var today = UserDay.Today;
-        Habits = [.. Habits.Select(h => BoardItemMapper.WithLocalDay(h, today))];
-        Dailies = [.. Dailies.Select(d => BoardItemMapper.WithLocalDay(d, today))];
-        Todos = [.. Todos.Select(t => BoardItemMapper.WithLocalDay(t, today))];
+        var nextHabits = Habits.Select(h => BoardItemMapper.WithLocalDay(h, today)).ToList();
+        var nextDailies = Dailies.Select(d => BoardItemMapper.WithLocalDay(d, today)).ToList();
+        var nextTodos = Todos.Select(t => BoardItemMapper.WithLocalDay(t, today)).ToList();
+        var changed = !Habits.SequenceEqual(nextHabits)
+            || !Dailies.SequenceEqual(nextDailies)
+            || !Todos.SequenceEqual(nextTodos);
+        if (!changed)
+        {
+            return false;
+        }
+
+        Habits = nextHabits;
+        Dailies = nextDailies;
+        Todos = nextTodos;
         MarkBoardListsChanged();
         RecomputeFilters();
         ApplyDefaultMobileSection();
+        return true;
     }
 
     private bool HasBoardItems() =>
@@ -277,7 +348,8 @@ public partial class MainBoard : IAsyncDisposable
 
         try
         {
-            await EnsureAuthReadyAsync();
+            // Read the local mirror first without waiting on session auth.
+            // LocalFirstBoardDataService falls back to the stored BoundUserKey.
             await LoadAsync(() => LoadBoardAsync());
             if (_loadError is not null)
             {
@@ -287,6 +359,17 @@ public partial class MainBoard : IAsyncDisposable
             }
 
             if (HasBoardItems())
+            {
+                _initialLoadComplete = true;
+                InitialBoardLoad.MarkComplete();
+                return;
+            }
+
+            // Local mirror is empty. Wait briefly for auth state before pulling remote rows
+            // so a returning user never sees an empty board flash before the initial hydrate.
+            await EnsureAuthReadyAsync();
+            await LoadAsync(() => LoadBoardAsync());
+            if (_loadError is not null || HasBoardItems())
             {
                 _initialLoadComplete = true;
                 InitialBoardLoad.MarkComplete();
@@ -418,7 +501,6 @@ public partial class MainBoard : IAsyncDisposable
         UserDay.DayChanged -= OnUserDayChanged;
         QuickAddRequests.Requested -= OnQuickAddRequested;
         RemoteBoardRefresh.UnregisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
-        UndoService.OnStateChanged -= HandleUndoStateChanged;
         UndoService.OnUndoPerformed -= HandleHistoryPerformed;
         UndoService.OnRedoPerformed -= HandleHistoryPerformed;
         PreferencesService.Changed -= OnPreferencesChanged;
@@ -426,11 +508,11 @@ public partial class MainBoard : IAsyncDisposable
         {
             if (_swipeInitialized)
             {
-                await SafeInvokeVoidAsync("HabitinatorBoardSwipe.destroy", _swipeAreaRef);
+                await BoardSwipeJs.SafeDestroyAsync(JS, _swipeAreaRef);
                 _swipeInitialized = false;
             }
-            await SafeInvokeVoidAsync("HabitinatorBoardViewport.unwatch");
-            await SafeInvokeVoidAsync("HabitinatorKeyboardShortcuts.stop");
+            await BoardViewportJs.SafeUnwatchAsync(JS);
+            await KeyboardShortcutsJs.SafeStopAsync(JS);
         }
 
         _selfRef?.Dispose();
@@ -501,17 +583,25 @@ public partial class MainBoard : IAsyncDisposable
     }
 
     /// <summary>Rebuilds the set of cards whose outbox operation has not drained yet.</summary>
-    private async Task RefreshPendingMarkersAsync()
+    private async Task<bool> RefreshPendingMarkersAsync()
     {
         try
         {
             var pending = await BoardDataService.GetPendingOutboxAsync();
-            _pendingItemIds = BoardOutboxReferencedIds.CollectFromPayloads(
+            var next = BoardOutboxReferencedIds.CollectFromPayloads(
                 pending.Select(p => (p.Kind, p.PayloadJson)));
+            if (_pendingItemIds.SetEquals(next))
+            {
+                return false;
+            }
+
+            _pendingItemIds = next;
+            return true;
         }
         catch
         {
             // Keep the last known markers. A failed read must not clear warnings.
+            return false;
         }
     }
 }

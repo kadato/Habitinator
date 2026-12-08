@@ -124,7 +124,7 @@ public sealed partial class LocalFirstBoardDataService
             var meta = await store.GetMetaAsync(cancellationToken);
             meta.LastSyncCursorUtc = delta.NextCursor;
             await store.SetMetaAsync(meta, cancellationToken);
-            _cachedSnapshot = null;
+            _cache.Invalidate();
             return (true, true);
         }
         finally
@@ -202,7 +202,7 @@ public sealed partial class LocalFirstBoardDataService
         var meta = await store.GetMetaAsync(cancellationToken);
         meta.LastFullMirrorUtc = DateTimeOffset.UtcNow;
         await store.SetMetaAsync(meta, cancellationToken);
-        _cachedSnapshot = null;
+        _cache.Invalidate();
     }
 
     /// <summary>

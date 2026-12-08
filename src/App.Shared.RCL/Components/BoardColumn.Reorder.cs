@@ -1,6 +1,7 @@
 #pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -30,21 +31,8 @@ public partial class BoardColumn
 
     private async Task InitSortableAsync()
     {
-        try
-        {
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/sortable.min.js");
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardSortable.js");
-            _selfRef ??= DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("HabitinatorSortable.init", _columnInstanceId, _containerRef, _selfRef);
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation or hot reload
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation or hot reload
-        }
+        _selfRef ??= DotNetObjectReference.Create(this);
+        await BoardSortableJs.SafeInitAsync(JS, _columnInstanceId, _containerRef, _selfRef);
     }
 
     [JSInvokable]

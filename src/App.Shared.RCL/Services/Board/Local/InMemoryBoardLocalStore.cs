@@ -206,6 +206,46 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         return Task.CompletedTask;
     }
 
+    public Task ApplyBulkItemMutationsAsync(
+        IReadOnlyList<BoardLocalRow> upsertRows,
+        IReadOnlyList<Guid> deleteItemIds,
+        string userKey,
+        IReadOnlyList<BoardOutboxEntry> entries,
+        IReadOnlyList<Guid>? supersededOutboxIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            foreach (var row in upsertRows)
+            {
+                _items[row.Id] = row.Clone();
+            }
+
+            foreach (var id in deleteItemIds)
+            {
+                if (_items.TryGetValue(id, out var existing) && existing.UserKey == userKey)
+                {
+                    _items.Remove(id);
+                }
+            }
+
+            foreach (var entry in entries)
+            {
+                _outbox[entry.OperationId] = CloneOutbox(entry);
+            }
+
+            if (supersededOutboxIds is not null)
+            {
+                foreach (var superseded in supersededOutboxIds)
+                {
+                    _outbox.Remove(superseded);
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task ClearOutboxForUserAsync(string userKey, CancellationToken cancellationToken = default)
     {
         lock (_lock)

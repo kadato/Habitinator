@@ -1,6 +1,7 @@
 #pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -64,13 +65,26 @@ public partial class BoardColumn : IAsyncDisposable
         await LoadPersistedStateAsync();
     }
 
+    private Guid? _lastFocusedItemId;
+
     private void OnTimerStateChanged()
     {
-        _ = InvokeAsync(() =>
+        var currentTargetId = TimerService.IsRunning ? TimerService.BoardItemId : null;
+        if (currentTargetId == _lastFocusedItemId)
         {
-            InvalidateVisibleCache();
-            StateHasChanged();
-        });
+            return;
+        }
+
+        var prevTargetId = _lastFocusedItemId;
+        var affectsColumn = (currentTargetId is { } next && EffectiveItems.Any(i => i.Id == next))
+            || (prevTargetId is { } prev && EffectiveItems.Any(i => i.Id == prev));
+        _lastFocusedItemId = currentTargetId;
+        if (!affectsColumn)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnUserDayChanged(object? sender, EventArgs e)
@@ -365,23 +379,7 @@ public partial class BoardColumn : IAsyncDisposable
         TimerService.StateChanged -= OnTimerStateChanged;
         try
         {
-            await JS.InvokeVoidAsync("HabitinatorSortable.destroy", _columnInstanceId);
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation or hot reload
-        }
-        catch (JSException)
-        {
-            // Ignored during page navigation or hot reload
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation or hot reload
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation or hot reload
+            await BoardSortableJs.SafeDestroyAsync(JS, _columnInstanceId);
         }
         finally
         {

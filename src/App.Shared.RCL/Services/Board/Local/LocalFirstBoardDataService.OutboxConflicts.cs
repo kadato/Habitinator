@@ -61,20 +61,8 @@ public sealed partial class LocalFirstBoardDataService
         && a.IsCompleted == b.IsCompleted
         && a.TodoDueDate == b.TodoDueDate;
 
-    private static bool NullableDoubleEquals(double? a, double? b)
-    {
-        if (a is null && b is null)
-        {
-            return true;
-        }
-
-        if (a is null || b is null)
-        {
-            return false;
-        }
-
-        return Math.Abs(a.Value - b.Value) < 0.0001;
-    }
+    private static bool NullableDoubleEquals(double? a, double? b) =>
+        BoardOutboxMerge.NullableDoubleEquals(a, b);
 
     private sealed record ConflictContext(
         BoardLocalRow? LocalRow,
@@ -205,8 +193,8 @@ public sealed partial class LocalFirstBoardDataService
         CancellationToken cancellationToken)
     {
         if (context.OpKind is not { } updateKind
-            || !IsUpdateOp(updateKind)
-            || ParseBaseRow(context.OpEntry) is not { } baseRow)
+            || !BoardOutboxMerge.IsUpdateOp(updateKind)
+            || BoardOutboxMerge.ParseBaseRow(context.OpEntry) is not { } baseRow)
         {
             return false;
         }
@@ -214,7 +202,7 @@ public sealed partial class LocalFirstBoardDataService
         var localRow = context.LocalRow!;
         var localItem = context.LocalItem!;
         var serverRow = BoardLocalRow.FromModel(localRow.UserKey, serverItem, localRow.AwaitingServerCreate);
-        var merge = MergeUpdateRow(updateKind, baseRow, localRow, serverRow, localWins);
+        var merge = BoardOutboxMerge.MergeUpdateRow(updateKind, baseRow, localRow, serverRow, localWins);
         if (!merge.KeptLocalField)
         {
             logger.LogInformation(
@@ -255,8 +243,8 @@ public sealed partial class LocalFirstBoardDataService
         CancellationToken cancellationToken)
     {
         if (context.OpKind is not { } scopedKind
-            || !IsFieldScopedOp(scopedKind)
-            || ParseBaseRow(context.OpEntry) is not { } baseRow)
+            || !BoardOutboxMerge.IsFieldScopedOp(scopedKind)
+            || BoardOutboxMerge.ParseBaseRow(context.OpEntry) is not { } baseRow)
         {
             return false;
         }
@@ -264,7 +252,7 @@ public sealed partial class LocalFirstBoardDataService
         var localRow = context.LocalRow!;
         var localItem = context.LocalItem!;
         var serverRow = BoardLocalRow.FromModel(localRow.UserKey, serverItem, localRow.AwaitingServerCreate);
-        if (ServerChangedTheOpField(scopedKind, baseRow, serverRow))
+        if (BoardOutboxMerge.ServerChangedTheOpField(scopedKind, baseRow, serverRow))
         {
             return false;
         }
@@ -526,7 +514,51 @@ public sealed partial class LocalFirstBoardDataService
             _gate.Release();
         }
 
-        _cachedSnapshot = null;
+        _cache.Invalidate();
+        RequestSyncSoon();
+    }
+
+    private async Task ResolveConflictKeepMergedAsync(
+        Guid operationId,
+        BoardOutboxOperationKind kind,
+        BoardItem serverItem,
+        BoardLocalRow serverRow,
+        BoardLocalRow mergedRow,
+        CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Conflict auto-resolved: merged the device and server fields.");
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var opRow = await store.FindOutboxAsync(operationId, cancellationToken);
+            if (opRow is not null)
+            {
+                opRow.PayloadJson = BoardOutboxMerge.BuildMergedUpdatePayload(
+                    kind,
+                    mergedRow,
+                    serverItem.ServerUpdatedAtUtc ?? DateTimeOffset.UtcNow);
+                opRow.BaseItemJson = SharedJson.Serialize(serverRow);
+                opRow.AttemptCount++;
+                opRow.LastAttemptUtc = DateTime.UtcNow;
+                opRow.LastError = "409 Conflict. Merged with the server version.";
+                await store.UpdateOutboxAsync(opRow, cancellationToken);
+            }
+
+            var localRow = await FindItemAnyUserAsync(serverItem.Id, cancellationToken);
+            if (localRow is not null)
+            {
+                var updated = mergedRow.Clone();
+                updated.UserKey = localRow.UserKey;
+                await store.UpsertItemAsync(updated, cancellationToken);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        _cache.Invalidate();
         RequestSyncSoon();
     }
 

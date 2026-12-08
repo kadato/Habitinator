@@ -517,6 +517,27 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ApplyBulkItemMutations_UpdatesDeletesAndQueuesOutbox()
+    {
+        var kept = Row("alice", Guid.NewGuid());
+        var deleted = Row("alice", Guid.NewGuid());
+        await Store.UpsertItemsAsync([kept, deleted]);
+
+        kept.Title = "Updated bulk title";
+        var updateEntry = Entry("alice");
+        var deleteEntry = Entry("alice");
+
+        await Store.ApplyBulkItemMutationsAsync([kept], [deleted.Id], "alice", [updateEntry, deleteEntry]);
+
+        var reloaded = await Store.FindItemAsync("alice", kept.Id);
+        reloaded.Should().NotBeNull();
+        reloaded.Title.Should().Be("Updated bulk title");
+        (await Store.FindItemAsync("alice", deleted.Id)).Should().BeNull();
+        (await Store.FindOutboxAsync(updateEntry.OperationId)).Should().NotBeNull();
+        (await Store.FindOutboxAsync(deleteEntry.OperationId)).Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task Flush_AfterWrites_KeepsState()
     {
         var id = Guid.NewGuid();

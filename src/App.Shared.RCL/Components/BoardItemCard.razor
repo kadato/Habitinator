@@ -124,17 +124,20 @@
             {
             <MudMenu AnchorOrigin="Origin.BottomRight"
                      TransformOrigin="Origin.TopRight"
-                     Dense="true">
+                     Dense="true"
+                     OpenChanged="OnMenuOpenChanged">
                 <ActivatorContent Context="itemMenu">
                     <span class="board-card__delete board-card__menu-trigger"
                           title="@Loc.Board["Options for {0}", Item.Title]"
-                          @onclick="@(e => itemMenu.ToggleAsync(e))"
+                          @onclick="@(e => OpenCardMenuAsync(itemMenu, e))"
                           @onclick:stopPropagation="true">
                         <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
                         <span class="hab-visually-hidden">@Loc.Board["Options for {0}", Item.Title]</span>
                     </span>
                 </ActivatorContent>
                 <ChildContent>
+                    @if (_menuLoaded)
+                    {
                     <MudMenuItem OnClick="@(() => OnAction.InvokeAsync(BoardItemAction.OpenEditor))">
                         <div class="d-flex align-center gap-2">
                             <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-hidden="true" />
@@ -210,6 +213,7 @@
                             <MudText Typo="Typo.body2" Color="Color.Error">@Loc.Board["Delete"]</MudText>
                         </div>
                     </MudMenuItem>
+                    }
                 </ChildContent>
             </MudMenu>
             }

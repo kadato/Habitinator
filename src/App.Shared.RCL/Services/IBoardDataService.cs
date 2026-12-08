@@ -199,4 +199,100 @@ public interface IBoardMutationService
 /// </summary>
 public interface IBoardDataService : IBoardReadService, IBoardMutationService
 {
+    async Task<int> DeleteItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        var deleted = 0;
+        foreach (var item in items)
+        {
+            if (await DeleteItemAsync(item.Section, item.Id, cancellationToken))
+            {
+                deleted++;
+            }
+        }
+
+        return deleted;
+    }
+
+    async Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        List<BoardItem> archived = [];
+        foreach (var item in items)
+        {
+            if (await ArchiveItemAsync(item.Section, item.Id, cancellationToken) is { } updated)
+            {
+                archived.Add(updated);
+            }
+        }
+
+        return archived;
+    }
+
+    async Task<IReadOnlyList<BoardItem>> MoveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default)
+    {
+        List<BoardItem> moved = [];
+        foreach (var item in items)
+        {
+            if (await MoveItemAsync(item.Section, targetSection, item.Id, cancellationToken) is { } updated)
+            {
+                moved.Add(updated);
+            }
+        }
+
+        return moved;
+    }
+
+    async Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        IReadOnlyList<BulkItemTagUpdate> updates,
+        CancellationToken cancellationToken = default)
+    {
+        List<BoardItem> updatedItems = [];
+        foreach (var update in updates)
+        {
+            var current = await GetItemAsync(update.ItemId, cancellationToken);
+            BoardItem? updated = current switch
+            {
+                HabitItem habit => await UpdateHabitAsync(habit.Id, UpdateHabitArgs.From(habit) with { Tags = update.Tags }, cancellationToken),
+                DailyItem daily => await UpdateDailyAsync(daily.Id, UpdateDailyArgs.From(daily) with { Tags = update.Tags }, cancellationToken),
+                TodoItem todo => await UpdateTodoAsync(todo.Id, UpdateTodoArgs.From(todo) with { Tags = update.Tags }, cancellationToken),
+                _ => null
+            };
+            if (updated is not null)
+            {
+                updatedItems.Add(updated);
+            }
+        }
+
+        return updatedItems;
+    }
+
+    async Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        IReadOnlyList<TodoItem> items,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default)
+    {
+        List<BoardItem> updatedItems = [];
+        foreach (var todo in items)
+        {
+            var updated = await UpdateTodoAsync(
+                todo.Id,
+                UpdateTodoArgs.From(todo).WithDueDate(dueDate) with
+                {
+                    ExpectedUpdatedAtUtc = todo.ServerUpdatedAtUtc
+                },
+                cancellationToken);
+            if (updated is not null)
+            {
+                updatedItems.Add(updated);
+            }
+        }
+
+        return updatedItems;
+    }
 }

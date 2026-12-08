@@ -191,6 +191,33 @@ public sealed class IndexedDbBoardLocalStoreContractTests : BoardLocalStoreContr
         (await reloaded.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task ApplyItemMutation_Delete_PersistsDeletionAcrossReload()
+    {
+        var row = Row("alice", "delete-me");
+        await Store.UpsertItemAsync(row);
+        await Store.FlushAsync();
+
+        var entry = new BoardOutboxEntry
+        {
+            OperationId = Guid.NewGuid(),
+            UserKey = "alice",
+            Kind = BoardOutboxOperationKind.Delete,
+            PayloadJson = "{}"
+        };
+
+        await Store.ApplyItemMutationAsync(row, deleteItem: true, entry);
+
+        _js.LastPayload.Should().NotBeNull();
+        _js.LastPayload.DeletedItemIds.Should().Contain(row.Id);
+        _js.LastPayload.Outbox.Should().ContainSingle().Which.OperationId.Should().Be(entry.OperationId);
+
+        var reloaded = await CreateStore();
+        await reloaded.EnsureReadyAsync();
+        (await reloaded.FindItemAsync("alice", row.Id)).Should().BeNull();
+        (await reloaded.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
+    }
+
     private static BoardLocalRow Row(string userKey, string title) => new()
     {
         Id = Guid.NewGuid(),

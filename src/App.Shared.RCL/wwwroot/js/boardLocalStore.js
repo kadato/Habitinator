@@ -16,6 +16,7 @@ globalThis.habBoardStore = (function () {
   var dbPromise = null;
   var hiddenHandler = null;
   var legacyChecked = false;
+  var preloadPartsPromise = null;
 
   function openDb() {
     if (dbPromise) {
@@ -341,11 +342,13 @@ globalThis.habBoardStore = (function () {
     return "{\"items\":[" + itemRows.join(",") + "],\"outbox\":[" + outboxRows.join(",") + "],\"meta\":" + metaRaw + "}";
   }
 
-  function applyPayload(db, payload) {
+  function writeStoreChanges(db, opts) {
     return new Promise(function (resolve, reject) {
+      var needMeta = Boolean(opts.clearAll || opts.hasMeta || !legacyChecked);
+      var stores = needMeta ? [ITEM_STORE, OUTBOX_STORE, LEGACY_STORE] : [ITEM_STORE, OUTBOX_STORE];
       var tx;
       try {
-        tx = db.transaction([ITEM_STORE, OUTBOX_STORE, LEGACY_STORE], "readwrite");
+        tx = db.transaction(stores, "readwrite");
       } catch (err) {
         reject(err);
         return;
@@ -353,9 +356,9 @@ globalThis.habBoardStore = (function () {
 
       var items = tx.objectStore(ITEM_STORE);
       var outbox = tx.objectStore(OUTBOX_STORE);
-      var kv = tx.objectStore(LEGACY_STORE);
+      var kv = needMeta ? tx.objectStore(LEGACY_STORE) : null;
       try {
-        if (payload.clearAll) {
+        if (opts.clearAll) {
           items.clear();
           outbox.clear();
           kv.delete(META_KEY);
@@ -363,41 +366,34 @@ globalThis.habBoardStore = (function () {
           lsClear();
         }
 
-        if (payload.replaceItems) {
+        if (opts.replaceItems) {
           items.clear();
         }
 
-        (Array.isArray(payload.deletedItemIds) ? payload.deletedItemIds : []).forEach(function (id) {
+        (Array.isArray(opts.deletedItemIds) ? opts.deletedItemIds : []).forEach(function (id) {
           if (id) {
             items.delete(id);
           }
         });
-        (Array.isArray(payload.items) ? payload.items : []).forEach(function (item) {
-          if (item?.id) {
-            items.put(JSON.stringify(item), item.id);
-          }
-        });
+        opts.writeItems(items);
 
-        if (payload.replaceOutbox) {
+        if (opts.replaceOutbox) {
           outbox.clear();
         }
 
-        (Array.isArray(payload.deletedOutboxIds) ? payload.deletedOutboxIds : []).forEach(function (id) {
+        (Array.isArray(opts.deletedOutboxIds) ? opts.deletedOutboxIds : []).forEach(function (id) {
           if (id) {
             outbox.delete(id);
           }
         });
-        (Array.isArray(payload.outbox) ? payload.outbox : []).forEach(function (entry) {
-          if (entry?.operationId) {
-            outbox.put(JSON.stringify(entry), entry.operationId);
+        opts.writeOutbox(outbox);
+
+        if (kv) {
+          opts.writeMeta(kv);
+          if (!legacyChecked || opts.clearAll) {
+            kv.put("1", READY_KEY);
           }
-        });
-
-        if (payload.meta) {
-          kv.put(JSON.stringify(payload.meta), META_KEY);
         }
-
-        kv.put("1", READY_KEY);
       } catch (err) {
         try {
           tx.abort();
@@ -410,6 +406,118 @@ globalThis.habBoardStore = (function () {
       }
 
       txDone(tx).then(resolve, reject);
+    });
+  }
+
+  function applyPayload(db, payload) {
+    return writeStoreChanges(db, {
+      clearAll: Boolean(payload.clearAll),
+      replaceItems: Boolean(payload.replaceItems),
+      deletedItemIds: payload.deletedItemIds,
+      replaceOutbox: Boolean(payload.replaceOutbox),
+      deletedOutboxIds: payload.deletedOutboxIds,
+      hasMeta: Boolean(payload.meta),
+      writeItems: function (items) {
+        (Array.isArray(payload.items) ? payload.items : []).forEach(function (item) {
+          if (item?.id) {
+            items.put(JSON.stringify(item), item.id);
+          }
+        });
+      },
+      writeOutbox: function (outbox) {
+        (Array.isArray(payload.outbox) ? payload.outbox : []).forEach(function (entry) {
+          if (entry?.operationId) {
+            outbox.put(JSON.stringify(entry), entry.operationId);
+          }
+        });
+      },
+      writeMeta: function (kv) {
+        if (payload.meta) {
+          kv.put(JSON.stringify(payload.meta), META_KEY);
+        }
+      }
+    });
+  }
+
+  function applySerializedParts(db, args) {
+    return writeStoreChanges(db, {
+      clearAll: Boolean(args.clearAll),
+      replaceItems: Boolean(args.replaceItems),
+      deletedItemIds: args.deletedItemIds,
+      replaceOutbox: Boolean(args.replaceOutbox),
+      deletedOutboxIds: args.deletedOutboxIds,
+      hasMeta: typeof args.metaJson === "string" && args.metaJson.length > 0,
+      writeItems: function (items) {
+        if (Array.isArray(args.itemIds) && Array.isArray(args.itemJsons)) {
+          var len = Math.min(args.itemIds.length, args.itemJsons.length);
+          for (var i = 0; i < len; i++) {
+            if (args.itemIds[i] && typeof args.itemJsons[i] === "string") {
+              items.put(args.itemJsons[i], args.itemIds[i]);
+            }
+          }
+        }
+      },
+      writeOutbox: function (outbox) {
+        if (Array.isArray(args.outboxIds) && Array.isArray(args.outboxJsons)) {
+          var len = Math.min(args.outboxIds.length, args.outboxJsons.length);
+          for (var i = 0; i < len; i++) {
+            if (args.outboxIds[i] && typeof args.outboxJsons[i] === "string") {
+              outbox.put(args.outboxJsons[i], args.outboxIds[i]);
+            }
+          }
+        }
+      },
+      writeMeta: function (kv) {
+        if (typeof args.metaJson === "string" && args.metaJson.length > 0) {
+          kv.put(args.metaJson, META_KEY);
+        }
+      }
+    });
+  }
+
+  function readAllPartsTx(db) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var tx = db.transaction([ITEM_STORE, OUTBOX_STORE, LEGACY_STORE], "readonly");
+        var itemsReq = tx.objectStore(ITEM_STORE).getAll();
+        var outboxReq = tx.objectStore(OUTBOX_STORE).getAll();
+        var metaReq = tx.objectStore(LEGACY_STORE).get(META_KEY);
+        tx.oncomplete = function () {
+          resolve([
+            itemsReq.result || [],
+            outboxReq.result || [],
+            metaReq.result == null ? null : metaReq.result
+          ]);
+        };
+        tx.onerror = function () {
+          reject(tx.error || new Error("IndexedDB read transaction failed."));
+        };
+        tx.onabort = function () {
+          reject(tx.error || new Error("IndexedDB read transaction aborted."));
+        };
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  async function loadPartsCore() {
+    const db = await openDb();
+    await migrateLegacy(db);
+    const vals = await readAllPartsTx(db);
+    return {
+      items: (vals[0] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+      outbox: (vals[1] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
+      meta: typeof vals[2] === "string" && vals[2].length > 0 ? vals[2] : null
+    };
+  }
+
+  // Warm IndexedDB while Blazor WebAssembly downloads and boots so the first
+  // loadParts() call resolves immediately from the in-flight read.
+  if (typeof indexedDB !== "undefined") {
+    preloadPartsPromise = loadPartsCore().catch(function () {
+      preloadPartsPromise = null;
+      return null;
     });
   }
 
@@ -436,26 +544,53 @@ globalThis.habBoardStore = (function () {
     // at a time. Joining the whole mirror into one document doubled the peak
     // memory and blocked the first paint on a large board.
     loadParts: async function () {
-      const db = await openDb();
-      await migrateLegacy(db);
-      const vals = await Promise.all([
-        idbGetAll(ITEM_STORE),
-        idbGetAll(OUTBOX_STORE),
-        idbGet(LEGACY_STORE, META_KEY)
-      ]);
-      return {
-        items: (vals[0] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
-        outbox: (vals[1] || []).filter(function (x) { return typeof x === "string" && x.length > 0; }),
-        meta: typeof vals[2] === "string" && vals[2].length > 0 ? vals[2] : null
-      };
+      if (preloadPartsPromise) {
+        const pending = preloadPartsPromise;
+        preloadPartsPromise = null;
+        const result = await pending;
+        if (result !== null) {
+          return result;
+        }
+      }
+      return loadPartsCore();
     },
     save: async function (payloadRaw) {
+      preloadPartsPromise = null;
       const payload = JSON.parse(payloadRaw || "{}");
       const db = await openDb();
       await migrateLegacy(db);
       return applyPayload(db, payload);
     },
+    saveParts: async function (
+      clearAll,
+      replaceItems,
+      deletedItemIds,
+      itemIds,
+      itemJsons,
+      replaceOutbox,
+      deletedOutboxIds,
+      outboxIds,
+      outboxJsons,
+      metaJson
+    ) {
+      preloadPartsPromise = null;
+      const db = await openDb();
+      await migrateLegacy(db);
+      return applySerializedParts(db, {
+        clearAll: clearAll,
+        replaceItems: replaceItems,
+        deletedItemIds: deletedItemIds,
+        itemIds: itemIds,
+        itemJsons: itemJsons,
+        replaceOutbox: replaceOutbox,
+        deletedOutboxIds: deletedOutboxIds,
+        outboxIds: outboxIds,
+        outboxJsons: outboxJsons,
+        metaJson: metaJson
+      });
+    },
     clear: async function () {
+      preloadPartsPromise = null;
       try {
         const db = await openDb();
         await new Promise(function (resolve, reject) {

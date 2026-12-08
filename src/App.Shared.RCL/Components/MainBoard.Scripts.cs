@@ -2,6 +2,7 @@
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -43,24 +44,12 @@ public partial class MainBoard
     {
         try
         {
-            var prefs = await PreferencesService.GetAsync();
+            var prefs = await PreferencesService.GetFastAsync();
             _shortcutsEnabled = prefs.EnableKeyboardShortcuts;
         }
         catch
         {
             // Ignore the error if settings storage fails.
-        }
-    }
-
-    private async ValueTask SafeInvokeVoidAsync(string identifier, params object?[]? args)
-    {
-        try
-        {
-            await JS.InvokeVoidAsync(identifier, args);
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
-        {
-            // Ignored during page navigation or disposal.
         }
     }
 
@@ -112,7 +101,10 @@ public partial class MainBoard
         finally
         {
             _onboardingChecked = true;
-            await InvokeAsync(StateHasChanged);
+            if (!HasBoardItems())
+            {
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
@@ -131,11 +123,33 @@ public partial class MainBoard
         StateHasChanged();
     }
 
-    private Task OnboardingStartFromGoalAsync()
+    private async Task OnboardingStartFromGoalAsync()
     {
-        UiSessionState.PendingAiPrompt = "Help me turn my goal into habits, dailies, and todos. My goal is: ";
+        var aiEnabled = false;
+        try
+        {
+            var prefs = await PreferencesService.GetAsync();
+            aiEnabled = prefs.Ai.Enabled;
+        }
+        catch
+        {
+            aiEnabled = false;
+        }
+
+        if (!aiEnabled)
+        {
+            UiSessionState.PendingAiPrompt = null;
+            UiSessionState.AutoSendPendingAiPrompt = true;
+            UiSessionState.SetAiDrawer(true);
+            await Notifier.NotifyAsync(
+                Loc.Board["Turn on the AI assistant in Settings to start from a goal."],
+                Severity.Info);
+            return;
+        }
+
+        UiSessionState.AutoSendPendingAiPrompt = false;
+        UiSessionState.PendingAiPrompt = Loc.Ai["Help me turn my goal into habits, dailies, and todos. My goal is: "];
         UiSessionState.SetAiDrawer(true);
-        return Task.CompletedTask;
     }
 
     private async Task OnboardingUseTemplateAsync(string templateKey)
@@ -279,26 +293,26 @@ public partial class MainBoard
             return;
         }
 
-        await OnBoardChanged();
+        // Pull the newly seeded demo rows into the local mirror before reloading the board
+        // instead of reading the empty mirror and suppressing the SignalR refresh.
+        try
+        {
+            using var syncCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await BoardSyncRequestor.SyncNowAsync(syncCts.Token);
+        }
+        catch
+        {
+            // Periodic sync or SignalR refresh will still hydrate the seeded rows.
+        }
+
+        await LoadBoardAsync(usePrerenderedState: false);
     }
 
     private async Task PreloadSortableScriptsAsync()
     {
-        try
-        {
-            await Task.WhenAll(
-                LoadBoardScriptAsync("_content/App.Shared.RCL/js/sortable.min.js"),
-                LoadBoardScriptAsync("_content/App.Shared.RCL/js/boardSortable.js"));
-        }
-        catch (Exception)
-        {
-            // Ignored during background preload
-        }
-    }
-
-    private async Task LoadBoardScriptAsync(string path)
-    {
-        await JS.InvokeVoidAsync(HabitinatorLoadScriptFunction, path);
+        await Task.WhenAll(
+            ScriptLoaderJs.SafeLoadAsync(JS, ScriptLoaderJs.SortableMin),
+            ScriptLoaderJs.SafeLoadAsync(JS, ScriptLoaderJs.BoardSortable));
     }
 
     private async Task StartBoardClientScriptsAsync()
@@ -310,45 +324,43 @@ public partial class MainBoard
         // up the prompt.
         _dailyRetroClientReady = true;
         _ = InvokeAsync(OpenRetroPromptAsync);
-        _ = RefreshStreaksAsync();
+        // The server prerender snapshot already carries freshly calculated streaks.
+        if (!_loadedFromPrerender)
+        {
+            _ = RefreshStreaksAsync();
+        }
 
         try
         {
             _selfRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("HabitinatorKeyboardShortcuts.start", _selfRef);
+            await ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.CommandPalette);
+            await KeyboardShortcutsJs.StartAsync(JS, _selfRef);
 
-            await JS.InvokeVoidAsync(
-                HabitinatorLoadScriptFunction,
-                "_content/App.Shared.RCL/js/boardViewport.js");
+            await ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.BoardViewport);
+            var previousMobile = _isMobileViewport;
             try
             {
-                _isMobileViewport = await JS.InvokeAsync<bool>("HabitinatorBoardViewport.isMobile");
-                _isPhoneViewport = await JS.InvokeAsync<bool>("HabitinatorBoardViewport.isPhone");
+                _isMobileViewport = await BoardViewportJs.IsMobileAsync(JS);
+                _isPhoneViewport = await BoardViewportJs.IsPhoneAsync(JS);
+                UiSessionState.IsMobileViewport = _isMobileViewport;
+                UiSessionState.IsPhoneViewport = _isPhoneViewport;
             }
-            catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
+            catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
             {
                 // Leave the viewport unknown. The board renders both branches and CSS
                 // picks one, so a failed probe cannot leave a phone with an empty board.
                 _isMobileViewport = null;
                 _isPhoneViewport = null;
             }
-            await JS.InvokeVoidAsync("HabitinatorBoardViewport.watch", _selfRef);
-            if (_isMobileViewport is not null)
+            await BoardViewportJs.WatchAsync(JS, _selfRef);
+            if (_isMobileViewport is not null && _isMobileViewport != previousMobile)
             {
                 // The pre-interactive render used both branches. Collapse to the one
                 // that matches the viewport once the script answers.
                 await InvokeAsync(StateHasChanged);
             }
         }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation
-        }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException or InvalidOperationException)
         {
             // Ignored during page navigation
         }
@@ -363,7 +375,6 @@ public partial class MainBoard
         try
         {
             await TryOpenDailyYesterdayRetroIfNeededAsync();
-            await InvokeAsync(StateHasChanged);
         }
         catch
         {
@@ -385,6 +396,7 @@ public partial class MainBoard
         }
 
         _isMobileViewport = isMobile;
+        UiSessionState.IsMobileViewport = isMobile;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -401,6 +413,7 @@ public partial class MainBoard
         }
 
         _isPhoneViewport = isPhone;
+        UiSessionState.IsPhoneViewport = isPhone;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -413,23 +426,12 @@ public partial class MainBoard
     {
         if (_isMobileViewport is true && !_swipeInitialized && _swipeAreaRef.Context is not null)
         {
-            try
-            {
-                await JS.InvokeVoidAsync(
-                    HabitinatorLoadScriptFunction,
-                    "_content/App.Shared.RCL/js/boardSwipe.js");
-                _selfRef ??= DotNetObjectReference.Create(this);
-                await JS.InvokeVoidAsync("HabitinatorBoardSwipe.init", _swipeAreaRef, _selfRef);
-                _swipeInitialized = true;
-            }
-            catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or InvalidOperationException)
-            {
-                // Ignored during page navigation or disposal.
-            }
+            _selfRef ??= DotNetObjectReference.Create(this);
+            _swipeInitialized = await BoardSwipeJs.TryInitAsync(JS, _swipeAreaRef, _selfRef);
         }
         else if (_isMobileViewport is not true && _swipeInitialized)
         {
-            await SafeInvokeVoidAsync("HabitinatorBoardSwipe.destroy", _swipeAreaRef);
+            await BoardSwipeJs.SafeDestroyAsync(JS, _swipeAreaRef);
             _swipeInitialized = false;
         }
     }

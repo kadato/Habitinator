@@ -65,7 +65,13 @@ public static class ClientServiceRegistration
         Add(lifetime, typeof(RemoteBoardRefreshService), typeof(RemoteBoardRefreshService));
         Add(lifetime, typeof(IRemoteBoardRefreshService), typeof(SyncBeforeNotifyRefreshService));
         Add(lifetime, typeof(BoardRemoteNotifyBridge), typeof(BoardRemoteNotifyBridge));
-        Add(lifetime, typeof(RemoteBoardDataService), typeof(RemoteBoardDataService));
+        services.Add(new ServiceDescriptor(
+            typeof(RemoteBoardDataService),
+            sp => new RemoteBoardDataService(
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetService<IActivityStatisticsReader>(),
+                markStatsStaleOnly: true),
+            lifetime));
         Add(lifetime, typeof(BoardSyncStatus), typeof(BoardSyncStatus));
         Add(lifetime, typeof(BoardSyncPausePreference), typeof(BoardSyncPausePreference));
         Add(lifetime, typeof(BoardInitialLoadSignal), typeof(BoardInitialLoadSignal));

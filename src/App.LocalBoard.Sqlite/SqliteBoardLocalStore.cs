@@ -146,9 +146,42 @@ public sealed class SqliteBoardLocalStore(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            var ids = rows.Select(r => r.Id).Distinct().ToList();
+            var existingById = new Dictionary<Guid, LocalBoardItemRow>(ids.Count);
+            foreach (var idChunk in Chunk(ids, 500))
+            {
+                var found = await db.BoardItems
+                    .Where(x => idChunk.Contains(x.Id))
+                    .ToListAsync(cancellationToken);
+                foreach (var entity in found)
+                {
+                    existingById[entity.Id] = entity;
+                }
+            }
+
             foreach (var row in rows)
             {
-                await UpsertItemCoreAsync(db, row, cancellationToken);
+                if (existingById.TryGetValue(row.Id, out var existing))
+                {
+                    if (!string.Equals(existing.UserKey, row.UserKey, StringComparison.Ordinal))
+                    {
+                        db.BoardItems.Remove(existing);
+                        var created = LocalBoardItemRow.From(row);
+                        db.BoardItems.Add(created);
+                        existingById[row.Id] = created;
+                    }
+                    else
+                    {
+                        existing.CopyFrom(row);
+                        existing.AwaitingServerCreate = row.AwaitingServerCreate;
+                    }
+                }
+                else
+                {
+                    var created = LocalBoardItemRow.From(row);
+                    db.BoardItems.Add(created);
+                    existingById[row.Id] = created;
+                }
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -162,7 +195,7 @@ public sealed class SqliteBoardLocalStore(
             }
             catch
             {
-                // Keep the original failure. Dispose still rolls back.
+                // Keep the original failure. The transaction still rolls back when disposed.
             }
 
             throw;
@@ -380,7 +413,7 @@ public sealed class SqliteBoardLocalStore(
             }
             catch
             {
-                // Keep the original failure. Dispose still rolls back.
+                // Keep the original failure. The transaction still rolls back when disposed.
             }
 
             throw;
@@ -413,7 +446,99 @@ public sealed class SqliteBoardLocalStore(
             }
             catch
             {
-                // Keep the original failure. Dispose still rolls back.
+                // Keep the original failure. The transaction still rolls back when disposed.
+            }
+
+            throw;
+        }
+    }
+
+    public async Task ApplyBulkItemMutationsAsync(
+        IReadOnlyList<BoardLocalRow> upsertRows,
+        IReadOnlyList<Guid> deleteItemIds,
+        string userKey,
+        IReadOnlyList<BoardOutboxEntry> entries,
+        IReadOnlyList<Guid>? supersededOutboxIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            if (upsertRows.Count > 0)
+            {
+                var upsertIds = upsertRows.Select(r => r.Id).Distinct().ToList();
+                var existingById = new Dictionary<Guid, LocalBoardItemRow>(upsertIds.Count);
+                foreach (var idChunk in Chunk(upsertIds, 500))
+                {
+                    var found = await db.BoardItems
+                        .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
+                        .ToListAsync(cancellationToken);
+                    foreach (var entity in found)
+                    {
+                        existingById[entity.Id] = entity;
+                    }
+                }
+
+                foreach (var row in upsertRows)
+                {
+                    if (existingById.TryGetValue(row.Id, out var existing))
+                    {
+                        existing.CopyFrom(row);
+                        existing.AwaitingServerCreate = row.AwaitingServerCreate;
+                    }
+                    else
+                    {
+                        db.BoardItems.Add(LocalBoardItemRow.From(row));
+                    }
+                }
+            }
+
+            if (deleteItemIds.Count > 0)
+            {
+                foreach (var idChunk in Chunk(deleteItemIds, 500))
+                {
+                    var toRemove = await db.BoardItems
+                        .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
+                        .ToListAsync(cancellationToken);
+                    if (toRemove.Count > 0)
+                    {
+                        db.BoardItems.RemoveRange(toRemove);
+                    }
+                }
+            }
+
+            foreach (var entry in entries)
+            {
+                db.Outbox.Add(ToRow(entry));
+            }
+
+            if (supersededOutboxIds is { Count: > 0 })
+            {
+                foreach (var idChunk in Chunk(supersededOutboxIds, 500))
+                {
+                    var dead = await db.Outbox
+                        .Where(x => idChunk.Contains(x.OperationId))
+                        .ToListAsync(cancellationToken);
+                    if (dead.Count > 0)
+                    {
+                        db.Outbox.RemoveRange(dead);
+                    }
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            catch
+            {
+                // Keep the original failure. The transaction still rolls back when disposed.
             }
 
             throw;
@@ -677,6 +802,9 @@ public sealed class SqliteBoardLocalStore(
         // a database restored from an odd state still gets the expected indexes.
         await db.Database.ExecuteSqlRawAsync(
             "CREATE INDEX IF NOT EXISTS IX_BoardItems_UserKey_Section ON BoardItems (UserKey, Section);",
+            cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE INDEX IF NOT EXISTS IX_BoardItems_UserKey_IsArchived ON BoardItems (UserKey, IsArchived);",
             cancellationToken);
         // Older builds created a second index over the same columns under a
         // different name. Drop it before ensuring the model index exists.

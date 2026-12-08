@@ -17,18 +17,26 @@ public partial class MainBoard
     private bool _dailyRetroClientReady;
     private DateTimeOffset _lastLocalMutationTime = DateTimeOffset.MinValue;
     private bool _dayChangeRefreshInFlight;
-    private (bool IsOffline, bool IsSyncing, string? ProblemMessage)? _lastSyncStatusKey;
+    private (bool IsOffline, bool IsPaused, bool IsSyncingForBanner, string? ProblemMessage)? _lastSyncStatusKey;
     private int _lastPendingCount = -1;
     private bool _remoteRefreshInFlight;
     private DateTimeOffset _lastRemoteRefreshUtc = DateTimeOffset.MinValue;
 
     private void OnBoardSyncStatusChanged(object? sender, EventArgs e)
     {
-        // The banner shows offline, syncing, and the problem message. A pending-count
-        // change refreshes the per-card markers, so it must re-render the board too.
-        var key = (BoardSync.IsOffline, BoardSync.IsSyncing, BoardSync.SyncProblemMessage);
+        // MainBoard only renders IsSyncing on the Paused and Problem banner buttons,
+        // so ignore IsSyncing flips when neither banner is visible. This avoids
+        // 3-4 full-board renders per tap.
+        var showActionBanner = !BoardSync.IsOffline
+            && (BoardSync.IsPaused || !string.IsNullOrEmpty(BoardSync.SyncProblemMessage));
+        var key = (
+            BoardSync.IsOffline,
+            BoardSync.IsPaused,
+            showActionBanner && BoardSync.IsSyncing,
+            BoardSync.SyncProblemMessage);
+        var bannerChanged = key != _lastSyncStatusKey;
         var pendingChanged = _lastPendingCount != BoardSync.PendingCount;
-        if (key == _lastSyncStatusKey && !pendingChanged)
+        if (!bannerChanged && !pendingChanged)
         {
             return;
         }
@@ -36,8 +44,11 @@ public partial class MainBoard
         _lastPendingCount = BoardSync.PendingCount;
         _ = InvokeAsync(async () =>
         {
-            await RefreshPendingMarkersAsync();
-            StateHasChanged();
+            var markersChanged = pendingChanged && await RefreshPendingMarkersAsync();
+            if (bannerChanged || markersChanged)
+            {
+                StateHasChanged();
+            }
         });
     }
 
@@ -111,6 +122,10 @@ public partial class MainBoard
             // corrects streaks that decayed. Run it outside the callback so
             // other refresh subscribers are not queued behind it.
             _ = RefreshStreaksAsync();
+            if (!_dailyRetroSessionOffered && _dailyRetroClientReady && Dailies.Count > 0)
+            {
+                _ = InvokeAsync(OpenRetroPromptAsync);
+            }
         }
         catch
         {
@@ -228,6 +243,12 @@ public partial class MainBoard
             var missed = DailySchedule.GetYesterdayUncompletedDailies(Dailies, today, TimeZoneService);
             if (missed.Count == 0)
             {
+                // If no dailies were loaded yet, for example a cold mirror before the first
+                // sync finished, allow a subsequent sync refresh to offer the retro dialog.
+                if (Dailies.Count == 0)
+                {
+                    _dailyRetroSessionOffered = false;
+                }
                 return;
             }
 

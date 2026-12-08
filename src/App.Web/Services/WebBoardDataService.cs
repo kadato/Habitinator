@@ -124,6 +124,118 @@ public sealed class WebBoardDataService(
         MutateAsync((userId, ct) => boardPersistenceService.UpdateDailyAsync(userId, itemId, args, ct),
             cancellationToken);
 
+    public async Task<int> DeleteItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userId = await GetCurrentUserIdAsync(cancellationToken);
+            return await boardPersistenceService.BulkDeleteAsync(
+                userId, [.. items.Select(i => i.Id)], cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userId = await GetCurrentUserIdAsync(cancellationToken);
+            return await boardPersistenceService.BulkArchiveBestEffortAsync(
+                userId, [.. items.Select(i => i.Id)], cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> MoveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userId = await GetCurrentUserIdAsync(cancellationToken);
+            return await boardPersistenceService.BulkMoveAsync(
+                userId, [.. items.Select(i => i.Id)], targetSection, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        IReadOnlyList<BulkItemTagUpdate> updates,
+        CancellationToken cancellationToken = default)
+    {
+        if (updates.Count == 0)
+        {
+            return [];
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userId = await GetCurrentUserIdAsync(cancellationToken);
+            return await boardPersistenceService.BulkUpdateTagsAsync(
+                userId, [.. updates.Select(u => new BulkTagEntry(u.ItemId, u.Tags))], cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        IReadOnlyList<TodoItem> items,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var userId = await GetCurrentUserIdAsync(cancellationToken);
+            return await boardPersistenceService.BulkUpdateTodoDueDatesAsync(
+                userId, [.. items.Select(i => i.Id)], dueDate, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default)
     {
         var userId = await GetCurrentUserIdAsync(cancellationToken);

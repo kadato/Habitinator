@@ -65,3 +65,31 @@ public sealed record DailyPostponeRequest(DateOnly Until);
 [ValidatableType]
 public sealed record MoveItemRequest(BoardSection TargetSection);
 
+public readonly record struct BulkItemRef(BoardSection Section, Guid Id);
+
+public sealed record BulkItemTagUpdate(BoardSection Section, Guid ItemId, string? Tags);
+
+[ValidatableType]
+public sealed record BulkItemIdsRequest(
+    [Required] IReadOnlyList<Guid> ItemIds);
+
+[ValidatableType]
+public sealed record BulkMoveItemsRequest(
+    [Required] IReadOnlyList<Guid> ItemIds,
+    BoardSection TargetSection);
+
+public sealed record BulkTagEntry(
+    Guid ItemId,
+    [StringLength(500)] string? Tags);
+
+[ValidatableType]
+public sealed record BulkUpdateTagsRequest(
+    [Required] IReadOnlyList<BulkTagEntry> Items);
+
+[ValidatableType]
+public sealed record BulkTodoDueDateRequest(
+    [Required] IReadOnlyList<Guid> ItemIds,
+    DateOnly? DueDate);
+
+public sealed record BulkDeleteResponse(int DeletedCount);
+

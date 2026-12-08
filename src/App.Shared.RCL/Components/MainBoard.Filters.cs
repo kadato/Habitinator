@@ -17,6 +17,7 @@ public partial class MainBoard
     private IReadOnlyList<DailyItem> _filteredDailies = [];
     private IReadOnlyList<TodoItem> _filteredTodos = [];
     private string _searchText = string.Empty;
+    private string _appliedSearchText = string.Empty;
     private readonly HashSet<string> _selectedFilterTags = [];
     private bool _requireAllFilterTags;
     private BoardQuickFilter _quickFilter = BoardQuickFilter.All;
@@ -203,6 +204,12 @@ public partial class MainBoard
     private int TodayTodoPct =>
         TodayTodoTotal == 0 ? 100 : (int)Math.Round(100.0 * TodayTodoDone / TodayTodoTotal);
 
+    private string TodayDailyScale =>
+        (TodayDailyPct / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string TodayTodoScale =>
+        (TodayTodoPct / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
     private bool HasTodayWork => _todayDailyScheduled > 0 || _todayTodoTotal > 0 || _todayOverdueCount > 0;
 
     private List<string> GetAllTagNamesForMenu() => _cachedTagMenu;
@@ -215,6 +222,7 @@ public partial class MainBoard
 
     private void RecomputeFilters()
     {
+        _appliedSearchText = _searchText;
         if (_quickFilter == BoardQuickFilter.All
             && _selectedFilterTags.Count == 0
             && string.IsNullOrWhiteSpace(_searchText))

@@ -13,10 +13,15 @@ public sealed class BoardUiSessionState
     public int MobileSectionIndex { get; set; }
     public bool MobileSectionChosen { get; set; }
     public int SettingsSectionIndex { get; set; }
+    public bool? IsMobileViewport { get; set; }
+    public bool? IsPhoneViewport { get; set; }
     public bool IsAiDrawerOpen { get; set; }
 
-    /// <summary>Queued prompt for the AI drawer. Set by palette quick actions, consumed on open.</summary>
+    /// <summary>Queued prompt for the AI drawer. Set by palette quick actions or onboarding. The drawer consumes it on open.</summary>
     public string? PendingAiPrompt { get; set; }
+
+    /// <summary>True when the drawer sends <see cref="PendingAiPrompt"/> automatically on open instead of prefilling the composer.</summary>
+    public bool AutoSendPendingAiPrompt { get; set; } = true;
 
     public event Action? OnAiDrawerChanged;
 

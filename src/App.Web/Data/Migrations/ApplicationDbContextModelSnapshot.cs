@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205173430_AddSettingsVersions";
+    public override string LastMigrationId => "20261208095942_AddBoardItemsArchivedIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -255,11 +255,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.HasMethod(index, "GIN");
                 NpgsqlIndexBuilderExtensions.HasOperators(index, new[] { "gin_trgm_ops" });
 
-                b.HasIndex("UserId", "DeletedAtUtc");
-
                 b.HasIndex("UserId", "Section");
 
                 b.HasIndex("UserId", "UpdatedAtUtc");
+
+                b.HasIndex("UserId", "DeletedAtUtc", "IsArchived");
 
                 b.ToTable("BoardItems");
             });

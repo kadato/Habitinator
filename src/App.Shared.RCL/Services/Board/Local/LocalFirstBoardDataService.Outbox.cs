@@ -238,6 +238,7 @@ public sealed partial class LocalFirstBoardDataService
         await store.EnsureReadyAsync(cancellationToken);
 
         List<Guid> batch;
+        BoardOutboxOperationKind? batchKind = null;
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -254,7 +255,6 @@ public sealed partial class LocalFirstBoardDataService
                 .ToList();
 
             batch = [];
-            BoardOutboxOperationKind? batchKind = null;
             var itemIds = new HashSet<Guid>();
             foreach (var entry in ordered)
             {
@@ -294,9 +294,131 @@ public sealed partial class LocalFirstBoardDataService
             return 0;
         }
 
+        if (batchKind is BoardOutboxOperationKind.Delete or BoardOutboxOperationKind.Archive)
+        {
+            var bulkCount = await TryDrainBulkDeleteOrArchiveAsync(batchKind.Value, batch, cancellationToken);
+            if (bulkCount > 0)
+            {
+                return bulkCount;
+            }
+        }
+
         var results = await Task.WhenAll(
             batch.Select(operationId => DrainOneForBatchAsync(operationId, cancellationToken)));
         return results.Count(success => success);
+    }
+
+    private async Task<int> TryDrainBulkDeleteOrArchiveAsync(
+        BoardOutboxOperationKind kind,
+        List<Guid> operationIds,
+        CancellationToken cancellationToken)
+    {
+        List<(Guid OpId, BulkItemRef Ref)> ops = [];
+        string? userKey;
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
+            if (userKey is null)
+            {
+                return 0;
+            }
+
+            foreach (var opId in operationIds)
+            {
+                var entry = await store.FindOutboxAsync(opId, cancellationToken);
+                if (entry is null)
+                {
+                    continue;
+                }
+
+                var payload = SharedJson.Deserialize<SectionItemOutboxPayload>(entry.PayloadJson);
+                if (payload is null)
+                {
+                    return 0;
+                }
+
+                ops.Add((opId, new BulkItemRef(payload.Section, payload.ItemId)));
+                _inFlightOutboxOperations.Add(opId);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (ops.Count < 2)
+        {
+            await RemoveInFlightOperationsAsync(ops.Select(o => o.OpId));
+            return 0;
+        }
+
+        try
+        {
+            var refs = ops.Select(o => o.Ref).ToList();
+            if (kind == BoardOutboxOperationKind.Delete)
+            {
+                _ = await remote.DeleteItemsAsync(refs, cancellationToken);
+            }
+            else
+            {
+                var archived = await remote.ArchiveItemsAsync(refs, cancellationToken);
+                foreach (var updated in archived)
+                {
+                    await PatchLocalAsync(updated.Id, userKey, updated, cancellationToken);
+                }
+            }
+
+            await DropOutboxBatchAsync([.. ops.Select(o => o.OpId)], cancellationToken);
+            return ops.Count;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Bulk outbox drain fell back to single-item dispatch.");
+            return 0;
+        }
+        finally
+        {
+            await RemoveInFlightOperationsAsync(ops.Select(o => o.OpId));
+        }
+    }
+
+    private async Task RemoveInFlightOperationsAsync(IEnumerable<Guid> operationIds)
+    {
+        await _gate.WaitAsync(CancellationToken.None);
+        try
+        {
+            foreach (var opId in operationIds)
+            {
+                _inFlightOutboxOperations.Remove(opId);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task DropOutboxBatchAsync(IReadOnlyList<Guid> operationIds, CancellationToken cancellationToken)
+    {
+        if (operationIds.Count == 0)
+        {
+            return;
+        }
+
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            await store.DeleteOutboxBatchAsync(operationIds, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>

@@ -118,7 +118,7 @@
                             <span class="board-today-block__label">@Loc.Board["Dailies"]</span>
                             <span class="board-today-block__value">@TodayDailyDone / @TodayDailyScheduled</span>
                             <span class="board-today-track" role="progressbar" aria-label="@Loc.Board["Dailies today: {0} of {1} done", TodayDailyDone, TodayDailyScheduled]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
-                                <span class="board-today-track__fill" style="width: @(TodayDailyPct)%"></span>
+                                <span class="board-today-track__fill" style="transform: scaleX(@TodayDailyScale)"></span>
                             </span>
                         </div>
                     }
@@ -128,7 +128,7 @@
                             <span class="board-today-block__label">@Loc.Board["To-dos"]</span>
                             <span class="board-today-block__value">@TodayTodoDone / @TodayTodoTotal</span>
                             <span class="board-today-track board-today-track--todo" role="progressbar" aria-label="@Loc.Board["To-dos due today: {0} of {1} done", TodayTodoDone, TodayTodoTotal]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
-                                <span class="board-today-track__fill" style="width: @(TodayTodoPct)%"></span>
+                                <span class="board-today-track__fill" style="transform: scaleX(@TodayTodoScale)"></span>
                             </span>
                         </div>
                     }
@@ -462,7 +462,7 @@
                              hidden="@(!isActive)">
                             <BoardColumn @key="col.Section" Section="col.Section"
                                          Items="col.Items"
-                                         SearchQuery="@_searchText"
+                                         SearchQuery="@_appliedSearchText"
                                          IsBoardFilterExcludingAll="col.IsExcluded"
                                          OnClearBoardFilter="ClearBoardFilters"
                                          SelectionMode="_selectionMode"
@@ -485,7 +485,7 @@
                             <MudItem xs="12" md="4" @key="col.Section">
                                 <BoardColumn Section="col.Section"
                                              Items="col.Items"
-                                             SearchQuery="@_searchText"
+                                             SearchQuery="@_appliedSearchText"
                                              IsBoardFilterExcludingAll="col.IsExcluded"
                                          OnClearBoardFilter="ClearBoardFilters"
                                              SelectionMode="_selectionMode"

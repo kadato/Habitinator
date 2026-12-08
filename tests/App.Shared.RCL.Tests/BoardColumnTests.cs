@@ -175,4 +175,42 @@ public sealed class BoardColumnTests : IAsyncDisposable
 
         cut.Markup.Should().Contain("Gym");
     }
+
+    [Fact]
+    public async Task Rapid_habit_plus_taps_stack_optimistically_without_disabling_button()
+    {
+        var habit = new HabitItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Drink water",
+            TrackPlus = true,
+            Counter = 1
+        };
+        var firstSave = new TaskCompletionSource<HabitItem?>();
+        var secondSave = new TaskCompletionSource<HabitItem?>();
+        var calls = 0;
+        _boardData.IncrementHabitPlusAsync(habit.Id, Arg.Any<CancellationToken>())
+            .Returns(_ => Interlocked.Increment(ref calls) == 1 ? firstSave.Task : secondSave.Task);
+
+        var cut = _ctx.Render<BoardColumn>(parameters => parameters
+            .Add(p => p.Section, BoardSection.Habit)
+            .Add(p => p.Items, [habit]));
+
+        var tap1 = cut.Find(".board-sq--good").ClickAsync();
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.Find(".board-sq--good").HasAttribute("disabled").Should().BeFalse();
+            cut.Find(".board-habit-badge--plus").TextContent.Trim().Should().Be("2");
+        }, TimeSpan.FromSeconds(5));
+
+        var tap2 = cut.Find(".board-sq--good").ClickAsync();
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.Find(".board-habit-badge--plus").TextContent.Trim().Should().Be("3");
+        }, TimeSpan.FromSeconds(5));
+
+        firstSave.SetResult(habit with { Counter = 2 });
+        secondSave.SetResult(habit with { Counter = 3 });
+        await Task.WhenAll(tap1, tap2);
+    }
 }

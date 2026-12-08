@@ -13,19 +13,6 @@ namespace App.Shared.RCL.Components;
 
 public partial class MainBoard
 {
-    private void HandleUndoStateChanged(object? sender, EventArgs e)
-    {
-        var canUndo = UndoService.CanUndo;
-        if (canUndo == _lastCanUndo)
-        {
-            return;
-        }
-        _lastCanUndo = canUndo;
-        _ = InvokeAsync(StateHasChanged);
-    }
-
-    private bool? _lastCanUndo;
-
     private void HandleHistoryPerformed(object? sender, EventArgs e)
     {
         _ = InvokeAsync(async () =>
@@ -81,33 +68,10 @@ public partial class MainBoard
         }
 
         _isCreatingItem = true;
-        var defaultTitle = section switch
-        {
-            BoardSection.Habit => "New Habit",
-            BoardSection.Daily => "New Daily",
-            BoardSection.Todo => "New To-do",
-            _ => "New Item"
-        };
         try
         {
-            var item = await BoardDataService.CreateItemAsync(section, defaultTitle);
-            if (item is not null)
+            if (await BoardItemEditor.CreateAndEditAsync(DialogService, BoardDataService, section))
             {
-                await OnBoardChanged();
-                var result = await OpenItemEditorForCreatedAsync(item);
-                if (result is { Canceled: false, Data: not null })
-                {
-                    await HandleCreatedItemDialogActionAsync(item, result.Data);
-                }
-
-                // The dialog autosaves every change, so an item that is still identical to the
-                // freshly created one was never edited. Drop it to avoid cluttering the board.
-                var current = await BoardDataService.GetItemAsync(item.Id);
-                if (current is not null && current == item)
-                {
-                    await BoardDataService.DeleteItemAsync(section, item.Id);
-                }
-
                 await OnBoardChanged();
             }
         }
@@ -119,44 +83,6 @@ public partial class MainBoard
         {
             _isCreatingItem = false;
         }
-    }
-
-    private async Task HandleCreatedItemDialogActionAsync(BoardItem item, object data)
-    {
-        EditDialogAction? action = data switch
-        {
-            EditHabitDialogResult h => h.Action,
-            EditDailyDialogResult d => d.Action,
-            EditTodoDialogResult t => t.Action,
-            _ => null
-        };
-
-        if (action == EditDialogAction.Archive)
-        {
-            await BoardDataService.ArchiveItemAsync(item.Section, item.Id);
-        }
-        else if (action == EditDialogAction.Delete)
-        {
-            await BoardDataService.DeleteItemAsync(item.Section, item.Id);
-        }
-    }
-
-    private async Task<DialogResult?> OpenItemEditorForCreatedAsync(BoardItem item)
-    {
-        var options = DialogDefaults.SmallEditor;
-
-        var dialog = item switch
-        {
-            HabitItem habit => await DialogService.ShowAsync<EditHabitDialog>(
-                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, habit } }, options),
-            DailyItem daily => await DialogService.ShowAsync<EditDailyDialog>(
-                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, daily } }, options),
-            TodoItem todo => await DialogService.ShowAsync<EditTodoDialog>(
-                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, todo } }, options),
-            _ => null
-        };
-
-        return dialog is null ? null : await dialog.Result;
     }
 
     private async Task OpenTagManagerAsync()

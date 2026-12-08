@@ -224,47 +224,255 @@ public sealed partial class BoardPersistenceService
         entity.TodoLastCompletedOn = null;
     }
 
-    public async Task<IReadOnlyList<BoardItem>> BulkArchiveAsync(
+    public Task<IReadOnlyList<BoardItem>> BulkArchiveAsync(
+        Guid userId,
+        IReadOnlyList<Guid> itemIds,
+        CancellationToken cancellationToken = default) =>
+        SetArchivedBulkAsync(userId, itemIds, archive: true, cancellationToken);
+
+    public Task<IReadOnlyList<BoardItem>> BulkUnarchiveAsync(
+        Guid userId,
+        IReadOnlyList<Guid> itemIds,
+        CancellationToken cancellationToken = default) =>
+        SetArchivedBulkAsync(userId, itemIds, archive: false, cancellationToken);
+
+    public async Task<int> BulkDeleteAsync(
         Guid userId,
         IReadOnlyList<Guid> itemIds,
         CancellationToken cancellationToken = default)
     {
-        var entities = await dbContext.BoardItems
-            .Where(x => x.UserId == userId && itemIds.Contains(x.Id) && x.DeletedAtUtc == null && !x.IsArchived)
-            .ToListAsync(cancellationToken);
-
-        if (entities.Count != itemIds.Count)
+        if (itemIds.Count == 0)
         {
-            var found = entities.Select(e => e.Id).ToHashSet();
-            var missing = itemIds.FirstOrDefault(id => !found.Contains(id));
-            throw new KeyNotFoundException($"Item not found: {missing:D}");
+            return 0;
         }
 
+        var distinctIds = itemIds.Distinct().ToList();
+        var entities = await dbContext.BoardItems
+            .Where(x => x.UserId == userId && distinctIds.Contains(x.Id) && x.DeletedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return 0;
+        }
+
+        var now = BoardTimestamps.UtcNow();
         foreach (var entity in entities)
         {
-            entity.IsArchived = true;
-            entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
+            entity.DeletedAtUtc = now;
+            entity.UpdatedAtUtc = now;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        return entities.Count;
+    }
 
+    public async Task<IReadOnlyList<BoardItem>> BulkArchiveBestEffortAsync(
+        Guid userId,
+        IReadOnlyList<Guid> itemIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (itemIds.Count == 0)
+        {
+            return [];
+        }
+
+        var distinctIds = itemIds.Distinct().ToList();
+        var entities = await dbContext.BoardItems
+            .Where(x => x.UserId == userId && distinctIds.Contains(x.Id) && x.DeletedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return [];
+        }
+
+        var now = BoardTimestamps.UtcNow();
+        var changed = false;
+        foreach (var entity in entities)
+        {
+            if (!entity.IsArchived)
+            {
+                entity.IsArchived = true;
+                entity.UpdatedAtUtc = now;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        }
+
+        return await ToModelsAsync(userId, entities, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkMoveAsync(
+        Guid userId,
+        IReadOnlyList<Guid> itemIds,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default)
+    {
+        if (itemIds.Count == 0)
+        {
+            return [];
+        }
+
+        var distinctIds = itemIds.Distinct().ToList();
+        var entities = await dbContext.BoardItems
+            .Where(x => x.UserId == userId && distinctIds.Contains(x.Id) && x.DeletedAtUtc == null && !x.IsArchived)
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return [];
+        }
+
+        var today = await TodayAsync(userId, cancellationToken);
+        var now = BoardTimestamps.UtcNow();
+        var changed = false;
+        foreach (var entity in entities)
+        {
+            if (entity.Section != targetSection)
+            {
+                ApplySectionChange(entity, targetSection, today);
+                entity.UpdatedAtUtc = now;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await boardChangeNotifier.NotifyBoardChangedAsync(userId, invalidateActivityStats: false, cancellationToken);
+        }
+
+        return await ToModelsAsync(userId, entities, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        Guid userId,
+        IReadOnlyList<BulkTagEntry> updates,
+        CancellationToken cancellationToken = default)
+    {
+        if (updates.Count == 0)
+        {
+            return [];
+        }
+
+        var byId = new Dictionary<Guid, string?>(updates.Count);
+        foreach (var u in updates)
+        {
+            byId[u.ItemId] = CanonicalizeTags(u.Tags);
+        }
+
+        var ids = byId.Keys.ToList();
+        var entities = await dbContext.BoardItems
+            .Where(x => x.UserId == userId && ids.Contains(x.Id) && x.DeletedAtUtc == null && !x.IsArchived)
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return [];
+        }
+
+        var now = BoardTimestamps.UtcNow();
+        var changed = false;
+        foreach (var entity in entities)
+        {
+            var nextTags = byId[entity.Id];
+            if (!string.Equals(entity.Tags, nextTags, StringComparison.Ordinal))
+            {
+                entity.Tags = nextTags;
+                entity.UpdatedAtUtc = now;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        }
+
+        return await ToModelsAsync(userId, entities, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        Guid userId,
+        IReadOnlyList<Guid> itemIds,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (itemIds.Count == 0)
+        {
+            return [];
+        }
+
+        var distinctIds = itemIds.Distinct().ToList();
+        var entities = await dbContext.BoardItems
+            .Where(x => x.UserId == userId
+                        && distinctIds.Contains(x.Id)
+                        && x.Section == BoardSection.Todo
+                        && x.DeletedAtUtc == null
+                        && !x.IsArchived)
+            .ToListAsync(cancellationToken);
+
+        if (entities.Count == 0)
+        {
+            return [];
+        }
+
+        var dueUtc = dueDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var now = BoardTimestamps.UtcNow();
+        var changed = false;
+        foreach (var entity in entities)
+        {
+            var repeat = (TodoRepeatType)entity.TodoRepeat;
+            var anchorDay = repeat == TodoRepeatType.None
+                ? null
+                : TodoRepeatSchedule.AnchorDayFor(repeat, dueDate);
+            if (entity.DailyStartDate != dueUtc || entity.TodoRepeatAnchorDay != anchorDay)
+            {
+                entity.DailyStartDate = dueUtc;
+                entity.TodoRepeatAnchorDay = anchorDay;
+                entity.UpdatedAtUtc = now;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await boardChangeNotifier.NotifyBoardChangedAsync(userId, invalidateActivityStats: false, cancellationToken);
+        }
+
+        return await ToModelsAsync(userId, entities, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<BoardItem>> ToModelsAsync(
+        Guid userId,
+        List<BoardItemEntity> entities,
+        CancellationToken cancellationToken)
+    {
         var (today, dayStart) = await UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
         var dailies = entities.Where(x => x.Section == BoardSection.Daily).ToList();
         var streaks = dailies.Count == 0
             ? EmptyDailyStreaks
             : await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, dbContext, cancellationToken);
-
         return entities.Select(e => ToModelWithToday(e, today, streaks)).ToList();
     }
 
-    public async Task<IReadOnlyList<BoardItem>> BulkUnarchiveAsync(
+    private async Task<IReadOnlyList<BoardItem>> SetArchivedBulkAsync(
         Guid userId,
         IReadOnlyList<Guid> itemIds,
-        CancellationToken cancellationToken = default)
+        bool archive,
+        CancellationToken cancellationToken)
     {
         var entities = await dbContext.BoardItems
-            .Where(x => x.UserId == userId && itemIds.Contains(x.Id) && x.DeletedAtUtc == null && x.IsArchived)
+            .Where(x => x.UserId == userId && itemIds.Contains(x.Id) && x.DeletedAtUtc == null && x.IsArchived != archive)
             .ToListAsync(cancellationToken);
 
         if (entities.Count != itemIds.Count)
@@ -274,10 +482,11 @@ public sealed partial class BoardPersistenceService
             throw new KeyNotFoundException($"Item not found: {missing:D}");
         }
 
+        var now = BoardTimestamps.UtcNow();
         foreach (var entity in entities)
         {
-            entity.IsArchived = false;
-            entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
+            entity.IsArchived = archive;
+            entity.UpdatedAtUtc = now;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -649,7 +858,7 @@ public sealed partial class BoardPersistenceService
             return new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
         var model = await ToModelWithDailyStreaksAsync(userId, moving, cancellationToken);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        await boardChangeNotifier.NotifyBoardChangedAsync(userId, invalidateActivityStats: false, cancellationToken);
         AppTelemetry.RecordMutation(section.ToString(), "ok");
         return new BoardMutationResult(BoardMutationStatus.Ok, model);
     }

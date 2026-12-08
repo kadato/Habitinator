@@ -134,6 +134,250 @@ public sealed class UndoableBoardDataService : IBoardDataService
     private Task<BoardItem?> MoveBackAsync(BoardSection fromSection, BoardSection toSection, Guid itemId) =>
         _inner.MoveItemAsync(fromSection, toSection, itemId, CancellationToken.None);
 
+    public async Task<int> DeleteItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return 0;
+        }
+
+        var existingById = await LookupItemsByIdAsync(items.Select(i => i.Id), cancellationToken);
+        var deleted = await _inner.DeleteItemsAsync(items, cancellationToken);
+        if (deleted > 0 && !_undoService.IsUndoing)
+        {
+            foreach (var itemRef in items)
+            {
+                if (!existingById.TryGetValue(itemRef.Id, out var item))
+                {
+                    continue;
+                }
+
+                RegisterReplayUndo(
+                    $"Delete \"{item.Title}\"",
+                    () => RestoreDeletedItemAsync(item),
+                    async () => await _inner.DeleteItemAsync(itemRef.Section, itemRef.Id, CancellationToken.None),
+                    [ItemKey(item.Id)],
+                    new UndoReplayTarget(itemRef.Id, itemRef.Section, item, null));
+            }
+        }
+
+        return deleted;
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        var existingById = await LookupItemsByIdAsync(items.Select(i => i.Id), cancellationToken);
+        var results = await _inner.ArchiveItemsAsync(items, cancellationToken);
+        if (results.Count > 0 && !_undoService.IsUndoing)
+        {
+            foreach (var updated in results)
+            {
+                if (!existingById.TryGetValue(updated.Id, out var item))
+                {
+                    continue;
+                }
+
+                RegisterReplayUndo(
+                    $"Archive \"{item.Title}\"",
+                    async () => await _inner.UnarchiveItemAsync(item.Section, item.Id, CancellationToken.None),
+                    async () => await _inner.ArchiveItemAsync(item.Section, item.Id, CancellationToken.None),
+                    [ItemKey(item.Id)],
+                    new UndoReplayTarget(item.Id, item.Section, item, updated));
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> MoveItemsAsync(
+        IReadOnlyList<BulkItemRef> items,
+        BoardSection targetSection,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        var existingById = await LookupItemsByIdAsync(items.Select(i => i.Id), cancellationToken);
+        var results = await _inner.MoveItemsAsync(items, targetSection, cancellationToken);
+        if (results.Count > 0 && !_undoService.IsUndoing)
+        {
+            foreach (var updated in results)
+            {
+                if (!existingById.TryGetValue(updated.Id, out var item) || item.Section == targetSection)
+                {
+                    continue;
+                }
+
+                RegisterReplayUndo(
+                    $"Move \"{item.Title}\" to {SectionName(targetSection)}",
+                    async () =>
+                    {
+                        await MoveBackAsync(targetSection, item.Section, item.Id);
+                        await RestoreSectionFieldsAsync(item);
+                    },
+                    async () =>
+                    {
+                        await _inner.MoveItemAsync(item.Section, targetSection, item.Id, CancellationToken.None);
+                        await RestoreSectionFieldsAsync(updated);
+                    },
+                    [ItemKey(item.Id)],
+                    new UndoReplayTarget(item.Id, item.Section, item, updated));
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTagsAsync(
+        IReadOnlyList<BulkItemTagUpdate> updates,
+        CancellationToken cancellationToken = default)
+    {
+        if (updates.Count == 0)
+        {
+            return [];
+        }
+
+        var existingById = await LookupItemsByIdAsync(updates.Select(u => u.ItemId), cancellationToken);
+        var results = await _inner.BulkUpdateTagsAsync(updates, cancellationToken);
+        if (results.Count > 0 && !_undoService.IsUndoing)
+        {
+            foreach (var updated in results)
+            {
+                if (!existingById.TryGetValue(updated.Id, out var before))
+                {
+                    continue;
+                }
+
+                RegisterTagEditUndo(before, updated);
+            }
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<BoardItem>> BulkUpdateTodoDueDatesAsync(
+        IReadOnlyList<TodoItem> items,
+        DateOnly? dueDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        var beforeById = items.ToDictionary(i => i.Id);
+        var results = await _inner.BulkUpdateTodoDueDatesAsync(items, dueDate, cancellationToken);
+        if (results.Count > 0 && !_undoService.IsUndoing)
+        {
+            foreach (var updated in results)
+            {
+                if (updated is not TodoItem after || !beforeById.TryGetValue(updated.Id, out var before))
+                {
+                    continue;
+                }
+
+                var args = UpdateTodoArgs.From(after);
+                var diff = DiffTodo(before, args);
+                if (diff.Count > 0)
+                {
+                    RegisterReplayUndo(
+                        $"Edit \"{before.Title}\"",
+                        () => UndoTodoEditAsync(before.Id, diff),
+                        async () => await _inner.UpdateTodoAsync(before.Id, args, CancellationToken.None),
+                        [.. diff.Keys.Select(k => $"item:{before.Id:N}:{k}")],
+                        new UndoReplayTarget(before.Id, BoardSection.Todo, before, after));
+                }
+            }
+        }
+
+        return results;
+    }
+
+    private void RegisterTagEditUndo(BoardItem before, BoardItem after)
+    {
+        switch (before)
+        {
+            case HabitItem habit when after is HabitItem updatedHabit:
+                var hArgs = UpdateHabitArgs.From(updatedHabit);
+                var hDiff = DiffHabit(habit, hArgs);
+                if (hDiff.Count > 0)
+                {
+                    RegisterReplayUndo(
+                        $"Edit \"{before.Title}\"",
+                        () => UndoHabitEditAsync(before.Id, hDiff),
+                        async () => await _inner.UpdateHabitAsync(before.Id, hArgs, CancellationToken.None),
+                        [.. hDiff.Keys.Select(k => $"item:{before.Id:N}:{k}")],
+                        new UndoReplayTarget(before.Id, BoardSection.Habit, before, after));
+                }
+
+                break;
+            case DailyItem daily when after is DailyItem updatedDaily:
+                var dArgs = UpdateDailyArgs.From(updatedDaily);
+                var dDiff = DiffDaily(daily, dArgs);
+                if (dDiff.Count > 0)
+                {
+                    RegisterReplayUndo(
+                        $"Edit \"{before.Title}\"",
+                        () => UndoDailyEditAsync(before.Id, dDiff),
+                        async () => await _inner.UpdateDailyAsync(before.Id, dArgs, CancellationToken.None),
+                        [.. dDiff.Keys.Select(k => $"item:{before.Id:N}:{k}")],
+                        new UndoReplayTarget(before.Id, BoardSection.Daily, before, after));
+                }
+
+                break;
+            case TodoItem todo when after is TodoItem updatedTodo:
+                var tArgs = UpdateTodoArgs.From(updatedTodo);
+                var tDiff = DiffTodo(todo, tArgs);
+                if (tDiff.Count > 0)
+                {
+                    RegisterReplayUndo(
+                        $"Edit \"{before.Title}\"",
+                        () => UndoTodoEditAsync(before.Id, tDiff),
+                        async () => await _inner.UpdateTodoAsync(before.Id, tArgs, CancellationToken.None),
+                        [.. tDiff.Keys.Select(k => $"item:{before.Id:N}:{k}")],
+                        new UndoReplayTarget(before.Id, BoardSection.Todo, before, after));
+                }
+
+                break;
+        }
+    }
+
+    private async Task<Dictionary<Guid, BoardItem>> LookupItemsByIdAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        var wanted = ids.ToHashSet();
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        if (!_inner.TryGetCachedSnapshot(out var snapshot) || snapshot is null)
+        {
+            snapshot = await _inner.GetSnapshotAsync(cancellationToken);
+        }
+
+        var map = new Dictionary<Guid, BoardItem>(wanted.Count);
+        foreach (var item in snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos)
+                     .Where(item => wanted.Contains(item.Id)))
+        {
+            map[item.Id] = item;
+        }
+
+        return map;
+    }
+
     private static string SectionName(BoardSection section) => section switch
     {
         BoardSection.Habit => Loc.Board["Habits"],
@@ -463,6 +707,17 @@ public sealed class UndoableBoardDataService : IBoardDataService
     private const string FieldNotes = "notes";
     private const string FieldTags = "tags";
     private const string FieldPriority = "priority";
+    private const string FieldTrackPlus = "trackplus";
+    private const string FieldTrackMinus = "trackminus";
+    private const string FieldResetPeriod = "resetperiod";
+    private const string FieldTargetCount = "targetcount";
+    private const string FieldDueDate = "duedate";
+    private const string FieldStartDate = "startdate";
+    private const string FieldRepeat = "repeat";
+    private const string FieldInterval = "interval";
+    private const string FieldRepeatAnchorDay = "repeatanchorday";
+    private const string FieldRepeatEndDate = "repeatenddate";
+    private const string FieldChecklist = "checklist";
     private const string FieldCounter = "counter";
     private const string FieldNegativeCounter = "negcounter";
     private const string FieldWeekdays = "weekdays";
@@ -482,36 +737,47 @@ public sealed class UndoableBoardDataService : IBoardDataService
         return keys;
     }
 
-    private static Dictionary<string, object?> DiffHabit(HabitItem item, UpdateHabitArgs args)
+    private static void AddCommonDiffs(
+        Dictionary<string, object?> diff,
+        BoardItem item,
+        string title,
+        string? notes,
+        string? tags,
+        BoardPriority priority)
     {
-        var diff = new Dictionary<string, object?>();
-        if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
+        if (!string.Equals(item.Title, title, StringComparison.Ordinal))
         {
             diff[FieldTitle] = item.Title;
         }
-        if (!string.Equals(item.Notes, args.Notes, StringComparison.Ordinal))
+        if (!string.Equals(item.Notes, notes, StringComparison.Ordinal))
         {
             diff[FieldNotes] = item.Notes;
         }
-        if (!string.Equals(item.Tags, args.Tags, StringComparison.Ordinal))
+        if (!string.Equals(item.Tags, tags, StringComparison.Ordinal))
         {
             diff[FieldTags] = item.Tags;
         }
-        if (item.Priority != args.Priority)
+        if (item.Priority != priority)
         {
             diff[FieldPriority] = item.Priority;
         }
+    }
+
+    private static Dictionary<string, object?> DiffHabit(HabitItem item, UpdateHabitArgs args)
+    {
+        var diff = new Dictionary<string, object?>();
+        AddCommonDiffs(diff, item, args.Title, args.Notes, args.Tags, args.Priority);
         if (item.TrackPlus != args.TrackPlus)
         {
-            diff["trackplus"] = item.TrackPlus;
+            diff[FieldTrackPlus] = item.TrackPlus;
         }
         if (item.TrackMinus != args.TrackMinus)
         {
-            diff["trackminus"] = item.TrackMinus;
+            diff[FieldTrackMinus] = item.TrackMinus;
         }
         if (item.ResetPeriod != args.ResetPeriod)
         {
-            diff["resetperiod"] = item.ResetPeriod;
+            diff[FieldResetPeriod] = item.ResetPeriod;
         }
         if (item.Counter != args.Counter)
         {
@@ -523,7 +789,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
         }
         if (item.TargetCount != args.TargetCount)
         {
-            diff["targetcount"] = item.TargetCount;
+            diff[FieldTargetCount] = item.TargetCount;
         }
         if (HabitSchedule.Normalize(item.HabitWeekdays) != HabitSchedule.Normalize(args.Weekdays))
         {
@@ -536,25 +802,26 @@ public sealed class UndoableBoardDataService : IBoardDataService
     private static Dictionary<string, object?> DiffTodo(TodoItem item, UpdateTodoArgs args)
     {
         var diff = new Dictionary<string, object?>();
-        if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
+        AddCommonDiffs(diff, item, args.Title, args.Notes, args.Tags, args.Priority);
+        if (item.TodoDueDate != args.DueDate)
         {
-            diff[FieldTitle] = item.Title;
+            diff[FieldDueDate] = item.TodoDueDate;
         }
-        if (!string.Equals(item.Notes, args.Notes, StringComparison.Ordinal))
+        if (item.TodoRepeat != args.Repeat)
         {
-            diff[FieldNotes] = item.Notes;
+            diff[FieldRepeat] = item.TodoRepeat;
         }
-        if (!string.Equals(item.Tags, args.Tags, StringComparison.Ordinal))
+        if (item.TodoRepeatInterval != args.RepeatInterval)
         {
-            diff[FieldTags] = item.Tags;
+            diff[FieldInterval] = item.TodoRepeatInterval;
         }
-        if (item.Priority != args.Priority)
+        if (item.TodoRepeatAnchorDay != args.RepeatAnchorDay)
         {
-            diff[FieldPriority] = item.Priority;
+            diff[FieldRepeatAnchorDay] = item.TodoRepeatAnchorDay;
         }
-        if (!DatesEqual(item.TodoDueDate, args.DueDate))
+        if (item.TodoRepeatEndDate != args.RepeatEndDate)
         {
-            diff["duedate"] = item.TodoDueDate;
+            diff[FieldRepeatEndDate] = item.TodoRepeatEndDate;
         }
         DiffChecklist(diff, item.ChecklistJson, args.ChecklistJson);
         return diff;
@@ -563,33 +830,18 @@ public sealed class UndoableBoardDataService : IBoardDataService
     private static Dictionary<string, object?> DiffDaily(DailyItem item, UpdateDailyArgs args)
     {
         var diff = new Dictionary<string, object?>();
-        if (!string.Equals(item.Title, args.Title, StringComparison.Ordinal))
+        AddCommonDiffs(diff, item, args.Title, args.Notes, args.Tags, args.Priority);
+        if (item.DailyStartDate != args.StartDate)
         {
-            diff[FieldTitle] = item.Title;
-        }
-        if (!string.Equals(item.Notes, args.Notes, StringComparison.Ordinal))
-        {
-            diff[FieldNotes] = item.Notes;
-        }
-        if (!string.Equals(item.Tags, args.Tags, StringComparison.Ordinal))
-        {
-            diff[FieldTags] = item.Tags;
-        }
-        if (item.Priority != args.Priority)
-        {
-            diff[FieldPriority] = item.Priority;
-        }
-        if (!DatesEqual(item.DailyStartDate, args.StartDate))
-        {
-            diff["startdate"] = item.DailyStartDate;
+            diff[FieldStartDate] = item.DailyStartDate;
         }
         if (item.DailyRepeat != args.Repeat)
         {
-            diff["repeat"] = item.DailyRepeat;
+            diff[FieldRepeat] = item.DailyRepeat;
         }
         if (item.DailyRepeatInterval != args.RepeatInterval)
         {
-            diff["interval"] = item.DailyRepeatInterval;
+            diff[FieldInterval] = item.DailyRepeatInterval;
         }
         if (item.DailyWeekdays != args.Weekdays)
         {
@@ -619,7 +871,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
 
         if (before.Count != after.Count || before.Any(b => !after.Any(a => a.Id == b.Id)))
         {
-            diff["checklist"] = beforeJson;
+            diff[FieldChecklist] = beforeJson;
             return;
         }
 
@@ -641,7 +893,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
 
     private static string? ApplyChecklistDiff(string? currentJson, Dictionary<string, object?> diff)
     {
-        if (diff.TryGetValue("checklist", out var whole))
+        if (diff.TryGetValue(FieldChecklist, out var whole))
         {
             return (string?)whole;
         }
@@ -684,12 +936,12 @@ public sealed class UndoableBoardDataService : IBoardDataService
             Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : habit.Notes,
             Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : habit.Tags,
             Priority = diff.TryGetValue(FieldPriority, out var priority) ? DiffCast(priority, habit.Priority) : habit.Priority,
-            TrackPlus = diff.TryGetValue("trackplus", out var trackPlus) ? DiffCast(trackPlus, habit.TrackPlus) : habit.TrackPlus,
-            TrackMinus = diff.TryGetValue("trackminus", out var trackMinus) ? DiffCast(trackMinus, habit.TrackMinus) : habit.TrackMinus,
-            ResetPeriod = diff.TryGetValue("resetperiod", out var resetPeriod) ? DiffCast(resetPeriod, habit.ResetPeriod) : habit.ResetPeriod,
+            TrackPlus = diff.TryGetValue(FieldTrackPlus, out var trackPlus) ? DiffCast(trackPlus, habit.TrackPlus) : habit.TrackPlus,
+            TrackMinus = diff.TryGetValue(FieldTrackMinus, out var trackMinus) ? DiffCast(trackMinus, habit.TrackMinus) : habit.TrackMinus,
+            ResetPeriod = diff.TryGetValue(FieldResetPeriod, out var resetPeriod) ? DiffCast(resetPeriod, habit.ResetPeriod) : habit.ResetPeriod,
             Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, habit.Counter) : habit.Counter,
             NegativeCounter = diff.TryGetValue(FieldNegativeCounter, out var negativeCounter) ? DiffCast(negativeCounter, habit.NegativeCounter) : habit.NegativeCounter,
-            TargetCount = diff.TryGetValue("targetcount", out var targetCount) ? (int?)targetCount : habit.TargetCount,
+            TargetCount = diff.TryGetValue(FieldTargetCount, out var targetCount) ? (int?)targetCount : habit.TargetCount,
             Weekdays = diff.TryGetValue(FieldWeekdays, out var weekdays) ? DiffCast(weekdays, habit.HabitWeekdays) : habit.HabitWeekdays,
             ChecklistJson = ApplyChecklistDiff(habit.ChecklistJson, diff)
         }, CancellationToken.None);
@@ -703,15 +955,21 @@ public sealed class UndoableBoardDataService : IBoardDataService
             return;
         }
 
-        var restoredDue = diff.TryGetValue("duedate", out var dueDate) ? (DateOnly?)dueDate : todo.TodoDueDate;
+        var restoredDue = diff.TryGetValue(FieldDueDate, out var dueDate) ? (DateOnly?)dueDate : todo.TodoDueDate;
         var args = (UpdateTodoArgs.From(todo) with
         {
             Title = diff.TryGetValue(FieldTitle, out var title) ? DiffCast(title, todo.Title) : todo.Title,
             Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : todo.Notes,
             Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : todo.Tags,
             Priority = diff.TryGetValue(FieldPriority, out var priority) ? DiffCast(priority, todo.Priority) : todo.Priority,
+            Repeat = diff.TryGetValue(FieldRepeat, out var repeat) ? DiffCast(repeat, todo.TodoRepeat) : todo.TodoRepeat,
+            RepeatInterval = diff.TryGetValue(FieldInterval, out var interval) ? DiffCast(interval, todo.TodoRepeatInterval) : todo.TodoRepeatInterval,
+            RepeatEndDate = diff.TryGetValue(FieldRepeatEndDate, out var endDate) ? (DateOnly?)endDate : todo.TodoRepeatEndDate,
             ChecklistJson = ApplyChecklistDiff(todo.ChecklistJson, diff)
-        }).WithDueDate(restoredDue);
+        }).WithDueDate(restoredDue) with
+        {
+            RepeatAnchorDay = diff.TryGetValue(FieldRepeatAnchorDay, out var anchorDay) ? (int?)anchorDay : todo.TodoRepeatAnchorDay
+        };
         await _inner.UpdateTodoAsync(itemId, args, CancellationToken.None);
     }
 
@@ -729,9 +987,9 @@ public sealed class UndoableBoardDataService : IBoardDataService
             Notes = diff.TryGetValue(FieldNotes, out var notes) ? (string?)notes : daily.Notes,
             Tags = diff.TryGetValue(FieldTags, out var tags) ? (string?)tags : daily.Tags,
             Priority = diff.TryGetValue(FieldPriority, out var priority) ? DiffCast(priority, daily.Priority) : daily.Priority,
-            StartDate = diff.TryGetValue("startdate", out var startDate) ? (DateOnly?)startDate : daily.DailyStartDate,
-            Repeat = diff.TryGetValue("repeat", out var repeat) ? DiffCast(repeat, daily.DailyRepeat) : daily.DailyRepeat,
-            RepeatInterval = diff.TryGetValue("interval", out var interval) ? DiffCast(interval, daily.DailyRepeatInterval) : daily.DailyRepeatInterval,
+            StartDate = diff.TryGetValue(FieldStartDate, out var startDate) ? (DateOnly?)startDate : daily.DailyStartDate,
+            Repeat = diff.TryGetValue(FieldRepeat, out var repeat) ? DiffCast(repeat, daily.DailyRepeat) : daily.DailyRepeat,
+            RepeatInterval = diff.TryGetValue(FieldInterval, out var interval) ? DiffCast(interval, daily.DailyRepeatInterval) : daily.DailyRepeatInterval,
             Weekdays = diff.TryGetValue(FieldWeekdays, out var weekdays) ? DiffCast(weekdays, daily.DailyWeekdays) : daily.DailyWeekdays,
             ChecklistJson = ApplyChecklistDiff(daily.ChecklistJson, diff),
             Counter = diff.TryGetValue(FieldCounter, out var counter) ? DiffCast(counter, daily.Counter) : daily.Counter
@@ -898,11 +1156,19 @@ public sealed class UndoableBoardDataService : IBoardDataService
         return items.FirstOrDefault(x => x.Id == itemId);
     }
 
-    private static bool DatesEqual(DateOnly? itemDate, DateOnly? otherDate) =>
-        itemDate == otherDate;
-
-    private async Task<BoardItem?> FindItemAsync(Guid id, CancellationToken cancellationToken)
+    private Task<BoardItem?> FindItemAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _inner.GetItemAsync(id, cancellationToken);
+        if (_inner.TryGetCachedSnapshot(out var cached) && cached is not null)
+        {
+            var hit = cached.Habits.Cast<BoardItem>().FirstOrDefault(x => x.Id == id)
+                ?? cached.Dailies.Cast<BoardItem>().FirstOrDefault(x => x.Id == id)
+                ?? cached.Todos.Cast<BoardItem>().FirstOrDefault(x => x.Id == id);
+            if (hit is not null)
+            {
+                return Task.FromResult<BoardItem?>(hit);
+            }
+        }
+
+        return _inner.GetItemAsync(id, cancellationToken);
     }
 }

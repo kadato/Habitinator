@@ -16,6 +16,30 @@ public sealed partial class LocalFirstBoardDataService
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            var pending = await store.ListOutboxAsync(userKey, cancellationToken);
+            List<BoardOutboxEntry> remappedRows = [];
+            var hasNewerPendingOps = false;
+            foreach (var row in pending)
+            {
+                var remapped = BoardOutboxPayloadMapper.RemapClientToServerId(row.Kind, row.PayloadJson, clientId, serverItem.Id);
+                if (!string.Equals(remapped, row.PayloadJson, StringComparison.Ordinal))
+                {
+                    row.PayloadJson = remapped;
+                    remappedRows.Add(row);
+                    if (row.OperationId != operationId)
+                    {
+                        hasNewerPendingOps = true;
+                    }
+                }
+                else if (row.OperationId != operationId
+                    && !_inFlightOutboxOperations.Contains(row.OperationId)
+                    && (BoardOutboxReferencedIds.ReferencesItem(row.Kind, row.PayloadJson, clientId)
+                        || BoardOutboxReferencedIds.ReferencesItem(row.Kind, row.PayloadJson, serverItem.Id)))
+                {
+                    hasNewerPendingOps = true;
+                }
+            }
+
             var localRow = await store.FindItemAsync(userKey, clientId, cancellationToken);
             if (localRow is null)
             {
@@ -25,21 +49,24 @@ public sealed partial class LocalFirstBoardDataService
                     "Create operation {OperationId} was acknowledged after its local item was removed. Keeping it deleted.",
                     operationId);
             }
+            else if (hasNewerPendingOps)
+            {
+                // Preserve newer local optimistic edits queued behind this create. Adopt only
+                // the authoritative server id and version so the UI never flickers backwards.
+                await store.DeleteItemAsync(userKey, clientId, cancellationToken);
+                localRow.Id = serverItem.Id;
+                localRow.AwaitingServerCreate = false;
+                localRow.ServerUpdatedAtUtc = serverItem.ServerUpdatedAtUtc ?? localRow.ServerUpdatedAtUtc;
+                await store.UpsertItemAsync(localRow, cancellationToken);
+                _cache.RemoveItem(clientId);
+                _cache.UpdateAfterMutation(localRow.ToModel());
+            }
             else
             {
                 await store.DeleteItemAsync(userKey, clientId, cancellationToken);
                 await store.UpsertItemAsync(BoardLocalRow.FromModel(userKey, serverItem, false), cancellationToken);
-            }
-
-            List<BoardOutboxEntry> remappedRows = [];
-            foreach (var row in await store.ListOutboxAsync(userKey, cancellationToken))
-            {
-                var remapped = BoardOutboxPayloadMapper.RemapClientToServerId(row.Kind, row.PayloadJson, clientId, serverItem.Id);
-                if (!string.Equals(remapped, row.PayloadJson, StringComparison.Ordinal))
-                {
-                    row.PayloadJson = remapped;
-                    remappedRows.Add(row);
-                }
+                _cache.RemoveItem(clientId);
+                _cache.UpdateAfterMutation(serverItem);
             }
 
             if (remappedRows.Count > 0)
@@ -72,10 +99,30 @@ public sealed partial class LocalFirstBoardDataService
                 return;
             }
 
+            var pending = await store.ListOutboxAsync(userKey, cancellationToken);
+            var hasNewerPendingOps = pending.Any(o =>
+                !_inFlightOutboxOperations.Contains(o.OperationId)
+                && BoardOutboxReferencedIds.ReferencesItem(o.Kind, o.PayloadJson, itemId));
+
+            if (hasNewerPendingOps)
+            {
+                // Newer local mutations are still queued for this item. Keep the optimistic
+                // local fields intact and only advance the server version for conflict rebasing.
+                if (serverItem.ServerUpdatedAtUtc is { } nextVersion)
+                {
+                    row.ServerUpdatedAtUtc = nextVersion;
+                    await store.UpsertItemAsync(row, cancellationToken);
+                    await RebasePendingOperationsAsync(userKey, itemId, nextVersion, cancellationToken);
+                }
+
+                return;
+            }
+
             var awaiting = row.AwaitingServerCreate;
             var updated = BoardLocalRow.FromModel(userKey, serverItem, awaiting);
             updated.UserKey = row.UserKey;
             await store.UpsertItemAsync(updated, cancellationToken);
+            _cache.UpdateAfterMutation(serverItem);
 
             // Later pending operations for the same item were built against the version
             // that this one replaced. Rebase them onto the new version so sequential
@@ -102,7 +149,7 @@ public sealed partial class LocalFirstBoardDataService
             }
 
             await store.DeleteItemAsync(userKey, itemId, cancellationToken);
-            _cachedSnapshot = null;
+            _cache.Invalidate();
         }
         finally
         {

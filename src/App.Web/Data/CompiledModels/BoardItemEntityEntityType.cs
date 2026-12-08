@@ -326,13 +326,13 @@ public partial class BoardItemEntityEntityType
             new[] { tags });
 
         var index1 = runtimeEntityType.AddIndex(
-            new[] { userId, deletedAtUtc });
-
-        var index2 = runtimeEntityType.AddIndex(
             new[] { userId, section });
 
-        var index3 = runtimeEntityType.AddIndex(
+        var index2 = runtimeEntityType.AddIndex(
             new[] { userId, updatedAtUtc });
+
+        var index3 = runtimeEntityType.AddIndex(
+            new[] { userId, deletedAtUtc, isArchived });
 
         return runtimeEntityType;
     }

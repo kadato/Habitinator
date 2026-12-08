@@ -23,6 +23,7 @@
     position: relative;
     box-shadow: var(--hab-shadow-sm);
     min-width: 0;
+    contain: layout style;
 }
 
 .board-card mark {

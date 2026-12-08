@@ -420,6 +420,7 @@
         {
             entry = _allEntries[index];
             _allEntries.RemoveAt(index);
+            SortEntries();
             StateHasChanged();
         }
 

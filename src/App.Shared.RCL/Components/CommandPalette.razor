@@ -88,14 +88,14 @@
                                     </div>
                                     @if (item.ChildrenProvider is not null)
                                     {
-                                        <button type="button"
-                                                class="cmd-palette-drilldown-btn"
-                                                title="@Loc.Board["View sub-actions (Right arrow)"]"
-                                                aria-label="@Loc.Board["View sub-actions"]"
-                                                @onclick:stopPropagation="true"
-                                                @onclick="() => DrillDownAsync(item)">
+                                        <span class="cmd-palette-drilldown-btn"
+                                              aria-hidden="true"
+                                              title="@Loc.Board["View sub-actions (Right arrow)"]"
+                                              @onclick:stopPropagation="true"
+                                              @onclick="() => DrillDownAsync(item)">
                                             <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Class="cmd-palette-item-chevron" aria-hidden="true" />
-                                        </button>
+                                        </span>
+                                        <span class="hab-visually-hidden">@Loc.Board["View sub-actions"]</span>
                                     }
                                     else if (!string.IsNullOrEmpty(item.ShortcutBadge))
                                     {

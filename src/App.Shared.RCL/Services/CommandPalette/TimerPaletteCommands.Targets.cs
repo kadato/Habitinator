@@ -16,7 +16,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: "target-config-clear",
                     Title: Loc.Board["Clear active target"],
                     Subtitle: Loc.Board["Remove current target '{0}'", _timer.TargetId],
-                    Category: "Target",
+                    Category: CommandPaletteCategories.Target,
                     Icon: Icons.Material.Filled.TimerOff,
                     Action: async () =>
                     {
@@ -31,7 +31,7 @@ internal sealed partial class TimerPaletteCommands
                 Id: "target-config-custom",
                 Title: Loc.Board["Custom target label…"],
                 Subtitle: Loc.Board["Type a custom free-text label for this session"],
-                Category: "Target",
+                Category: CommandPaletteCategories.Target,
                 Icon: Icons.Material.Filled.Edit,
                 Action: PromptSetCustomTargetAsync,
                 Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"]));
@@ -44,7 +44,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"target-config-habit-{h.Id}",
                     Title: h.Title,
                     Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
-                    Category: "Habits",
+                    Category: CommandPaletteCategories.Habits,
                     Icon: Icons.Material.Filled.Repeat,
                     Action: async () =>
                     {
@@ -63,7 +63,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"target-config-daily-{d.Id}",
                     Title: d.Title,
                     Subtitle: dailySub,
-                    Category: "Dailies",
+                    Category: CommandPaletteCategories.Dailies,
                     Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                     Action: async () =>
                     {
@@ -81,7 +81,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"target-config-todo-{t.Id}",
                     Title: t.Title,
                     Subtitle: Loc.Board["To-do, {0}", due],
-                    Category: "To-dos",
+                    Category: CommandPaletteCategories.Todos,
                     Icon: Icons.Material.Filled.CheckBoxOutlineBlank,
                     Action: async () =>
                     {

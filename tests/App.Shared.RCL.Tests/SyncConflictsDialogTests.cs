@@ -62,4 +62,20 @@ public sealed class SyncConflictsDialogTests : IAsyncDisposable
         provider.Markup.Should().Contain("No field differences");
         provider.Markup.Should().Contain("2026-10-03");
     }
+
+    [Fact]
+    public async Task Renders_Empty_State_When_No_Conflicts()
+    {
+        var provider = _ctx.Render<MudDialogProvider>();
+        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
+        var parameters = new DialogParameters<SyncConflictsDialog>
+        {
+            { x => x.Conflicts, [] }
+        };
+
+        await provider.InvokeAsync(async () => await dialogService.ShowAsync<SyncConflictsDialog>(string.Empty, parameters));
+        await provider.WaitForStateAsync(() => provider.Markup.Contains("No conflicts."), TimeSpan.FromSeconds(5));
+
+        provider.Markup.Should().Contain("No conflicts.");
+    }
 }

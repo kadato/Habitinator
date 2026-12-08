@@ -100,14 +100,14 @@ public sealed class AiChatThreadStore(IJSRuntime js)
     }
 
     /// <summary>Reads stored threads. Returns false when storage is unreachable so the caller can retry later. Skips threads that are already loaded.</summary>
-    public async Task<bool> LoadAsync(string storageKey)
+    public async Task<bool> LoadAsync(string storageKey, CancellationToken cancellationToken = default)
     {
         try
         {
-            var json = await js.InvokeAsync<string?>("localStorage.getItem", CancellationToken.None, new object?[] { storageKey });
+            var json = await js.InvokeAsync<string?>("localStorage.getItem", cancellationToken, new object?[] { storageKey });
             if (!string.IsNullOrWhiteSpace(json))
             {
-                var stored = await Task.Run(() => JsonSerializer.Deserialize(json, AiChatStorageJsonContext.Default.ListStoredThread));
+                var stored = await Task.Run(() => JsonSerializer.Deserialize(json, AiChatStorageJsonContext.Default.ListStoredThread), cancellationToken);
                 if (stored is not null)
                 {
                     var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
@@ -128,7 +128,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
             }
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException or JsonException)
         {
             // Ignore load failures. Chat stays usable without local history.
             return false;
@@ -141,12 +141,12 @@ public sealed class AiChatThreadStore(IJSRuntime js)
     /// resumes the most recent one. Returns true when the greeting was replaced and the caller
     /// must repaint.
     /// </summary>
-    public async Task<bool> RestoreAfterBootAsync(string storageKey)
+    public async Task<bool> RestoreAfterBootAsync(string storageKey, CancellationToken cancellationToken = default)
     {
         var greeting = BootGreetingId is null
             ? null
             : _threads.FirstOrDefault(t => t.Id == BootGreetingId && t.Entries.Count == 1);
-        if (!await LoadAsync(storageKey))
+        if (!await LoadAsync(storageKey, cancellationToken))
         {
             return false;
         }
@@ -207,7 +207,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
     private static string Truncate(string text) =>
         text.Length <= MaxToolTextLength ? text : text[..MaxToolTextLength] + "…";
 
-    public async Task PersistAsync(string storageKey)
+    public async Task PersistAsync(string storageKey, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -223,13 +223,13 @@ public sealed class AiChatThreadStore(IJSRuntime js)
                     ShowDetails = e.ShowDetails
                 }).ToList()
             }).ToList();
-            var json = await Task.Run(() => JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread));
+            var json = await Task.Run(() => JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread), cancellationToken);
             if (json.Length < MaxStorageCharacters)
             {
-                await js.InvokeVoidAsync("localStorage.setItem", CancellationToken.None, new object?[] { storageKey, json });
+                await js.InvokeVoidAsync("localStorage.setItem", cancellationToken, new object?[] { storageKey, json });
             }
         }
-        catch
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException or JsonException)
         {
             // Ignore persist failures. Chat stays usable without local history.
         }

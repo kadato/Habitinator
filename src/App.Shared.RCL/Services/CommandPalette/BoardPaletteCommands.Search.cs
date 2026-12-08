@@ -89,7 +89,7 @@ internal sealed partial class BoardPaletteCommands
                 Id: $"habit-{h.Id}",
                 Title: h.Title,
                 Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
-                Category: "Habits",
+                Category: CommandPaletteCategories.Habits,
                 Icon: Icons.Material.Filled.Repeat,
                 PrimaryAction: async () =>
                 {
@@ -116,7 +116,7 @@ internal sealed partial class BoardPaletteCommands
                 Id: $"daily-{d.Id}",
                 Title: d.Title,
                 Subtitle: isDone ? Loc.Board["Daily, completed today, streak: {0}", d.Counter] : Loc.Board["Daily, streak: {0}", d.Counter],
-                Category: "Dailies",
+                Category: CommandPaletteCategories.Dailies,
                 Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                 PrimaryAction: async () =>
                 {
@@ -143,7 +143,7 @@ internal sealed partial class BoardPaletteCommands
                 Id: $"todo-{t.Id}",
                 Title: t.Title,
                 Subtitle: Loc.Board["To-do, {0}", DescribeTodoStatus(t)],
-                Category: "To-dos",
+                Category: CommandPaletteCategories.Todos,
                 Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
                 PrimaryAction: async () =>
                 {
@@ -185,7 +185,7 @@ internal sealed partial class BoardPaletteCommands
                     Id: $"manage-habit-{h.Id}",
                     Title: h.Title,
                     Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
-                    Category: "Habits",
+                    Category: CommandPaletteCategories.Habits,
                     Icon: Icons.Material.Filled.Repeat,
                     ChildrenProvider: () => Task.FromResult(GetHabitSubActions(h))));
             }
@@ -197,7 +197,7 @@ internal sealed partial class BoardPaletteCommands
                     Id: $"manage-daily-{d.Id}",
                     Title: d.Title,
                     Subtitle: isDone ? Loc.Board["Daily, completed today, streak: {0}", d.Counter] : Loc.Board["Daily, streak: {0}", d.Counter],
-                    Category: "Dailies",
+                    Category: CommandPaletteCategories.Dailies,
                     Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                     ChildrenProvider: () => Task.FromResult(GetDailySubActions(d, isDone))));
             }
@@ -208,7 +208,7 @@ internal sealed partial class BoardPaletteCommands
                     Id: $"manage-todo-{t.Id}",
                     Title: t.Title,
                     Subtitle: Loc.Board["To-do, {0}", DescribeTodoStatus(t)],
-                    Category: "To-dos",
+                    Category: CommandPaletteCategories.Todos,
                     Icon: t.IsCompleted ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CheckBoxOutlineBlank,
                     ChildrenProvider: () => Task.FromResult(GetTodoSubActions(t)),
                 IsUrgent: !t.IsCompleted && t.TodoDueDate.HasValue));

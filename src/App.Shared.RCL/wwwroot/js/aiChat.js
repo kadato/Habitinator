@@ -80,14 +80,26 @@ globalThis.HabitinatorAiChat = {
             }
         } catch (error_) { /* scroll is best effort */ }
     },
+    jumpLabel: "↓ Latest",
+    jumpAriaLabel: "Jump to latest message",
+    setJumpLabels: function (label, ariaLabel) {
+        if (typeof label === "string" && label.length > 0) this.jumpLabel = label;
+        if (typeof ariaLabel === "string" && ariaLabel.length > 0) this.jumpAriaLabel = ariaLabel;
+        var area = this.area();
+        var btn = area ? area.querySelector(":scope > .ai-jump-latest") : null;
+        if (btn) {
+            btn.textContent = this.jumpLabel;
+            btn.setAttribute("aria-label", this.jumpAriaLabel);
+        }
+    },
     showJump: function (area) {
         var btn = area.querySelector(":scope > .ai-jump-latest");
         if (!btn) {
             btn = document.createElement("button");
             btn.type = "button";
             btn.className = "ai-jump-latest";
-            btn.textContent = "↓ Latest";
-            btn.setAttribute("aria-label", "Jump to latest message");
+            btn.textContent = this.jumpLabel;
+            btn.setAttribute("aria-label", this.jumpAriaLabel);
             btn.addEventListener("click", function () {
                 globalThis.HabitinatorAiChat.scrollToBottom();
             });
@@ -122,6 +134,7 @@ globalThis.HabitinatorAiChat = {
             if (!this.drawerKeyHandler) {
                 this.drawerKeyHandler = function (e) {
                     if (e.key !== 'Tab') return;
+                    if (document.querySelector('.mud-popover.mud-popover-open')) return;
                     var box = document.querySelector('.ai-drawer-container');
                     if (!box) return;
                     var items = box.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
@@ -145,7 +158,7 @@ globalThis.HabitinatorAiChat = {
                     (typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(pointer: coarse)').matches);
             } catch (error_) { /* Assume a fine pointer. */ }
             if (!coarse) {
-                var target = container.querySelector('.ai-text-field input:not([disabled])') ||
+                var target = container.querySelector('.ai-text-field textarea:not([disabled]), .ai-text-field input:not([disabled])') ||
                     container.querySelector('button:not([disabled])');
                 if (target) target.focus();
             }

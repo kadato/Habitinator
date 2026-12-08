@@ -88,4 +88,21 @@ public sealed class TagPickerTests : IAsyncDisposable
             () => cut.FindAll(".habit-tag-picker__option")[^1].GetAttribute("aria-selected").Should().Be("true"),
             TimeSpan.FromSeconds(5));
     }
+
+    [Fact]
+    public async Task Shows_Error_When_Adding_Tag_Exceeds_MaxTagsLength()
+    {
+        var existingTags = string.Join(",", Enumerable.Range(1, 70).Select(i => $"tag{i:000}"));
+        var cut = _ctx.Render<TagPicker>(parameters => parameters
+            .Add(p => p.Tags, existingTags)
+            .Add(p => p.Habits, Array.Empty<BoardItem>())
+            .Add(p => p.Dailies, Array.Empty<BoardItem>())
+            .Add(p => p.Todos, Array.Empty<BoardItem>()));
+
+        await cut.Find(".habit-tag-picker__control").ClickAsync();
+        await cut.Find(".habit-tag-picker__search").InputAsync("extra-long-tag-that-overflows");
+        await cut.InvokeAsync(() => cut.Find(".habit-tag-picker__option").Click());
+
+        cut.Find("[role='alert']").TextContent.Should().Contain(BoardTagUtil.MaxTagsLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

@@ -945,4 +945,29 @@ public sealed class CommandPaletteTests : IAsyncDisposable
 
         _paletteService.KnownItemCount.Should().BeLessThanOrEqualTo(250);
     }
+
+    [Fact]
+    public void Scoring_MatchesLocalizedCategoryLabel()
+    {
+        var item = new CommandItem(
+            Id: "nav-theme",
+            Title: "Dark theme",
+            Subtitle: null,
+            Category: CommandPaletteCategories.Appearance,
+            Icon: Icons.Material.Filled.DarkMode);
+
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("hu");
+            var localizedLabel = CommandPaletteCategories.GetLabel(CommandPaletteCategories.Appearance);
+            localizedLabel.Should().NotBe(CommandPaletteCategories.Appearance);
+
+            CommandPaletteScoring.ScoreItem(item, localizedLabel).Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
 }

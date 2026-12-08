@@ -1,145 +1,5 @@
-::deep .app-top-bar.mud-appbar,
-::deep .app-top-bar {
-    flex-wrap: wrap;
-    row-gap: 0.15rem;
-    padding-top: 0.15rem;
-    padding-bottom: 0.15rem;
-    padding-left: var(--space-4);
-    padding-right: var(--space-4);
-    column-gap: var(--space-5);
-    background-color: var(--mud-palette-surface) !important;
-    border-bottom: 1px solid var(--mud-palette-divider) !important;
-}
-
-/* One row fills the app bar: MudToolBar defaults to shrink-wrapped width. Grow it so left/right split works. */
-::deep .app-top-bar.mud-appbar {
-    display: flex;
-}
-
-::deep .app-top-bar .app-top-bar-toolbar,
-::deep .app-top-bar .mud-toolbar-appbar {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    display: flex !important;
-}
-
-::deep .app-top-bar__row {
-    display: flex !important;
-    flex: 1 1 0% !important;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    flex-wrap: nowrap;
-    row-gap: 0.15rem;
-    column-gap: var(--space-5);
-    align-items: center;
-    justify-content: space-between;
-}
-
-::deep .app-top-bar__flex-spacer {
-    flex: 1 1 auto !important;
-    min-width: var(--space-4);
-    align-self: stretch;
-}
-
-::deep .app-top-bar__left {
-    gap: var(--space-5) 0;
-    align-items: center;
-    min-width: 0;
-    flex: 0 1 auto;
-}
-
-::deep .app-top-bar__right {
-    gap: var(--space-4);
-    align-items: center;
-    min-width: 0;
-    flex: 0 0 auto;
-    justify-content: flex-end;
-    margin-left: auto;
-}
-
-::deep .app-top-bar__title {
-    margin: 0;
-    margin-right: 0.9rem;
-    flex-shrink: 0;
-    font-weight: 850 !important;
-    letter-spacing: -0.03em;
-    color: var(--hab-type-daily-ink);
-    line-height: 1.15 !important;
-}
-
-::deep .app-header-profile-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--space-8);
-    height: var(--space-8);
-    border-radius: var(--radius-lg) !important;
-    color: var(--mud-palette-primary);
-    background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent) !important;
-    cursor: pointer;
-}
-
-/* Account rail */
-::deep .app-header-user-rail {
-    gap: 0.6rem 0.9rem;
-    justify-content: flex-end;
-}
-
-::deep .app-header-username-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    max-width: 12rem;
-    height: 2.25rem;
-    padding: 0 0.9rem;
-    border-radius: var(--radius-lg);
-    color: var(--mud-palette-primary-text);
-    background-color: var(--mud-palette-primary);
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-transform: none !important;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-}
-
-/* Profile menu dropdown popover */
-::deep .app-profile-menu-popover {
-    margin-top: 8px;
-    border-radius: var(--radius-xl) !important;
-    border: 1px solid var(--mud-palette-divider) !important;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
-    background-color: var(--mud-palette-surface) !important;
-    overflow: hidden;
-}
-
-::deep .app-profile-menu-popover .dropdown-header {
-    background-color: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
-}
-
-
-
-
-::deep .app-top-bar__stack {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    gap: 0.2rem;
-}
-
-/* Mobile and small screen app chrome profile icon on left nav menu filling rest of header */
+/* Web-specific layout overrides. Shared app-top-bar and skip-link rules live in app.css. */
 @media (max-width: 959.98px) {
-    ::deep .app-branding--header,
-    ::deep .app-top-bar__left,
-    ::deep .app-top-bar__flex-spacer,
     ::deep .app-header-username-btn {
         display: none !important;
     }
@@ -155,70 +15,9 @@
     ::deep .app-top-bar .mud-toolbar-appbar {
         height: auto !important;
         min-height: 54px !important;
-        padding-top: 0.3rem !important;
-        padding-bottom: 0.3rem !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
+        padding-top: var(--space-2) !important;
+        padding-bottom: var(--space-2) !important;
         overflow: visible !important;
-    }
-
-    ::deep .app-top-bar__stack {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        width: 100% !important;
-        gap: var(--space-4) !important;
-        position: static !important;
-        padding-left: 0 !important;
-    }
-
-    ::deep .app-top-bar__row {
-        position: static !important;
-        transform: none !important;
-        display: flex !important;
-        flex: 0 0 auto !important;
-        width: auto !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        order: 1 !important;
-    }
-
-    ::deep .app-top-bar__right {
-        gap: var(--space-1) !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        display: flex !important;
-        align-items: center !important;
-    }
-
-    ::deep .app-header-user-rail {
-        display: flex !important;
-        flex-direction: row !important;
-        gap: var(--space-1) !important;
-        align-items: center !important;
-    }
-
-    ::deep .app-header-profile-btn {
-        width: 2.25rem !important;
-        height: 2.25rem !important;
-        border-radius: var(--radius-lg) !important;
-    }
-
-    ::deep .app-mobile-nav {
-        display: flex !important;
-        flex: 1 1 auto !important;
-        width: auto !important;
-        gap: var(--space-2) !important;
-        align-items: center !important;
-        order: 2 !important;
-    }
-
-    ::deep .app-mobile-nav__item {
-        flex: 1 1 0 !important;
-        min-width: 0 !important;
-        height: 44px !important;
-        min-height: 44px !important;
     }
 
     ::deep .board-main-container.mud-container {
@@ -227,33 +26,19 @@
         padding-top: var(--space-2) !important;
     }
 
-    /* Web app bar measures ~3.5rem. Override the shared fallback so gap is tight */
+    /* Two-row tablet web app bar measures ~6.25rem. Keep sticky controls below it. */
     ::deep .app-shell-layout {
-        --app-top-bar-offset: 3.5rem;
-        --board-sticky-top: 3.5rem;
+        --app-top-bar-offset: 6.25rem;
+        --board-sticky-top: 6.25rem;
     }
 }
 
-/* Phones use the fixed bottom tab bar for navigation, so the authorized top
-   bar hides entirely. Brand, profile menu, and sync live on wider screens
-   and in Settings. The guest bar stays for sign-in. */
 @media (max-width: 767.98px) {
-    ::deep .app-top-bar.mud-appbar:not(.app-top-bar--guest) {
-        display: none !important;
-    }
-
-    ::deep .app-top-bar__left {
-        display: none !important;
-    }
-
-    ::deep .app-top-bar__flex-spacer {
-        display: none !important;
-    }
-
-    ::deep .app-header-profile-btn.mud-icon-button {
-        display: none !important;
-    }
-
+    ::deep .app-branding--header,
+    ::deep .app-top-bar.mud-appbar:not(.app-top-bar--guest),
+    ::deep .app-top-bar__left,
+    ::deep .app-top-bar__flex-spacer,
+    ::deep .app-header-profile-btn.mud-icon-button,
     ::deep .app-mobile-nav {
         display: none !important;
     }
@@ -266,37 +51,4 @@
     ::deep .app-shell-layout .app-shell-main.mud-main-content {
         padding-top: var(--space-2) !important;
     }
-}
-
-/* Extra horizontal breathing room on large viewports. Bootstrap sm/md already step px via px-sm-5. */
-@media (min-width: 1280px) {
-    ::deep .board-main-container.mud-container--fluid,
-    ::deep .board-main-container.mud-container {
-        padding-left: var(--space-8) !important;
-        padding-right: var(--space-8) !important;
-    }
-}
-
-.skip-link {
-    position: absolute;
-    left: -9999px;
-    top: auto;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    z-index: 2000;
-    padding: var(--space-5) var(--space-6);
-    background: var(--mud-palette-primary);
-    color: #fff;
-    font-weight: 600;
-    text-decoration: none;
-    border-radius: var(--space-1);
-}
-
-.skip-link:focus {
-    left: var(--space-4);
-    top: var(--space-4);
-    width: auto;
-    height: auto;
-    overflow: visible;
 }

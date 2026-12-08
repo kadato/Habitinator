@@ -17,6 +17,7 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
     where TResult : class
 {
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+    [Parameter] public bool IsCreate { get; set; }
 
     [Inject] protected IUserNotifier Notifier { get; set; } = default!;
     [Inject] protected IUndoService UndoService { get; set; } = default!;
@@ -25,6 +26,9 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
 
     /// <summary>Label of the single undo entry registered when the dialog session ends.</summary>
     protected abstract string BatchDescription { get; }
+
+    /// <summary>False when the current dialog input is invalid, for example a blank title. Saving invalid input must not overwrite saved state.</summary>
+    protected virtual bool CanSaveValues => true;
 
     private CancellationTokenSource? _debounceCts;
     private Task _saveChain = Task.CompletedTask;
@@ -112,6 +116,13 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
 
         try
         {
+            if (!CanSaveValues)
+            {
+                _dirty = false;
+                _saveStatus = string.Empty;
+                return;
+            }
+
             await SaveValuesAsync(CancellationToken.None);
             _dirty = false;
             _saveStatus = "saved";
@@ -157,6 +168,30 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
         }
 
         _debounceCts = null;
+        try
+        {
+            await _saveChain;
+        }
+        catch
+        {
+            // A prior save failure was already reported. Still flush any newer dirty edits.
+        }
+
+        if (_dirty && CanSaveValues)
+        {
+            try
+            {
+                await SaveValuesAsync(CancellationToken.None);
+                _dirty = false;
+                _saveStatus = "saved";
+            }
+            catch (Exception ex)
+            {
+                _saveStatus = "error";
+                await OnSaveErrorAsync(ex);
+            }
+        }
+
         EndSession();
         MudDialog.Close(DialogResult.Ok(BuildResult(EditDialogAction.Close)));
     }
@@ -170,6 +205,7 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
         }
 
         _sessionEnded = true;
+        _dirty = false;
         _debounceCts?.Cancel();
         EndSession();
         MudDialog.Close(DialogResult.Ok(BuildResult(action)));
@@ -191,7 +227,16 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
 
         try
         {
-            if (_dirty)
+            await _saveChain;
+        }
+        catch
+        {
+            // The failure was already logged or reported. Still flush any newer dirty edits.
+        }
+
+        try
+        {
+            if (_dirty && CanSaveValues)
             {
                 await SaveValuesAsync(CancellationToken.None);
                 _dirty = false;

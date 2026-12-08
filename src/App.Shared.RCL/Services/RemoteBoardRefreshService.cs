@@ -28,6 +28,11 @@ public sealed class RemoteBoardRefreshService(ILogger<RemoteBoardRefreshService>
 
     public Task NotifyFromRemoteAsync(CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
         List<Func<Task>> copy;
         lock (_lock)
         {
@@ -45,6 +50,11 @@ public sealed class RemoteBoardRefreshService(ILogger<RemoteBoardRefreshService>
         {
             foreach (var fn in copy)
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
                 try
                 {
                     await fn();

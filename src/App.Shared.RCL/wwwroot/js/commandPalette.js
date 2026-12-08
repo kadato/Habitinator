@@ -49,6 +49,8 @@ globalThis.HabitinatorCommandPalette = (function () {
     const isMod = e.ctrlKey || e.metaKey;
     if (!isMod) return;
     if ((e.key === 'k' || e.key === 'K') && !e.shiftKey && !e.altKey) {
+      if (globalThis.HabitinatorKeyboardShortcuts?.isEnabled?.() === false) return;
+      if (document.querySelector('.mud-dialog:not(.cmd-palette-dialog), .hab-modal')) return;
       // Allow toggle from anywhere except when user is selecting text with Ctrl+K in an editor that handles it.
       e.preventDefault();
       try {

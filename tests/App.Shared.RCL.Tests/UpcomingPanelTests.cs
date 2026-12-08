@@ -30,6 +30,7 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
     private readonly IUserPreferencesService _prefs = Substitute.For<IUserPreferencesService>();
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private readonly IUndoService _undo = Substitute.For<IUndoService>();
+    private readonly IRenderedComponent<MudPopoverProvider> _popoverProvider;
 
     public UpcomingPanelTests()
     {
@@ -45,7 +46,7 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         _ctx.Services.AddSingleton(_undo);
         _ctx.Services.AddSingleton<TestUserDayService>();
         _ctx.Services.AddSingleton<IUserDayService>(sp => sp.GetRequiredService<TestUserDayService>());
-        _ctx.Render<MudPopoverProvider>();
+        _popoverProvider = _ctx.Render<MudPopoverProvider>();
         _viewState.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<UpcomingViewState?>(null));
         _prefs.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(UserPreferences.CreateDefault()));
         _dateFormat.Format(Arg.Any<DateOnly>()).Returns(x => ((DateOnly)x[0]!).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
@@ -127,6 +128,41 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         checkbox.Change(true);
 
         _boardData.Received(1).ToggleItemAsync(BoardSection.Daily, daily.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Today_Toggle_Updates_Optimistically_And_Reverts_On_Failure()
+    {
+        var daily = new DailyItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Read",
+            DailyStartDate = new DateOnly(2024, 1, 1),
+            DailyRepeat = DailyRepeatType.Daily,
+            DailyRepeatInterval = 1,
+        };
+        var snapshot = new BoardSnapshot([], [daily], []);
+        var tcs = new TaskCompletionSource<BoardItem?>();
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(snapshot));
+        _boardData.ToggleItemAsync(BoardSection.Daily, daily.Id, Arg.Any<CancellationToken>())
+            .Returns(_ => tcs.Task);
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        await cut.WaitForStateAsync(() => cut.Markup.Contains("Read"), TimeSpan.FromSeconds(5));
+
+        var toggleTask = cut.InvokeAsync(() => cut.Find(".upcoming-check input").ChangeAsync(true));
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Find(".upcoming-check input").HasAttribute("checked").Should().BeTrue(),
+            TimeSpan.FromSeconds(5));
+
+        tcs.SetException(new InvalidOperationException("network error"));
+        await toggleTask;
+
+        await cut.WaitForAssertionAsync(
+            () => cut.Find(".upcoming-check input").HasAttribute("checked").Should().BeFalse(),
+            TimeSpan.FromSeconds(5));
+        await _notifier.Received(1).NotifyAsync(Arg.Any<string>(), Severity.Error, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -371,6 +407,62 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
             agenda.TextContent.Should().Contain("Repeats daily");
             agenda.QuerySelectorAll("button[aria-label='Mark Water plants complete']").Should().BeEmpty();
         }, TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task MoveOverdueToToday_Updates_Optimistically_And_Rolls_Back_On_Error()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var first = new TodoItem { Id = Guid.NewGuid(), Title = "Pay rent", TodoDueDate = today.AddDays(-2) };
+        var second = new TodoItem { Id = Guid.NewGuid(), Title = "Email team", TodoDueDate = today.AddDays(-1) };
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [first, second])));
+        var tcs = new TaskCompletionSource<IReadOnlyList<BoardItem>>();
+        _boardData.BulkUpdateTodoDueDatesAsync(Arg.Any<IReadOnlyList<TodoItem>>(), Arg.Any<DateOnly?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => tcs.Task);
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        await cut.WaitForStateAsync(() => cut.FindAll("#upcoming-overdue .cal-row").Count == 2, TimeSpan.FromSeconds(5));
+
+        var moveTask = cut.Find("#upcoming-overdue .cal-card__head button").ClickAsync();
+
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.FindAll("#upcoming-overdue").Should().BeEmpty();
+            cut.Find("#upcoming-day-2024-01-08").TextContent.Should().Contain("Pay rent");
+            cut.Find("#upcoming-day-2024-01-08").TextContent.Should().Contain("Email team");
+        }, TimeSpan.FromSeconds(5));
+
+        tcs.SetException(new InvalidOperationException("network error"));
+        await moveTask;
+
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.FindAll("#upcoming-overdue .cal-row").Should().HaveCount(2);
+        }, TimeSpan.FromSeconds(5));
+        await _notifier.Received(1).NotifyAsync(Arg.Any<string>(), Severity.Error, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Overdue_Row_Menu_Lazy_Mounts_Items_On_Open()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var overdue = new TodoItem { Id = Guid.NewGuid(), Title = "Renew card", TodoDueDate = today.AddDays(-1) };
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new BoardSnapshot([], [], [overdue])));
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        await cut.WaitForStateAsync(() => cut.FindAll("#upcoming-overdue .cal-row").Count == 1, TimeSpan.FromSeconds(5));
+
+        _popoverProvider.Markup.Should().NotContain("Defer by one day");
+
+        await cut.Find("#upcoming-overdue .cal-menu-trigger").ClickAsync();
+
+        await _popoverProvider.WaitForAssertionAsync(
+            () => _popoverProvider.Markup.Should().Contain("Defer by one day"),
+            TimeSpan.FromSeconds(5));
     }
 
     private static AngleSharp.Dom.IElement MonthCell(IRenderedComponent<UpcomingPanel> cut, DateOnly date) =>

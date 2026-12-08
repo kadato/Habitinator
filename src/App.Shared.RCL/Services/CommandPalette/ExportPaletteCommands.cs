@@ -29,7 +29,7 @@ internal sealed class ExportPaletteCommands(
             Id: "action-export-data",
             Title: Loc.Board["Export data"],
             Subtitle: Loc.Board["Download a backup of your board and activity data"],
-            Category: "Actions",
+            Category: CommandPaletteCategories.Actions,
             Icon: Icons.Material.Filled.FileDownload,
             Action: ExportDataAsync,
             Keywords: ["export", "backup", "download", "json", "data"]));

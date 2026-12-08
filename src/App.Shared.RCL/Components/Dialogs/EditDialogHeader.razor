@@ -1,5 +1,6 @@
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
+@using App.Shared.RCL.Services.Js
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -35,6 +36,8 @@
                       Immediate="true"
                       AutoFocus="false"
                       Margin="Margin.Dense"
+                      Error="@ShowEmptyTitleError"
+                      ErrorText="@(ShowEmptyTitleError ? Loc.Dialogs["Title is required"] : null)"
                       aria-label="@(string.IsNullOrWhiteSpace(TitlePlaceholder) ? Loc.Dialogs["Title"] : TitlePlaceholder)"/>
     </div>
 </div>
@@ -47,8 +50,10 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public string SaveStatus { get; set; } = string.Empty;
     [Parameter] public BoardSection? Section { get; set; }
+    [Parameter] public bool IsCreate { get; set; }
 
     private string _title = string.Empty;
+    private bool _titleTouched;
     private MudTextField<string>? _titleInput;
     private DotNetObjectReference<EditDialogHeader>? _swipeRef;
     private ElementReference _headerRef;
@@ -74,17 +79,8 @@
             if (!_swipeStarted)
             {
                 _swipeStarted = true;
-                try
-                {
-                    _swipeRef = DotNetObjectReference.Create(this);
-                    await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/modalSwipe.js");
-                    await JS.InvokeVoidAsync("HabitinatorModalSwipe.initSheet", _headerRef, _swipeRef,
-                        ModalSwipeOptions.DismissDown());
-                }
-                catch
-                {
-                    // Swipe gestures are a touch enhancement. The close button always works.
-                }
+                _swipeRef = DotNetObjectReference.Create(this);
+                await ModalSwipeJs.SafeInitSheetAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
             }
         }
     }
@@ -108,18 +104,12 @@
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            await JS.InvokeVoidAsync("HabitinatorModalSwipe.destroySheet", _headerRef);
-        }
-        catch
-        {
-            // Ignored during disposal.
-        }
-
+        await ModalSwipeJs.SafeDestroySheetAsync(JS, _headerRef);
         _swipeRef?.Dispose();
         _swipeRef = null;
     }
+
+    private bool ShowEmptyTitleError => string.IsNullOrWhiteSpace(_title) && (!IsCreate || _titleTouched);
 
     protected override void OnParametersSet()
     {
@@ -144,6 +134,7 @@
 
     private void OnTitleValueChanged(string value)
     {
+        _titleTouched = true;
         _title = value;
         _ = TitleChanged.InvokeAsync(value);
     }

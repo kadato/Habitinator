@@ -13,31 +13,27 @@ namespace App.Shared.RCL.Services.CommandPalette;
 ///     <c>TimerPaletteCommands.Wizard.cs</c>, and target and duration configuration in
 ///     <c>TimerPaletteCommands.Targets.cs</c>.
 /// </remarks>
-#pragma warning disable S107 // Palette fragment needs timer, board, dialogs, notifier, log, and navigation callbacks together.
 internal sealed partial class TimerPaletteCommands(
     GlobalTimerService timer,
     IBoardReadService boardData,
-    IDialogService dialogs,
-    IUserNotifier notifier,
     ITimerSessionLogService? timerSessionLog,
     Func<string, Task> navigate,
-    Action close,
-    Func<Task> notifyRefresh)
+    PaletteHostCallbacks host)
 {
     private readonly GlobalTimerService _timer = timer;
     private readonly IBoardReadService _boardData = boardData;
-    private readonly IDialogService _dialogs = dialogs;
-    private readonly IUserNotifier _notifier = notifier;
+    private readonly IDialogService _dialogs = host.Dialogs;
+    private readonly IUserNotifier _notifier = host.Notifier;
     private readonly ITimerSessionLogService? _timerSessionLog = timerSessionLog;
     private readonly Func<string, Task> _navigate = navigate;
-    private readonly Action _close = close;
-    private readonly Func<Task> _notifyRefresh = notifyRefresh;
+    private readonly Action _close = host.Close;
+    private readonly Func<Task> _notifyRefresh = host.NotifyRefresh;
 
-    private const string SuggestedCategory = "Suggested";
-    private const string ActionsCategory = "Actions";
-    private const string TimerCategory = "Timer";
-    private const string DurationCategory = "Duration";
-    private const string ModeCategory = "Mode";
+    private const string SuggestedCategory = CommandPaletteCategories.Suggested;
+    private const string ActionsCategory = CommandPaletteCategories.Actions;
+    private const string TimerCategory = CommandPaletteCategories.Timer;
+    private const string DurationCategory = CommandPaletteCategories.Duration;
+    private const string ModeCategory = CommandPaletteCategories.Mode;
     private static string GeneralSessionLabel => Loc.Board["General Session"];
     private static string ResetFocusTimerTitle => Loc.Board["Reset focus timer"];
     private static string ResetPomodoroIdleSubtitle => Loc.Board["Reset Pomodoro intervals and return to idle"];

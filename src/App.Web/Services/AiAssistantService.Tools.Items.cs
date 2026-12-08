@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Web.Tooling;
 
 namespace App.Web.Services;
 
@@ -18,39 +19,39 @@ public sealed partial class AiAssistantService
     {
         switch (toolName)
         {
-            case "rename_item":
+            case BoardToolCatalog.Names.RenameItem:
                 await RunRenameItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "set_due_date":
+            case BoardToolCatalog.Names.SetDueDate:
                 await RunSetDueDateAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "set_priority":
+            case BoardToolCatalog.Names.SetPriority:
                 await RunSetPriorityAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "archive_item":
+            case BoardToolCatalog.Names.ArchiveItem:
                 await RunArchiveItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "unarchive_item":
+            case BoardToolCatalog.Names.UnarchiveItem:
                 await RunUnarchiveItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "update_tags":
+            case BoardToolCatalog.Names.UpdateTags:
                 await RunUpdateTagsAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "append_notes":
+            case BoardToolCatalog.Names.AppendNotes:
                 await RunAppendNotesAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "set_daily_weekdays":
+            case BoardToolCatalog.Names.SetDailyWeekdays:
                 await RunSetDailyWeekdaysAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "set_habit_weekdays":
+            case BoardToolCatalog.Names.SetHabitWeekdays:
                 await RunSetHabitWeekdaysAsync(root, userId, exec, cancellationToken);
                 break;
         }
@@ -107,8 +108,7 @@ public sealed partial class AiAssistantService
             return;
         }
 
-        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-        var todo = snapshot.Todos.FirstOrDefault(t => t.Id == itemId);
+        var todo = await boards.GetItemAsync(userId, itemId, cancellationToken) as TodoItem;
         if (todo is null)
         {
             exec.Result = $"Error: to-do {itemId} not found. set_due_date only applies to todos.";
@@ -324,8 +324,7 @@ public sealed partial class AiAssistantService
             return;
         }
 
-        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-        var daily = snapshot.Dailies.FirstOrDefault(d => d.Id == itemId);
+        var daily = await boards.GetItemAsync(userId, itemId, cancellationToken) as DailyItem;
         if (daily is null)
         {
             exec.Result = $"Error: daily {itemId} not found.";
@@ -364,8 +363,7 @@ public sealed partial class AiAssistantService
 
         var mask = HabitSchedule.Normalize(rawMask);
 
-        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-        var habit = snapshot.Habits.FirstOrDefault(h => h.Id == itemId);
+        var habit = await boards.GetItemAsync(userId, itemId, cancellationToken) as HabitItem;
         if (habit is null)
         {
             exec.Result = $"Error: habit {itemId} not found.";
@@ -391,21 +389,14 @@ public sealed partial class AiAssistantService
         return Guid.TryParse(idText, out itemId);
     }
 
-    /// <summary>Resolves the section and the item in one read so both callers share the same not-found path.</summary>
+    /// <summary>Resolves the active item and its section in a single indexed lookup.</summary>
     private async Task<(BoardItem? Item, BoardSection? Section)> FindItemAsync(
         Guid userId,
         Guid itemId,
         CancellationToken cancellationToken)
     {
-        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
-        if (section is null)
-        {
-            return (null, null);
-        }
-
-        var snapshot = await boards.GetSnapshotAsync(userId, 500, cancellationToken);
-        var item = snapshot.Habits.Cast<BoardItem>().Concat(snapshot.Dailies).Concat(snapshot.Todos).FirstOrDefault(i => i.Id == itemId);
-        return (item, section);
+        var item = await boards.GetItemAsync(userId, itemId, cancellationToken);
+        return item is null ? (null, null) : (item, item.Section);
     }
 
     /// <summary>One edit expressed per section, so a single id works for habits, dailies, and todos.</summary>

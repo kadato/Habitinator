@@ -198,6 +198,7 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
             ("old-thread", "Old", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), "old question"),
             ("new-thread", "New", new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), "newer question")));
         var setItem = _ctx.JSInterop.SetupVoid("localStorage.setItem", _ => true);
+        setItem.SetVoidResult();
 
         var cut = _ctx.Render<AiAssistantDrawer>();
         await cut.WaitForAssertionAsync(
@@ -421,6 +422,27 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
             () => cut.Markup.Should().Contain("chat still works"),
             TimeSpan.FromSeconds(5));
         cut.FindAll(".ai-message--user").Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Pending_prompt_does_not_send_when_ai_is_disabled()
+    {
+        var prefs = UserPreferences.CreateDefault();
+        prefs.Ai.Enabled = false;
+        _preferences.GetAsync(Arg.Any<CancellationToken>()).Returns(prefs);
+        _sessionState.SetAiDrawer(false);
+        var cut = _ctx.Render<AiAssistantDrawer>();
+
+        _sessionState.PendingAiPrompt = "My goal is: Read every morning";
+        _sessionState.AutoSendPendingAiPrompt = true;
+        await cut.InvokeAsync(() => _sessionState.SetAiDrawer(true));
+
+        await cut.WaitForAssertionAsync(() =>
+        {
+            cut.Markup.Should().Contain("Turn on AI in Settings");
+            _sessionState.PendingAiPrompt.Should().BeNull();
+        }, TimeSpan.FromSeconds(5));
+        _aiService.DidNotReceive().StreamChatAsync(Arg.Any<AiChatRequest>(), Arg.Any<CancellationToken>());
     }
 
     private static async IAsyncEnumerable<AiChatStreamEvent> StreamEvents(params AiChatStreamEvent[] events)

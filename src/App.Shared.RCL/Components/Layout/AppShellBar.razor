@@ -1,0 +1,57 @@
+@namespace App.Shared.RCL.Components.Layout
+@using App.Shared.RCL.Services
+@using App.Shared.RCL.Services.CommandPalette
+@using MudBlazor
+@inject ICommandPaletteService PaletteService
+@inject BoardUiSessionState UiSessionState
+
+<MudAppBar Elevation="0" Dense="@Dense" Class="app-top-bar" ToolBarClass="app-top-bar-toolbar" role="banner">
+    <div class="app-top-bar__stack w-100">
+        <div class="app-top-bar__row d-flex">
+            @if (LeftContent is not null)
+            {
+                <div class="app-top-bar__left d-flex align-center">
+                    @LeftContent
+                    <div class="app-show-desktop-only align-center">
+                        <NavMenu />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="app-show-desktop-only align-center">
+                    <NavMenu />
+                </div>
+            }
+            <div class="app-top-bar__flex-spacer" aria-hidden="true"></div>
+            <div class="app-top-bar__right d-flex align-center">
+                <div class="app-header-user-rail d-flex align-center">
+                    <GlobalTimerChip />
+                    <GitHubRepoLink />
+                    <span class="d-inline-flex align-center sync-indicator-wrap">
+                        <SyncStatusIndicator IconOnly="true" />
+                    </span>
+                    <MudIconButton Icon="@Icons.Material.Filled.Keyboard"
+                                   Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
+                                   title="@Loc.Common["Open command palette (Ctrl+K)"]"
+                                   OnClick="() => PaletteService.Toggle()" />
+                    <MudIconButton Icon="@Icons.Material.Filled.SmartToy"
+                                   Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   aria-label="@Loc.Common["AI assistant"]"
+                                   OnClick="() => UiSessionState.ToggleAiDrawer()" />
+                    @RightExtraContent
+                </div>
+            </div>
+        </div>
+        <NavMenu MobileTopBar="true" />
+    </div>
+</MudAppBar>
+
+@code {
+    [Parameter] public bool Dense { get; set; } = true;
+    [Parameter] public RenderFragment? LeftContent { get; set; }
+    [Parameter] public RenderFragment? RightExtraContent { get; set; }
+}

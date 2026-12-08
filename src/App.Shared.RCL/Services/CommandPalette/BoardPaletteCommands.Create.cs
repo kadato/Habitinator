@@ -1,5 +1,4 @@
 using App.Shared.RCL.Components;
-using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 
 using MudBlazor;
@@ -20,12 +19,8 @@ internal sealed partial class BoardPaletteCommands
         _close();
         try
         {
-            var item = await _boardData.CreateItemAsync(section, GetDefaultTitle(section));
-            await _notifyRefresh();
-            if (item is not null)
+            if (await BoardItemEditor.CreateAndEditAsync(_dialogs, _boardData, section))
             {
-                await ShowCreateDialogAsync(item);
-                await PruneUnchangedItemAsync(item);
                 await _notifyRefresh();
             }
         }
@@ -90,70 +85,4 @@ internal sealed partial class BoardPaletteCommands
             BoardSection.Todo => Loc.Board["To-do"],
             _ => section.ToString()
         };
-
-    private static string GetDefaultTitle(BoardSection section) =>
-        section switch
-        {
-            BoardSection.Habit => "New Habit",
-            BoardSection.Daily => "New Daily",
-            BoardSection.Todo => "New To-do",
-            _ => "New Item"
-        };
-
-    private async Task ShowCreateDialogAsync(BoardItem item)
-    {
-        var options = DialogDefaults.SmallEditor;
-        var dialog = item switch
-        {
-            HabitItem habit => await _dialogs.ShowAsync<EditHabitDialog>(
-                string.Empty, new DialogParameters<EditHabitDialog> { { x => x.Item, habit } }, options),
-            DailyItem daily => await _dialogs.ShowAsync<EditDailyDialog>(
-                string.Empty, new DialogParameters<EditDailyDialog> { { x => x.Item, daily } }, options),
-            TodoItem todo => await _dialogs.ShowAsync<EditTodoDialog>(
-                string.Empty, new DialogParameters<EditTodoDialog> { { x => x.Item, todo } }, options),
-            _ => null
-        };
-
-        if (dialog is null)
-        {
-            return;
-        }
-
-        var result = await dialog.Result;
-        await HandleCreateDialogResultAsync(item, result);
-    }
-
-    private async Task HandleCreateDialogResultAsync(BoardItem item, DialogResult? result)
-    {
-        if (result is not { Canceled: false, Data: not null })
-        {
-            return;
-        }
-
-        EditDialogAction? action = result.Data switch
-        {
-            EditHabitDialogResult h => h.Action,
-            EditDailyDialogResult d => d.Action,
-            EditTodoDialogResult t => t.Action,
-            _ => null
-        };
-
-        if (action == EditDialogAction.Archive)
-        {
-            await _boardData.ArchiveItemAsync(item.Section, item.Id);
-        }
-        else if (action == EditDialogAction.Delete)
-        {
-            await _boardData.DeleteItemAsync(item.Section, item.Id);
-        }
-    }
-
-    private async Task PruneUnchangedItemAsync(BoardItem item)
-    {
-        var current = await _boardData.GetItemAsync(item.Id);
-        if (current is not null && current == item)
-        {
-            await _boardData.DeleteItemAsync(item.Section, item.Id);
-        }
-    }
 }

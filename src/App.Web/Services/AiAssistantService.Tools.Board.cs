@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Web.Tooling;
 
 namespace App.Web.Services;
 
@@ -19,35 +20,35 @@ public sealed partial class AiAssistantService
     {
         switch (toolName)
         {
-            case "get_board_summary":
+            case BoardToolCatalog.Names.GetBoardSummary:
                 await RunBoardSummaryAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "get_snapshot":
+            case BoardToolCatalog.Names.GetSnapshot:
                 await RunSnapshotAsync(userId, exec, cancellationToken);
                 break;
 
-            case "get_archived":
+            case BoardToolCatalog.Names.GetArchived:
                 await RunArchivedSnapshotAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "create_item":
+            case BoardToolCatalog.Names.CreateItem:
                 await RunCreateItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "create_items":
+            case BoardToolCatalog.Names.CreateItems:
                 await RunCreateItemsAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "toggle_item":
+            case BoardToolCatalog.Names.ToggleItem:
                 await RunToggleItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "habit_plus":
+            case BoardToolCatalog.Names.HabitPlus:
                 await RunHabitPlusAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "habit_minus":
+            case BoardToolCatalog.Names.HabitMinus:
                 await RunHabitMinusAsync(root, userId, exec, cancellationToken);
                 break;
         }

@@ -9,55 +9,19 @@
 @inject ISnackbar Snackbar
 @inject IActivityStatisticsReader StatsReader
 @inject IBoardReadService BoardData
-@inject ICommandPaletteService PaletteService
 @inject MobileBackHandler MobileBack
 @inject InAppRouteHistory RouteHistory
 
 <PageTitle>@PageTitles.Brand</PageTitle>
 
 <MudThemeProvider @ref="MudThemeProviderRef" Theme="@HabitinatorMudTheme.Default" @bind-IsDarkMode="IsDarkMode"/>
-<MudPopoverProvider/>
-<MudDialogProvider BackdropClick="true"/>
-<MudSnackbarProvider/>
-<TimeZoneInitializer />
-<CommandPalette />
+<AppShellProviders />
 
-<MudLayout Class="app-shell-layout">
+<MudLayout Class="app-shell-layout app-shell--maui">
     @if (Session.IsLoggedIn)
     {
         <AiAssistantDrawer />
-    }
-    @if (Session.IsLoggedIn)
-    {
-        <MudAppBar Elevation="0" Class="app-top-bar" ToolBarClass="app-top-bar-toolbar">
-            <div class="app-top-bar__stack w-100">
-                <div class="app-top-bar__row d-flex">
-                    <div class="app-show-desktop-only align-center">
-                        <NavMenu />
-                    </div>
-                    <div class="app-top-bar__flex-spacer" aria-hidden="true"></div>
-                    <div class="app-top-bar__right d-flex align-center">
-                        <GlobalTimerChip />
-                        <GitHubRepoLink />
-                        <span class="d-inline-flex align-center sync-indicator-wrap">
-                            <SyncStatusIndicator IconOnly="true" />
-                        </span>
-                        <MudIconButton Icon="@Icons.Material.Filled.Keyboard"
-                                       Color="Color.Primary"
-                                       Size="Size.Medium"
-                                       aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
-                                       title="@Loc.Common["Open command palette (Ctrl+K)"]"
-                                       OnClick="() => PaletteService.Toggle()" />
-                        <MudIconButton Icon="@Icons.Material.Filled.SmartToy"
-                                       Color="Color.Primary"
-                                       Size="Size.Medium"
-                                       aria-label="@Loc.Common["AI assistant"]"
-                                       OnClick="() => UiSessionState.ToggleAiDrawer()" />
-                    </div>
-                </div>
-                <NavMenu MobileTopBar="true" />
-            </div>
-        </MudAppBar>
+        <AppShellBar Dense="false" />
     }
     <MudMainContent Class="app-shell-main">
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pb-3 px-3 px-sm-4 board-main-container">

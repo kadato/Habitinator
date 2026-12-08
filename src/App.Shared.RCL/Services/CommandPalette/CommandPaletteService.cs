@@ -11,6 +11,14 @@ namespace App.Shared.RCL.Services.CommandPalette;
 /// Command palette entry point. State and cross-area composition live here;
 /// board, timer, navigation, and export commands live in their own classes.
 /// </summary>
+internal sealed record PaletteHostCallbacks(
+    IDialogService Dialogs,
+    IUserNotifier Notifier,
+    Action Close,
+    Func<Task> NotifyRefresh,
+    BoardUiSessionState? UiSession = null,
+    IUserDayService? UserDay = null);
+
 #pragma warning disable S107 // Palette aggregator wires board, timer, navigation, and export collaborators; splitting it would scatter one composition root.
 public sealed class CommandPaletteService : ICommandPaletteService
 {
@@ -47,26 +55,19 @@ public sealed class CommandPaletteService : ICommandPaletteService
         IUserDayService? userDay = null)
     {
         _boardData = boardData;
-        Action close = Close;
-        Func<Task> notifyRefresh = NotifyBoardRefreshAsync;
-        _navigation = new NavigationPaletteCommands(nav, boardData, dialogs, preferences, notifier, close, notifyRefresh, uiSession, timeZoneService, userDay);
+        var host = new PaletteHostCallbacks(dialogs, notifier, Close, NotifyBoardRefreshAsync, uiSession, userDay);
+        _navigation = new NavigationPaletteCommands(nav, boardData, preferences, host, timeZoneService);
         _board = new BoardPaletteCommands(
             boardData,
             undo,
-            dialogs,
-            notifier,
             (type, title, id) =>
             {
                 timer.SelectTarget(type, title, id);
                 timer.Start();
             },
-            close,
-            notifyRefresh,
-            uiSession,
-            userDay);
-        _timers = new TimerPaletteCommands(
-            timer, boardData, dialogs, notifier, timerSessionLog, _navigation.NavigateAsync, close, notifyRefresh);
-        _exportCommands = new ExportPaletteCommands(export, boardData, js, dialogs, notifier, close);
+            host);
+        _timers = new TimerPaletteCommands(timer, boardData, timerSessionLog, _navigation.NavigateAsync, host);
+        _exportCommands = new ExportPaletteCommands(export, boardData, js, dialogs, notifier, host.Close);
         _refresh = refresh;
         _uiSession = uiSession;
         _userDay = userDay;
@@ -201,11 +202,11 @@ public sealed class CommandPaletteService : ICommandPaletteService
             var match = rootCommands.FirstOrDefault(c => c.Id == id);
             if (match is not null)
             {
-                recent.Add(match with { Category = "Recent" });
+                recent.Add(match with { Category = CommandPaletteCategories.Recent });
             }
             else if (_knownItems.TryGetValue(id, out var known))
             {
-                recent.Add(known with { Category = "Recent" });
+                recent.Add(known with { Category = CommandPaletteCategories.Recent });
             }
         }
 
@@ -316,7 +317,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
                 Id: $"quick-add-{capturedSection}-{preview.GetHashCode(StringComparison.Ordinal):x}",
                 Title: Loc.Board["Add {0}: {1}", SectionLabel(capturedSection), preview],
                 Subtitle: subtitle,
-                Category: "Quick add",
+                Category: CommandPaletteCategories.QuickAdd,
                 Icon: Icons.Material.Filled.Add,
                 Action: () => _board.CreateItemWithTitleAsync(capturedSection, capturedTitle),
                 Keywords: ["add", "quick", "create", capturedSection.ToString().ToLowerInvariant()])
@@ -341,7 +342,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
             Id: $"ask-ai-{prompt.GetHashCode(StringComparison.Ordinal):x}",
             Title: Loc.Board["Ask AI about \"{0}\"", Truncate(prompt, 48)],
             Subtitle: Loc.Board["Open the assistant with this question"],
-            Category: "AI assistant",
+            Category: CommandPaletteCategories.AiAssistant,
             Icon: Icons.Material.Filled.SmartToy,
             Action: () =>
             {

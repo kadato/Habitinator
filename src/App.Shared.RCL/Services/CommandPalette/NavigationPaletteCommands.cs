@@ -9,31 +9,26 @@ using MudBlazor;
 namespace App.Shared.RCL.Services.CommandPalette;
 
 /// <summary>Navigation, dialogs, theme, and preference commands.</summary>
-internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these dependencies would change the only call site in CommandPaletteService.
+internal sealed class NavigationPaletteCommands(
     NavigationManager nav,
     IBoardReadService boardData,
-    IDialogService dialogs,
     IUserPreferencesService preferences,
-    IUserNotifier notifier,
-    Action close,
-    Func<Task> notifyRefresh,
-    BoardUiSessionState? uiSession = null,
-    IUserTimeZoneService? timeZoneService = null,
-    IUserDayService? userDay = null)
+    PaletteHostCallbacks host,
+    IUserTimeZoneService? timeZoneService = null)
 {
     private readonly NavigationManager _nav = nav;
     private readonly IBoardReadService _boardData = boardData;
-    private readonly IDialogService _dialogs = dialogs;
+    private readonly IDialogService _dialogs = host.Dialogs;
     private readonly IUserPreferencesService _preferences = preferences;
-    private readonly IUserNotifier _notifier = notifier;
-    private readonly Action _close = close;
-    private readonly Func<Task> _notifyRefresh = notifyRefresh;
-    private readonly BoardUiSessionState? _uiSession = uiSession;
+    private readonly IUserNotifier _notifier = host.Notifier;
+    private readonly Action _close = host.Close;
+    private readonly Func<Task> _notifyRefresh = host.NotifyRefresh;
+    private readonly BoardUiSessionState? _uiSession = host.UiSession;
     private readonly IUserTimeZoneService? _timeZoneService = timeZoneService;
-    private readonly IUserDayService? _userDay = userDay;
+    private readonly IUserDayService? _userDay = host.UserDay;
 
-    private const string NavigationCategory = "Navigation";
-    private const string AppearanceCategory = "Appearance";
+    private const string NavigationCategory = CommandPaletteCategories.Navigation;
+    private const string AppearanceCategory = CommandPaletteCategories.Appearance;
     private const string SettingsPath = "/settings";
     private const string KwTheme = "theme";
 
@@ -157,7 +152,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "action-archive",
             Title: Loc.Board["Open archive"],
             Subtitle: Loc.Board["Browse and restore archived board items"],
-            Category: "Actions",
+            Category: CommandPaletteCategories.Actions,
             Icon: Icons.Material.Filled.Archive,
             Action: OpenArchiveAsync,
             Keywords: ["archive", "archived", "restore", "history"]));
@@ -169,7 +164,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "action-tags",
             Title: Loc.Board["Manage tags"],
             Subtitle: Loc.Board["Rename, merge, or delete tags across the board"],
-            Category: "Actions",
+            Category: CommandPaletteCategories.Actions,
             Icon: Icons.Material.Filled.Label,
             Action: OpenTagManagerAsync,
             Keywords: ["tags", "labels", "rename", "merge", "delete", "organize"]));
@@ -181,7 +176,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "nav-help",
             Title: Loc.Board["Keyboard shortcuts and quick add"],
             Subtitle: Loc.Board["See every shortcut and the inline add syntax"],
-            Category: "Help",
+            Category: CommandPaletteCategories.Help,
             Icon: Icons.Material.Filled.Keyboard,
             ShortcutBadge: "?",
             Action: ShowHelpAsync,
@@ -200,7 +195,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "action-yesterday-retro",
             Title: Loc.Board["Yesterday's dailies check-in"],
             Subtitle: Loc.Board["Review and backdate unfinished dailies from yesterday"],
-            Category: "Actions",
+            Category: CommandPaletteCategories.Actions,
             Icon: Icons.Material.Filled.History,
             Action: OpenYesterdayRetroAsync,
             Keywords: ["yesterday", "retro", "dailies", "checkin", "backdate", "review"]));
@@ -256,7 +251,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "ai-prompt-plan",
             Title: Loc.Board["Ask AI to plan my day"],
             Subtitle: Loc.Board["Open the assistant with a day-planning prompt"],
-            Category: "AI assistant",
+            Category: CommandPaletteCategories.AiAssistant,
             Icon: Icons.Material.Filled.WbSunny,
             Action: () =>
             {
@@ -271,7 +266,7 @@ internal sealed class NavigationPaletteCommands( // NOSONAR: grouping these depe
             Id: "ai-prompt-review",
             Title: Loc.Board["Ask AI for overdue review"],
             Subtitle: Loc.Board["Open the assistant with overdue and pending review"],
-            Category: "AI assistant",
+            Category: CommandPaletteCategories.AiAssistant,
             Icon: Icons.Material.Filled.Checklist,
             Action: () =>
             {

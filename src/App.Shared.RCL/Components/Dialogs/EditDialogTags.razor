@@ -1,0 +1,52 @@
+<div class="hab-advanced @(_open ? "hab-advanced--open" : string.Empty)">
+    <button type="button"
+            class="hab-advanced__trigger"
+            @onclick="ToggleAsync"
+            aria-expanded="@(_open ? "true" : "false")">
+        <span>@Loc.Dialogs["Tags"]@TagCountSuffix</span>
+        <span class="hab-advanced__chevron" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+    </button>
+    @if (_open)
+    {
+        <div class="hab-advanced__body">
+            <TagPicker Tags="Tags" TagsChanged="OnTagsChangedAsync" TriggerId="@TriggerId" @ref="_tagPicker" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Tags { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> TagsChanged { get; set; }
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public string TriggerId { get; set; } = string.Empty;
+
+    private bool _open;
+    private TagPicker? _tagPicker;
+
+    private string TagCountSuffix
+    {
+        get
+        {
+            var count = EditDialogHelpers.CountTags(Tags);
+            return count > 0 ? $" ({count})" : string.Empty;
+        }
+    }
+
+    public void Dismiss() => _tagPicker?.Dismiss();
+
+    protected override void OnParametersSet()
+    {
+        _open = Open;
+    }
+
+    private Task ToggleAsync()
+    {
+        _open = !_open;
+        return OpenChanged.InvokeAsync(_open);
+    }
+
+    private Task OnTagsChangedAsync(string value) => TagsChanged.InvokeAsync(value);
+}

@@ -225,6 +225,12 @@
   <data name="Couldn't rename the tag." xml:space="preserve">
     <value>A címkét nem sikerült átnevezni.</value>
   </data>
+  <data name="Couldn't restore that version." xml:space="preserve">
+    <value>Nem sikerült visszaállítani azt a verziót.</value>
+  </data>
+  <data name="Couldn't retry the change." xml:space="preserve">
+    <value>Nem sikerült újrapróbálni a módosítást.</value>
+  </data>
   <data name="Couldn't save. Try again." xml:space="preserve">
     <value>Nem sikerült menteni. Próbáld újra.</value>
   </data>
@@ -549,6 +555,9 @@
   <data name="Keyboard shortcuts and quick add" xml:space="preserve">
     <value>Gyorsbillentyűk és gyors hozzáadás</value>
   </data>
+  <data name="Last synced {0}" xml:space="preserve">
+    <value>Utoljára szinkronizálva: {0}</value>
+  </data>
   <data name="Launching installer…" xml:space="preserve">
     <value>Telepítő indítása…</value>
   </data>
@@ -668,6 +677,9 @@
   </data>
   <data name="No changes yet." xml:space="preserve">
     <value>Még nincs változás.</value>
+  </data>
+  <data name="No conflicts." xml:space="preserve">
+    <value>Nincsenek ütközések.</value>
   </data>
   <data name="No due date" xml:space="preserve">
     <value>Nincs határidő</value>
@@ -885,6 +897,9 @@
   <data name="Restore backup?" xml:space="preserve">
     <value>Visszaállítod a biztonsági mentést?</value>
   </data>
+  <data name="Restore my version" xml:space="preserve">
+    <value>Saját verzió visszaállítása</value>
+  </data>
   <data name="Restored {0}" xml:space="preserve">
     <value>Visszaállítva: {0}</value>
   </data>
@@ -1038,21 +1053,6 @@
   <data name="Stuck after {0} tries. Retry or discard it." xml:space="preserve">
     <value>{0} próbálkozás után elakadt. Próbáld újra, vagy vesd el.</value>
   </data>
-  <data name="That change is being sent. Try again in a moment." xml:space="preserve">
-    <value>Ezt a módosítást éppen küldi a rendszer. Próbáld újra egy pillanat múlva.</value>
-  </data>
-  <data name="Couldn't retry the change." xml:space="preserve">
-    <value>Nem sikerült újrapróbálni a módosítást.</value>
-  </data>
-  <data name="Restore my version" xml:space="preserve">
-    <value>Saját verzió visszaállítása</value>
-  </data>
-  <data name="Couldn't restore that version." xml:space="preserve">
-    <value>Nem sikerült visszaállítani azt a verziót.</value>
-  </data>
-  <data name="Your version is queued to sync." xml:space="preserve">
-    <value>A saját verziód szinkronizálásra vár.</value>
-  </data>
   <data name="Sun" xml:space="preserve">
     <value>V</value>
   </data>
@@ -1083,11 +1083,17 @@
   <data name="Tags cannot contain commas." xml:space="preserve">
     <value>A címkék nem tartalmazhatnak vesszőt.</value>
   </data>
+  <data name="Tags exceed the {0}-character limit." xml:space="preserve">
+    <value>A címkék legfeljebb {0} karakter hosszúak lehetnek.</value>
+  </data>
   <data name="Target label" xml:space="preserve">
     <value>Cél neve</value>
   </data>
   <data name="Target:" xml:space="preserve">
     <value>Cél:</value>
+  </data>
+  <data name="That change is being sent. Try again in a moment." xml:space="preserve">
+    <value>Ezt a módosítást éppen küldi a rendszer. Próbáld újra egy pillanat múlva.</value>
   </data>
   <data name="The board is still loading." xml:space="preserve">
     <value>A tábla még töltődik.</value>
@@ -1121,6 +1127,9 @@
   </data>
   <data name="Title" xml:space="preserve">
     <value>Cím</value>
+  </data>
+  <data name="Title is required" xml:space="preserve">
+    <value>A cím megadása kötelező</value>
   </data>
   <data name="to open this list again." xml:space="preserve">
     <value>a lista újbóli megnyitásához.</value>
@@ -1242,6 +1251,9 @@
   <data name="You didn't finish these dailies on" xml:space="preserve">
     <value>Ezeket a napi teendőket nem fejezted be ekkor:</value>
   </data>
+  <data name="Your version is queued to sync." xml:space="preserve">
+    <value>A saját verziód szinkronizálásra vár.</value>
+  </data>
   <data name="{0} ({1})" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>
@@ -1274,9 +1286,6 @@
   </data>
   <data name="{0} {1} saved on this device. Will sync automatically when connected." xml:space="preserve">
     <value>{0} {1} mentve ezen az eszközön. Kapcsolódáskor automatikusan szinkronizálódik.</value>
-  </data>
-  <data name="Last synced {0}" xml:space="preserve">
-    <value>Utoljára szinkronizálva: {0}</value>
   </data>
   <data name="{0}, {1}" xml:space="preserve">
     <value>{0}, {1}</value>

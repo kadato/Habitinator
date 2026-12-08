@@ -156,7 +156,7 @@ internal sealed partial class TimerPaletteCommands
                 Id: "timer-target-empty",
                 Title: Loc.Board["Untargeted session"],
                 Subtitle: Loc.Board["Start {0} session without an item target", modeName],
-                Category: "Session target",
+                Category: CommandPaletteCategories.SessionTarget,
                 Icon: Icons.Material.Outlined.HourglassEmpty,
                 ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, null, null, null, GeneralSessionLabel)),
                 Keywords: [KwEmpty, "none", "general", KwOpen, "free", KwSession]),
@@ -165,7 +165,7 @@ internal sealed partial class TimerPaletteCommands
                 Id: "timer-target-custom",
                 Title: Loc.Board["Custom target label…"],
                 Subtitle: Loc.Board["Type a custom session label and choose duration for {0}", modeName],
-                Category: "Session target",
+                Category: CommandPaletteCategories.SessionTarget,
                 Icon: Icons.Material.Filled.Edit,
                 Action: () => PromptCustomTargetAndDurationFlowAsync(isPomodoro),
                 Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"])
@@ -181,7 +181,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"timer-target-habit-{h.Id}",
                     Title: h.Title,
                     Subtitle: Loc.Board["Habit, +{0}, -{1}", h.Counter, h.NegativeCounter],
-                    Category: "Habits",
+                    Category: CommandPaletteCategories.Habits,
                     Icon: Icons.Material.Filled.Repeat,
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Habit", h.Title, h.Id, h.Title)),
                     Keywords: [KwHabit, h.Title]));
@@ -195,7 +195,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"timer-target-daily-{d.Id}",
                     Title: d.Title,
                     Subtitle: dailySub,
-                    Category: "Dailies",
+                    Category: CommandPaletteCategories.Dailies,
                     Icon: isDone ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.CalendarToday,
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Daily", d.Title, d.Id, d.Title)),
                     Keywords: [KwDaily, d.Title]));
@@ -208,7 +208,7 @@ internal sealed partial class TimerPaletteCommands
                     Id: $"timer-target-todo-{t.Id}",
                     Title: t.Title,
                     Subtitle: Loc.Board["To-do, {0}", due],
-                    Category: "To-dos",
+                    Category: CommandPaletteCategories.Todos,
                     Icon: Icons.Material.Filled.CheckBoxOutlineBlank,
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Todo", t.Title, t.Id, t.Title)),
                     Keywords: [KwTodo, t.Title]));

@@ -14,32 +14,27 @@ namespace App.Shared.RCL.Services.CommandPalette;
 ///     <c>BoardPaletteCommands.Create.cs</c>, and bulk actions in
 ///     <c>BoardPaletteCommands.Actions.cs</c>.
 /// </remarks>
-internal sealed partial class BoardPaletteCommands( // NOSONAR: grouping these dependencies would change the only call site in CommandPaletteService.
+internal sealed partial class BoardPaletteCommands(
     IBoardDataService boardData,
     IUndoService undo,
-    IDialogService dialogs,
-    IUserNotifier notifier,
     Action<string, string, Guid?> startTimerOn,
-    Action close,
-    Func<Task> notifyRefresh,
-    BoardUiSessionState? uiSession = null,
-    IUserDayService? userDay = null)
+    PaletteHostCallbacks host)
 {
     private readonly IBoardDataService _boardData = boardData;
     private readonly IUndoService _undo = undo;
-    private readonly IDialogService _dialogs = dialogs;
-    private readonly IUserNotifier _notifier = notifier;
+    private readonly IDialogService _dialogs = host.Dialogs;
+    private readonly IUserNotifier _notifier = host.Notifier;
     private readonly Action<string, string, Guid?> _startTimerOn = startTimerOn;
-    private readonly Action _close = close;
-    private readonly Func<Task> _notifyRefresh = notifyRefresh;
-    private readonly BoardUiSessionState? _uiSession = uiSession;
-    private readonly IUserDayService? _userDay = userDay;
+    private readonly Action _close = host.Close;
+    private readonly Func<Task> _notifyRefresh = host.NotifyRefresh;
+    private readonly BoardUiSessionState? _uiSession = host.UiSession;
+    private readonly IUserDayService? _userDay = host.UserDay;
 
     private bool _isCreatingItem;
 
-    private const string SuggestedCategory = "Suggested";
-    private const string ActionsCategory = "Actions";
-    private const string DeleteItemsCategory = "Delete Items";
+    private const string SuggestedCategory = CommandPaletteCategories.Suggested;
+    private const string ActionsCategory = CommandPaletteCategories.Actions;
+    private const string DeleteItemsCategory = CommandPaletteCategories.DeleteItems;
     private static string StartTimerSubtitle => Loc.Board["Set timer target and start stopwatch"];
     private static string MoveToArchiveSubtitle => Loc.Board["Move item to archive"];
     private const string KwDelete = "delete";

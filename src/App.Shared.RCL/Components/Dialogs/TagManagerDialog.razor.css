@@ -125,6 +125,12 @@
     font-size: 0.9rem;
 }
 
+@media (max-width: 767.98px) {
+    .tag-manager__input {
+        font-size: 1rem;
+    }
+}
+
 .tag-manager__input:focus-visible {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: 1px;

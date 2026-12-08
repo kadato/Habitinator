@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Web.Tooling;
 
 namespace App.Web.Services;
 
@@ -17,23 +18,23 @@ public sealed partial class AiAssistantService
     {
         switch (toolName)
         {
-            case "batch_toggle_items":
+            case BoardToolCatalog.Names.BatchToggleItems:
                 await RunBatchToggleItemsAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "reorder_item":
+            case BoardToolCatalog.Names.ReorderItem:
                 await RunReorderItemAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "bulk_archive":
+            case BoardToolCatalog.Names.BulkArchive:
                 await RunBulkArchiveAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "bulk_unarchive":
+            case BoardToolCatalog.Names.BulkUnarchive:
                 await RunBulkUnarchiveAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "rename_tag":
+            case BoardToolCatalog.Names.RenameTag:
                 await RunRenameTagAsync(root, userId, exec, cancellationToken);
                 break;
         }

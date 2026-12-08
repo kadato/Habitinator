@@ -30,6 +30,7 @@ public partial class UpcomingPanel : IDisposable
     private CalView _view = CalView.Day;
     private bool _bulkMoving;
     private readonly HashSet<Guid> _busy = [];
+    private readonly HashSet<Guid> _openedMenus = [];
     private int _todayDailyScheduled;
     private int _todayDailyDone;
     private int _todayTodoTotal;
@@ -54,6 +55,8 @@ public partial class UpcomingPanel : IDisposable
     [Inject] private IUserPreferencesService PreferencesService { get; set; } = default!;
     [Inject] private IUserDayService UserDay { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+    private IRemoteBoardRefreshService? _remoteBoardRefresh;
 
     private ElementReference _calBodyRef;
     private DotNetObjectReference<UpcomingPanel>? _swipeRef;
@@ -160,13 +163,49 @@ public partial class UpcomingPanel : IDisposable
 
     protected override async Task OnInitializedAsync()
     {
-        await UserDay.InitializeAsync();
         Nav.LocationChanged += OnLocationChanged;
         UserDay.DayChanged += OnUserDayChanged;
-        await LoadPreferencesAsync();
+        _remoteBoardRefresh = Services.GetService(typeof(IRemoteBoardRefreshService)) as IRemoteBoardRefreshService;
+        _remoteBoardRefresh?.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
+
         ApplyQueryDate();
-        await LoadAsync();
+        var paintedFromCache = false;
+        if (BoardData.TryGetCachedSnapshot(out var cached) && cached is not null)
+        {
+            ApplySnapshot(cached);
+            _loading = false;
+            paintedFromCache = true;
+        }
+
+        await Task.WhenAll(
+            UserDay.InitializeAsync(),
+            DateFormatService.InitializeAsync(),
+            LoadPreferencesAsync());
+
+        ApplyQueryDate();
+        if (paintedFromCache)
+        {
+            // Re-apply with the resolved local day, week start, view state, and filter state.
+            await RefreshAsync();
+        }
+        else
+        {
+            await LoadAsync();
+        }
     }
+
+    private Task HandleRemoteBoardRefreshedAsync() => InvokeAsync(async () =>
+    {
+        try
+        {
+            await RefreshAsync();
+            StateHasChanged();
+        }
+        catch
+        {
+            // Keep the current view on background refresh error.
+        }
+    });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -243,11 +282,12 @@ public partial class UpcomingPanel : IDisposable
                 if (!string.IsNullOrWhiteSpace(raw)
                     && DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
                 {
+                    var changed = !_calInit || _selected != parsed || _visibleYear != parsed.Year || _visibleMonth != parsed.Month;
                     _selected = parsed;
                     _visibleYear = parsed.Year;
                     _visibleMonth = parsed.Month;
                     _calInit = true;
-                    return true;
+                    return changed;
                 }
             }
         }
@@ -477,7 +517,7 @@ public partial class UpcomingPanel : IDisposable
         await LoadPersistedViewStateAsync();
         try
         {
-            var prefs = await PreferencesService.GetAsync();
+            var prefs = await PreferencesService.GetFastAsync();
             _weekStartDay = prefs.WeekStartDay;
         }
         catch
@@ -545,556 +585,6 @@ public partial class UpcomingPanel : IDisposable
         }
     }
 
-    private void SelectDay(DateOnly date)
-    {
-        _selected = date;
-        _visibleYear = date.Year;
-        _visibleMonth = date.Month;
-        RebuildCaches();
-        SyncDateToUrl(date);
-    }
-
-    private void SyncDateToUrl(DateOnly date)
-    {
-        try
-        {
-            Nav.NavigateTo($"upcoming?date={CalDateKey(date)}", replace: true);
-        }
-        catch (Exception)
-        {
-            // Navigation is best effort. The local selection already changed.
-        }
-    }
-
-    private void OnMonthCellKeyDown(KeyboardEventArgs e, DateOnly date)
-    {
-        var weekOffset = ((int)date.DayOfWeek - (int)_weekStartDay + 7) % 7;
-        DateOnly? next = e.Key switch
-        {
-            "ArrowLeft" => date.AddDays(-1),
-            "ArrowRight" => date.AddDays(1),
-            "ArrowUp" => date.AddDays(-7),
-            "ArrowDown" => date.AddDays(7),
-            "Home" => date.AddDays(-weekOffset),
-            "End" => date.AddDays(6 - weekOffset),
-            _ => null
-        };
-        if (next is null)
-        {
-            return;
-        }
-
-        SelectDay(next.Value);
-        _pendingFocusDate = next.Value;
-    }
-
-    private void PrevDay() => SelectDay(_selected.AddDays(-1));
-    private void NextDay() => SelectDay(_selected.AddDays(1));
-
-    private void Prev()
-    {
-        if (_view == CalView.Month)
-        {
-            PrevMonth();
-        }
-        else
-        {
-            SelectDay(_selected.AddDays(_view == CalView.Day ? -1 : -7));
-        }
-    }
-
-    private void Next()
-    {
-        if (_view == CalView.Month)
-        {
-            NextMonth();
-        }
-        else
-        {
-            SelectDay(_selected.AddDays(_view == CalView.Day ? 1 : 7));
-        }
-    }
-
-    private void PrevMonth()
-    {
-        var first = new DateOnly(_visibleYear, _visibleMonth, 1).AddMonths(-1);
-        _visibleYear = first.Year;
-        _visibleMonth = first.Month;
-        RebuildCaches();
-    }
-
-    private void NextMonth()
-    {
-        var first = new DateOnly(_visibleYear, _visibleMonth, 1).AddMonths(1);
-        _visibleYear = first.Year;
-        _visibleMonth = first.Month;
-        RebuildCaches();
-    }
-
-    private void GoToday()
-    {
-        _visibleYear = _today.Year;
-        _visibleMonth = _today.Month;
-        _selected = _today;
-        RebuildCaches();
-    }
-
-    private static string TodoCompleteLabel(TodoItem todo) => Loc.Stats["Mark {0} complete", todo.Title];
-
-    private bool IsBusy(Guid id) => _busy.Contains(id);
-
-    private DateOnly MonthGridStart()
-    {
-        var first = new DateOnly(_visibleYear, _visibleMonth, 1);
-        var lead = ((int)first.DayOfWeek - (int)_weekStartDay + 7) % 7;
-        return first.AddDays(-lead);
-    }
-
-    private List<DateOnly> GridCells()
-    {
-        var start = MonthGridStart();
-        return Enumerable.Range(0, 42).Select(start.AddDays).ToList();
-    }
-
-    private List<List<DateOnly>> GridWeeks()
-    {
-        var start = MonthGridStart();
-        return [.. Enumerable.Range(0, 6)
-            .Select(week => Enumerable.Range(0, 7)
-                .Select(day => start.AddDays((week * 7) + day))
-                .ToList())];
-    }
-
-    private DateOnly MonthFocusDate()
-    {
-        var start = MonthGridStart();
-        return _selected >= start && _selected < start.AddDays(42)
-            ? _selected
-            : new DateOnly(_visibleYear, _visibleMonth, 1);
-    }
-
-    private static string CalDateKey(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    private List<DateOnly> WeekCells() => Enumerable.Range(0, 7).Select(WeekStart.AddDays).ToList();
-
-    private List<DateOnly> DayStripCells() => Enumerable.Range(-3, 7).Select(_selected.AddDays).ToList();
-
-    private List<DateOnly> RangeCells() => WeekCells();
-
-    private string GridAriaLabel => Loc.Stats["Week of {0} calendar", WeekRangeTitle];
-
-    private List<string> OrderedWeekdayLabels()
-    {
-        List<string> labels = [];
-        for (var i = 0; i < 7; i++)
-        {
-            var dow = (DayOfWeek)(((int)_weekStartDay + i) % 7);
-            labels.Add(CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[(int)dow]);
-        }
-        return labels;
-    }
-
-    private IReadOnlyList<DailyItem> CellDailies(DateOnly date)
-    {
-        if (!ShowDailies || _snapshot is null)
-        {
-            return [];
-        }
-        if (_cellCache.TryGetValue(date, out var bucket))
-        {
-            return bucket.Dailies;
-        }
-        return [.. _snapshot.Dailies
-            .Where(d => DailySchedule.IsScheduledOrPostponedOn(d, date)
-                        && (date != _today || !DailySchedule.IsSkippedOn(d, _today)))
-            .OrderBy(d => d.Title, StringComparer.Ordinal)];
-    }
-
-    private IReadOnlyList<TodoItem> CellTodos(DateOnly date)
-    {
-        if (!ShowTodos || _snapshot is null)
-        {
-            return [];
-        }
-        if (_cellCache.TryGetValue(date, out var bucket))
-        {
-            return bucket.Todos;
-        }
-        return [.. _snapshot.Todos
-            .Where(t => UpcomingSchedule.TodoAppearsOn(t, date, _today))
-            .OrderBy(t => t.Title, StringComparer.Ordinal)];
-    }
-
-    private static string DailyHint(DailyItem d) => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})";
-
-    private List<CalChip> CellChips(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
-    {
-        List<CalChip> chips = [];
-        chips.AddRange(dailies.Select(d => new CalChip(d.Title, DailyHint(d), false, IsCheckedToday(d), false)));
-        chips.AddRange(todos.Select(t => new CalChip(t.Title, TodoHint(t, date), true, false, false)));
-        return chips;
-    }
-
-    /// <summary>A forecast occurrence names the repeat instead of the stored due date.</summary>
-    private string TodoHint(TodoItem todo, DateOnly date)
-    {
-        if (UpcomingSchedule.IsCurrentTodoOccurrence(todo, date))
-        {
-            return $"{todo.Title} ({TodoDueRelativeText.Format(date, _today)})";
-        }
-
-        return Loc.Stats["{0} (repeats {1})", todo.Title, TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()];
-    }
-
-    private static string TodoRepeatLabel(TodoItem todo) =>
-        TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
-
-    /// <summary>
-    /// Month cells collapse repeating dailies into one routine chip. Month cells show at most
-    /// two to-dos. Week cells keep every item.
-    /// </summary>
-    private List<CalChip> MonthChips(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
-    {
-        if (_filter == UpcomingFilter.Dailies)
-        {
-            return CellChips(date, dailies, []);
-        }
-        List<CalChip> chips = [];
-        if (ShowDailies && dailies.Count > 0)
-        {
-            if (dailies.Count == 1)
-            {
-                var d = dailies[0];
-                chips.Add(new CalChip(d.Title, DailyHint(d), false, IsCheckedToday(d), false));
-            }
-            else
-            {
-                var hint = string.Join(", ", dailies.Take(6).Select(d => $"{d.Title} ({UpcomingSchedule.DescribeDaily(d)})"));
-                chips.Add(new CalChip(Loc.Stats["{0} dailies", dailies.Count], hint, false, false, true));
-            }
-        }
-        var visibleTodos = todos.Take(2).Select(t => new CalChip(t.Title, TodoHint(t, date), true, false, false));
-        chips.AddRange(visibleTodos);
-        return chips;
-    }
-
-    /// <summary>
-    /// Overflow count without rebuilding chip lists. The total mirrors
-    /// <see cref="MonthChips"/>. Routine collapse compresses dailies to one.
-    /// The Dailies filter keeps every daily.
-    /// </summary>
-    private int MonthOverflowCount(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos, int shown)
-    {
-        int total;
-        if (_filter == UpcomingFilter.Dailies)
-        {
-            total = dailies.Count;
-        }
-        else if (dailies.Count > 1)
-        {
-            total = todos.Count + 1;
-        }
-        else
-        {
-            total = dailies.Count + todos.Count;
-        }
-        return Math.Max(0, total - shown);
-    }
-
-    private static string ChipClass(CalChip chip)
-    {
-        var cls = chip.IsTodo ? "cal-chip--todo" : "cal-chip--daily";
-        if (chip.Done)
-        {
-            cls += " cal-chip--done";
-        }
-        if (chip.IsRoutine)
-        {
-            cls += " cal-chip--routine";
-        }
-        return cls;
-    }
-
-    private static string ChipLabel(CalChip chip) => chip.Title;
-
-    private string CellClass(DateOnly date)
-    {
-        var cls = "cal-cell";
-        if (_view == CalView.Month && date.Month != _visibleMonth)
-        {
-            cls += " cal-cell--outside";
-        }
-        if (date == _today)
-        {
-            cls += " cal-cell--today";
-        }
-        if (date == _selected)
-        {
-            cls += " cal-cell--selected";
-        }
-        if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
-            && date != _today && date != _selected)
-        {
-            cls += " cal-cell--weekend";
-        }
-        if (CellDailies(date).Count + CellTodos(date).Count >= 4)
-        {
-            cls += " cal-cell--busy";
-        }
-        return cls;
-    }
-
-    private string DayLabel(DateOnly date)
-    {
-        var offset = date.DayNumber - _today.DayNumber;
-        return offset switch
-        {
-            0 => Loc.Stats["Today"],
-            1 => Loc.Stats["Tomorrow"],
-            -1 => Loc.Stats["Yesterday"],
-            _ => date.ToString("dddd", CultureInfo.CurrentCulture),
-        };
-    }
-
-    private string CellAria(DateOnly date, IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos)
-    {
-        var total = dailies.Count + todos.Count;
-        if (total == 0)
-        {
-            return Loc.Stats["{0}, {1}, no items", DayLabel(date), FormatDate(date)];
-        }
-        var names = dailies.Select(d => d.Title).Concat(todos.Select(t => t.Title)).Take(2).ToList();
-        var suffix = total > names.Count ? " " + Loc.Stats["and {0} more", total - names.Count] : string.Empty;
-        return Loc.Stats["{0}, {1}, {2} items: {3}", DayLabel(date), FormatDate(date), total, string.Join(", ", names)] + suffix;
-    }
-
-    private bool IsCheckedToday(DailyItem daily) =>
-        DailySchedule.IsCompletedForToday(daily.DailyLastCompletedOn, daily.IsCompleted, _today);
-
-    private string MoveOverdueLabel()
-    {
-        if (_bulkMoving)
-        {
-            return Loc.Stats["Moving…"];
-        }
-
-        return _overdue.Count == 1
-            ? Loc.Stats["Move 1 to today"]
-            : Loc.Stats["Move all {0} to today", _overdue.Count];
-    }
-
-    private async Task ToggleTodayAsync(DailyItem daily)
-    {
-        if (!_busy.Add(daily.Id))
-        {
-            return;
-        }
-
-        try
-        {
-            await BoardData.ToggleItemAsync(BoardSection.Daily, daily.Id);
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't update daily. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _busy.Remove(daily.Id);
-        }
-    }
-
-    private async Task ToggleTodoAsync(TodoItem todo)
-    {
-        if (!_busy.Add(todo.Id))
-        {
-            return;
-        }
-        try
-        {
-            await BoardData.ToggleItemAsync(BoardSection.Todo, todo.Id);
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't update to-do. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _busy.Remove(todo.Id);
-        }
-    }
-
-    private async Task ShiftTodoAsync(TodoItem todo, int days)
-    {
-        if (todo.TodoDueDate is null || !_busy.Add(todo.Id))
-        {
-            return;
-        }
-        try
-        {
-            var next = todo.TodoDueDate.Value.AddDays(days);
-            var args = UpdateTodoArgs.From(todo).WithDueDate(next);
-            await BoardData.UpdateTodoAsync(todo.Id, args);
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't move to-do. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _busy.Remove(todo.Id);
-        }
-    }
-
-    private async Task MoveTodoToTodayAsync(TodoItem todo) => await MoveTodoToDateAsync(todo, _today);
-
-    private async Task MoveTodoToDateAsync(TodoItem todo, DateOnly date)
-    {
-        if (!_busy.Add(todo.Id))
-        {
-            return;
-        }
-        try
-        {
-            var args = UpdateTodoArgs.From(todo).WithDueDate(date);
-            await BoardData.UpdateTodoAsync(todo.Id, args);
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't move to-do. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _busy.Remove(todo.Id);
-        }
-    }
-
-    private async Task MoveOverdueToTodayAsync()
-    {
-        if (_bulkMoving || _overdue.Count == 0)
-        {
-            return;
-        }
-        var count = _overdue.Count;
-        if (count > 3)
-        {
-            var confirmed = await Dialogs.ShowMessageBoxAsync(
-                Loc.Stats["Move {0} overdue to-dos to today?", count],
-                Loc.Stats["All selected to-dos become due today. You can still move the to-dos back one by one."],
-                Loc.Stats["Move all"],
-                null,
-                Loc.Stats["Cancel"]);
-            if (confirmed != true)
-            {
-                return;
-            }
-        }
-        _bulkMoving = true;
-        try
-        {
-            // One undo entry for the whole move: the data service registers an
-            // undo per update, and the batch collapses them into a single
-            // "Moved N overdue to-dos to today" snackbar with an Undo button.
-            using (UndoService.BeginBatch(Loc.Stats["Moved {0} overdue to-dos to today", count]))
-            {
-                foreach (var todo in _overdue)
-                {
-                    var args = UpdateTodoArgs.From(todo).WithDueDate(_today);
-                    await BoardData.UpdateTodoAsync(todo.Id, args);
-                }
-            }
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't move overdue. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _bulkMoving = false;
-        }
-    }
-
-    private async Task OpenTodoEditorAsync(TodoItem todo)
-    {
-        try
-        {
-            var parameters = new DialogParameters<EditTodoDialog> { { x => x.Item, todo } };
-            var dialog = await Dialogs.ShowAsync<EditTodoDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
-            await dialog.Result;
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't open editor."], Severity.Error);
-        }
-    }
-
-    private async Task OpenDailyEditorAsync(DailyItem daily)
-    {
-        try
-        {
-            var parameters = new DialogParameters<EditDailyDialog> { { x => x.Item, daily } };
-            var dialog = await Dialogs.ShowAsync<EditDailyDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
-            await dialog.Result;
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't open editor."], Severity.Error);
-        }
-    }
-
-    private async Task AddTodoQuickAsync()
-    {
-        if (_addingTodo)
-        {
-            return;
-        }
-        var rawTitle = _newTodoTitle.Trim();
-        if (string.IsNullOrWhiteSpace(rawTitle))
-        {
-            return;
-        }
-        var (title, tags, parsedDue, priority) = BoardQuickAddParser.ParseInlineTitle(rawTitle, _selected);
-        _addingTodo = true;
-        try
-        {
-            // Inline capture: the title is known upfront, so one create plus
-            // the due-date patch produces exactly the row the user typed.
-            // No editor round-trip, no junk row when abandoned.
-            // One batch so a single undo reverts the whole add.
-            using (UndoService.BeginBatch(Loc.Stats["Added \"{0}\"", title]))
-            {
-                await BoardQuickAdd.CreateWithDetailsAsync(
-                    BoardData,
-                    BoardSection.Todo,
-                    title,
-                    tags,
-                    parsedDue,
-                    defaultDueDate: _selected,
-                    priority: priority);
-            }
-            _newTodoTitle = string.Empty;
-            await RefreshAsync();
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't add to-do. Try again."], Severity.Error);
-        }
-        finally
-        {
-            _addingTodo = false;
-        }
-    }
-
-    private string ViewBtnClass(CalView v) => _view == v ? "cal-seg__btn cal-seg__btn--active" : "cal-seg__btn";
-    private string FilterBtnClass(UpcomingFilter f) => _filter == f ? "cal-seg__btn cal-seg__btn--active" : "cal-seg__btn";
-
     private string FormatDate(DateOnly date)
     {
         try
@@ -1148,6 +638,7 @@ public partial class UpcomingPanel : IDisposable
         {
             Nav.LocationChanged -= OnLocationChanged;
             UserDay.DayChanged -= OnUserDayChanged;
+            _remoteBoardRefresh?.UnregisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
             _swipeRef?.Dispose();
             _swipeRef = null;
         }

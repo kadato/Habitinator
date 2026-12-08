@@ -225,6 +225,12 @@
   <data name="Couldn't rename the tag." xml:space="preserve">
     <value>Couldn't rename the tag.</value>
   </data>
+  <data name="Couldn't restore that version." xml:space="preserve">
+    <value>Couldn't restore that version.</value>
+  </data>
+  <data name="Couldn't retry the change." xml:space="preserve">
+    <value>Couldn't retry the change.</value>
+  </data>
   <data name="Couldn't save. Try again." xml:space="preserve">
     <value>Couldn't save. Try again.</value>
   </data>
@@ -549,6 +555,9 @@
   <data name="Keyboard shortcuts and quick add" xml:space="preserve">
     <value>Keyboard shortcuts and quick add</value>
   </data>
+  <data name="Last synced {0}" xml:space="preserve">
+    <value>Last synced {0}</value>
+  </data>
   <data name="Launching installer…" xml:space="preserve">
     <value>Launching installer…</value>
   </data>
@@ -668,6 +677,9 @@
   </data>
   <data name="No changes yet." xml:space="preserve">
     <value>No changes yet.</value>
+  </data>
+  <data name="No conflicts." xml:space="preserve">
+    <value>No conflicts.</value>
   </data>
   <data name="No due date" xml:space="preserve">
     <value>No due date</value>
@@ -885,6 +897,9 @@
   <data name="Restore backup?" xml:space="preserve">
     <value>Restore backup?</value>
   </data>
+  <data name="Restore my version" xml:space="preserve">
+    <value>Restore my version</value>
+  </data>
   <data name="Restored {0}" xml:space="preserve">
     <value>Restored {0}</value>
   </data>
@@ -1038,21 +1053,6 @@
   <data name="Stuck after {0} tries. Retry or discard it." xml:space="preserve">
     <value>Stuck after {0} tries. Retry or discard it.</value>
   </data>
-  <data name="That change is being sent. Try again in a moment." xml:space="preserve">
-    <value>That change is being sent. Try again in a moment.</value>
-  </data>
-  <data name="Couldn't retry the change." xml:space="preserve">
-    <value>Couldn't retry the change.</value>
-  </data>
-  <data name="Restore my version" xml:space="preserve">
-    <value>Restore my version</value>
-  </data>
-  <data name="Couldn't restore that version." xml:space="preserve">
-    <value>Couldn't restore that version.</value>
-  </data>
-  <data name="Your version is queued to sync." xml:space="preserve">
-    <value>Your version is queued to sync.</value>
-  </data>
   <data name="Sun" xml:space="preserve">
     <value>Sun</value>
   </data>
@@ -1083,11 +1083,17 @@
   <data name="Tags cannot contain commas." xml:space="preserve">
     <value>Tags cannot contain commas.</value>
   </data>
+  <data name="Tags exceed the {0}-character limit." xml:space="preserve">
+    <value>Tags exceed the {0}-character limit.</value>
+  </data>
   <data name="Target label" xml:space="preserve">
     <value>Target label</value>
   </data>
   <data name="Target:" xml:space="preserve">
     <value>Target:</value>
+  </data>
+  <data name="That change is being sent. Try again in a moment." xml:space="preserve">
+    <value>That change is being sent. Try again in a moment.</value>
   </data>
   <data name="The board is still loading." xml:space="preserve">
     <value>The board is still loading.</value>
@@ -1121,6 +1127,9 @@
   </data>
   <data name="Title" xml:space="preserve">
     <value>Title</value>
+  </data>
+  <data name="Title is required" xml:space="preserve">
+    <value>Title is required</value>
   </data>
   <data name="to open this list again." xml:space="preserve">
     <value>to open this list again.</value>
@@ -1242,6 +1251,9 @@
   <data name="You didn't finish these dailies on" xml:space="preserve">
     <value>You didn't finish these dailies on</value>
   </data>
+  <data name="Your version is queued to sync." xml:space="preserve">
+    <value>Your version is queued to sync.</value>
+  </data>
   <data name="{0} ({1})" xml:space="preserve">
     <value>{0} ({1})</value>
   </data>
@@ -1274,9 +1286,6 @@
   </data>
   <data name="{0} {1} saved on this device. Will sync automatically when connected." xml:space="preserve">
     <value>{0} {1} saved on this device. Will sync automatically when connected.</value>
-  </data>
-  <data name="Last synced {0}" xml:space="preserve">
-    <value>Last synced {0}</value>
   </data>
   <data name="{0}, {1}" xml:space="preserve">
     <value>{0}, {1}</value>

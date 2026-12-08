@@ -12,18 +12,13 @@
 @inject IUserActivityLogService ActivityLog
 @inject IBoardReadService BoardData
 @inject IBoardLocalStoreLifecycle LocalBoardLifecycle
-@inject ICommandPaletteService PaletteService
 @inject IBoardSyncRequestor BoardSyncRequestor
 @inject IDialogService DialogService
 
 <PageTitle>@SeoDefaults.DefaultTitle</PageTitle>
 
 <MudThemeProvider @ref="MudThemeProviderRef" Theme="@HabitinatorMudTheme.Default" @bind-IsDarkMode="IsDarkMode"/>
-<MudPopoverProvider/>
-<MudDialogProvider BackdropClick="true"/>
-<MudSnackbarProvider/>
-<TimeZoneInitializer />
-<CommandPalette />
+<AppShellProviders />
 
 <form id="globalLogoutForm" method="post" action="/api/auth/cookie-logout" style="display: none;"></form>
 
@@ -32,71 +27,44 @@
 <MudLayout Class="app-shell-layout app-shell--web">
     <AuthorizeView>
         <Authorized Context="auth">
-            <MudAppBar Elevation="0" Dense="true" Class="app-top-bar" ToolBarClass="app-top-bar-toolbar" role="banner">
-                <div class="app-top-bar__stack w-100">
-                    <div class="app-top-bar__row d-flex">
-                        <div class="app-top-bar__left d-flex align-center">
-                            <div class="app-branding app-branding--header d-flex flex-column justify-center">
-                                <MudText Typo="Typo.h6" HtmlTag="span" Class="app-top-bar__title mb-0">Habitinator</MudText>
-                            </div>
-                            <div class="app-show-desktop-only align-center">
-                                <NavMenu/>
-                            </div>
-                        </div>
-                        <div class="app-top-bar__flex-spacer" aria-hidden="true"></div>
-                        <div class="app-top-bar__right d-flex align-center">
-                            <div class="app-header-user-rail d-flex align-center">
-                                <GlobalTimerChip />
-                                <GitHubRepoLink />
-                                <span class="d-inline-flex align-center sync-indicator-wrap">
-                                    <SyncStatusIndicator IconOnly="true" />
-                                </span>
-                                <MudIconButton Icon="@Icons.Material.Filled.Keyboard"
-                                               Color="Color.Primary"
-                                               Size="Size.Medium"
-                                               aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
-                                               title="@Loc.Common["Open command palette (Ctrl+K)"]"
-                                               OnClick="() => PaletteService.Toggle()" />
-                                <MudIconButton Icon="@Icons.Material.Filled.SmartToy"
-                                               Color="Color.Primary"
-                                               Size="Size.Medium"
-                                               aria-label="@Loc.Common["AI assistant"]"
-                                               OnClick="() => UiSessionState.ToggleAiDrawer()" />
-                                <MudMenu AnchorOrigin="Origin.BottomRight"
-                                         TransformOrigin="Origin.TopRight"
-                                         Dense="true"
-                                         PopoverFixed="true"
-                                         PopoverClass="app-profile-menu-popover">
-                                    <ActivatorContent Context="profileMenu">
-                                        <span class="app-header-profile-btn app-show-mobile-only"
-                                              @onclick="@(e => profileMenu.ToggleAsync(e))">
-                                            <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
-                                            <span class="hab-visually-hidden">@Loc.Common["Account menu"]</span>
-                                        </span>
-                                        <span class="app-header-username-btn text-transform-none app-show-desktop-only"
-                                              @onclick="@(e => profileMenu.ToggleAsync(e))">
-                                            <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
-                                            @GetDisplayName(auth)
-                                        </span>
-                                    </ActivatorContent>
-                                    <ChildContent>
-                                        <div class="px-4 py-3 border-bottom d-flex flex-column dropdown-header" style="min-width: 220px;">
-                                            <MudText Typo="Typo.subtitle2" Class="font-weight-bold dropdown-name">@GetDisplayName(auth)</MudText>
-                                            <MudText Typo="Typo.caption" Class="text-secondary text-truncate dropdown-email">@auth.User.FindFirst(ClaimTypes.Email)?.Value</MudText>
-                                        </div>
-                                        <MudDivider Class="my-1"/>
-                                        <SyncStatusIndicator IconOnly="false" />
-                                        <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" Class="text-danger" OnClick="TriggerLogout">
-                                            <MudText Color="Color.Error" Class="font-weight-semibold">@Loc.Common["Log out"]</MudText>
-                                        </MudMenuItem>
-                                    </ChildContent>
-                                </MudMenu>
-                            </div>
-                        </div>
+            <AppShellBar Dense="true">
+                <LeftContent>
+                    <div class="app-branding app-branding--header d-flex flex-column justify-center">
+                        <MudText Typo="Typo.h6" HtmlTag="span" Class="app-top-bar__title mb-0">Habitinator</MudText>
                     </div>
-                    <NavMenu MobileTopBar="true" />
-                </div>
-            </MudAppBar>
+                </LeftContent>
+                <RightExtraContent>
+                    <MudMenu AnchorOrigin="Origin.BottomRight"
+                             TransformOrigin="Origin.TopRight"
+                             Dense="true"
+                             PopoverFixed="true"
+                             PopoverClass="app-profile-menu-popover">
+                        <ActivatorContent Context="profileMenu">
+                            <span class="app-header-profile-btn app-show-mobile-only"
+                                  @onclick="@(e => profileMenu.ToggleAsync(e))">
+                                <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
+                                <span class="hab-visually-hidden">@Loc.Common["Account menu"]</span>
+                            </span>
+                            <span class="app-header-username-btn text-transform-none app-show-desktop-only"
+                                  @onclick="@(e => profileMenu.ToggleAsync(e))">
+                                <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
+                                @GetDisplayName(auth)
+                            </span>
+                        </ActivatorContent>
+                        <ChildContent>
+                            <div class="px-4 py-3 border-bottom d-flex flex-column dropdown-header" style="min-width: 220px;">
+                                <MudText Typo="Typo.subtitle2" Class="font-weight-bold dropdown-name">@GetDisplayName(auth)</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary text-truncate dropdown-email">@auth.User.FindFirst(ClaimTypes.Email)?.Value</MudText>
+                            </div>
+                            <MudDivider Class="my-1"/>
+                            <SyncStatusIndicator IconOnly="false" />
+                            <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" Class="text-danger" OnClick="TriggerLogout">
+                                <MudText Color="Color.Error" Class="font-weight-semibold">@Loc.Common["Log out"]</MudText>
+                            </MudMenuItem>
+                        </ChildContent>
+                    </MudMenu>
+                </RightExtraContent>
+            </AppShellBar>
         </Authorized>
         <NotAuthorized>
             <MudAppBar Elevation="0" Dense="true" Class="app-top-bar app-top-bar--guest" ToolBarClass="app-top-bar-toolbar" role="banner">
@@ -119,7 +87,11 @@
         </main>
     </MudMainContent>
     <NavMenu BottomBar="true" />
-    <AiAssistantDrawer />
+    <AuthorizeView>
+        <Authorized>
+            <AiAssistantDrawer />
+        </Authorized>
+    </AuthorizeView>
 </MudLayout>
 
 <AuthorizeView>
@@ -227,6 +199,8 @@
     [CascadingParameter(Name = "IsDarkMode")]
     private bool CascadedIsDarkMode { get; set; } = true;
 
+    private int _warmUpStarted;
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
@@ -238,6 +212,10 @@
         if (SessionProvider.IsLoggedIn)
         {
             _ = WarmUpCachesAsync();
+        }
+        else
+        {
+            Interlocked.Exchange(ref _warmUpStarted, 0);
         }
     }
 
@@ -265,44 +243,56 @@
 
     protected override async Task OnAfterFirstRenderAsync()
     {
-        // 3. Finally, remove the loading bar
+        // Reveal immediately via synchronous interop when running in WASM.
         try
         {
-            await JS.InvokeVoidAsync("habitinatorRemoveLoadingBar");
+            if (JS is Microsoft.JSInterop.IJSInProcessRuntime syncJs)
+            {
+                syncJs.InvokeVoid("habitinatorRemoveLoadingBar");
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("habitinatorRemoveLoadingBar");
+            }
         }
         catch
         {
             // Ignore early JS interop failures
         }
 
+        BoardSyncRequestor.Start();
         _ = WarmUpCachesAsync();
     }
 
     private async Task WarmUpCachesAsync()
     {
+        if (!SessionProvider.IsLoggedIn || Interlocked.CompareExchange(ref _warmUpStarted, 1, 0) != 0)
+        {
+            return;
+        }
+
         try
         {
-            if (SessionProvider.IsLoggedIn)
+            // The loop was waiting for an explicit start, not the constructor.
+            BoardSyncRequestor.Start();
+            // Let the board sync run before the stats warmup. The warmup is
+            // only useful when the user opens Statistics.
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            if (!SessionProvider.IsLoggedIn)
             {
-                // The loop was waiting for an explicit start, not the constructor.
-                BoardSyncRequestor.Start();
-                // Let the board sync run before the stats warmup. The warmup is
-                // only useful when the user opens Statistics.
-                await Task.Delay(TimeSpan.FromSeconds(2));
-                if (!SessionProvider.IsLoggedIn)
-                {
-                    return;
-                }
-
-                await Task.WhenAll(
-                    StatsReader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days, null),
-                    BoardData.GetStreakMapAsync()
-                );
+                Interlocked.Exchange(ref _warmUpStarted, 0);
+                return;
             }
+
+            await Task.WhenAll(
+                StatsReader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days, null),
+                BoardData.GetStreakMapAsync()
+            );
         }
         catch
         {
             // Background warmup is best-effort
+            Interlocked.Exchange(ref _warmUpStarted, 0);
         }
     }
 

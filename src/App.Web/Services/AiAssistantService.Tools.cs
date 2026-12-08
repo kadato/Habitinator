@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
+using App.Web.Tooling;
 
 namespace App.Web.Services;
 
@@ -25,41 +26,41 @@ public sealed partial class AiAssistantService
 
             switch (toolName)
             {
-                case "get_board_summary":
-                case "get_snapshot":
-                case "get_archived":
-                case "create_item":
-                case "create_items":
-                case "toggle_item":
-                case "habit_plus":
-                case "habit_minus":
+                case BoardToolCatalog.Names.GetBoardSummary:
+                case BoardToolCatalog.Names.GetSnapshot:
+                case BoardToolCatalog.Names.GetArchived:
+                case BoardToolCatalog.Names.CreateItem:
+                case BoardToolCatalog.Names.CreateItems:
+                case BoardToolCatalog.Names.ToggleItem:
+                case BoardToolCatalog.Names.HabitPlus:
+                case BoardToolCatalog.Names.HabitMinus:
                     await ExecuteBoardToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 
-                case "rename_item":
-                case "set_due_date":
-                case "set_priority":
-                case "archive_item":
-                case "unarchive_item":
-                case "update_tags":
-                case "append_notes":
-                case "set_daily_weekdays":
-                case "set_habit_weekdays":
+                case BoardToolCatalog.Names.RenameItem:
+                case BoardToolCatalog.Names.SetDueDate:
+                case BoardToolCatalog.Names.SetPriority:
+                case BoardToolCatalog.Names.ArchiveItem:
+                case BoardToolCatalog.Names.UnarchiveItem:
+                case BoardToolCatalog.Names.UpdateTags:
+                case BoardToolCatalog.Names.AppendNotes:
+                case BoardToolCatalog.Names.SetDailyWeekdays:
+                case BoardToolCatalog.Names.SetHabitWeekdays:
                     await ExecuteItemToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 
-                case "batch_toggle_items":
-                case "reorder_item":
-                case "bulk_archive":
-                case "bulk_unarchive":
-                case "rename_tag":
+                case BoardToolCatalog.Names.BatchToggleItems:
+                case BoardToolCatalog.Names.ReorderItem:
+                case BoardToolCatalog.Names.BulkArchive:
+                case BoardToolCatalog.Names.BulkUnarchive:
+                case BoardToolCatalog.Names.RenameTag:
                     await ExecuteBulkToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 
-                case "get_timer_summary":
-                case "get_activity_overview":
-                case "list_activity_events":
-                case "log_past_activity":
+                case BoardToolCatalog.Names.GetTimerSummary:
+                case BoardToolCatalog.Names.GetActivityOverview:
+                case BoardToolCatalog.Names.ListActivityEvents:
+                case BoardToolCatalog.Names.LogPastActivity:
                     await ExecuteActivityToolAsync(toolName, root, userId, exec, cancellationToken);
                     break;
 

@@ -1,24 +1,23 @@
 @inherits AutosaveEditDialogBase<EditTodoDialogResult>
 @inject IUserDateFormatService DateFormatService
 
-<MudDialog Class="edit-daily-dialog hab-modal-dialog"
-           ContentClass="edit-daily-dialog__content"
-           Style="width: min(26rem, calc(100vw - 1rem));">
-    <DialogContent>
-        <div class="hab-modal hab-modal--todo edit-daily-shell edit-daily-shell--todo" data-dialog-label="Edit todo" aria-label="@Loc.Dialogs["Edit todo"]" role="group" @onclick="OnShellClick">
-            <EditDialogHeader TitleText="@Loc.Dialogs["Edit todo"]"
-                              TitlePlaceholder="@Loc.Dialogs["To-do title"]"
-                              @bind-Title="_title"
-                              @bind-Title:after="() => ScheduleSave()"
-                              OnClose="CloseAsync"
-                              SaveStatus="SaveStatus"
-                              Section="BoardSection.Todo"/>
-
-            <div class="hab-modal__body edit-daily-body">
-                <EditDialogNotes @bind-Notes="_notes"
-                                 @bind-Notes:after="() => ScheduleSave()"/>
-
-                <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
+<EditItemDialogShell Section="BoardSection.Todo"
+                     DialogLabel="Edit todo"
+                     TitleText="@(IsCreate && !_created ? Loc.Dialogs["New to-do"] : Loc.Dialogs["Edit todo"])"
+                     TitlePlaceholder="@Loc.Dialogs["To-do title"]"
+                     IsCreate="@(IsCreate && !_created)"
+                     ShowFooterActions="@(!IsCreate || _created)"
+                     @bind-Title="_title"
+                     @bind-Title:after="() => ScheduleSave()"
+                     @bind-Notes="_notes"
+                     @bind-Notes:after="() => ScheduleSave()"
+                     Priority="_priority"
+                     PriorityChanged="OnPriorityChanged"
+                     SaveStatus="@SaveStatus"
+                     OnShellClick="OnShellClick"
+                     OnClose="CloseAsync"
+                     OnArchive="() => CloseWithAction(EditDialogAction.Archive)"
+                     OnDelete="() => CloseWithAction(EditDialogAction.Delete)">
 
                 <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                     <span class="hab-modal__section-label">
@@ -66,45 +65,16 @@
                     </div>
                 }
 
-                <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
-                    <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")">
-                        <span>@Loc.Dialogs["Checklist"]@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
-                        <span class="hab-advanced__chevron" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                        </span>
-                    </button>
-                    @if (_checklistOpen)
-                    {
-                        <div class="hab-advanced__body">
-                            <div class="hab-checklist">
-                                <div class="hab-checklist__list">
-                                    <ChecklistEditor @bind-Value="_checklistRows" @bind-Value:after="() => ScheduleSave(300)"/>
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
+                <EditDialogChecklist @bind-Rows="_checklistRows"
+                                     @bind-Rows:after="() => ScheduleSave(300)"
+                                     @bind-Open="_checklistOpen" />
 
-                <div class="hab-advanced @(_tagsOpen ? "hab-advanced--open" : string.Empty)">
-                    <button type="button" class="hab-advanced__trigger" @onclick="() => _tagsOpen = !_tagsOpen" aria-expanded="@(_tagsOpen ? "true" : "false")">
-                        <span>@Loc.Dialogs["Tags"]@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
-                        <span class="hab-advanced__chevron" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                        </span>
-                    </button>
-                    @if (_tagsOpen)
-                    {
-                        <div class="hab-advanced__body">
-                            <TagPicker @bind-Tags="_tags" @bind-Tags:after="() => SaveNowAsync()" TriggerId="edit-todo-tags-trigger" @ref="_tagPicker"/>
-                        </div>
-                    }
-                </div>
-
-                <EditDialogFooterActions OnArchive="() => CloseWithAction(EditDialogAction.Archive)" OnDelete="() => CloseWithAction(EditDialogAction.Delete)"/>
-            </div>
-        </div>
-    </DialogContent>
-</MudDialog>
+                <EditDialogTags @bind-Tags="_tags"
+                                @bind-Tags:after="() => SaveNowAsync()"
+                                @bind-Open="_tagsOpen"
+                                TriggerId="edit-todo-tags-trigger"
+                                @ref="_tagsSection" />
+</EditItemDialogShell>
 
 @code {
     [Parameter] [EditorRequired] public required TodoItem Item { get; set; }
@@ -113,7 +83,7 @@
     private string? _notes;
     private string _tags = string.Empty;
     private BoardPriority _priority;
-    private TagPicker? _tagPicker;
+    private EditDialogTags? _tagsSection;
     private List<ChecklistRow> _checklistRows = [];
     private DateTime? _dueDate;
     private TodoRepeatType _repeat;
@@ -122,11 +92,14 @@
     private DateTime? _repeatEndDate;
     private bool _checklistOpen;
     private bool _tagsOpen;
+    private bool _created;
 
-    protected override string BatchDescription => Loc.Dialogs["Edit \"{0}\"", Item.Title];
+    protected override string BatchDescription =>
+        IsCreate ? Loc.Dialogs["New to-do"] : Loc.Dialogs["Edit \"{0}\"", Item.Title];
 
     protected override async Task OnInitializedAsync()
     {
+        _created = !IsCreate;
         await DateFormatService.InitializeAsync();
         _title = Item.Title;
         _notes = Item.Notes;
@@ -143,7 +116,7 @@
         _tagsOpen = !string.IsNullOrWhiteSpace(_tags);
     }
 
-    private void OnShellClick() => _tagPicker?.Dismiss();
+    private void OnShellClick() => _tagsSection?.Dismiss();
 
     /// <summary>
     ///     A repeat needs a due date to anchor its series, so clearing the date clears the rule.
@@ -216,25 +189,45 @@
             ? null
             : DateOnly.FromDateTime(end.Date);
 
+    protected override bool CanSaveValues => !string.IsNullOrWhiteSpace(_title);
+
     protected override async Task SaveValuesAsync(CancellationToken cancellationToken = default)
     {
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
+        var notesPayload = EditDialogHelpers.CleanStringPayload(_notes);
+        var dueDate = DueDate();
+        var effectiveRepeat = EffectiveRepeat;
+        var interval = TodoRepeatSchedule.NormalizeInterval(_repeatInterval);
+        var endDate = RepeatEndDate();
+        var anchorDay = effectiveRepeat == TodoRepeatType.None
+            ? null
+            : _repeatAnchorDay ?? dueDate?.Day;
+
+        if (IsCreate && !_created)
+        {
+            await BoardData.CreateItemAsync(BoardSection.Todo, title, Item.Id, cancellationToken);
+            _created = true;
+            if (notesPayload is null && tagsPayload is null && checklistPayload is null
+                && dueDate is null && effectiveRepeat == TodoRepeatType.None && _priority == BoardPriority.None)
+            {
+                return;
+            }
+        }
+
         await BoardData.UpdateTodoAsync(
             Item.Id,
             new UpdateTodoArgs(
                 title,
-                EditDialogHelpers.CleanStringPayload(_notes),
+                notesPayload,
                 tagsPayload,
                 checklistPayload,
-                DueDate(),
-                Repeat: EffectiveRepeat,
-                RepeatInterval: TodoRepeatSchedule.NormalizeInterval(_repeatInterval),
-                RepeatEndDate: RepeatEndDate(),
-                RepeatAnchorDay: EffectiveRepeat == TodoRepeatType.None
-                    ? null
-                    : _repeatAnchorDay ?? DueDate()?.Day,
+                dueDate,
+                Repeat: effectiveRepeat,
+                RepeatInterval: interval,
+                RepeatEndDate: endDate,
+                RepeatAnchorDay: anchorDay,
                 Priority: _priority),
             cancellationToken);
     }
@@ -247,9 +240,10 @@
 
     protected override EditTodoDialogResult BuildResult(EditDialogAction action)
     {
+        var effectiveTitle = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         return new EditTodoDialogResult(
             action,
-            _title.Trim(),
+            effectiveTitle,
             EditDialogHelpers.CleanStringPayload(_notes),
             EditDialogHelpers.CleanStringPayload(_tags),
             EditDialogHelpers.SerializeChecklistRows(_checklistRows),

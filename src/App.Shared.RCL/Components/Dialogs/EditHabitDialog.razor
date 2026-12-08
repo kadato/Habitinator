@@ -1,23 +1,22 @@
 @inherits AutosaveEditDialogBase<EditHabitDialogResult>
 
-<MudDialog Class="edit-daily-dialog hab-modal-dialog"
-           ContentClass="edit-daily-dialog__content"
-           Style="width: min(26rem, calc(100vw - 1rem));">
-<DialogContent>
-<div class="hab-modal hab-modal--habit edit-daily-shell edit-daily-shell--habit" data-dialog-label="Edit habit" aria-label="@Loc.Dialogs["Edit habit"]" role="group" @onclick="OnShellClick">
-    <EditDialogHeader TitleText="@Loc.Dialogs["Edit habit"]"
-                      TitlePlaceholder="@Loc.Dialogs["Habit title"]"
-                      @bind-Title="_title"
-                      @bind-Title:after="() => ScheduleSave()"
-                      OnClose="CloseAsync"
-                      SaveStatus="SaveStatus"
-                      Section="BoardSection.Habit"/>
-
-    <div class="hab-modal__body edit-daily-body">
-        <EditDialogNotes @bind-Notes="_notes"
-                         @bind-Notes:after="() => ScheduleSave()"/>
-
-        <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
+<EditItemDialogShell Section="BoardSection.Habit"
+                     DialogLabel="Edit habit"
+                     TitleText="@(IsCreate && !_created ? Loc.Dialogs["New habit"] : Loc.Dialogs["Edit habit"])"
+                     TitlePlaceholder="@Loc.Dialogs["Habit title"]"
+                     IsCreate="@(IsCreate && !_created)"
+                     ShowFooterActions="@(!IsCreate || _created)"
+                     @bind-Title="_title"
+                     @bind-Title:after="() => ScheduleSave()"
+                     @bind-Notes="_notes"
+                     @bind-Notes:after="() => ScheduleSave()"
+                     Priority="_priority"
+                     PriorityChanged="OnPriorityChanged"
+                     SaveStatus="@SaveStatus"
+                     OnShellClick="OnShellClick"
+                     OnClose="CloseAsync"
+                     OnArchive="() => CloseWithAction(EditDialogAction.Archive)"
+                     OnDelete="() => CloseWithAction(EditDialogAction.Delete)">
 
         <div class="hab-modal__section habit-metrics">
             <span class="hab-modal__section-label">@Loc.Dialogs["Counters and goal"]</span>
@@ -96,49 +95,22 @@
                                Size="Size.Medium"
                                Class="edit-daily-weekdays__chip"
                                aria-pressed="@(selected ? "true" : "false")"
-                               aria-label="@WeekdayFull(day)"
-                               OnClick="@(() => ToggleWeekday(day))">@WeekdayShort(day)</MudButton>
+                               aria-label="@EditDialogHelpers.WeekdayFull(day)"
+                               OnClick="@(() => ToggleWeekday(day))">@EditDialogHelpers.WeekdayShort(day)</MudButton>
                 }
             </div>
             <p class="habit-metric-hint">@WeekdayHint</p>
         </div>
 
-        <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
-            <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")" aria-label="@(Loc.Dialogs["Checklist, {0} of {1} done", _checklistRows.Count(x => x.IsDone), _checklistRows.Count])">
-                <span>@Loc.Dialogs["Checklist"]@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
-                <span class="hab-advanced__chevron" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </span>
-            </button>
-            @if (_checklistOpen)
-            {
-                <div class="hab-advanced__body">
-                    <div class="hab-checklist">
-                        <div class="hab-checklist__list">
-                            <ChecklistEditor @bind-Value="_checklistRows"
-                                             @bind-Value:after="() => ScheduleSave(300)"/>
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
+        <EditDialogChecklist @bind-Rows="_checklistRows"
+                             @bind-Rows:after="() => ScheduleSave(300)"
+                             @bind-Open="_checklistOpen" />
 
-        <div class="hab-advanced @(_tagsOpen ? "hab-advanced--open" : string.Empty)">
-            <button type="button" class="hab-advanced__trigger" @onclick="() => _tagsOpen = !_tagsOpen" aria-expanded="@(_tagsOpen ? "true" : "false")">
-                <span>@Loc.Dialogs["Tags"]@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
-                <span class="hab-advanced__chevron" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                </span>
-            </button>
-            @if (_tagsOpen)
-            {
-                <div class="hab-advanced__body">
-                    <TagPicker @bind-Tags="_tags"
-                               @bind-Tags:after="() => SaveNowAsync()"
-                               TriggerId="edit-habit-tags-trigger" @ref="_tagPicker"/>
-                </div>
-            }
-        </div>
+        <EditDialogTags @bind-Tags="_tags"
+                        @bind-Tags:after="() => SaveNowAsync()"
+                        @bind-Open="_tagsOpen"
+                        TriggerId="edit-habit-tags-trigger"
+                        @ref="_tagsSection" />
 
         <div class="hab-advanced @(_advancedOpen ? "hab-advanced--open" : string.Empty)">
             <button type="button" class="hab-advanced__trigger" @onclick="() => _advancedOpen = !_advancedOpen" aria-expanded="@(_advancedOpen ? "true" : "false")">
@@ -184,12 +156,7 @@
                 </div>
             }
         </div>
-
-        <EditDialogFooterActions OnArchive="() => CloseWithAction(EditDialogAction.Archive)" OnDelete="() => CloseWithAction(EditDialogAction.Delete)"/>
-    </div>
-</div>
-</DialogContent>
-</MudDialog>
+</EditItemDialogShell>
 
 @code {
     [Parameter] [EditorRequired] public required HabitItem Item { get; set; }
@@ -197,7 +164,7 @@
     private string _title = string.Empty;
     private string? _notes;
     private string _tags = string.Empty;
-    private TagPicker? _tagPicker;
+    private EditDialogTags? _tagsSection;
     private BoardPriority _priority;
     private bool _trackPlus = true;
     private bool _trackMinus = true;
@@ -211,11 +178,14 @@
     private bool _checklistOpen;
     private bool _tagsOpen;
     private bool _advancedOpen;
+    private bool _created;
 
-    protected override string BatchDescription => Loc.Dialogs["Edit \"{0}\"", Item.Title];
+    protected override string BatchDescription =>
+        IsCreate ? Loc.Dialogs["New habit"] : Loc.Dialogs["Edit \"{0}\"", Item.Title];
 
     protected override void OnInitialized()
     {
+        _created = !IsCreate;
         base.OnInitialized();
         _title = Item.Title;
         _notes = Item.Notes;
@@ -233,7 +203,7 @@
         _tagsOpen = !string.IsNullOrWhiteSpace(_tags);
     }
 
-    private void OnShellClick() => _tagPicker?.Dismiss();
+    private void OnShellClick() => _tagsSection?.Dismiss();
 
     private void ToggleTrackPlus()
     {
@@ -258,30 +228,6 @@
         ? Loc.Dialogs["Every day."]
         : Loc.Dialogs["Due {0}. A goal that is already met hides the habit from Due now.", HabitSchedule.Label(_weekdays)];
 
-    private static string WeekdayShort(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => Loc.Dialogs["Mon"],
-        DayOfWeek.Tuesday => Loc.Dialogs["Tue"],
-        DayOfWeek.Wednesday => Loc.Dialogs["Wed"],
-        DayOfWeek.Thursday => Loc.Dialogs["Thu"],
-        DayOfWeek.Friday => Loc.Dialogs["Fri"],
-        DayOfWeek.Saturday => Loc.Dialogs["Sat"],
-        DayOfWeek.Sunday => Loc.Dialogs["Sun"],
-        _ => day.ToString(),
-    };
-
-    private static string WeekdayFull(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => Loc.Dialogs["Monday"],
-        DayOfWeek.Tuesday => Loc.Dialogs["Tuesday"],
-        DayOfWeek.Wednesday => Loc.Dialogs["Wednesday"],
-        DayOfWeek.Thursday => Loc.Dialogs["Thursday"],
-        DayOfWeek.Friday => Loc.Dialogs["Friday"],
-        DayOfWeek.Saturday => Loc.Dialogs["Saturday"],
-        DayOfWeek.Sunday => Loc.Dialogs["Sunday"],
-        _ => day.ToString(),
-    };
-
     private Task ToggleWeekday(DayOfWeek day)
     {
         var mask = _weekdays == HabitSchedule.EveryDay ? DailyWeekdays.All : _weekdays;
@@ -290,12 +236,30 @@
         return SaveNowAsync();
     }
 
+    protected override bool CanSaveValues => !string.IsNullOrWhiteSpace(_title);
+
     protected override async Task SaveValuesAsync(CancellationToken cancellationToken = default)
     {
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
-        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: HabitGoal.Normalize(_targetCount), Weekdays: _weekdays, Priority: _priority), cancellationToken);
+        var notesPayload = EditDialogHelpers.CleanStringPayload(_notes);
+        var targetCount = HabitGoal.Normalize(_targetCount);
+
+        if (IsCreate && !_created)
+        {
+            await BoardData.CreateItemAsync(BoardSection.Habit, title, Item.Id, cancellationToken);
+            _created = true;
+            if (notesPayload is null && tagsPayload is null && checklistPayload is null
+                && _trackPlus && _trackMinus && _resetPeriod == HabitResetPeriod.Daily
+                && _counter == 0 && _negativeCounter == 0 && targetCount is null
+                && _weekdays == HabitSchedule.EveryDay && _priority == BoardPriority.None)
+            {
+                return;
+            }
+        }
+
+        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, notesPayload, tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: targetCount, Weekdays: _weekdays, Priority: _priority), cancellationToken);
     }
 
     private async Task OnPriorityChanged(BoardPriority priority)
@@ -306,7 +270,8 @@
 
     protected override EditHabitDialogResult BuildResult(EditDialogAction action)
     {
-        return new EditHabitDialogResult(action, _title.Trim(), EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, EditDialogHelpers.SerializeChecklistRows(_checklistRows), HabitGoal.Normalize(_targetCount), _weekdays);
+        var effectiveTitle = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
+        return new EditHabitDialogResult(action, effectiveTitle, EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, EditDialogHelpers.SerializeChecklistRows(_checklistRows), HabitGoal.Normalize(_targetCount), _weekdays);
     }
 
     private void IncrementPlusLocal()

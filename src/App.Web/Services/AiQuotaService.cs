@@ -136,15 +136,6 @@ public sealed class AiQuotaService(
         return (input, output);
     }
 
-    private static long? ReadLong(JsonNode? node)
-    {
-        try
-        {
-            return node?.GetValue<long>();
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static long? ReadLong(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<long>(out var parsed) ? parsed : null;
 }

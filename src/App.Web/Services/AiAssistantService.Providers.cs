@@ -312,9 +312,10 @@ public sealed partial class AiAssistantService
                 ?? FindApiKeyInDotEnvFile(AppContext.BaseDirectory)
                 ?? string.Empty;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            // Ignore file access exceptions.
+            // Ignore file access exceptions when inspecting local .env files in development.
+            logger.LogDebug(ex, "Could not inspect .env file for AI API key.");
             return string.Empty;
         }
     }
@@ -368,15 +369,17 @@ public sealed partial class AiAssistantService
                 {
                     return errorProp.GetString();
                 }
-                if (errorProp.TryGetProperty("message", out var msgProp))
+                if (errorProp.ValueKind == JsonValueKind.Object
+                    && errorProp.TryGetProperty("message", out var msgProp)
+                    && msgProp.ValueKind == JsonValueKind.String)
                 {
                     return msgProp.GetString();
                 }
             }
         }
-        catch
+        catch (JsonException)
         {
-            // Ignore parse failures.
+            // Ignore parse failures when upstream returns non-JSON error payloads.
         }
         return null;
     }

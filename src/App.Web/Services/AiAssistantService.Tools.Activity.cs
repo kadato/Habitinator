@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Web.Tooling;
 
 namespace App.Web.Services;
 
@@ -18,19 +19,19 @@ public sealed partial class AiAssistantService
     {
         switch (toolName)
         {
-            case "get_timer_summary":
+            case BoardToolCatalog.Names.GetTimerSummary:
                 await RunTimerSummaryAsync(userId, exec, cancellationToken);
                 break;
 
-            case "get_activity_overview":
+            case BoardToolCatalog.Names.GetActivityOverview:
                 await RunActivityOverviewAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "list_activity_events":
+            case BoardToolCatalog.Names.ListActivityEvents:
                 await RunListActivityEventsAsync(root, userId, exec, cancellationToken);
                 break;
 
-            case "log_past_activity":
+            case BoardToolCatalog.Names.LogPastActivity:
                 await RunLogPastActivityAsync(root, userId, exec, cancellationToken);
                 break;
         }

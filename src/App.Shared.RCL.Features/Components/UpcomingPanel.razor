@@ -109,7 +109,8 @@
                                                  AnchorOrigin="Origin.BottomRight"
                                                  TransformOrigin="Origin.TopRight"
                                                  PopoverClass="cal-menu-popover"
-                                                 Disabled="@(IsBusy(todo.Id) || _bulkMoving)">
+                                                 Disabled="@(IsBusy(todo.Id) || _bulkMoving)"
+                                                 OpenChanged="@(open => OnMenuOpenChanged(todo.Id, open))">
                                             <ActivatorContent Context="overdueMenu">
                                                 <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => overdueMenu.ToggleAsync(e))">
                                                     <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
@@ -117,9 +118,12 @@
                                                 </span>
                                             </ActivatorContent>
                                             <ChildContent>
-                                                <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">@Loc.Stats["Move to today"]</MudMenuItem>
-                                                <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
-                                                <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
+                                                @if (_openedMenus.Contains(todo.Id))
+                                                {
+                                                    <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">@Loc.Stats["Move to today"]</MudMenuItem>
+                                                    <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
+                                                    <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
+                                                }
                                             </ChildContent>
                                         </MudMenu>
                                     </div>
@@ -262,7 +266,8 @@
                                                          AnchorOrigin="Origin.BottomRight"
                                                          TransformOrigin="Origin.TopRight"
                                                          PopoverClass="cal-menu-popover"
-                                                         Disabled="@(IsBusy(todo.Id) || _bulkMoving)">
+                                                         Disabled="@(IsBusy(todo.Id) || _bulkMoving)"
+                                                         OpenChanged="@(open => OnMenuOpenChanged(todo.Id, open))">
                                                     <ActivatorContent Context="todoMenu">
                                                         <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => todoMenu.ToggleAsync(e))">
                                                             <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
@@ -270,9 +275,12 @@
                                                         </span>
                                                     </ActivatorContent>
                                                     <ChildContent>
-                                                        <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">@Loc.Stats["Move to today"]</MudMenuItem>
-                                                        <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
-                                                        <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
+                                                        @if (_openedMenus.Contains(todo.Id))
+                                                        {
+                                                            <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">@Loc.Stats["Move to today"]</MudMenuItem>
+                                                            <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
+                                                            <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
+                                                        }
                                                     </ChildContent>
                                                 </MudMenu>
                                             </div>

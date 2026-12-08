@@ -3,43 +3,27 @@
 @inject IDialogService DialogService
 @inject IActivityStatisticsReader StatsReader
 
-<MudDialog Class="edit-daily-dialog hab-modal-dialog"
-           ContentClass="edit-daily-dialog__content"
-           Style="width: min(26rem, calc(100vw - 1rem));">
-<DialogContent>
-    <div class="hab-modal hab-modal--daily edit-daily-shell edit-daily-shell--daily" data-dialog-label="Edit daily" aria-label="@Loc.Dialogs["Edit daily"]" role="group" @onclick="OnShellClick">
-        <EditDialogHeader TitleText="@Loc.Dialogs["Edit daily"]"
-                          TitlePlaceholder="@Loc.Dialogs["Daily title"]"
-                          @bind-Title="_title"
-                          @bind-Title:after="() => ScheduleSave()"
-                          OnClose="CloseAsync"
-                          SaveStatus="SaveStatus"
-                          Section="BoardSection.Daily"/>
+<EditItemDialogShell Section="BoardSection.Daily"
+                     DialogLabel="Edit daily"
+                     TitleText="@(IsCreate && !_created ? Loc.Dialogs["New daily"] : Loc.Dialogs["Edit daily"])"
+                     TitlePlaceholder="@Loc.Dialogs["Daily title"]"
+                     IsCreate="@(IsCreate && !_created)"
+                     ShowFooterActions="@(!IsCreate || _created)"
+                     @bind-Title="_title"
+                     @bind-Title:after="() => ScheduleSave()"
+                     @bind-Notes="_notes"
+                     @bind-Notes:after="() => ScheduleSave()"
+                     Priority="_priority"
+                     PriorityChanged="OnPriorityChanged"
+                     SaveStatus="@SaveStatus"
+                     OnShellClick="OnShellClick"
+                     OnClose="CloseAsync"
+                     OnArchive="() => CloseWithAction(EditDialogAction.Archive)"
+                     OnDelete="() => CloseWithAction(EditDialogAction.Delete)">
 
-        <div class="hab-modal__body edit-daily-body">
-            <EditDialogNotes @bind-Notes="_notes"
-                             @bind-Notes:after="() => ScheduleSave()"/>
-
-            <EditDialogPriority Value="_priority" ValueChanged="OnPriorityChanged"/>
-
-            <div class="hab-advanced @(_checklistOpen ? "hab-advanced--open" : string.Empty)">
-                <button type="button" class="hab-advanced__trigger" @onclick="() => _checklistOpen = !_checklistOpen" aria-expanded="@(_checklistOpen ? "true" : "false")">
-                    <span>@Loc.Dialogs["Checklist"]@(_checklistRows.Count > 0 ? $" ({_checklistRows.Count(x => x.IsDone)}/{_checklistRows.Count})" : string.Empty)</span>
-                    <span class="hab-advanced__chevron" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                    </span>
-                </button>
-                @if (_checklistOpen)
-                {
-                    <div class="hab-advanced__body">
-                        <div class="hab-checklist">
-                            <div class="hab-checklist__list">
-                                <ChecklistEditor @bind-Value="_checklistRows" @bind-Value:after="() => ScheduleSave(300)"/>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </div>
+            <EditDialogChecklist @bind-Rows="_checklistRows"
+                                 @bind-Rows:after="() => ScheduleSave(300)"
+                                 @bind-Open="_checklistOpen" />
 
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                 <span class="hab-modal__section-label">
@@ -77,7 +61,7 @@
                 <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                     <span class="hab-modal__section-label" id="edit-daily-weekdays-label">@Loc.Dialogs["Weekdays"]</span>
                     <div class="edit-daily-weekdays" role="group" aria-labelledby="edit-daily-weekdays-label" title="@WeekdayHint()">
-                        @foreach (var day in WeekdayOrder)
+                        @foreach (var day in HabitSchedule.AllDays)
                         {
                             var selected = DailyWeekdays.Has(_weekdays, day);
                             <MudButton Variant="@(selected ? Variant.Filled : Variant.Outlined)"
@@ -85,27 +69,18 @@
                                        Size="Size.Medium"
                                        Class="edit-daily-weekdays__chip"
                                        aria-pressed="@(selected ? "true" : "false")"
-                                       aria-label="@WeekdayFull(day)"
-                                       OnClick="@(() => ToggleWeekday(day))">@WeekdayShort(day)</MudButton>
+                                       aria-label="@EditDialogHelpers.WeekdayFull(day)"
+                                       OnClick="@(() => ToggleWeekday(day))">@EditDialogHelpers.WeekdayShort(day)</MudButton>
                         }
                     </div>
                 </div>
             }
 
-            <div class="hab-advanced @(_tagsOpen ? "hab-advanced--open" : string.Empty)">
-                <button type="button" class="hab-advanced__trigger" @onclick="() => _tagsOpen = !_tagsOpen" aria-expanded="@(_tagsOpen ? "true" : "false")">
-                    <span>@Loc.Dialogs["Tags"]@(string.IsNullOrWhiteSpace(_tags) ? string.Empty : $" ({EditDialogHelpers.FormatTags(_tags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length})")</span>
-                    <span class="hab-advanced__chevron" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                    </span>
-                </button>
-                @if (_tagsOpen)
-                {
-                    <div class="hab-advanced__body">
-                        <TagPicker @bind-Tags="_tags" @bind-Tags:after="() => SaveNowAsync()" TriggerId="edit-daily-tags-trigger" @ref="_tagPicker"/>
-                    </div>
-                }
-            </div>
+            <EditDialogTags @bind-Tags="_tags"
+                            @bind-Tags:after="() => SaveNowAsync()"
+                            @bind-Open="_tagsOpen"
+                            TriggerId="edit-daily-tags-trigger"
+                            @ref="_tagsSection" />
 
             <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
                 <span class="hab-modal__section-label">
@@ -163,12 +138,7 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" style="margin-left:auto; opacity:0.55;"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
             </div>
-
-            <EditDialogFooterActions OnArchive="() => CloseWithAction(EditDialogAction.Archive)" OnDelete="() => CloseWithAction(EditDialogAction.Delete)"/>
-        </div>
-    </div>
-</DialogContent>
-</MudDialog>
+</EditItemDialogShell>
 
 @code {
     [Parameter] [EditorRequired] public required DailyItem Item { get; set; }
@@ -176,7 +146,7 @@
     private string _title = string.Empty;
     private string? _notes;
     private string _tags = string.Empty;
-    private TagPicker? _tagPicker;
+    private EditDialogTags? _tagsSection;
     private BoardPriority _priority;
     private DateTime? _startDate;
     private DailyRepeatType _repeat = DailyRepeatType.Daily;
@@ -191,46 +161,14 @@
     private int _longestStreak;
     private bool _streaksLoading = true;
     private bool _streaksAvailable;
+    private bool _created;
 
-    private static readonly DayOfWeek[] WeekdayOrder =
-    [
-        DayOfWeek.Monday,
-        DayOfWeek.Tuesday,
-        DayOfWeek.Wednesday,
-        DayOfWeek.Thursday,
-        DayOfWeek.Friday,
-        DayOfWeek.Saturday,
-        DayOfWeek.Sunday,
-    ];
-
-    private static string WeekdayShort(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => Loc.Dialogs["Mon"],
-        DayOfWeek.Tuesday => Loc.Dialogs["Tue"],
-        DayOfWeek.Wednesday => Loc.Dialogs["Wed"],
-        DayOfWeek.Thursday => Loc.Dialogs["Thu"],
-        DayOfWeek.Friday => Loc.Dialogs["Fri"],
-        DayOfWeek.Saturday => Loc.Dialogs["Sat"],
-        DayOfWeek.Sunday => Loc.Dialogs["Sun"],
-        _ => day.ToString(),
-    };
-
-    private static string WeekdayFull(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => Loc.Dialogs["Monday"],
-        DayOfWeek.Tuesday => Loc.Dialogs["Tuesday"],
-        DayOfWeek.Wednesday => Loc.Dialogs["Wednesday"],
-        DayOfWeek.Thursday => Loc.Dialogs["Thursday"],
-        DayOfWeek.Friday => Loc.Dialogs["Friday"],
-        DayOfWeek.Saturday => Loc.Dialogs["Saturday"],
-        DayOfWeek.Sunday => Loc.Dialogs["Sunday"],
-        _ => day.ToString(),
-    };
-
-    protected override string BatchDescription => Loc.Dialogs["Edit \"{0}\"", Item.Title];
+    protected override string BatchDescription =>
+        IsCreate ? Loc.Dialogs["New daily"] : Loc.Dialogs["Edit \"{0}\"", Item.Title];
 
     protected override async Task OnInitializedAsync()
     {
+        _created = !IsCreate;
         await DateFormatService.InitializeAsync();
         _title = Item.Title;
         _notes = Item.Notes;
@@ -245,7 +183,15 @@
         _checklistRows = EditDialogHelpers.ParseChecklistRows(Item.ChecklistJson);
         _checklistOpen = true;
         _tagsOpen = !string.IsNullOrWhiteSpace(_tags);
-        await LoadStreaksAsync();
+        if (IsCreate)
+        {
+            _streaksLoading = false;
+            _streaksAvailable = false;
+        }
+        else
+        {
+            await LoadStreaksAsync();
+        }
     }
 
     private string StreakTooltip =>
@@ -253,23 +199,19 @@
 
     private async Task LoadStreaksAsync()
     {
+        if (StatsReader.TryGetCachedDailyContributions(DailyGraphPeriods.Rolling370Days, null, out var cachedView)
+            && cachedView is not null)
+        {
+            ApplyStreakFromView(cachedView);
+            _streaksLoading = false;
+            return;
+        }
+
         _streaksLoading = true;
         try
         {
             var view = await StatsReader.GetDailyContributionsAsync(DailyGraphPeriods.Rolling370Days);
-            var graph = view.Graphs.FirstOrDefault(g => g.BoardItemId == Item.Id);
-            if (graph is not null)
-            {
-                _currentStreak = graph.CurrentStreak;
-                _previousStreak = graph.PreviousStreak;
-                _longestStreak = Math.Max(graph.LongestStreak, graph.CurrentStreak);
-                _streaksAvailable = true;
-            }
-            else
-            {
-                _currentStreak = Item.Counter;
-                _streaksAvailable = false;
-            }
+            ApplyStreakFromView(view);
         }
         catch
         {
@@ -282,7 +224,24 @@
         }
     }
 
-    private void OnShellClick() => _tagPicker?.Dismiss();
+    private void ApplyStreakFromView(DailyContributionsViewDto view)
+    {
+        var graph = view.Graphs.FirstOrDefault(g => g.BoardItemId == Item.Id);
+        if (graph is not null)
+        {
+            _currentStreak = graph.CurrentStreak;
+            _previousStreak = graph.PreviousStreak;
+            _longestStreak = Math.Max(graph.LongestStreak, graph.CurrentStreak);
+            _streaksAvailable = true;
+        }
+        else
+        {
+            _currentStreak = Item.Counter;
+            _streaksAvailable = false;
+        }
+    }
+
+    private void OnShellClick() => _tagsSection?.Dismiss();
     private string RepeatUnitLabel() => _repeat switch
     {
         DailyRepeatType.Daily => _repeatInterval == 1 ? Loc.Dialogs["day"] : Loc.Dialogs["days"],
@@ -349,15 +308,31 @@
         }
     }
 
+    protected override bool CanSaveValues => !string.IsNullOrWhiteSpace(_title);
+
     protected override async Task SaveValuesAsync(CancellationToken cancellationToken = default)
     {
         var title = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
         var tagsPayload = EditDialogHelpers.CleanStringPayload(_tags);
         var checklistPayload = EditDialogHelpers.SerializeChecklistRows(_checklistRows);
+        var notesPayload = EditDialogHelpers.CleanStringPayload(_notes);
         var start = _startDate is { } d ? DateOnly.FromDateTime(d.Date) : Item.DailyStartDate;
         var interval = _repeatInterval < 1 ? 1 : Math.Min(999, _repeatInterval);
         var weekdays = _repeat == DailyRepeatType.Weekly ? DailyWeekdays.Normalize(_weekdays) : DailyWeekdays.None;
-        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, EditDialogHelpers.CleanStringPayload(_notes), tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays, _priority), cancellationToken);
+
+        if (IsCreate && !_created)
+        {
+            await BoardData.CreateItemAsync(BoardSection.Daily, title, Item.Id, cancellationToken);
+            _created = true;
+            if (notesPayload is null && tagsPayload is null && checklistPayload is null
+                && start is null && _repeat == DailyRepeatType.Daily && interval == 1
+                && _counter == 0 && weekdays == DailyWeekdays.None && _priority == BoardPriority.None)
+            {
+                return;
+            }
+        }
+
+        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, notesPayload, tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays, _priority), cancellationToken);
     }
 
     private async Task OnPriorityChanged(BoardPriority priority)
@@ -371,7 +346,8 @@
         var start = _startDate is { } d ? DateOnly.FromDateTime(d.Date) : Item.DailyStartDate;
         var interval = _repeatInterval < 1 ? 1 : Math.Min(999, _repeatInterval);
         var weekdays = _repeat == DailyRepeatType.Weekly ? DailyWeekdays.Normalize(_weekdays) : DailyWeekdays.None;
-        return new EditDailyDialogResult(action, _title.Trim(), EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), start, _repeat, interval, EditDialogHelpers.SerializeChecklistRows(_checklistRows), _counter, weekdays);
+        var effectiveTitle = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
+        return new EditDailyDialogResult(action, effectiveTitle, EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), start, _repeat, interval, EditDialogHelpers.SerializeChecklistRows(_checklistRows), _counter, weekdays);
     }
 
     private async Task OpenHeatmapDialogAsync()

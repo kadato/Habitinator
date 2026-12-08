@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
@@ -567,7 +568,7 @@ public sealed partial class AiAssistantService
         {
             return (new SseFrame(JsonNode.Parse(payload), null), false);
         }
-        catch
+        catch (JsonException)
         {
             // Providers occasionally send keepalive or partial frames.
             return (null, false);
@@ -711,29 +712,11 @@ public sealed partial class AiAssistantService
         return call;
     }
 
-    private static int ReadInt(JsonNode? node)
-    {
-        try
-        {
-            return node?.GetValue<int>() ?? 0;
-        }
-        catch
-        {
-            return 0;
-        }
-    }
+    private static int ReadInt(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<int>(out var parsed) ? parsed : 0;
 
-    private static string? ReadString(JsonNode? node)
-    {
-        try
-        {
-            return node?.GetValue<string>();
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static string? ReadString(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var parsed) ? parsed : null;
 
     private static AiChatStreamEvent StreamError(string? message) => new()
     {

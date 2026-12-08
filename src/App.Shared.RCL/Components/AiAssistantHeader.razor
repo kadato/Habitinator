@@ -92,9 +92,10 @@
             @foreach (var t in Threads)
             {
                 var isActive = t.Id == ActiveThreadId;
-                <MudMenuItem Class="@(isActive ? "mud-theme-primary-hover font-weight-bold" : "")">
+                <MudMenuItem Class="@(isActive ? "mud-theme-primary-hover font-weight-bold" : "")"
+                             OnClick="() => OnSwitchThread.InvokeAsync(t.Id)">
                     <div class="d-flex align-center justify-space-between w-100 gap-2">
-                        <div class="d-flex align-center gap-1 min-w-0 flex-grow-1" @onclick="() => OnSwitchThread.InvokeAsync(t.Id)">
+                        <div class="d-flex align-center gap-1 min-w-0 flex-grow-1">
                             @if (isActive)
                             {
                                 <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Primary" />

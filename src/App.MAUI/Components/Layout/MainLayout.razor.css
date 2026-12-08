@@ -1,13 +1,7 @@
+/* MAUI-specific app bar overrides. Shared app-top-bar rules live in app.css. */
 ::deep .app-top-bar.mud-appbar,
 ::deep .app-top-bar {
     padding: var(--space-2) var(--space-4) !important;
-    background-color: var(--mud-palette-surface) !important;
-    border-bottom: 1px solid var(--mud-palette-divider) !important;
-    overflow: visible !important;
-}
-
-::deep .app-top-bar.mud-appbar {
-    display: flex;
     height: auto !important;
     min-height: var(--topbar-height) !important;
     overflow: visible !important;
@@ -15,37 +9,25 @@
 
 ::deep .app-top-bar .app-top-bar-toolbar,
 ::deep .app-top-bar .mud-toolbar-appbar {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    box-sizing: border-box;
-    align-items: center;
-    display: flex !important;
     height: auto !important;
     min-height: var(--topbar-height) !important;
     padding: var(--space-1) 0 !important;
     overflow: visible !important;
 }
 
-::deep .app-top-bar__stack {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    align-items: center;
-    overflow: visible !important;
-}
-
-::deep .app-top-bar__stack .app-mobile-nav {
-    overflow: visible !important;
-}
-
-::deep .app-top-bar__stack .app-mobile-nav__item {
-    overflow: visible !important;
-    clip: unset !important;
-}
-
+::deep .app-top-bar__stack,
+::deep .app-top-bar__stack .app-mobile-nav,
+::deep .app-top-bar__stack .app-mobile-nav__item,
 ::deep .app-top-bar__stack .app-mobile-nav__label {
     overflow: visible !important;
     clip: unset !important;
+}
+
+::deep .app-top-bar__stack {
+    align-items: stretch;
+}
+
+::deep .app-top-bar__stack .app-mobile-nav__label {
     line-height: 1.3 !important;
     padding-bottom: 2px !important;
 }
@@ -70,9 +52,6 @@
     }
 }
 
-/* Phones use the fixed bottom tab bar for navigation. Keep the compact
-   top bar visible because it carries the command palette, AI assistant,
-   and sync status. Without it those actions have no entry point on a phone. */
 @media (max-width: 767.98px) {
     ::deep .app-mobile-nav {
         display: none !important;

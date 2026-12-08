@@ -1,0 +1,66 @@
+@using App.Shared.RCL.Models
+
+<MudDialog Class="edit-daily-dialog hab-modal-dialog"
+           ContentClass="edit-daily-dialog__content"
+           Style="width: min(26rem, calc(100vw - 1rem));">
+    <DialogContent>
+        <div class="@ShellClass"
+             data-dialog-label="@DialogLabel"
+             aria-label="@TitleText"
+             role="group"
+             @onclick="OnShellClick">
+            <EditDialogHeader TitleText="@TitleText"
+                              TitlePlaceholder="@TitlePlaceholder"
+                              Title="@Title"
+                              TitleChanged="TitleChanged"
+                              OnClose="OnClose"
+                              SaveStatus="@SaveStatus"
+                              Section="@Section"
+                              IsCreate="@IsCreate"/>
+
+            <div class="hab-modal__body edit-daily-body">
+                <EditDialogNotes Notes="@Notes" NotesChanged="NotesChanged"/>
+
+                <EditDialogPriority Value="Priority" ValueChanged="PriorityChanged"/>
+
+                @ChildContent
+
+                @if (ShowFooterActions)
+                {
+                    <EditDialogFooterActions OnArchive="OnArchive" OnDelete="OnDelete"/>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [Parameter] public BoardSection Section { get; set; }
+    [Parameter] public string DialogLabel { get; set; } = string.Empty;
+    [Parameter] public string TitleText { get; set; } = string.Empty;
+    [Parameter] public string TitlePlaceholder { get; set; } = string.Empty;
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> TitleChanged { get; set; }
+    [Parameter] public string? Notes { get; set; }
+    [Parameter] public EventCallback<string?> NotesChanged { get; set; }
+    [Parameter] public BoardPriority Priority { get; set; }
+    [Parameter] public EventCallback<BoardPriority> PriorityChanged { get; set; }
+    [Parameter] public string SaveStatus { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnShellClick { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnArchive { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool IsCreate { get; set; }
+    [Parameter] public bool ShowFooterActions { get; set; } = true;
+
+    private string SectionSlug => Section switch
+    {
+        BoardSection.Habit => "habit",
+        BoardSection.Daily => "daily",
+        _ => "todo"
+    };
+
+    private string ShellClass =>
+        $"hab-modal hab-modal--{SectionSlug} edit-daily-shell edit-daily-shell--{SectionSlug}";
+}

@@ -279,6 +279,9 @@
   <data name="Help me break down my goal into 3 concrete, actionable todos for today with relevant tags, and add them to my board." xml:space="preserve">
     <value>Help me break down my goal into 3 concrete, actionable todos for today with relevant tags, and add them to my board.</value>
   </data>
+  <data name="Help me turn my goal into habits, dailies, and todos. My goal is: " xml:space="preserve">
+    <value>Help me turn my goal into habits, dailies, and todos. My goal is: </value>
+  </data>
   <data name="Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?" xml:space="preserve">
     <value>Hi! I can help plan, break down tasks, and coach habits. What do you want to work on?</value>
   </data>
@@ -299,6 +302,9 @@
   </data>
   <data name="Inspected board status" xml:space="preserve">
     <value>Inspected board status</value>
+  </data>
+  <data name="Jump to latest message" xml:space="preserve">
+    <value>Jump to latest message</value>
   </data>
   <data name="Key saved. Enter a new key to replace it." xml:space="preserve">
     <value>Key saved. Enter a new key to replace it.</value>
@@ -563,6 +569,9 @@
   </data>
   <data name="{0} models from {1}." xml:space="preserve">
     <value>{0} models from {1}.</value>
+  </data>
+  <data name="↓ Latest" xml:space="preserve">
+    <value>↓ Latest</value>
   </data>
   <data name="⚠️ Request failed: {0}" xml:space="preserve">
     <value>⚠️ Request failed: {0}</value>

@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.DependencyInjection
 @using App.Shared.RCL.Services.Board.Local
+@using App.Shared.RCL.Services.Js
 @using Microsoft.AspNetCore.Components.Web
 @inject IUserDateFormatService DateFormatService
 @inject IBoardDataService BoardDataService
@@ -131,23 +132,15 @@
     private ElementReference _headerRef;
     private DotNetObjectReference<DailyYesterdayRetroDialog>? _swipeRef;
     private bool _swipeStarted;
+    private bool _dateFormatInitialized;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && !_swipeStarted)
         {
             _swipeStarted = true;
-            try
-            {
-                _swipeRef = DotNetObjectReference.Create(this);
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/modalSwipe.js");
-                await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _headerRef, _swipeRef,
-                    ModalSwipeOptions.DismissDown());
-            }
-            catch
-            {
-                // Swipe gestures are a touch enhancement. Save and close buttons always work.
-            }
+            _swipeRef = DotNetObjectReference.Create(this);
+            await ModalSwipeJs.SafeInitAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
         }
     }
 
@@ -157,15 +150,25 @@
 
     protected override void OnParametersSet()
     {
-        _ = InitializeDateFormatAsync();
+        _dueOnFormatted = DateFormatService.Format(DueOn);
+        if (!_dateFormatInitialized)
+        {
+            _dateFormatInitialized = true;
+            _ = InitializeDateFormatAsync();
+        }
+
         _pending = Items.ToList();
     }
 
     private async Task InitializeDateFormatAsync()
     {
         await DateFormatService.InitializeAsync();
-        _dueOnFormatted = DateFormatService.Format(DueOn);
-        await InvokeAsync(StateHasChanged);
+        var formatted = DateFormatService.Format(DueOn);
+        if (!string.Equals(formatted, _dueOnFormatted, StringComparison.Ordinal))
+        {
+            _dueOnFormatted = formatted;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void ToggleItem(BoardItem item)
@@ -308,15 +311,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            await JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _headerRef);
-        }
-        catch
-        {
-            // Ignored during disposal.
-        }
-
+        await ModalSwipeJs.SafeDestroyAsync(JS, _headerRef);
         _swipeRef?.Dispose();
         _swipeRef = null;
 

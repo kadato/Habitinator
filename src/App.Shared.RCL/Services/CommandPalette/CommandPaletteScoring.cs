@@ -39,7 +39,10 @@ public static class CommandPaletteScoring
     {
         var best = Score(item.Title, query);
         best = Math.Max(best, Score(item.Subtitle, query) - 100);
-        best = Math.Max(best, Score(item.Category, query) - 150);
+        var categoryScore = Math.Max(
+            Score(item.Category, query),
+            Score(CommandPaletteCategories.GetLabel(item.Category), query));
+        best = Math.Max(best, categoryScore - 150);
         if (item.Keywords is not null)
         {
             foreach (var k in item.Keywords)

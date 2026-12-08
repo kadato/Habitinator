@@ -84,7 +84,13 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     private bool IsPaused() => BoardSyncPausePreference.IsPausedIn(_localStore);
 
-    public async Task<TSettings> GetAsync(CancellationToken cancellationToken = default)
+    public Task<TSettings> GetAsync(CancellationToken cancellationToken = default) =>
+        GetCoreAsync(waitForRemoteIfMissing: true, cancellationToken);
+
+    public Task<TSettings> GetFastAsync(CancellationToken cancellationToken = default) =>
+        GetCoreAsync(waitForRemoteIfMissing: false, cancellationToken);
+
+    private async Task<TSettings> GetCoreAsync(bool waitForRemoteIfMissing, CancellationToken cancellationToken)
     {
         // The session email is part of the local key. Wait for the first auth read,
         // or the client can look up the anonymous key before the sign-in state lands.
@@ -106,6 +112,23 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
         if (!HasLocalValue(key))
         {
+            if (!waitForRemoteIfMissing)
+            {
+                if (DateTime.UtcNow - _lastRefreshStartedUtc >= TimeSpan.FromSeconds(2))
+                {
+                    _lastRefreshStartedUtc = DateTime.UtcNow;
+                    _store.RefreshInBackground(
+                        key,
+                        localSettings,
+                        FetchRemoteAsync,
+                        ApplyRemoteSettings,
+                        () => Changed?.Invoke(this, EventArgs.Empty),
+                        CancellationToken.None);
+                }
+
+                return localSettings;
+            }
+
             // No local copy on this device. The server copy is the only real value,
             // so wait for it instead of returning defaults that a later edit would
             // save back over the user's settings.

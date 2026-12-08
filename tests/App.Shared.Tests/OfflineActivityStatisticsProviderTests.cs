@@ -61,6 +61,66 @@ public sealed class OfflineActivityStatisticsProviderTests
         second.Dashboard.TotalFocusMinutes.Should().Be(1);
     }
 
+    [Fact]
+    public async Task BuildOverviewAsync_DisposesScopedAsyncOnlyBoardServiceWithoutThrowing()
+    {
+        var itemId = Guid.NewGuid();
+        var snapshot = new BoardSnapshot(
+            [new HabitItem { Id = itemId, Title = "Read", CreatedAtUtc = DateTimeOffset.UtcNow }],
+            [],
+            []);
+        var asyncBoard = new AsyncDisposableBoardReadService(snapshot);
+        var events = new FakeEventStore
+        {
+            Events =
+            [
+                new(DateTimeOffset.UtcNow, ActivityEventType.HabitPlus, itemId, null, null)
+            ]
+        };
+
+        var services = new ServiceCollection();
+        services.AddScoped<IBoardReadService>(_ => asyncBoard);
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var offline = new OfflineActivityStatisticsProvider(
+            provider,
+            events,
+            NullLogger<OfflineActivityStatisticsProvider>.Instance);
+
+        var overview = await offline.BuildOverviewAsync(null, null);
+
+        overview.HabitContributions.Graphs.Should().ContainSingle(g => g.BoardItemId == itemId);
+        asyncBoard.DisposedAsync.Should().BeTrue();
+    }
+
+    private sealed class AsyncDisposableBoardReadService(BoardSnapshot boardSnapshot) : IBoardReadService, IAsyncDisposable
+    {
+        public bool DisposedAsync { get; private set; }
+
+        public bool TryGetCachedSnapshot(out BoardSnapshot? snapshot)
+        {
+            snapshot = null;
+            return false;
+        }
+
+        public Task<BoardSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(boardSnapshot);
+
+        public Task<BoardItem?> GetItemAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<BoardItem?>(null);
+
+        public Task<BoardSnapshot> GetArchivedSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new BoardSnapshot([], [], []));
+
+        public Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new Dictionary<Guid, int>());
+
+        public ValueTask DisposeAsync()
+        {
+            DisposedAsync = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+
     private sealed class FakeUserKeys(string key) : ICurrentUserKeyProvider
     {
         public string? Key { get; set; } = key;

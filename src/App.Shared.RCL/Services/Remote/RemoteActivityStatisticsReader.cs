@@ -161,20 +161,26 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
     {
         EnsurePersistedOverview();
         var path = OverviewEndpoint + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityOverviewDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<ActivityOverviewDto>());
-        if (_localStore != null
-            && SessionKeyReady
-            && (string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal))
-            && string.IsNullOrEmpty(tag))
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityOverviewDto>(), cancellationToken);
+        if (fromNetwork)
         {
-            try
+            var isDefaultOverview =
+                (string.IsNullOrEmpty(periodKey) || string.Equals(periodKey, DailyGraphPeriods.Rolling370Days, StringComparison.Ordinal))
+                && string.IsNullOrEmpty(tag);
+            if (isDefaultOverview && _localStore != null && SessionKeyReady)
             {
-                _localStore.Write(OverviewKey, SharedJson.Serialize(result));
+                try
+                {
+                    _localStore.Write(OverviewKey, SharedJson.Serialize(result));
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogDebug(ex, "Stats overview cache write failed; continuing without persisting.");
+                }
             }
-            catch (Exception ex)
+            else
             {
-                _logger?.LogDebug(ex, "Stats overview cache write failed; continuing without persisting.");
+                WritePersistent(path, result, SharedJson.Info<ActivityOverviewDto>());
             }
         }
 
@@ -185,8 +191,11 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/dashboard" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDashboardDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<ActivityDashboardDto>());
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDashboardDto>(), cancellationToken);
+        if (fromNetwork)
+        {
+            WritePersistent(path, result, SharedJson.Info<ActivityDashboardDto>());
+        }
         return result;
     }
 
@@ -194,8 +203,11 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/daily-contributions" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<DailyContributionsViewDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<DailyContributionsViewDto>());
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<DailyContributionsViewDto>(), cancellationToken);
+        if (fromNetwork)
+        {
+            WritePersistent(path, result, SharedJson.Info<DailyContributionsViewDto>());
+        }
         return result;
     }
 
@@ -203,8 +215,11 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/habit-contributions" + BuildActivityQuery(periodKey, tag);
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<HabitContributionsViewDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<HabitContributionsViewDto>());
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<HabitContributionsViewDto>(), cancellationToken);
+        if (fromNetwork)
+        {
+            WritePersistent(path, result, SharedJson.Info<HabitContributionsViewDto>());
+        }
         return result;
     }
 
@@ -214,8 +229,11 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         var s = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var path = "api/activity/day?date=" + Uri.EscapeDataString(s) +
                    (string.IsNullOrEmpty(tag) ? string.Empty : "&tag=" + Uri.EscapeDataString(tag));
-        var result = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDayDetailDto>(), cancellationToken);
-        WritePersistent(path, result, SharedJson.Info<ActivityDayDetailDto>());
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDayDetailDto>(), cancellationToken);
+        if (fromNetwork)
+        {
+            WritePersistent(path, result, SharedJson.Info<ActivityDayDetailDto>());
+        }
         return result;
     }
 
@@ -224,6 +242,273 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         _cache.Clear();
         ClearPersistentStore();
     }
+
+    public void MarkStale()
+    {
+        foreach (var key in _cache.Keys.ToList())
+        {
+            if (_cache.TryGetValue(key, out var entry))
+            {
+                _cache.TryUpdate(key, (entry.Value, DateTime.MinValue), entry);
+            }
+        }
+    }
+
+    public void ApplyOptimisticActivity(
+        Models.ActivityEventType eventType,
+        Guid? boardItemId,
+        DateOnly localDay,
+        int? durationSeconds = null)
+    {
+        EnsurePersistedOverview();
+        var delta = eventType switch
+        {
+            Models.ActivityEventType.HabitPlus
+                or Models.ActivityEventType.DailyComplete
+                or Models.ActivityEventType.TodoComplete
+                or Models.ActivityEventType.TimerSession => 1,
+            Models.ActivityEventType.DailyUncomplete
+                or Models.ActivityEventType.TodoUncomplete => -1,
+            _ => 0
+        };
+        var focusDeltaMinutes = eventType == Models.ActivityEventType.TimerSession && durationSeconds is > 0
+            ? (durationSeconds.Value + 30) / 60
+            : 0;
+
+        if (delta == 0 && focusDeltaMinutes == 0)
+        {
+            return;
+        }
+
+        foreach (var key in _cache.Keys.ToList())
+        {
+            if (!_cache.TryGetValue(key, out var entry) || entry.Value is not ActivityOverviewDto overview)
+            {
+                continue;
+            }
+
+            if (localDay < overview.Dashboard.RangeStart || localDay > overview.Dashboard.RangeEnd)
+            {
+                continue;
+            }
+
+            var patched = PatchOverview(overview, eventType, boardItemId, localDay, delta, focusDeltaMinutes);
+            _cache.TryUpdate(key, (patched, DateTime.MinValue), entry);
+        }
+    }
+
+    private static ActivityOverviewDto PatchOverview(
+        ActivityOverviewDto overview,
+        Models.ActivityEventType eventType,
+        Guid? boardItemId,
+        DateOnly localDay,
+        int delta,
+        int focusDeltaMinutes)
+    {
+        var dashboard = PatchDashboard(overview.Dashboard, localDay, delta, focusDeltaMinutes);
+        var dailies = boardItemId is { } dailyId && eventType is Models.ActivityEventType.DailyComplete or Models.ActivityEventType.DailyUncomplete or Models.ActivityEventType.TimerSession
+            ? PatchDailyContributions(overview.DailyContributions, dailyId, localDay, eventType, delta, focusDeltaMinutes)
+            : overview.DailyContributions;
+        var habits = boardItemId is { } habitId && eventType is Models.ActivityEventType.HabitPlus or Models.ActivityEventType.TimerSession
+            ? PatchHabitContributions(overview.HabitContributions, habitId, localDay, eventType, delta, focusDeltaMinutes)
+            : overview.HabitContributions;
+        return new ActivityOverviewDto(dashboard, dailies, habits);
+    }
+
+    private static ActivityDashboardDto PatchDashboard(
+        ActivityDashboardDto dashboard,
+        DateOnly localDay,
+        int delta,
+        int focusDeltaMinutes)
+    {
+        var maxDayCount = dashboard.MaxDayCount;
+        var busiestDay = dashboard.BusiestDay;
+        List<ActivityHeatmapCellDto>? newHeatmap = null;
+        for (var i = 0; i < dashboard.Heatmap.Count; i++)
+        {
+            var cell = dashboard.Heatmap[i];
+            if (!cell.InDataRange || cell.Date != localDay)
+            {
+                continue;
+            }
+
+            var nextCount = Math.Max(0, cell.Count + delta);
+            if (nextCount > maxDayCount)
+            {
+                maxDayCount = nextCount;
+                busiestDay = localDay;
+            }
+            else if (nextCount == maxDayCount && maxDayCount > 0 && (busiestDay is null || localDay > busiestDay.Value))
+            {
+                busiestDay = localDay;
+            }
+
+            var nextIntensity = ScaleIntensity(nextCount, maxDayCount);
+            newHeatmap = [.. dashboard.Heatmap];
+            newHeatmap[i] = cell with { Count = nextCount, Intensity = nextIntensity };
+            break;
+        }
+
+        List<ActivityWeekBarDto>? newWeekBars = null;
+        for (var i = 0; i < dashboard.WeekBars.Count; i++)
+        {
+            var bar = dashboard.WeekBars[i];
+            if (localDay < bar.WeekStart || localDay > bar.WeekStart.AddDays(6))
+            {
+                continue;
+            }
+
+            newWeekBars = [.. dashboard.WeekBars];
+            newWeekBars[i] = bar with
+            {
+                EventCount = Math.Max(0, bar.EventCount + delta),
+                FocusMinutes = Math.Max(0, bar.FocusMinutes + focusDeltaMinutes)
+            };
+            break;
+        }
+
+        return dashboard with
+        {
+            Heatmap = newHeatmap ?? dashboard.Heatmap,
+            WeekBars = newWeekBars ?? dashboard.WeekBars,
+            TotalEvents = Math.Max(0, dashboard.TotalEvents + delta),
+            TotalFocusMinutes = Math.Max(0, dashboard.TotalFocusMinutes + focusDeltaMinutes),
+            MaxDayCount = maxDayCount,
+            BusiestDay = busiestDay
+        };
+    }
+
+    private static DailyContributionsViewDto PatchDailyContributions(
+        DailyContributionsViewDto view,
+        Guid itemId,
+        DateOnly localDay,
+        Models.ActivityEventType eventType,
+        int delta,
+        int focusDeltaMinutes)
+    {
+        for (var g = 0; g < view.Graphs.Count; g++)
+        {
+            var graph = view.Graphs[g];
+            if (graph.BoardItemId != itemId)
+            {
+                continue;
+            }
+
+            var updatedGraph = graph;
+            if (eventType is Models.ActivityEventType.DailyComplete or Models.ActivityEventType.DailyUncomplete)
+            {
+                for (var i = 0; i < graph.Heatmap.Count; i++)
+                {
+                    var cell = graph.Heatmap[i];
+                    if (!cell.InDataRange || cell.Date != localDay)
+                    {
+                        continue;
+                    }
+
+                    var nextCount = delta > 0 ? Math.Max(1, cell.Count + 1) : 0;
+                    var nextIntensity = nextCount > 0 ? 4 : 0;
+                    var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
+                    {
+                        [i] = cell with { Count = nextCount, Intensity = nextIntensity }
+                    };
+                    var nextStreak = graph.CurrentStreak;
+                    if (delta > 0 && cell.Count == 0)
+                    {
+                        nextStreak = graph.CurrentStreak + 1;
+                    }
+                    else if (delta < 0 && cell.Count > 0)
+                    {
+                        nextStreak = Math.Max(0, graph.CurrentStreak - 1);
+                    }
+                    updatedGraph = updatedGraph with
+                    {
+                        Heatmap = newHeatmap,
+                        MaxDayCountInRange = Math.Max(graph.MaxDayCountInRange, nextCount),
+                        CurrentStreak = nextStreak,
+                        LongestStreak = Math.Max(graph.LongestStreak, nextStreak)
+                    };
+                    break;
+                }
+            }
+
+            if (focusDeltaMinutes > 0)
+            {
+                updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
+            }
+
+            var newGraphs = new List<DailyContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
+            return view with { Graphs = newGraphs };
+        }
+
+        return view;
+    }
+
+    private static HabitContributionsViewDto PatchHabitContributions(
+        HabitContributionsViewDto view,
+        Guid itemId,
+        DateOnly localDay,
+        Models.ActivityEventType eventType,
+        int delta,
+        int focusDeltaMinutes)
+    {
+        for (var g = 0; g < view.Graphs.Count; g++)
+        {
+            var graph = view.Graphs[g];
+            if (graph.BoardItemId != itemId)
+            {
+                continue;
+            }
+
+            var updatedGraph = graph;
+            if (eventType == Models.ActivityEventType.HabitPlus && delta > 0)
+            {
+                for (var i = 0; i < graph.Heatmap.Count; i++)
+                {
+                    var cell = graph.Heatmap[i];
+                    if (!cell.InDataRange || cell.Date != localDay)
+                    {
+                        continue;
+                    }
+
+                    var nextCount = cell.Count + 1;
+                    var nextMax = Math.Max(graph.MaxDayCountInRange, nextCount);
+                    var nextIntensity = ScaleIntensity(nextCount, nextMax);
+                    var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
+                    {
+                        [i] = cell with { Count = nextCount, Intensity = nextIntensity }
+                    };
+                    updatedGraph = updatedGraph with
+                    {
+                        Heatmap = newHeatmap,
+                        MaxDayCountInRange = nextMax,
+                        ActiveDayCount = cell.Count == 0 ? graph.ActiveDayCount + 1 : graph.ActiveDayCount
+                    };
+                    break;
+                }
+            }
+
+            if (focusDeltaMinutes > 0)
+            {
+                updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
+            }
+
+            var newGraphs = new List<HabitContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
+            return view with { Graphs = newGraphs };
+        }
+
+        return view;
+    }
+
+    private static int ScaleIntensity(int count, int maxInRange) =>
+        count > 0 && maxInRange > 0
+            ? count switch
+            {
+                1 => 1,
+                <= 3 => 2,
+                <= 5 => 3,
+                _ => 4
+            }
+            : 0;
 
     public async Task ReconcileAsync(CancellationToken cancellationToken = default)
     {
@@ -249,7 +534,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
                 }
 
                 _lastCursor = cursor.Cursor;
-                InvalidateCache();
+                MarkStale();
             }
             finally
             {
@@ -352,21 +637,17 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         var tagSet = BuildTagSet(tags);
         var hasTags = tagSet.Count > 0;
 
-        // Remove only entries whose tag filter intersects with the changed item tags, or tag == null (all)
+        // Expire only entries whose tag filter intersects with the changed item tags,
+        // or entries with a null tag, which match all items. Keeping the stale snapshot
+        // lets Statistics paint instantly before background revalidation.
         foreach (var key in _cache.Keys.ToList())
         {
             var cachedTag = ExtractTagFromRequestUri(key);
-            if (ShouldInvalidateForTag(cachedTag, tagSet, hasTags))
+            if (ShouldInvalidateForTag(cachedTag, tagSet, hasTags)
+                && _cache.TryGetValue(key, out var entry))
             {
-                _cache.TryRemove(key, out _);
-                RemovePersistentForRequestUri(key);
+                _cache.TryUpdate(key, (entry.Value, DateTime.MinValue), entry);
             }
-        }
-
-        // Also drop the overview entry, which holds the same data.
-        if (_localStore != null && !hasTags && SessionKeyReady)
-        {
-            SafeWriteStore(OverviewKey, "");
         }
     }
 
@@ -440,33 +721,6 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         return cachedTags.Overlaps(itemTags);
     }
 
-    private void RemovePersistentForRequestUri(string requestUri)
-    {
-        if (_localStore == null || !SessionKeyReady)
-        {
-            return;
-        }
-
-        try
-        {
-            var key = PersistentKey(requestUri);
-            _localStore.Write(key, "");
-            var indexKey = IndexKey;
-            var indexRaw = _localStore.Read(indexKey);
-            if (!string.IsNullOrEmpty(indexRaw))
-            {
-                var index = SharedJson.Deserialize<HashSet<string>>(indexRaw);
-                if (index != null && index.Remove(key))
-                {
-                    _localStore.Write(indexKey, SharedJson.Serialize(index));
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogDebug(ex, "Removing stale persistent stats entry failed; it will be retried.");
-        }
-    }
 
     internal int CacheEntryCount => _cache.Count;
 
@@ -721,19 +975,19 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         }
     }
 
-    private async Task<T> GetJsonCachedOrThrowAsync<T>(string requestUri, TimeSpan ttl, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken) where T : class
+    private async Task<(T Value, bool FromNetwork)> GetJsonCachedOrThrowAsync<T>(string requestUri, TimeSpan ttl, JsonTypeInfo<T> jsonTypeInfo, CancellationToken cancellationToken) where T : class
     {
         var now = DateTime.UtcNow;
         if (_cache.TryGetValue(requestUri, out var entry) && entry.ExpiresAtUtc > now && entry.Value is T cachedValue)
         {
-            return cachedValue;
+            return (cachedValue, false);
         }
 
         try
         {
             var result = await GetJsonOrThrowAsync(requestUri, jsonTypeInfo, cancellationToken);
             SetCache(requestUri, result, now.Add(ttl));
-            return result;
+            return (result, true);
         }
         catch (Exception ex) when (IsOfflineException(ex))
         {
@@ -745,13 +999,13 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
 
             if (_cache.TryGetValue(requestUri, out var stale) && stale.Value is T staleVal)
             {
-                return staleVal;
+                return (staleVal, false);
             }
 
             if (TryReadPersistent(requestUri, out T? persisted, jsonTypeInfo) && persisted != null)
             {
                 SetCache(requestUri, persisted, now.Add(ttl));
-                return persisted;
+                return (persisted, false);
             }
 
             throw;

@@ -23,7 +23,9 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     private readonly IServiceProvider? _services;
     private readonly ILogger<LocalActivityEventStore>? _logger;
     private readonly HashSet<string> _migrated = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, List<UserActivityEventRecord>> _memoryCache = [with(StringComparer.Ordinal)];
     private readonly Lock _migratedGate = new();
+    private readonly Lock _cacheGate = new();
     private readonly SemaphoreSlim _migrationLock = new(1, 1);
     private long _lastPruneTicks;
     private bool _disposed;
@@ -50,6 +52,14 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         await _store.AppendAsync(key, record, cancellationToken);
         await PruneIfDueAsync(key);
 
+        lock (_cacheGate)
+        {
+            if (_memoryCache.TryGetValue(key, out var cached))
+            {
+                cached.Add(record);
+            }
+        }
+
         try
         {
             Appended?.Invoke(this, record);
@@ -64,7 +74,21 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     {
         var key = await GetActiveKeyAsync(cancellationToken);
         await EnsureLegacyMigratedAsync(key, cancellationToken);
-        return await _store.ReadAllAsync(key, cancellationToken);
+        lock (_cacheGate)
+        {
+            if (_memoryCache.TryGetValue(key, out var cached))
+            {
+                return [.. cached];
+            }
+        }
+
+        var loaded = await _store.ReadAllAsync(key, cancellationToken);
+        lock (_cacheGate)
+        {
+            _memoryCache[key] = [.. loaded];
+        }
+
+        return loaded;
     }
 
     public async Task<IReadOnlyList<UserActivityEventRecord>> GetInRangeAsync(
@@ -74,6 +98,14 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     {
         var key = await GetActiveKeyAsync(cancellationToken);
         await EnsureLegacyMigratedAsync(key, cancellationToken);
+        lock (_cacheGate)
+        {
+            if (_memoryCache.TryGetValue(key, out var cached))
+            {
+                return [.. cached.Where(r => r.OccurredAtUtc >= fromUtc && r.OccurredAtUtc < toUtc)];
+            }
+        }
+
         return await _store.ReadRangeAsync(key, fromUtc, toUtc, cancellationToken);
     }
 
@@ -81,6 +113,11 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     {
         var key = await GetActiveKeyAsync(cancellationToken);
         await _store.ClearAsync(key, cancellationToken);
+
+        lock (_cacheGate)
+        {
+            _memoryCache.Remove(key);
+        }
 
         lock (_migratedGate)
         {
@@ -245,6 +282,10 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         try
         {
             await _store.PruneBeforeAsync(key, now - LocalRetention, CancellationToken.None);
+            lock (_cacheGate)
+            {
+                _memoryCache.Remove(key);
+            }
         }
         catch (Exception ex)
         {

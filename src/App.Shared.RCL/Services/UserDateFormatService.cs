@@ -12,6 +12,10 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
     private readonly ILogger<UserDateFormatService> _logger;
     private string _dateFormat = UserPreferences.DefaultDateFormat;
     private bool _initialized;
+    private readonly Lock _dateCacheLock = new();
+    private readonly Dictionary<DateOnly, string> _dateCache = [];
+    private string? _cachedFormatKey;
+    private string? _cachedCultureName;
 
     public UserDateFormatService(IUserPreferencesService preferencesService, ILogger<UserDateFormatService> logger)
     {
@@ -36,13 +40,37 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
             return;
         }
 
-        var prefs = await _preferencesService.GetAsync(cancellationToken);
+        var prefs = await _preferencesService.GetFastAsync(cancellationToken);
         ApplyFromPreferences(prefs);
     }
 
     public string Format(DateOnly dateValue)
     {
-        return dateValue.ToString(EffectiveFormat, CultureInfo.CurrentCulture);
+        var format = EffectiveFormat;
+        var culture = CultureInfo.CurrentCulture;
+        var cultureName = culture.Name;
+        lock (_dateCacheLock)
+        {
+            if (!string.Equals(_cachedFormatKey, format, StringComparison.Ordinal)
+                || !string.Equals(_cachedCultureName, cultureName, StringComparison.Ordinal))
+            {
+                _dateCache.Clear();
+                _cachedFormatKey = format;
+                _cachedCultureName = cultureName;
+            }
+            else if (_dateCache.TryGetValue(dateValue, out var cached))
+            {
+                return cached;
+            }
+
+            var formatted = dateValue.ToString(format, culture);
+            if (_dateCache.Count < 2048)
+            {
+                _dateCache[dateValue] = formatted;
+            }
+
+            return formatted;
+        }
     }
 
     public string Format(DateTime dateTime)
@@ -61,7 +89,7 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
     {
         try
         {
-            var prefs = await _preferencesService.GetAsync();
+            var prefs = await _preferencesService.GetFastAsync();
             _dateFormat = NormalizeFormat(prefs.DateFormat);
         }
         catch (Exception ex)

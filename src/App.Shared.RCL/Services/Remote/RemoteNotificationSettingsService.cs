@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services.Remote;
 
-public sealed class RemoteNotificationSettingsService : LocalFirstSettingsServiceBase<NotificationSettings>, INotificationSettingsService
+public sealed class RemoteNotificationSettingsService : LocalFirstSettingsServiceBase<NotificationSettings>, INotificationSettingsService, IFastNotificationSettingsService
 {
     private const string PreferencesKey = "notification_settings_v1";
 

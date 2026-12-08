@@ -1,3 +1,5 @@
+using App.Shared.RCL.Services.Js;
+
 using Microsoft.JSInterop;
 
 using MudBlazor;
@@ -11,14 +13,7 @@ public static class ClipboardCopy
     {
         try
         {
-            try
-            {
-                await js.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-            }
-            catch
-            {
-                // Ignored. The copy call below will fail and be caught too.
-            }
+            await ScriptLoaderJs.SafeLoadAsync(js, ScriptLoaderJs.BoardUiState);
 
             var ok = await js.InvokeAsync<bool>("habitinatorCopyText", text ?? string.Empty);
             if (ok)

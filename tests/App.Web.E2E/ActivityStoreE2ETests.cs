@@ -64,7 +64,13 @@ public sealed class ActivityStoreE2ETests
 
               await globalThis.habActivityStore.appendMany('A', JSON.stringify([
                 record('A2', '2026-01-01T02:00:00Z'),
-                record('A3', '2026-01-01T03:00:00Z')
+                {
+                  occurredAtUtc: '2026-01-01T03:00:00Z',
+                  eventType: 0,
+                  boardItemId: null,
+                  durationSeconds: null,
+                  customLabel: 'A3'
+                }
               ]));
               const aAll = await globalThis.habActivityStore.readAll('A');
 

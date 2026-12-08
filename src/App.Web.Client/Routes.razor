@@ -1,7 +1,4 @@
-@using Microsoft.AspNetCore.Components.WebAssembly.Services
-@using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
-@inject ILogger<Routes> Logger
 @using global::App.Web.Client.Pages
 @using global::App.Web.Client.Layout
 <Router AppAssembly="typeof(Program).Assembly" OnNavigateAsync="OnNavigateAsync">
@@ -17,8 +14,6 @@
 </Router>
 
 @code {
-    private bool _featuresLoaded;
-
     /// <summary>
     ///     Loads the settings, statistics, and upcoming components only when a
     ///     route needs them. The server prerender runs this method too, so the
@@ -26,7 +21,7 @@
     /// </summary>
     private async Task OnNavigateAsync(Microsoft.AspNetCore.Components.Routing.NavigationContext context)
     {
-        if (_featuresLoaded || !OperatingSystem.IsBrowser())
+        if (!OperatingSystem.IsBrowser())
         {
             return;
         }
@@ -39,20 +34,10 @@
             return;
         }
 
-        try
+        var preloader = Services.GetService<IFeatureAssemblyPreloader>();
+        if (preloader is not null && !preloader.IsLoaded)
         {
-            var loader = Services.GetService<LazyAssemblyLoader>();
-            if (loader is null)
-            {
-                return;
-            }
-
-            await loader.LoadAssembliesAsync(["App.Shared.RCL.Features.wasm"]);
-            _featuresLoaded = true;
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Could not load the route-only feature assembly.");
+            await preloader.EnsureLoadedAsync();
         }
     }
 }

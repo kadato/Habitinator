@@ -13,6 +13,35 @@ public sealed class ActivityStatisticsService(
     IUserTimeZoneService timeZone,
     ActivityStatisticsCache cache)
 {
+    private async Task<(DateOnly Today, TimeSpan? DayStartLocalTime)> LoadAndCacheDayAsync(
+        ApplicationDbContext db,
+        ActivityStatisticsCache.UserCache userCache,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var (today, dayStart, tzOverride) = await UserDayContext.LoadFullAsync(db, userId, timeZone, cancellationToken);
+        userCache.DayContext = (dayStart, tzOverride);
+        return (today, dayStart);
+    }
+
+    private bool TryGetCachedToday(
+        ActivityStatisticsCache.UserCache userCache,
+        out DateOnly utcToday,
+        out TimeSpan? dayStart)
+    {
+        if (userCache.DayContext is { } ctx)
+        {
+            timeZone.SetOverride(ctx.TimeZoneOverrideId);
+            utcToday = DailySchedule.LocalToday(timeZone, ctx.DayStartLocalTime);
+            dayStart = ctx.DayStartLocalTime;
+            return true;
+        }
+
+        utcToday = default;
+        dayStart = null;
+        return false;
+    }
+
     private Task<(DateOnly Today, TimeSpan? DayStartLocalTime)> TodayAndDayStartAsync(
         ApplicationDbContext db,
         Guid userId,
@@ -26,12 +55,17 @@ public sealed class ActivityStatisticsService(
     public async Task<ActivityStatsCursorDto> GetCursorAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var query = db.UserActivityEvents.AsNoTracking().Where(e => e.UserId == userId);
-        var count = await query.CountAsync(cancellationToken);
-        var lastEvent = await query
-            .OrderByDescending(e => e.OccurredAtUtc)
-            .Select(e => (DateTimeOffset?)e.OccurredAtUtc)
+        var stats = await db.UserActivityEvents.AsNoTracking()
+            .Where(e => e.UserId == userId)
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                Count = g.Count(),
+                LastEvent = g.Max(e => (DateTimeOffset?)e.OccurredAtUtc)
+            })
             .FirstOrDefaultAsync(cancellationToken);
+        var count = stats?.Count ?? 0;
+        var lastEvent = stats?.LastEvent;
         var cursor = string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
             $"{count}:{lastEvent?.UtcTicks ?? 0}");
@@ -91,13 +125,20 @@ public sealed class ActivityStatisticsService(
         string? tag,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await TodayAndDayStartAsync(db, userId, cancellationToken);
         var userCache = cache.GetOrCreate(userId);
-        (string?, string?, DateOnly) cacheKey = (NormalizePeriodKey(periodKey), tag, utcToday);
-        if (userCache.Overview.TryGetValue(cacheKey, out var cached))
+        var normalizedPeriod = NormalizePeriodKey(periodKey);
+        if (TryGetCachedToday(userCache, out var cachedToday, out _)
+            && userCache.Overview.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
         {
             return cached;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
+        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
+        if (userCache.Overview.TryGetValue(cacheKey, out var cachedAfterLoad))
+        {
+            return cachedAfterLoad;
         }
 
         var periodOptions = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, cancellationToken);
@@ -235,13 +276,20 @@ public sealed class ActivityStatisticsService(
         string? tag,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await TodayAndDayStartAsync(db, userId, cancellationToken);
         var userCache = cache.GetOrCreate(userId);
-        (string?, string?, DateOnly) cacheKey = (NormalizePeriodKey(periodKey), tag, utcToday);
-        if (userCache.Dashboard.TryGetValue(cacheKey, out var cached))
+        var normalizedPeriod = NormalizePeriodKey(periodKey);
+        if (TryGetCachedToday(userCache, out var cachedToday, out _)
+            && userCache.Dashboard.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
         {
             return cached;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
+        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
+        if (userCache.Dashboard.TryGetValue(cacheKey, out var cachedAfterLoad))
+        {
+            return cachedAfterLoad;
         }
 
         var options = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, cancellationToken);
@@ -251,35 +299,7 @@ public sealed class ActivityStatisticsService(
         var fromUtc = start.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = end.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
-        await using var dbTags = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var availableTagsTask = GetDistinctTagsForUserAsync(dbTags, userId, cancellationToken);
-        Task<HashSet<Guid>?> allowedIdsTask;
-        ApplicationDbContext? dbIds = null;
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            dbIds = await dbFactory.CreateDbContextAsync(cancellationToken);
-            allowedIdsTask = GetBoardItemIdsMatchingTagOrNullAsync(dbIds, userId, tag, cancellationToken);
-        }
-        else
-        {
-            allowedIdsTask = Task.FromResult<HashSet<Guid>?>(null);
-        }
-
-        HashSet<Guid>? allowedIds;
-        IReadOnlyList<string> availableTags;
-        try
-        {
-            await Task.WhenAll(availableTagsTask, allowedIdsTask);
-            allowedIds = await allowedIdsTask;
-            availableTags = await availableTagsTask;
-        }
-        finally
-        {
-            if (dbIds != null)
-            {
-                await dbIds.DisposeAsync();
-            }
-        }
+        var (availableTags, allowedIds) = await LoadTagFilterAsync(userId, tag, cancellationToken);
 
         var rows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
             .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
@@ -297,13 +317,20 @@ public sealed class ActivityStatisticsService(
         string? tag,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await TodayAndDayStartAsync(db, userId, cancellationToken);
         var userCache = cache.GetOrCreate(userId);
-        (string?, string?, DateOnly) cacheKey = (NormalizePeriodKey(periodKey), tag, utcToday);
-        if (userCache.DailyContributions.TryGetValue(cacheKey, out var cached))
+        var normalizedPeriod = NormalizePeriodKey(periodKey);
+        if (TryGetCachedToday(userCache, out var cachedToday, out _)
+            && userCache.DailyContributions.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
         {
             return cached;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
+        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
+        if (userCache.DailyContributions.TryGetValue(cacheKey, out var cachedAfterLoad))
+        {
+            return cachedAfterLoad;
         }
 
         var ctx = await LoadContributionsQueryAsync(
@@ -345,13 +372,20 @@ public sealed class ActivityStatisticsService(
         string? tag,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await TodayAndDayStartAsync(db, userId, cancellationToken);
         var userCache = cache.GetOrCreate(userId);
-        (string?, string?, DateOnly) cacheKey = (NormalizePeriodKey(periodKey), tag, utcToday);
-        if (userCache.HabitContributions.TryGetValue(cacheKey, out var cached))
+        var normalizedPeriod = NormalizePeriodKey(periodKey);
+        if (TryGetCachedToday(userCache, out var cachedToday, out _)
+            && userCache.HabitContributions.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
         {
             return cached;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
+        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
+        if (userCache.HabitContributions.TryGetValue(cacheKey, out var cachedAfterLoad))
+        {
+            return cachedAfterLoad;
         }
 
         var ctx = await LoadContributionsQueryAsync(
@@ -469,15 +503,20 @@ public sealed class ActivityStatisticsService(
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var tagStrings = await db.BoardItems.AsNoTracking()
-            .Where(b => b.UserId == userId && b.DeletedAtUtc == null && b.Tags != null && b.Tags != "")
-            .Select(b => b.Tags)
+        var rawTags = await db.Database
+            .SqlQuery<string>($"""
+                SELECT DISTINCT btrim(t) AS "Value"
+                FROM "BoardItems",
+                LATERAL unnest(string_to_array("Tags", ',')) AS t
+                WHERE "UserId" = {userId}
+                  AND "DeletedAtUtc" IS NULL
+                  AND "Tags" IS NOT NULL
+                  AND "Tags" <> ''
+                  AND btrim(t) <> ''
+                """)
             .ToListAsync(cancellationToken);
 
-        HashSet<string> set = new(
-            tagStrings.SelectMany(BoardTagUtil.ParseTags),
-            StringComparer.OrdinalIgnoreCase);
-
+        HashSet<string> set = new(rawTags, StringComparer.OrdinalIgnoreCase);
         return [.. set.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)];
     }
 

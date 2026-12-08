@@ -123,6 +123,18 @@ public partial class StatisticsPanel
         // then revalidates over the network so a check-in never paints stale.
         if (Stats.TryGetCachedOverview(periodKey, tag, out var cachedOverview) && cachedOverview is not null)
         {
+            if (ReferenceEquals(cachedOverview, _appliedOverview))
+            {
+                _loading = false;
+                _loadingDailies = false;
+                _loadingHabits = false;
+                if (await ApplyBestStreakAsync(streaksTask))
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+                return true;
+            }
+
             ApplyOverview(cachedOverview);
             await MarkCachePaintedAsync(streaksTask);
             return true;
@@ -166,16 +178,9 @@ public partial class StatisticsPanel
         string? tag,
         Task<Dictionary<Guid, int>> streaksTask)
     {
-        // The local event log is available without a network round trip. Paint it
-        // before the server read so the page is not empty on a cold cache. The
-        // server remains the long-range source and replaces this view when it answers.
-        if (!BoardData.TryGetCachedSnapshot(out _))
-        {
-            // Without a cached board the local pass would have to fetch titles and
-            // schedules. Let the server read fill the page instead.
-            return false;
-        }
-
+        // The local event log and local board mirror are available without a network
+        // round trip. Paint them before the server read so the page is never empty on
+        // a cold cache. The server read remains authoritative and replaces this view.
         var local = await OfflineStats.TryBuildOverviewAsync(periodKey, tag);
         if (local is null
             || (local.Dashboard.TotalEvents == 0
@@ -199,11 +204,13 @@ public partial class StatisticsPanel
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task ApplyBestStreakAsync(Task<Dictionary<Guid, int>> streaksTask)
+    private async Task<bool> ApplyBestStreakAsync(Task<Dictionary<Guid, int>> streaksTask)
     {
         try
         {
             var streaks = await streaksTask;
+            var prevDays = _bestStreakDays;
+            var prevTitle = _bestStreakTitle;
             _bestStreakDays = 0;
             _bestStreakTitle = null;
             if (_dailyView is not null)
@@ -223,10 +230,13 @@ public partial class StatisticsPanel
                     }
                 }
             }
+
+            return _bestStreakDays != prevDays || !string.Equals(_bestStreakTitle, prevTitle, StringComparison.Ordinal);
         }
         catch (Exception)
         {
             // Ignored. The KPI stays empty.
+            return false;
         }
     }
 }

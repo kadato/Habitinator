@@ -72,9 +72,8 @@ public sealed partial class BrandMarkConsistencyTests
         var wasmSplash = File.ReadAllText(Path.Combine(repoRoot, "src", "App.Web", "Components", "App.razor"));
 
         mauiSplash.Should().Contain("_content/App.Shared.RCL/brand/mark-tile.svg");
-        wasmSplash.Should().Contain("_content/App.Shared.RCL/brand/mark-tile.svg");
         mauiSplash.Should().NotContain("<rect", "the MAUI splash must not inline its own mark");
-        wasmSplash.Should().NotContain("<rect", "the WASM splash must not inline its own mark");
+        wasmSplash.Should().NotContain("<rect", "the WASM shell must not inline its own mark");
     }
 
     private static List<MarkBar> ParseMarkBars(string path)

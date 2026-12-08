@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Hosting
 @using global::App.Web.Client
 @using global::App.Web.Services
+@using global::App.Shared.RCL.Themes
 @inject IWebHostEnvironment HostEnvironment
 @inject IConfiguration Configuration
 <!DOCTYPE html>
@@ -10,7 +11,6 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
-    <meta name="color-scheme" content="light dark"/>
     <meta name="habitinator-lazy-assets" content="@LazyAssetUrls"/>
     <base href="/"/>
     <SiteHead/>
@@ -105,32 +105,12 @@
                 }
 
                 // Sync the render hint so the server can pick the matching palette on
-                // the next load. The saved preference stays in user settings.
+                // the next load. The saved preference stays in user settings. Scoped
+                // html.light-theme and html.dark-theme CSS rules apply the matching
+                // MudBlazor palette immediately on first paint without reloading.
                 const newTheme = isDark ? "dark" : "light";
                 if (!document.cookie.split("; ").includes("habitinator_theme=" + newTheme)) {
                     document.cookie = "habitinator_theme=" + newTheme + "; path=/; max-age=31536000; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
-                }
-
-                // Check for mismatch between client-resolved theme and server-rendered theme.
-                // If mismatch occurs, reload once so the server renders the correct theme.
-                const serverTheme = document.documentElement.getAttribute('data-server-theme') || 'dark';
-                if (serverTheme !== newTheme && navigator.cookieEnabled && !isLighthouse) {
-                    try {
-                        const redirectKey = 'habitinator_theme_redirect_' + newTheme;
-                        if (!sessionStorage.getItem(redirectKey)) {
-                            sessionStorage.setItem(redirectKey, '1');
-                            window.location.reload();
-                        }
-                    } catch (e) {
-                        // ignore sessionStorage security restrictions
-                    }
-                } else if (serverTheme === newTheme) {
-                    try {
-                        sessionStorage.removeItem('habitinator_theme_redirect_light');
-                        sessionStorage.removeItem('habitinator_theme_redirect_dark');
-                    } catch (e) {
-                        // ignore sessionStorage security restrictions
-                    }
                 }
             } catch (e) {
                 console.error(e);
@@ -141,14 +121,66 @@
     {
         <link rel="preload" href=@Assets["_framework/blazor.web.js"] as="script" crossorigin="anonymous"/>
         <link rel="preload" href=@Assets["_content/MudBlazor/MudBlazor.min.js"] as="script" crossorigin="anonymous"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/boardLocalStore.js"] as="script"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] as="script"/>
     }
+    <link rel="preload" href="@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-400.woff2")" as="font" type="font/woff2" crossorigin="anonymous"/>
+    <link rel="preload" href="@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-600.woff2")" as="font" type="font/woff2" crossorigin="anonymous"/>
 
     <script>
-        // CSP-safe theme readers for Blazor JS interop. Call these instead of eval.
+        // CSP-safe theme, viewport, and timezone readers for Blazor JS interop. Call these instead of eval().
         window.habitinatorTheme = {
             isDark: function () { return document.documentElement.classList.contains('dark-theme'); },
             isLight: function () { return document.documentElement.classList.contains('light-theme'); },
             systemDark: function () { return window.matchMedia('(prefers-color-scheme: dark)').matches; }
+        };
+        window.habitinatorSetTheme = window.habitinatorSetTheme || function (theme) {
+            try {
+                const root = document.documentElement;
+                const updateTheme = function () {
+                    if (theme === 'dark') {
+                        root.classList.add('dark-theme');
+                        root.classList.remove('light-theme');
+                        root.style.colorScheme = 'dark';
+                    } else {
+                        root.classList.add('light-theme');
+                        root.classList.remove('dark-theme');
+                        root.style.colorScheme = 'light';
+                    }
+                    const current = document.cookie.split('; ').find(function (row) { return row.startsWith('habitinator_theme='); });
+                    if (current !== 'habitinator_theme=' + theme) {
+                        const secureSuffix = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+                        document.cookie = 'habitinator_theme=' + theme + '; path=/; max-age=31536000; SameSite=Lax' + secureSuffix;
+                    }
+                };
+                if (document.startViewTransition && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+                    const transition = document.startViewTransition(updateTheme);
+                    transition.ready.catch(function () {});
+                    transition.finished.catch(function () {});
+                } else {
+                    updateTheme();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        };
+        window.habitinatorViewport = {
+            isMobile: function () {
+                return typeof window.matchMedia === 'function'
+                    ? window.matchMedia('(max-width: 959.98px)').matches
+                    : (window.innerWidth || 1024) < 960;
+            },
+            isPhone: function () {
+                return typeof window.matchMedia === 'function'
+                    ? window.matchMedia('(max-width: 767.98px)').matches
+                    : (window.innerWidth || 1024) < 768;
+            }
+        };
+        window.habitinatorGetUserTimezone = window.habitinatorGetUserTimezone || function () {
+            try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+        };
+        window.habitinatorGetTimezoneOffsetMinutes = window.habitinatorGetTimezoneOffsetMinutes || function () {
+            try { return new Date().getTimezoneOffset(); } catch (e) { return 0; }
         };
         window.habitinatorAssets = {
             "lib/microsoft-signalr/signalr.min.js": "@Assets["lib/microsoft-signalr/signalr.min.js"]",
@@ -168,31 +200,60 @@
             "_content/App.Shared.RCL/js/mobileBack.js": "@Assets["_content/App.Shared.RCL/js/mobileBack.js"]",
             "_content/App.Shared.RCL/js/boardViewport.js": "@Assets["_content/App.Shared.RCL/js/boardViewport.js"]",
             "_content/App.Shared.RCL/js/keyboardViewport.js": "@Assets["_content/App.Shared.RCL/js/keyboardViewport.js"]",
-            "_content/App.Shared.RCL/js/modalSwipe.js": "@Assets["_content/App.Shared.RCL/js/modalSwipe.js"]"
+            "_content/App.Shared.RCL/js/modalSwipe.js": "@Assets["_content/App.Shared.RCL/js/modalSwipe.js"]",
+            "_content/App.Shared.RCL/js/aiChat.js": "@Assets["_content/App.Shared.RCL/js/aiChat.js"]",
+            "_content/App.Shared.RCL/js/activityLocalStore.js": "@Assets["_content/App.Shared.RCL/js/activityLocalStore.js"]",
+            "_content/App.Shared.RCL/js/dialogFocus.js": "@Assets["_content/App.Shared.RCL/js/dialogFocus.js"]",
+            "_content/App.Shared.RCL/js/upcomingCalendar.js": "@Assets["_content/App.Shared.RCL/js/upcomingCalendar.js"]"
         };
     </script>
 
     <link rel="stylesheet" href=@Assets["_content/MudBlazor/MudBlazor.min.css"]/>
+    @((MarkupString)HabitinatorThemeCss.BothScopedStyleElements)
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/tokens.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/typography.css"]/>
+    @* Override the typography.css font-face rules with fingerprinted immutable URLs that match the preloads above. *@
+    <style>
+        @@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: local("JetBrainsMono Nerd Font Mono"), local("JetBrainsMono Nerd Font"), local("JetBrainsMono NFM"), local("JetBrainsMono NF"), local("JetBrains Mono"), url("@FontAssetUrl("_content/App.Shared.RCL/fonts/JetBrainsMono.woff2")") format("woff2"); }
+        @@font-face { font-family: "JetBrainsMono Nerd Font Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: local("JetBrainsMono Nerd Font Mono"), local("JetBrainsMono Nerd Font"), local("JetBrainsMono NFM"), local("JetBrainsMono NF"), local("JetBrains Mono"), url("@FontAssetUrl("_content/App.Shared.RCL/fonts/JetBrainsMono.woff2")") format("woff2"); }
+        @@font-face { font-family: "Karla"; font-style: normal; font-weight: 400; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-400.woff2")") format("woff2"); }
+        @@font-face { font-family: "Karla"; font-style: normal; font-weight: 500; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-500.woff2")") format("woff2"); }
+        @@font-face { font-family: "Karla"; font-style: normal; font-weight: 600; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-600.woff2")") format("woff2"); }
+        @@font-face { font-family: "Karla"; font-style: normal; font-weight: 700; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-700.woff2")") format("woff2"); }
+        @@font-face { font-family: "Karla"; font-style: normal; font-weight: 800; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-800.woff2")") format("woff2"); }
+    </style>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/app.css"]/>
-    @* Dialog and assistant styles are only needed after the user opens a dialog or the
-       assistant. Load them off the render-blocking path so the first paint parses less CSS. *@
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] media="print" onload="this.media='all'"/>
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
-    <link rel="stylesheet" href=@Assets["App.Web.styles.css"] media="print" onload="this.media='all'"/>
-    <noscript><link rel="stylesheet" href=@Assets["App.Web.styles.css"]/></noscript>
+    @if (RoutesAreInteractive)
+    {
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+        <noscript>
+            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"]/>
+            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"]/>
+        </noscript>
+    }
+    else
+    {
+        <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
+    }
     <link rel="stylesheet" href=@Assets["App.Web.Client.bundle.scp.css"]/>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/App.Shared.RCL.bundle.scp.css"]/>
-    @* Settings, statistics, and upcoming live in the lazily loaded feature assembly.
-       Their styles ship with it instead of blocking the board. *@
-    <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"] media="print" onload="this.media='all'"/>
+    @if (RoutesAreInteractive)
+    {
+        @if (IsFeatureRoute)
+        {
+            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/>
+        }
+        else
+        {
+            <link rel="preload" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+            <noscript><link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/></noscript>
+        }
+    }
     <ImportMap/>
     <link rel="icon" href="/favicon.ico" sizes="any"/>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
     <link rel="icon" type="image/png" href="/favicon.png"/>
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
     <link rel="manifest" href="/manifest.webmanifest"/>
     @if (HttpContext?.User?.Identity?.IsAuthenticated != true)
     {
@@ -207,33 +268,30 @@
 
 <body>
 
-@if (HttpContext?.User?.Identity?.IsAuthenticated == true)
+@if (RoutesAreInteractive)
 {
 @* Keep the loading bar outside the interactive Routes root. Blazor does not own this
    node, so habitinatorRemoveLoadingBar can delete it without desyncing the render tree. *@
-<div id="habitinator-loading-bar"></div>
-<div id="habitinator-wasm-splash" class="wasm-splash--hidden" aria-label="@Loc.System["Loading application"]" role="status" style="display: none;">
-    <div class="wasm-splash__inner">
-        <div class="wasm-splash__logo" aria-hidden="true">
-            <img src="_content/App.Shared.RCL/brand/mark-tile.svg" width="48" height="48" alt=""/>
-        </div>
-        <p class="wasm-splash__title">Habitinator</p>
-    </div>
-</div>
+<div id="habitinator-loading-bar" role="progressbar" aria-label="@Loc.System["Loading application"]"></div>
 }
 
-<CascadingValue Value="@IsDarkTheme()" Name="IsDarkMode">
+<CascadingValue Value="@IsDarkTheme()" Name="IsDarkMode" IsFixed="true">
     <CascadingAuthenticationState>
         <Routes @rendermode="GetRoutesRenderMode()"/>
     </CascadingAuthenticationState>
 </CascadingValue>
-<script src=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] defer></script>
-<script src=@Assets["_content/App.Shared.RCL/js/passwordToggle.js"] defer></script>
-<script src=@Assets["_content/App.Shared.RCL/js/keyboardViewport.js"] defer></script>
 @if (RoutesAreInteractive)
 {
+    <script src=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] defer></script>
+    <script src=@Assets["_content/App.Shared.RCL/js/boardLocalStore.js"] defer></script>
+    <script src=@Assets["_content/App.Shared.RCL/js/keyboardViewport.js"] defer></script>
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"] defer crossorigin="anonymous"></script>
     <script src=@Assets["_framework/blazor.web.js"] defer crossorigin="anonymous"></script>
+}
+else
+{
+    <script src=@Assets["_content/App.Shared.RCL/js/passwordToggle.js"] defer></script>
+    <script src=@Assets["_content/App.Shared.RCL/js/keyboardViewport.js"] defer></script>
 }
 <script>
     window.habitinatorDocumentLanguage = function () {
@@ -244,9 +302,6 @@
     };
     window.habitinatorRemoveLoadingBar = function () {
         window.habitinatorWasmLoaded = true;
-        // Use habRemoveSplash if defined, from the conditional if block above. Otherwise fall back.
-        if (typeof window.habRemoveSplash === 'function') { window.habRemoveSplash(); }
-        // Also remove the legacy top loading bar, backward compat
         var bar = document.getElementById('habitinator-loading-bar');
         if (bar) {
             // The CSS fade-in fills forwards, so start the fade-out from the
@@ -254,11 +309,11 @@
             if (typeof bar.animate === 'function') {
                 bar.animate(
                     [{ opacity: getComputedStyle(bar).opacity }, { opacity: 0 }],
-                    { duration: 200, easing: 'ease-out', fill: 'forwards' });
+                    { duration: 120, easing: 'ease-out', fill: 'forwards' });
             } else {
                 bar.style.opacity = '0';
             }
-            setTimeout(function () { bar.remove(); }, 220);
+            setTimeout(function () { bar.remove(); }, 130);
         }
     };
     window.habitinatorSubmitForm = function (formId) {
@@ -280,7 +335,7 @@
                 btn.setAttribute('aria-busy', 'true');
                 var label = btn.querySelector('.guest-login-label');
                 if (label) {
-                    label.textContent = 'Preparing demo board…';
+                    label.textContent = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Loc.Auth["Loading demo board…"]));
                 }
             }
             var status = form.querySelector('.guest-login-status');
@@ -346,22 +401,29 @@
     })();
     if ('serviceWorker' in navigator) {
         if ('@(RegisterPublishedServiceWorker ? "true" : "false")' === 'true') {
-            navigator.serviceWorker.register('service-worker.published.js', { scope: '/' }).then(function (reg) {
-                if (reg.waiting) {
-                    globalThis.habitinatorPwa.setUpdateWaiting(reg.waiting);
-                    window.dispatchEvent(new CustomEvent('habitinator-pwa-update'));
-                }
-                reg.addEventListener('updatefound', function () {
-                    var worker = reg.installing;
-                    if (!worker) return;
-                    worker.addEventListener('statechange', function () {
-                        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-                            globalThis.habitinatorPwa.setUpdateWaiting(worker);
-                            window.dispatchEvent(new CustomEvent('habitinator-pwa-update'));
-                        }
+            var registerSw = function () {
+                navigator.serviceWorker.register('service-worker.published.js', { scope: '/' }).then(function (reg) {
+                    if (reg.waiting) {
+                        globalThis.habitinatorPwa.setUpdateWaiting(reg.waiting);
+                        window.dispatchEvent(new CustomEvent('habitinator-pwa-update'));
+                    }
+                    reg.addEventListener('updatefound', function () {
+                        var worker = reg.installing;
+                        if (!worker) return;
+                        worker.addEventListener('statechange', function () {
+                            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                                globalThis.habitinatorPwa.setUpdateWaiting(worker);
+                                window.dispatchEvent(new CustomEvent('habitinator-pwa-update'));
+                            }
+                        });
                     });
-                });
-            }).catch(function () {});
+                }).catch(function () {});
+            };
+            if (document.readyState === 'complete') {
+                registerSw();
+            } else {
+                window.addEventListener('load', registerSw, { once: true });
+            }
             let refreshing = false;
             navigator.serviceWorker.addEventListener('controllerchange', function () {
                 if (refreshing) return;
@@ -375,10 +437,10 @@
                 banner.id = 'habitinator-update-banner';
                 banner.setAttribute('role', 'status');
                 banner.style.cssText = 'position:fixed;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:30000;display:flex;align-items:center;gap:.75rem;padding:.65rem .9rem;border-radius:.75rem;background:var(--mud-palette-surface,#fff);color:var(--mud-palette-text-primary,#111);border:1px solid var(--mud-palette-lines-default,#ddd);box-shadow:0 8px 24px rgba(0,0,0,.18);font:600 .85rem/1.2 system-ui,sans-serif;max-width:calc(100vw - 2rem);';
-                banner.textContent = 'A new version is ready.';
+                banner.textContent = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Loc.Dialogs["A new version is ready."]));
                 var reload = document.createElement('button');
                 reload.type = 'button';
-                reload.textContent = 'Reload';
+                reload.textContent = @((MarkupString)System.Text.Json.JsonSerializer.Serialize(Loc.Common["Reload"]));
                 reload.style.cssText = 'border:0;border-radius:.5rem;padding:.4rem .75rem;background:var(--mud-palette-primary,#2563eb);color:#fff;font:inherit;cursor:pointer;';
                 reload.addEventListener('click', function () { window.location.reload(); });
                 banner.appendChild(reload);
@@ -387,41 +449,40 @@
 
             // Tell the worker which fingerprinted files this boot used, so the next
             // offline reload does not depend on the browser HTTP cache.
-            (function () {
-                // Anonymous landing pages are static SSR. They have no runtime to cache.
-                if (document.documentElement.outerHTML.indexOf('"type":"webassembly"') === -1) return;
-
-                function warm() {
-                    const controller = navigator.serviceWorker.controller;
-                    if (!controller) return;
-                    const origin = window.location.origin;
-                    const urls = performance.getEntriesByType('resource')
-                        .map(function (entry) { return entry.name; })
-                        .filter(function (name) {
-                            return name.indexOf(origin + '/_framework/') === 0 ||
-                                name.indexOf(origin + '/_content/') === 0;
-                        });
-                    if (urls.length > 0) {
-                        controller.postMessage({ type: 'habitinator-warm-cache', urls: urls });
+            if ('@(RoutesAreInteractive ? "true" : "false")' === 'true') {
+                (function () {
+                    function warm() {
+                        const controller = navigator.serviceWorker.controller;
+                        if (!controller) return;
+                        const origin = window.location.origin;
+                        const urls = performance.getEntriesByType('resource')
+                            .map(function (entry) { return entry.name; })
+                            .filter(function (name) {
+                                return name.indexOf(origin + '/_framework/') === 0 ||
+                                    name.indexOf(origin + '/_content/') === 0;
+                            });
+                        if (urls.length > 0) {
+                            controller.postMessage({ type: 'habitinator-warm-cache', urls: urls });
+                        }
                     }
-                }
-                function warmWhenReady(remaining) {
-                    if (globalThis.habitinatorWasmLoaded || remaining <= 0) {
-                        warm();
-                        return;
+                    function warmWhenReady(remaining) {
+                        if (globalThis.habitinatorWasmLoaded || remaining <= 0) {
+                            warm();
+                            return;
+                        }
+                        setTimeout(function () { warmWhenReady(remaining - 1); }, 500);
                     }
-                    setTimeout(function () { warmWhenReady(remaining - 1); }, 500);
-                }
-                navigator.serviceWorker.ready.then(function () {
-                    if (navigator.serviceWorker.controller) {
-                        warmWhenReady(120);
-                    } else {
-                        navigator.serviceWorker.addEventListener('controllerchange', function () {
+                    navigator.serviceWorker.ready.then(function () {
+                        if (navigator.serviceWorker.controller) {
                             warmWhenReady(120);
-                        }, { once: true });
-                    }
-                });
-            })();
+                        } else {
+                            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                                warmWhenReady(120);
+                            }, { once: true });
+                        }
+                    });
+                })();
+            }
         } else {
             navigator.serviceWorker.getRegistrations().then(function(registrations) {
                 for (let registration of registrations) {
@@ -486,6 +547,24 @@
     ///     there wastes a 58 KB download and the boot CPU before the user navigates.
     /// </summary>
     private bool RoutesAreInteractive => GetRoutesRenderMode() is not null;
+
+    private bool IsFeatureRoute
+    {
+        get
+        {
+            var path = HttpContext?.Request.Path.Value;
+            return !string.IsNullOrEmpty(path)
+                && (path.StartsWith("/settings", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/stats", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/upcoming", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private string FontAssetUrl(string assetPath)
+    {
+        var resolved = Assets[assetPath];
+        return resolved.StartsWith('/') ? resolved : "/" + resolved;
+    }
 
     private IComponentRenderMode? GetRoutesRenderMode()
     {

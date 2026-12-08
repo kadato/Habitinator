@@ -85,6 +85,19 @@ public sealed class PauseAwareActivityStatisticsReader(
         offline.InvalidateForTags(null);
     }
 
+    public void MarkStale()
+    {
+        remote.MarkStale();
+        offline.InvalidateForTags(null);
+    }
+
+    public void ApplyOptimisticActivity(
+        ActivityEventType eventType,
+        Guid? boardItemId,
+        DateOnly localDay,
+        int? durationSeconds = null) =>
+        remote.ApplyOptimisticActivity(eventType, boardItemId, localDay, durationSeconds);
+
     public Task ReconcileAsync(CancellationToken cancellationToken = default) =>
         ShouldUseOfflineProvider ? Task.CompletedTask : remote.ReconcileAsync(cancellationToken);
 

@@ -37,12 +37,23 @@
                         {
                             var cellClass = CellClassFunc is not null ? CellClassFunc(cell) : GetCellClass(row, col);
                             var cellTitle = CellTitleFunc is not null ? CellTitleFunc(cell) : GetCellTitle(row, col);
-                            var cellAria = CellAriaLabelFunc is not null ? CellAriaLabelFunc(cell) : GetCellAriaLabel(row, col);
+                            string? cellAria;
+                            if (CellAriaLabelFunc is not null)
+                            {
+                                cellAria = CellAriaLabelFunc(cell);
+                            }
+                            else if (CellTitleFunc is not null)
+                            {
+                                cellAria = cellTitle;
+                            }
+                            else
+                            {
+                                cellAria = GetCellAriaLabel(row, col);
+                            }
                             var isToday = IsTodayFunc is not null ? IsTodayFunc(cell.Date) : IsToday(row, col);
                             if (OnCellClick is not null)
                             {
                                 <button type="button"
-                                        @key="(row, col)"
                                         class="@cellClass stats-heatmap-day-btn"
                                         title="@cellTitle"
                                         aria-label="@cellAria"
@@ -55,8 +66,7 @@
                             }
                             else
                             {
-                                <div @key="(row, col)"
-                                     class="@cellClass"
+                                <div class="@cellClass"
                                      role="img"
                                      title="@cellTitle"
                                      aria-label="@cellAria"
@@ -65,12 +75,12 @@
                         }
                         else
                         {
-                            <div @key="(row, col)" class="stats-cell stats-lvl-na" title=""></div>
+                            <div class="stats-cell stats-lvl-na" title=""></div>
                         }
                     }
                     else
                     {
-                        <div @key="(row, col)" class="stats-cell stats-lvl-na" title=""></div>
+                        <div class="stats-cell stats-lvl-na" title=""></div>
                     }
                 }
             }
@@ -100,6 +110,39 @@
     private readonly string _gridId = Guid.NewGuid().ToString("N");
     private int _focusRow = -1;
     private int _focusCol = -1;
+    private IReadOnlyDictionary<(int R, int C), ActivityHeatmapCellDto>? _renderedCells;
+    private int _renderedCellCount = -1;
+    private int _renderedColumns = -1;
+    private bool _renderedShowMonthLabels;
+    private string? _renderedContainerClass;
+    private string? _renderedRegionLabel;
+    private bool _renderedHasClick;
+    private int _renderedFocusRow = -2;
+    private int _renderedFocusCol = -2;
+
+    protected override bool ShouldRender() =>
+        !ReferenceEquals(_renderedCells, Cells)
+        || _renderedCellCount != Cells.Count
+        || _renderedColumns != Columns
+        || _renderedShowMonthLabels != ShowMonthLabels
+        || !string.Equals(_renderedContainerClass, ContainerClass, StringComparison.Ordinal)
+        || !string.Equals(_renderedRegionLabel, RegionLabel, StringComparison.Ordinal)
+        || _renderedHasClick != (OnCellClick is not null)
+        || _renderedFocusRow != _focusRow
+        || _renderedFocusCol != _focusCol;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        _renderedCells = Cells;
+        _renderedCellCount = Cells.Count;
+        _renderedColumns = Columns;
+        _renderedShowMonthLabels = ShowMonthLabels;
+        _renderedContainerClass = ContainerClass;
+        _renderedRegionLabel = RegionLabel;
+        _renderedHasClick = OnCellClick is not null;
+        _renderedFocusRow = _focusRow;
+        _renderedFocusCol = _focusCol;
+    }
 
     protected override void OnParametersSet()
     {

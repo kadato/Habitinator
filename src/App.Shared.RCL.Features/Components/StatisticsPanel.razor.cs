@@ -17,8 +17,16 @@ public partial class StatisticsPanel : IDisposable
 
     private PersistingComponentStateSubscription _subscription;
     private ActivityDashboardDto? _data;
+    private ActivityOverviewDto? _appliedOverview;
     private IReadOnlyList<DailyGraphPeriodOption>? _periodOptions;
     private Dictionary<(int R, int C), ActivityHeatmapCellDto> _cellIndex = [];
+    private Func<DateOnly, bool>? _isTodayFunc;
+    private Func<ActivityHeatmapCellDto, string>? _activityCellClassFunc;
+    private Func<ActivityHeatmapCellDto, string?>? _activityCellTitleFunc;
+    private Func<ActivityHeatmapCellDto, string>? _dailyCellClassFunc;
+    private Func<ActivityHeatmapCellDto, string?>? _dailyCellTitleFunc;
+    private Func<ActivityHeatmapCellDto, string>? _habitCellClassFunc;
+    private Func<ActivityHeatmapCellDto, string?>? _habitCellTitleFunc;
 
     private int _weekBarMax;
     private bool _loading = true;
@@ -79,6 +87,14 @@ public partial class StatisticsPanel : IDisposable
 
     protected override async Task OnInitializedAsync()
     {
+        _isTodayFunc = IsHeatmapToday;
+        _activityCellClassFunc = ActivityHeatmapCellClass;
+        _activityCellTitleFunc = c => HeatmapDayTitle(c.Date, c.Count);
+        _dailyCellClassFunc = DailyHeatmapCellClass;
+        _dailyCellTitleFunc = DailyHeatmapDayTitle;
+        _habitCellClassFunc = HabitHeatmapCellClass;
+        _habitCellTitleFunc = c => HabitHeatmapDayTitle(c.Date, c.Count);
+
         _subscription = ApplicationState.RegisterOnPersisting(PersistStatisticsData);
         await UserDay.InitializeAsync();
         try
@@ -182,6 +198,12 @@ public partial class StatisticsPanel : IDisposable
 
     private void ApplyOverview(ActivityOverviewDto overview)
     {
+        if (ReferenceEquals(_appliedOverview, overview))
+        {
+            return;
+        }
+
+        _appliedOverview = overview;
         _data = overview.Dashboard;
         _dailyView = overview.DailyContributions;
         _habitView = overview.HabitContributions;
@@ -202,6 +224,7 @@ public partial class StatisticsPanel : IDisposable
 
     private void ApplyDashboard(ActivityDashboardDto dashboard)
     {
+        _appliedOverview = null;
         _data = dashboard;
         _selectedPeriodKey = dashboard.PeriodKey;
         PruneTagFilter(dashboard.AvailableTags);
@@ -215,6 +238,7 @@ public partial class StatisticsPanel : IDisposable
 
     private void ApplyDailyContributions(DailyContributionsViewDto dailyView)
     {
+        _appliedOverview = null;
         _dailyView = dailyView;
         _periodOptions = dailyView.PeriodOptions;
         _selectedPeriodKey = dailyView.PeriodKey;
@@ -226,6 +250,7 @@ public partial class StatisticsPanel : IDisposable
 
     private void ApplyHabitContributions(HabitContributionsViewDto habitView)
     {
+        _appliedOverview = null;
         _habitView = habitView;
         _periodOptions ??= habitView.PeriodOptions;
         _habitCellIndices.Clear();

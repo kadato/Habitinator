@@ -6,6 +6,7 @@
 @using Microsoft.JSInterop
 @using global::App.Shared.RCL.Services
 @using global::App.Shared.RCL.Services.Board.Local
+@using global::App.Shared.RCL.Services.Js
 @implements IAsyncDisposable
 
 @code {
@@ -96,8 +97,9 @@
         _dotNetRef ??= DotNetObjectReference.Create(RefreshBridge);
         try
         {
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "lib/microsoft-signalr/signalr.min.js");
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "js/boardHub.js");
+            await Task.WhenAll(
+                ScriptLoaderJs.LoadAsync(JS, "lib/microsoft-signalr/signalr.min.js"),
+                ScriptLoaderJs.LoadAsync(JS, "js/boardHub.js"));
             await JS.InvokeVoidAsync("HabitinatorBoardHub.start", _dotNetRef);
         }
         catch (JSDisconnectedException)

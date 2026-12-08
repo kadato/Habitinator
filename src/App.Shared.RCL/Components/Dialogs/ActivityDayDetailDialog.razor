@@ -332,8 +332,24 @@
     private async Task LoadAsync()
     {
         var version = ++_loadVersion;
-        _loading = true;
         _error = null;
+        var paintedLocal = await TryShowOfflineDetailAsync(version, showOfflineNotice: false);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        if (paintedLocal)
+        {
+            _loading = false;
+            await RefreshCompletionStateAsync();
+            StateHasChanged();
+        }
+        else
+        {
+            _loading = true;
+        }
+
         try
         {
             var tag = string.IsNullOrWhiteSpace(TagFilter) ? null : TagFilter;
@@ -345,7 +361,10 @@
         }
         catch (Exception ex)
         {
-            await HandleLoadFailureAsync(ex, version);
+            if (!paintedLocal)
+            {
+                await HandleLoadFailureAsync(ex, version);
+            }
         }
         finally
         {
@@ -365,7 +384,7 @@
             return;
         }
 
-        if (await TryShowOfflineDetailAsync(version) || version != _loadVersion)
+        if (await TryShowOfflineDetailAsync(version, showOfflineNotice: true) || version != _loadVersion)
         {
             return;
         }
@@ -381,7 +400,7 @@
         }
     }
 
-    private async Task<bool> TryShowOfflineDetailAsync(int version)
+    private async Task<bool> TryShowOfflineDetailAsync(int version, bool showOfflineNotice)
     {
         var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
         if (offline is null)
@@ -398,14 +417,24 @@
                 return true;
             }
 
-            _detail = detail;
-            try
+            // During optimistic pre-paint while online, skip an empty local result so the dialog
+            // keeps its loading indicator instead of flashing "Nothing here" before the server answers.
+            if (!showOfflineNotice && detail.Events.Count == 0 && !BoardSync.IsOffline && !BoardSync.IsPaused)
             {
-                await Notifier.NotifyAsync(Loc.Dialogs["Offline: showing locally computed details."], MudBlazor.Severity.Warning);
+                return false;
             }
-            catch (Exception notifyEx)
+
+            _detail = detail;
+            if (showOfflineNotice)
             {
-                LogFallback(notifyEx, "Offline fallback toast failed. The details are already shown.");
+                try
+                {
+                    await Notifier.NotifyAsync(Loc.Dialogs["Offline: showing locally computed details."], MudBlazor.Severity.Warning);
+                }
+                catch (Exception notifyEx)
+                {
+                    LogFallback(notifyEx, "Offline fallback toast failed. The details are already shown.");
+                }
             }
 
             return true;

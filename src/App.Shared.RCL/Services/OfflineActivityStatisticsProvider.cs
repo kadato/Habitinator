@@ -151,27 +151,70 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         return ActivityStatisticsCalculator.BuildDayDetail(day, filtered, titles, timeZone, dayStart);
     }
 
-    private async Task<BoardSnapshot> GetBoardSnapshotAsync(CancellationToken cancellationToken)
+    private bool TryGetDirectService<T>(out T? service) where T : class
     {
         try
         {
-            using var scope = _serviceProvider.CreateScope();
-            var boardData = scope.ServiceProvider.GetRequiredService<IBoardReadService>();
-            if (boardData.TryGetCachedSnapshot(out var cached) && cached != null)
+            service = _serviceProvider.GetService<T>();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            service = null;
+            return false;
+        }
+    }
+
+    private async Task<BoardSnapshot> GetBoardSnapshotAsync(CancellationToken cancellationToken)
+    {
+        // LocalFirstBoardDataService shares our lifetime. It is scoped in WASM and
+        // singleton in MAUI. Reading it directly hits the warm snapshot cache without
+        // creating a child scope or a second IndexedDbBoardLocalStore.
+        if (TryGetDirectService<LocalFirstBoardDataService>(out var localBoard) && localBoard is not null)
+        {
+            if (localBoard.TryGetCachedSnapshot(out var warm) && warm is not null)
             {
-                return cached;
+                return warm;
+            }
+
+            try
+            {
+                return await localBoard.GetSnapshotAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
+                return new BoardSnapshot([], [], []);
             }
         }
-        catch (Exception ex)
+
+        if (TryGetDirectService<IBoardReadService>(out var directBoard) && directBoard is not null)
         {
-            // Cached snapshot unavailable, try the full snapshot below.
-            _logger.LogDebug(ex, "Cached board snapshot unavailable for offline statistics.");
+            if (directBoard.TryGetCachedSnapshot(out var warm) && warm is not null)
+            {
+                return warm;
+            }
+
+            try
+            {
+                return await directBoard.GetSnapshotAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
+                return new BoardSnapshot([], [], []);
+            }
         }
 
         try
         {
-            using var scope = _serviceProvider.CreateScope();
+            await using var scope = _serviceProvider.CreateAsyncScope();
             var boardData = scope.ServiceProvider.GetRequiredService<IBoardReadService>();
+            if (boardData.TryGetCachedSnapshot(out var cached) && cached is not null)
+            {
+                return cached;
+            }
+
             return await boardData.GetSnapshotAsync(cancellationToken);
         }
         catch (Exception ex)
@@ -186,7 +229,12 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
     {
         try
         {
-            using var scope = _serviceProvider.CreateScope();
+            if (TryGetDirectService<ICurrentUserKeyProvider>(out var directUsers))
+            {
+                return directUsers is null ? null : await directUsers.GetUserKeyAsync(cancellationToken);
+            }
+
+            await using var scope = _serviceProvider.CreateAsyncScope();
             var users = scope.ServiceProvider.GetService<ICurrentUserKeyProvider>();
             return users is null ? null : await users.GetUserKeyAsync(cancellationToken);
         }
@@ -201,32 +249,51 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
     {
         try
         {
-            using var scope = _serviceProvider.CreateScope();
+            if (TryGetDirectService<IUserTimeZoneService>(out var directTimeZone)
+                && TryGetDirectService<IUserDayService>(out var directUserDay)
+                && TryGetDirectService<IUserPreferencesService>(out var directPrefs))
+            {
+                return await ResolveTodayAndDayStartAsync(directTimeZone, directUserDay, directPrefs, cancellationToken);
+            }
+
+            await using var scope = _serviceProvider.CreateAsyncScope();
             var timeZone = scope.ServiceProvider.GetService<IUserTimeZoneService>();
-            if (scope.ServiceProvider.GetService<IUserDayService>() is { } userDay)
-            {
-                await userDay.InitializeAsync(cancellationToken);
-                return (userDay.Today, userDay.DayStartLocalTime, timeZone);
-            }
-
+            var userDay = scope.ServiceProvider.GetService<IUserDayService>();
             var prefsService = scope.ServiceProvider.GetService<IUserPreferencesService>();
-            if (timeZone != null && prefsService != null)
-            {
-                var prefs = await prefsService.GetAsync(cancellationToken);
-                var today = DailySchedule.LocalToday(timeZone, prefs.DayStartLocalTime);
-                return (today, prefs.DayStartLocalTime, timeZone);
-            }
-
-            if (timeZone != null)
-            {
-                var today = DailySchedule.LocalToday(timeZone);
-                return (today, null, timeZone);
-            }
+            return await ResolveTodayAndDayStartAsync(timeZone, userDay, prefsService, cancellationToken);
         }
         catch (Exception ex)
         {
             // Fall back to the UTC day when preferences or the timezone are unavailable.
             _logger.LogDebug(ex, "Could not load user preferences for offline statistics day boundaries.");
+        }
+
+        return (DateOnly.FromDateTime(DateTime.UtcNow), null, null);
+    }
+
+    private static async Task<(DateOnly Today, TimeSpan? DayStart, IUserTimeZoneService? TimeZone)> ResolveTodayAndDayStartAsync(
+        IUserTimeZoneService? timeZone,
+        IUserDayService? userDay,
+        IUserPreferencesService? prefsService,
+        CancellationToken cancellationToken)
+    {
+        if (userDay is not null)
+        {
+            await userDay.InitializeAsync(cancellationToken);
+            return (userDay.Today, userDay.DayStartLocalTime, timeZone);
+        }
+
+        if (timeZone != null && prefsService != null)
+        {
+            var prefs = await prefsService.GetFastAsync(cancellationToken);
+            var today = DailySchedule.LocalToday(timeZone, prefs.DayStartLocalTime);
+            return (today, prefs.DayStartLocalTime, timeZone);
+        }
+
+        if (timeZone != null)
+        {
+            var today = DailySchedule.LocalToday(timeZone);
+            return (today, null, timeZone);
         }
 
         return (DateOnly.FromDateTime(DateTime.UtcNow), null, null);

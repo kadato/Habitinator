@@ -13,6 +13,11 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (BoardSync is NoOpBoardSyncStatus)
+        {
+            return;
+        }
+
         BoardSync.Changed += OnBoardSyncChanged;
         SettingsService.Changed += OnSettingsChanged;
         await LoadSettingsAsync();
@@ -22,7 +27,7 @@
     {
         try
         {
-            _settings = await SettingsService.GetAsync();
+            _settings = await SettingsService.GetFastAsync();
         }
         catch
         {

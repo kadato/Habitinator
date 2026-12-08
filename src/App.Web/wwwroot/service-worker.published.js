@@ -43,21 +43,24 @@ const LAZY_ASSETS = [
     '/_framework/App.Shared.RCL.Features.wasm'
 ];
 
-// Match all wasm, js, and pdb files under the framework directory.
-const FRAMEWORK_ASSET_PATTERN = /^\/_framework\/(.+\.(wasm|js|pdb))$/i;
+// Match all wasm, js, pdb, dat, and json files under the framework directory.
+const FRAMEWORK_ASSET_PATTERN = /^\/_framework\/(.+\.(wasm|js|pdb|dat|json))$/i;
 const CONTENT_ASSET_PATTERN = /^\/_content\/(.+\.(wasm|js|css|woff2?))$/i;
 
 globalThis.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
         let discoveredLazyAssets = [];
+        let discoveredShellAssets = [];
         try {
             // Omit credentials so the cached shell never contains one account's
             // email, theme, or prerendered board. The client restores identity from
             // its local mirror and the auth provider.
             const shell = await fetch(OFFLINE_SHELL_URL, { cache: 'reload', credentials: 'omit' });
             if (shell.ok) {
-                discoveredLazyAssets = readLazyAssets(await shell.clone().text());
+                const shellHtml = await shell.clone().text();
+                discoveredLazyAssets = readLazyAssets(shellHtml);
+                discoveredShellAssets = readShellAssets(shellHtml, discoveredLazyAssets);
                 await cache.put('/', shell);
             } else {
                 console.warn(`Habitinator SW: Failed to precache the offline shell (status: ${shell.status})`);
@@ -66,7 +69,13 @@ globalThis.addEventListener('install', event => {
             console.warn('Habitinator SW: Network error precaching the offline shell:', err);
         }
 
-        await precacheAssets(CACHE_NAME, SHELL_ASSETS);
+        const shellUrls = [...new Set([...SHELL_ASSETS, ...discoveredShellAssets])];
+        const frameworkAndContentUrls = shellUrls.filter(u => FRAMEWORK_ASSET_PATTERN.test(u) || CONTENT_ASSET_PATTERN.test(u));
+        const appShellUrls = shellUrls.filter(u => !FRAMEWORK_ASSET_PATTERN.test(u) && !CONTENT_ASSET_PATTERN.test(u));
+        await Promise.all([
+            precacheAssets(CACHE_NAME, appShellUrls),
+            precacheAssets(FRAMEWORK_CACHE, frameworkAndContentUrls)
+        ]);
         const lazyAssets = discoveredLazyAssets.length > 0 ? discoveredLazyAssets : LAZY_ASSETS;
         await precacheAssets(FRAMEWORK_CACHE, lazyAssets);
     })().then(() => globalThis.skipWaiting()));
@@ -83,12 +92,41 @@ function readLazyAssets(html) {
         : [];
 }
 
+function readShellAssets(html, excludedUrls) {
+    const excluded = new Set((excludedUrls || []).map(normalizeAssetPath).filter(Boolean));
+    const found = new Set();
+    const attrPattern = /<(?:link|script)\b[^>]*\b(?:href|src)=["']([^"']+)["'][^>]*>/gi;
+    for (const match of html.matchAll(attrPattern)) {
+        const normalized = normalizeAssetPath(match[1].replaceAll('&amp;', '&'));
+        if (normalized && !normalized.startsWith('/api/') && !excluded.has(normalized)) {
+            found.add(normalized);
+        }
+    }
+    return [...found];
+}
+
+function normalizeAssetPath(raw) {
+    if (!raw || raw.startsWith('data:') || raw.startsWith('javascript:') || raw.startsWith('#')) {
+        return null;
+    }
+    try {
+        const parsed = new URL(raw, globalThis.location.origin);
+        if (parsed.origin !== globalThis.location.origin || parsed.search) {
+            return null;
+        }
+        return parsed.pathname;
+    } catch {
+        return null;
+    }
+}
+
 async function precacheAssets(cacheName, urls) {
     const cache = await caches.open(cacheName);
+    const cacheMode = cacheName === FRAMEWORK_CACHE ? 'default' : 'reload';
     await Promise.allSettled(
         urls.map(async url => {
             try {
-                const response = await fetch(url, { cache: 'reload' });
+                const response = await fetch(url, { cache: cacheMode });
                 if (response.ok) {
                     await cache.put(url, response);
                 } else {
@@ -256,7 +294,7 @@ async function warmFrameworkCache(urls) {
             if (await cache.match(absolute.href)) {
                 return;
             }
-            const response = await fetch(absolute.href, { cache: 'reload' });
+            const response = await fetch(absolute.href);
             if (response.ok) {
                 await cache.put(absolute.href, response);
             }

@@ -141,13 +141,22 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
 
         try
         {
-            await _jsRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/userTimezone.js");
+            string? timeZoneId;
+            int offsetMinutes;
+            if (_jsRuntime is IJSInProcessRuntime sync && TryReadInlineTimezone(sync, out timeZoneId, out offsetMinutes))
+            {
+                // Read synchronously from the inline head script to avoid an async script load waterfall.
+            }
+            else
+            {
+                await _jsRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/userTimezone.js");
 
-            // Get timezone ID from browser
-            var timeZoneId = await _jsRuntime.InvokeAsync<string?>("habitinatorGetUserTimezone");
+                // Get the timezone ID from the browser.
+                timeZoneId = await _jsRuntime.InvokeAsync<string?>("habitinatorGetUserTimezone");
 
-            // Get offset in minutes. Negative for East of UTC, positive for West.
-            var offsetMinutes = await _jsRuntime.InvokeAsync<int>("habitinatorGetTimezoneOffsetMinutes");
+                // Get the offset in minutes. Negative for East of UTC, positive for West.
+                offsetMinutes = await _jsRuntime.InvokeAsync<int>("habitinatorGetTimezoneOffsetMinutes");
+            }
             _utcOffsetMinutes = offsetMinutes;
 
             if (!string.IsNullOrWhiteSpace(timeZoneId))
@@ -193,6 +202,23 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
 
         _browserDetected = true;
         ApplyOverrideIfNeeded();
+    }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "String and int JS interop return values are primitives and trim-safe.")]
+    private static bool TryReadInlineTimezone(IJSInProcessRuntime sync, out string? timeZoneId, out int offsetMinutes)
+    {
+        try
+        {
+            offsetMinutes = sync.Invoke<int>("habitinatorGetTimezoneOffsetMinutes");
+            timeZoneId = sync.Invoke<string?>("habitinatorGetUserTimezone");
+            return true;
+        }
+        catch
+        {
+            timeZoneId = null;
+            offsetMinutes = 0;
+            return false;
+        }
     }
 
     private void ApplyOverrideIfNeeded()

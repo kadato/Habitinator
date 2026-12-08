@@ -350,6 +350,129 @@ public sealed class RemoteActivityStatisticsReaderTests
         reader.CacheEntryCount.Should().BeLessThanOrEqualTo(120);
     }
 
+    [Fact]
+    public async Task MarkStale_KeepsCachedOverviewAvailable_WhileForcingNextReadToRefresh()
+    {
+        var calls = 0;
+        var handler = new MockHttpMessageHandler(_ =>
+        {
+            calls++;
+            return JsonResponse(OverviewJson(totalEvents: calls * 10));
+        });
+        var reader = new RemoteActivityStatisticsReader(Factory(handler), new MemorySettingsStore());
+
+        var first = await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        first.Dashboard.TotalEvents.Should().Be(10);
+        calls.Should().Be(1);
+
+        reader.MarkStale();
+
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out var stale).Should().BeTrue();
+        stale!.Dashboard.TotalEvents.Should().Be(10);
+
+        var refreshed = await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        refreshed.Dashboard.TotalEvents.Should().Be(20);
+        calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ApplyOptimisticActivity_PatchesCachedOverview_AndRevalidatesOnNextFetch()
+    {
+        var today = new DateOnly(2026, 8, 17);
+        var habitId = Guid.NewGuid();
+        var initialOverview = new ActivityOverviewDto(
+            new ActivityDashboardDto(
+                DailyGraphPeriods.Rolling370Days,
+                [new ActivityWeekBarDto(0, today, 2, 0)],
+                [new ActivityHeatmapCellDto(0, 0, today, 2, 2, true)],
+                53,
+                2,
+                0,
+                2,
+                today,
+                today.AddDays(-369),
+                today,
+                370,
+                today,
+                today,
+                []),
+            new DailyContributionsViewDto(
+                DailyGraphPeriods.Rolling370Days,
+                [],
+                [],
+                today.AddDays(-369),
+                today),
+            new HabitContributionsViewDto(
+                DailyGraphPeriods.Rolling370Days,
+                [],
+                [
+                    new HabitContributionGraphDto(
+                        habitId,
+                        "Hydrate",
+                        [new ActivityHeatmapCellDto(0, 0, today, 0, 0, true)],
+                        53,
+                        0,
+                        370,
+                        0)
+                ],
+                today.AddDays(-369),
+                today));
+        var calls = 0;
+        var handler = new MockHttpMessageHandler(_ =>
+        {
+            calls++;
+            return JsonResponse(JsonSerializer.Serialize(initialOverview, JsonDefaults.Api));
+        });
+        var reader = new RemoteActivityStatisticsReader(Factory(handler), new MemorySettingsStore());
+
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        calls.Should().Be(1);
+
+        reader.ApplyOptimisticActivity(Models.ActivityEventType.HabitPlus, habitId, today);
+
+        reader.TryGetCachedOverview(DailyGraphPeriods.Rolling370Days, null, out var optimistic).Should().BeTrue();
+        optimistic!.Dashboard.TotalEvents.Should().Be(3);
+        optimistic.Dashboard.Heatmap[0].Count.Should().Be(3);
+        optimistic.Dashboard.WeekBars[0].EventCount.Should().Be(3);
+        optimistic.HabitContributions.Graphs[0].Heatmap[0].Count.Should().Be(1);
+        optimistic.HabitContributions.Graphs[0].ActiveDayCount.Should().Be(1);
+
+        // Next fetch still reconciles with the server because optimistic patches stay stale.
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetOverviewAsync_DoesNotRewritePersistentStoreOnCacheHit()
+    {
+        var store = new CountingSettingsStore();
+        var reader = new RemoteActivityStatisticsReader(
+            Factory(new MockHttpMessageHandler(_ => JsonResponse(OverviewJson(totalEvents: 5)))),
+            store);
+
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        var writesAfterFirstFetch = store.WriteCount;
+        writesAfterFirstFetch.Should().Be(1);
+
+        await reader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days);
+        store.WriteCount.Should().Be(writesAfterFirstFetch, "a memory cache hit must not re-serialize to localStorage");
+    }
+
+    private sealed class CountingSettingsStore : ILocalSettingsStore
+    {
+        private readonly Dictionary<string, string> _values = [];
+        public int WriteCount { get; private set; }
+
+        public string? Read(string key, string? defaultValue = null) =>
+            _values.TryGetValue(key, out var value) ? value : defaultValue;
+
+        public void Write(string key, string value)
+        {
+            WriteCount++;
+            _values[key] = value;
+        }
+    }
+
     private sealed class AnyKeySettingsStore(string value) : ILocalSettingsStore
     {
         private readonly Dictionary<string, string> _writes = [];

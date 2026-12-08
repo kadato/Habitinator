@@ -78,7 +78,7 @@ public sealed class UserDayService(
     {
         try
         {
-            var prefs = await _preferences.Value.GetAsync(cancellationToken);
+            var prefs = await _preferences.Value.GetFastAsync(cancellationToken);
             return prefs.DayStartLocalTime;
         }
         catch (OperationCanceledException)

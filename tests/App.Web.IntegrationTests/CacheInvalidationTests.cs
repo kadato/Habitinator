@@ -2,6 +2,7 @@ using App.Web.Services;
 
 using FluentAssertions;
 
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,6 +37,49 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         await cachePublisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
         await fanoutPublisher.Received(1).PublishAsync(userId, Arg.Any<CancellationToken>());
         await hubFanout.Received(1).SendBoardChangedAsync(userId);
+    }
+
+    [Fact]
+    public async Task Notifier_preserves_activity_stats_when_board_only_invalidated()
+    {
+        var invalidator = Substitute.For<IBoardCacheInvalidator>();
+        var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
+        var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
+        var hubFanout = CreateHubFanout();
+        var notifier = new BoardChangeNotifier(
+            invalidator,
+            cachePublisher,
+            fanoutPublisher,
+            hubFanout,
+            NullLogger<BoardChangeNotifier>.Instance);
+        var userId = Guid.NewGuid();
+
+        await notifier.NotifyBoardChangedAsync(userId, invalidateActivityStats: false);
+
+        invalidator.Received(1).InvalidateBoardOnly(userId);
+        invalidator.DidNotReceive().Invalidate(userId);
+        await cachePublisher.Received(1).PublishBoardOnlyAsync(userId, Arg.Any<CancellationToken>());
+        await cachePublisher.DidNotReceive().PublishAsync(userId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void BoardCacheInvalidator_preserves_activity_stats_on_board_only_invalidation()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var snapshotCache = new MemoryCacheStore<CachedBoardSnapshot>(memory, "snapshot:", TimeSpan.FromMinutes(5));
+        var streakCache = new MemoryCacheStore<CachedStreakMap>(memory, "streak:", TimeSpan.FromMinutes(5));
+        using var statsCache = new ActivityStatisticsCache();
+        var invalidator = new BoardCacheInvalidator(snapshotCache, statsCache, streakCache);
+        var userId = Guid.NewGuid();
+        snapshotCache.Set(userId, new CachedBoardSnapshot(new([], [], []), new DateOnly(2026, 1, 1), null, null));
+        streakCache.Set(userId, new CachedStreakMap([], new DateOnly(2026, 1, 1), null, null));
+        statsCache.GetOrCreate(userId).DayContext = (TimeSpan.Zero, "UTC");
+
+        invalidator.InvalidateBoardOnly(userId);
+
+        snapshotCache.TryGet(userId, out _).Should().BeFalse();
+        streakCache.TryGet(userId, out _).Should().BeFalse();
+        statsCache.GetOrCreate(userId).DayContext.Should().NotBeNull();
     }
 
     [Fact]

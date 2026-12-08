@@ -16,8 +16,9 @@ builder.Logging.AddFilter("Microsoft.AspNetCore.Authorization", LogLevel.Warning
 // Register MudBlazor services
 builder.Services.AddHabitinatorMudServices();
 
-// Loads the settings, statistics, and upcoming assembly on first navigation.
+// Loads the assembly for the Settings, Statistics, and Upcoming pages on hover or first navigation.
 builder.Services.AddScoped<LazyAssemblyLoader>();
+builder.Services.AddScoped<IFeatureAssemblyPreloader, WasmFeatureAssemblyPreloader>();
 
 // Configure Named HttpClient "api" referencing the host's base URL
 Uri baseUri = new(builder.HostEnvironment.BaseAddress);
@@ -50,9 +51,18 @@ try
 {
     var js = host.Services.GetRequiredService<IJSRuntime>();
     // The server writes the resolved language on <html lang>, so the browser renders
-    // the same language the server prerendered.
-    AppCulture.Apply(await js.InvokeAsync<string?>("habitinatorDocumentLanguage"));
-    await js.InvokeVoidAsync("habitinatorSetWasmLoaded");
+    // the same language the server prerendered. Use synchronous in-process interop
+    // to avoid two async round trips before the interactive root mounts.
+    if (js is IJSInProcessRuntime syncJs)
+    {
+        AppCulture.Apply(syncJs.Invoke<string?>("habitinatorDocumentLanguage"));
+        syncJs.InvokeVoid("habitinatorSetWasmLoaded");
+    }
+    else
+    {
+        AppCulture.Apply(await js.InvokeAsync<string?>("habitinatorDocumentLanguage"));
+        await js.InvokeVoidAsync("habitinatorSetWasmLoaded");
+    }
 }
 catch
 {

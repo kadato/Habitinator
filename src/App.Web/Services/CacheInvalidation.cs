@@ -11,6 +11,8 @@ public static class CacheInvalidationChannel
 public interface IBoardCacheInvalidator
 {
     void Invalidate(Guid userId);
+
+    void InvalidateBoardOnly(Guid userId) => Invalidate(userId);
 }
 
 public sealed class BoardCacheInvalidator(
@@ -20,8 +22,13 @@ public sealed class BoardCacheInvalidator(
 {
     public void Invalidate(Guid userId)
     {
-        snapshotCache.Invalidate(userId);
+        InvalidateBoardOnly(userId);
         statsCache.Invalidate(userId);
+    }
+
+    public void InvalidateBoardOnly(Guid userId)
+    {
+        snapshotCache.Invalidate(userId);
         streakCache.Invalidate(userId);
     }
 }
@@ -30,15 +37,24 @@ public sealed class BoardCacheInvalidator(
 public interface ICacheInvalidationPublisher
 {
     Task PublishAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task PublishBoardOnlyAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        PublishAsync(userId, cancellationToken);
 }
 
 public sealed class PostgresCacheInvalidationPublisher(NpgsqlDataSource dataSource) : ICacheInvalidationPublisher
 {
-    public async Task PublishAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task PublishAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        PublishPayloadAsync(userId.ToString("D"), cancellationToken);
+
+    public Task PublishBoardOnlyAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        PublishPayloadAsync($"{userId:D}:board", cancellationToken);
+
+    private async Task PublishPayloadAsync(string payload, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("SELECT pg_notify(@channel, @payload)");
         command.Parameters.AddWithValue("channel", CacheInvalidationChannel.Name);
-        command.Parameters.AddWithValue("payload", userId.ToString("D"));
+        command.Parameters.AddWithValue("payload", payload);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
@@ -135,6 +151,14 @@ public sealed class CacheInvalidationListener(
     {
         if (string.Equals(args.Channel, CacheInvalidationChannel.Name, StringComparison.Ordinal))
         {
+            const string boardSuffix = ":board";
+            if (args.Payload.EndsWith(boardSuffix, StringComparison.Ordinal)
+                && Guid.TryParse(args.Payload.AsSpan(0, args.Payload.Length - boardSuffix.Length), out var boardUserId))
+            {
+                invalidator.InvalidateBoardOnly(boardUserId);
+                return;
+            }
+
             if (Guid.TryParse(args.Payload, out var userId))
             {
                 invalidator.Invalidate(userId);

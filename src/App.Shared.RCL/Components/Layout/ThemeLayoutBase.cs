@@ -1,6 +1,7 @@
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.CommandPalette;
+using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
@@ -18,8 +19,6 @@ namespace App.Shared.RCL.Components.Layout;
 /// </summary>
 public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
 {
-    private const string LoadScriptFunction = "habitinatorLoadScript";
-
     [Inject] protected IUserPreferencesService PreferencesService { get; set; } = default!;
     [Inject] protected IUserDateFormatService DateFormatService { get; set; } = default!;
     [Inject] protected IJSRuntime JS { get; set; } = default!;
@@ -33,6 +32,8 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     protected bool IsDarkMode { get; set; } = true;
     protected MudThemeProvider? MudThemeProviderRef { get; set; }
     protected DotNetObjectReference<ThemeLayoutBase>? LayoutSelfRef { get; set; }
+    private bool _globalScriptsInitialized;
+    private bool _themeResolved;
 
     /// <summary>
     /// On web, the layout pushes one history entry for each overlay. The OS back
@@ -54,23 +55,36 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
             return;
         }
 
-        // 1. Resolve the theme first so the app renders correctly before it is revealed.
-        await InitializeThemeAsync();
+        // 1. Resolve the theme first if OnInitializedAsync has not already resolved it.
+        if (!_themeResolved)
+        {
+            await ResolveThemeAsync();
+        }
 
-        // 2. Initialize the board visibility script and keyboard shortcuts.
-        await InitializeScriptsAsync();
-
-        // 3. Host-specific first-render work, e.g. startup update check or splash removal.
+        // 2. Remove the loading bar and start sync without waiting for system theme
+        //    watchers or non-critical script downloads.
+        var watchThemeTask = WatchSystemThemeAsync();
+        var scriptsTask = InitializeScriptsAsync();
         await OnAfterFirstRenderAsync();
+        await Task.WhenAll(watchThemeTask, scriptsTask);
     }
 
     protected async Task InitializeThemeAsync()
+    {
+        if (!_themeResolved)
+        {
+            await ResolveThemeAsync();
+        }
+
+        await WatchSystemThemeAsync();
+    }
+
+    private async Task WatchSystemThemeAsync()
     {
         try
         {
             if (MudThemeProviderRef != null)
             {
-                await ResolveThemeAsync();
                 await MudThemeProviderRef.WatchSystemDarkModeAsync(OnSystemPreferenceChanged);
             }
         }
@@ -84,16 +98,18 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     {
         try
         {
-            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/boardVisibility.js");
-            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/dialogLabel.js");
-            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/commandPalette.js");
-            await JS.InvokeVoidAsync(LoadScriptFunction, "_content/App.Shared.RCL/js/mobileBack.js");
+            await Task.WhenAll(
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.BoardVisibility),
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.DialogLabel),
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.CommandPalette),
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.MobileBack));
             LayoutSelfRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("HabitinatorMobileBack.init", LayoutSelfRef, UseHistoryBack);
-            await JS.InvokeVoidAsync("HabitinatorKeyboardShortcuts.startGlobal", LayoutSelfRef);
+            await KeyboardShortcutsJs.StartGlobalAsync(JS, LayoutSelfRef);
+            _globalScriptsInitialized = true;
             await SyncKeyboardShortcutsEnabledAsync();
         }
-        catch
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
         {
             // Ignore JS/shortcut initialization errors, e.g. during prerendering or on test hosts.
         }
@@ -246,10 +262,13 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
 
     protected async Task LoadPreferencesAsync()
     {
-        Preferences = await PreferencesService.GetAsync();
+        Preferences = await PreferencesService.GetFastAsync();
         DateFormatService.ApplyFromPreferences(Preferences);
         await ResolveThemeAsync();
-        await SyncKeyboardShortcutsEnabledAsync();
+        if (_globalScriptsInitialized)
+        {
+            await SyncKeyboardShortcutsEnabledAsync();
+        }
     }
 
     protected async Task SyncKeyboardShortcutsEnabledAsync()
@@ -259,20 +278,28 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
             return;
         }
 
-        try
-        {
-            await JS.InvokeVoidAsync("HabitinatorKeyboardShortcuts.setEnabled", Preferences.EnableKeyboardShortcuts);
-        }
-        catch
-        {
-            // Ignore if JS is not available, e.g. during prerendering.
-        }
+        await KeyboardShortcutsJs.SafeSetEnabledAsync(JS, Preferences.EnableKeyboardShortcuts);
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Boolean JS interop return value is primitive and trim-safe.")]
     protected async Task SyncHtmlThemeAsync()
     {
         try
         {
+            // Skip the JS call and view transition when the inline head script already
+            // applied the matching class on the root element.
+            if (JS is IJSInProcessRuntime sync)
+            {
+                var matches = IsDarkMode
+                    ? sync.Invoke<bool>("habitinatorTheme.isDark")
+                    : sync.Invoke<bool>("habitinatorTheme.isLight");
+                if (matches)
+                {
+                    await SyncNativeThemeAsync(IsDarkMode);
+                    return;
+                }
+            }
+
             await JS.InvokeVoidAsync("habitinatorSetTheme", IsDarkMode ? "dark" : "light");
             await SyncNativeThemeAsync(IsDarkMode);
         }
@@ -289,6 +316,7 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
             return;
         }
 
+        var previous = IsDarkMode;
         if (Preferences.Theme == AppTheme.Light)
         {
             IsDarkMode = false;
@@ -304,8 +332,12 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
                 : GetSystemDarkMode();
         }
 
+        _themeResolved = true;
         await SyncHtmlThemeAsync();
-        await InvokeAsync(StateHasChanged);
+        if (IsDarkMode != previous)
+        {
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     protected async Task OnSystemPreferenceChanged(bool isDarkMode)

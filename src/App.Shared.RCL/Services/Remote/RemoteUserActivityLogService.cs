@@ -20,6 +20,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
     private readonly ILocalSettingsStore? _localStore;
     private readonly IClock? _clock;
     private readonly ICurrentUserKeyProvider? _users;
+    private readonly IUserDayService? _userDay;
     private readonly ILogger<RemoteUserActivityLogService>? _logger;
     private readonly SemaphoreSlim _queueGate = new(1, 1);
     private readonly SemaphoreSlim _flushGate = new(1, 1);
@@ -31,7 +32,8 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         ILocalSettingsStore? localStore = null,
         IClock? clock = null,
         ILogger<RemoteUserActivityLogService>? logger = null,
-        ICurrentUserKeyProvider? users = null)
+        ICurrentUserKeyProvider? users = null,
+        IUserDayService? userDay = null)
     {
         _http = http;
         _statsReader = statsReader;
@@ -40,6 +42,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         _clock = clock;
         _logger = logger;
         _users = users;
+        _userDay = userDay;
     }
 
     private HttpClient Client => _http.CreateClient("api");
@@ -107,6 +110,11 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
         await PostBestEffortAsync(
             new ActivityLogRequest(ActivityEventType.TimerSession, boardItemId, sec, customLabel, Guid.NewGuid()));
+        _statsReader?.ApplyOptimisticActivity(
+            ActivityEventType.TimerSession,
+            boardItemId,
+            _userDay?.Today ?? DateOnly.FromDateTime(DateTime.Now),
+            sec);
     }
 
     private async Task PostBestEffortAsync(ActivityLogRequest req)

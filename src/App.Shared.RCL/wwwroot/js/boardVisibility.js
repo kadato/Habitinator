@@ -58,6 +58,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     return activeElement && (
       activeElement.tagName.toLowerCase() === 'input' || 
       activeElement.tagName.toLowerCase() === 'textarea' || 
+      activeElement.tagName.toLowerCase() === 'select' ||
       activeElement.isContentEditable ||
       activeElement.closest('.mud-input-slot') ||
       activeElement.closest('.mud-popover') ||
@@ -227,13 +228,13 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     return false;
   }
 
-  function handleTagsPopoverEscape(activeElement) {
+  function handleTagsPopoverEscape() {
     const tagsPopover = document.querySelector('.board-tags-menu-popover');
     if (tagsPopover && isElementVisible(tagsPopover)) {
       const activator = document.querySelector('.board-tags-menu-activator .board-trigger-btn');
       if (activator) {
         activator.click();
-        activeElement?.blur();
+        activator.focus({ preventScroll: true });
         return true;
       }
     }
@@ -243,21 +244,27 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   function handleOpenPopoverEscape(activeElement) {
     const hasOpenPopover = Array.from(document.querySelectorAll('.mud-popover')).some(isElementVisible);
     if (hasOpenPopover) {
+      const restoreTarget =
+        (activeElement && !activeElement.closest('.mud-popover, .mud-input-slot, .mud-select, .mud-input-control') ? activeElement : null) ||
+        document.querySelector('button[aria-expanded="true"]');
       activeElement?.blur();
       setTimeout(() => {
         const events = ['pointerdown', 'mousedown', 'mouseup', 'pointerup', 'click'];
         events.forEach(type => {
           document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
         });
-        
+
         const newActive = document.activeElement;
         if (newActive && (
-          newActive.classList.contains('mud-input-slot') || 
+          newActive.classList.contains('mud-input-slot') ||
           newActive.closest('.mud-input-slot') ||
           newActive.closest('.mud-select') ||
           newActive.closest('.mud-input-control')
         )) {
           newActive.blur();
+        }
+        if (restoreTarget && document.contains(restoreTarget)) {
+          restoreTarget.focus({ preventScroll: true });
         }
       }, 50);
       return true;
@@ -273,7 +280,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     // The autosave editors close through MudBlazor's Escape handler, which also
     // returns focus to the card that opened them. Swallowing the key here would
     // blur the field, leave focus on the body, and strand the dialog open.
-    if (activeElement.closest('.edit-daily-dialog, .edit-habit-dialog')) {
+    if (activeElement.closest('.mud-dialog, .hab-modal-dialog')) {
       return false;
     }
 
@@ -306,6 +313,10 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
       return;
     }
     if (['ArrowDown', 'ArrowUp'].includes(e.key) && needsArrowKeys(activeElement)) {
+      return;
+    }
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && activeElement?.closest('.stats-heatmap-grid, .cal-grid, [role="grid"]')) {
+      e.preventDefault();
       return;
     }
 
@@ -442,7 +453,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   function handleSingleKey(e, key) {
-    if (key === 'n') {
+    if (boardHelper && key === 'n') {
       return focusAddInput(e);
     }
     const action = singleKeyActions[key];
@@ -451,10 +462,10 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
       invokeShortcutAction(action);
       return true;
     }
-    if (key === '/') {
+    if (boardHelper && key === '/') {
       return focusSearchInput(e);
     }
-    if (key === '1' || key === '2' || key === '3') {
+    if (boardHelper && (key === '1' || key === '2' || key === '3')) {
       return switchBoardTab(e);
     }
     return false;
@@ -478,9 +489,9 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
       return true;
     }
 
-    // Start chord: 'c' prefix for create shortcuts, or focus the add input
+    // Start chord: 'c' prefix for create shortcuts, or focus the add input on the board
     if (key === 'c') {
-      startChord('c', 350, function () { focusAddInput(e); });
+      startChord('c', 350, boardHelper ? function () { focusAddInput(e); } : null);
       return true;
     }
 
@@ -496,12 +507,10 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     if (!isCmdK) {
       return false;
     }
-    if (!modalOpen) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (helper) {
-        helper.invokeMethodAsync("OnCmdKPressed").catch(function () {});
-      }
+    e.preventDefault();
+    e.stopPropagation();
+    if (!modalOpen && helper) {
+      helper.invokeMethodAsync("OnCmdKPressed").catch(function () {});
     }
     return true;
   }
@@ -671,6 +680,9 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   return {
+    isEnabled: function () {
+      return isEnabled;
+    },
     setEnabled: function (enabled) {
       isEnabled = !!enabled;
       if (isEnabled) {

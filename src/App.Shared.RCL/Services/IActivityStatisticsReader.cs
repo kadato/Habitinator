@@ -48,6 +48,24 @@ public interface IActivityStatisticsReader
     }
 
     /// <summary>
+    ///     Marks cached entries as needing background revalidation on the next read
+    ///     without erasing the stale snapshots used for instant UI painting.
+    /// </summary>
+    void MarkStale() => InvalidateCache();
+
+    /// <summary>
+    ///     Optimistically patches cached statistics in memory after a local board or
+    ///     timer action so switching to Statistics reflects the change immediately.
+    /// </summary>
+    void ApplyOptimisticActivity(
+        Models.ActivityEventType eventType,
+        Guid? boardItemId,
+        DateOnly localDay,
+        int? durationSeconds = null)
+    {
+    }
+
+    /// <summary>
     ///     Compares the server's activity cursor with the last one seen and clears cached
     ///     views only when the event log changed.
     /// </summary>

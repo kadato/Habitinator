@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Resources;
 
@@ -39,6 +40,7 @@ public static class Loc
 public sealed class StringTable
 {
     private readonly ResourceManager _resources;
+    private readonly ConcurrentDictionary<(string Culture, string Key), string> _cache = new();
 
     internal StringTable(string name)
     {
@@ -51,7 +53,10 @@ public sealed class StringTable
         get
         {
             ArgumentNullException.ThrowIfNull(key);
-            return _resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
+            var culture = CultureInfo.CurrentUICulture;
+            return _cache.GetOrAdd((culture.Name, key), static (k, state) =>
+                state.Resources.GetString(k.Key, state.Culture) ?? k.Key,
+                (Resources: _resources, Culture: culture));
         }
     }
 

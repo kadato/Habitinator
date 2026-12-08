@@ -3,6 +3,12 @@ namespace App.Web.Services;
 public interface IBoardChangeNotifier
 {
     Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task NotifyBoardChangedAsync(
+        Guid userId,
+        bool invalidateActivityStats,
+        CancellationToken cancellationToken = default) =>
+        NotifyBoardChangedAsync(userId, cancellationToken);
 }
 
 public sealed class BoardChangeNotifier(
@@ -12,9 +18,22 @@ public sealed class BoardChangeNotifier(
     IBoardHubFanout hubFanout,
     ILogger<BoardChangeNotifier> logger) : IBoardChangeNotifier
 {
-    public async Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        NotifyBoardChangedAsync(userId, invalidateActivityStats: true, cancellationToken);
+
+    public async Task NotifyBoardChangedAsync(
+        Guid userId,
+        bool invalidateActivityStats,
+        CancellationToken cancellationToken = default)
     {
-        cacheInvalidator.Invalidate(userId);
+        if (invalidateActivityStats)
+        {
+            cacheInvalidator.Invalidate(userId);
+        }
+        else
+        {
+            cacheInvalidator.InvalidateBoardOnly(userId);
+        }
 
         // The mutation already committed, so each publish gets its own short deadline instead of the
         // request token. A client that disconnects must not leave another instance stale. The two
@@ -22,7 +41,9 @@ public sealed class BoardChangeNotifier(
         await Task.WhenAll(
             PublishSafelyAsync(
                 "Cache invalidation",
-                token => invalidationPublisher.PublishAsync(userId, token),
+                token => invalidateActivityStats
+                    ? invalidationPublisher.PublishAsync(userId, token)
+                    : invalidationPublisher.PublishBoardOnlyAsync(userId, token),
                 userId),
             PublishSafelyAsync(
                 "Board fanout",

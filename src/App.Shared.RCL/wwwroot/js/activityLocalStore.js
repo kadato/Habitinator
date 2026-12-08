@@ -85,10 +85,12 @@ globalThis.habActivityStore = (function () {
     return typeof value === "string" && value.length > 0;
   }
 
-  function append(userKey, json) {
+  function append(userKey, json, sortMs) {
     if (!userKey || typeof json !== "string" || json.length === 0) {
       return Promise.resolve();
     }
+
+    var sort = typeof sortMs === "number" && Number.isFinite(sortMs) ? sortMs : sortTicks(json);
 
     return openDb().then(function (db) {
       return new Promise(function (resolve, reject) {
@@ -103,7 +105,7 @@ globalThis.habActivityStore = (function () {
         try {
           tx.objectStore(EVENT_STORE).add({
             userKey: userKey,
-            sort: sortTicks(json),
+            sort: sort,
             json: json
           });
         } catch (err) {
@@ -150,12 +152,19 @@ globalThis.habActivityStore = (function () {
 
         try {
           var store = tx.objectStore(EVENT_STORE);
-          rows.forEach(function (json) {
-            if (typeof json === "string" && json.length > 0) {
+          rows.forEach(function (item) {
+            if (typeof item === "string" && item.length > 0) {
               store.add({
                 userKey: userKey,
-                sort: sortTicks(json),
-                json: json
+                sort: sortTicks(item),
+                json: item
+              });
+            } else if (item && typeof item === "object") {
+              var parsedDate = Date.parse(item.occurredAtUtc);
+              store.add({
+                userKey: userKey,
+                sort: Number.isNaN(parsedDate) ? 0 : parsedDate,
+                json: JSON.stringify(item)
               });
             }
           });
@@ -227,21 +236,10 @@ globalThis.habActivityStore = (function () {
           return;
         }
 
-        var rows = [];
-        var q = index.openCursor(range);
+        var q = index.getAll(range);
         q.onsuccess = function () {
-          var cursor = q.result;
-          if (!cursor) {
-            resolve(rows);
-            return;
-          }
-
-          var row = cursor.value;
-          if (row && typeof row.json === "string" && row.json.length > 0) {
-            rows.push(row.json);
-          }
-
-          cursor.continue();
+          var rows = q.result || [];
+          resolve(rows.map(rowJson).filter(isNonEmptyString));
         };
         q.onerror = function () {
           reject(q.error);

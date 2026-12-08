@@ -14,12 +14,18 @@ public sealed class WasmBoardSyncLeaseProvider(
     ILogger<WasmBoardSyncLeaseProvider> logger) : IBoardSyncLeaseProvider
 {
     private const string HelpersScript = "_content/App.Shared.RCL/js/localFirstWeb.js";
+    private bool _scriptLoaded;
 
     public async Task<IAsyncDisposable?> TryAcquireAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            await js.InvokeVoidAsync("habitinatorLoadScript", cancellationToken, HelpersScript);
+            if (!_scriptLoaded)
+            {
+                await js.InvokeVoidAsync("habitinatorLoadScript", cancellationToken, HelpersScript);
+                _scriptLoaded = true;
+            }
+
             var acquired = await js.InvokeAsync<bool>("habitinatorSyncLock.acquire", cancellationToken);
             return acquired ? new Lease(js, logger) : null;
         }

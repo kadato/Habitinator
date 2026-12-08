@@ -93,6 +93,7 @@
     --hab-ink-faint: light-dark(rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.45));
     --hab-track-subtle: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12));
     --hab-accent-focus: light-dark(#2563eb, #60a5fa);
+    --hab-primary-ink: light-dark(#1d4ed8, #60a5fa);
 
     /* Brand color, solid. No gradients in app surfaces. */
     --hab-brand: #2563eb;

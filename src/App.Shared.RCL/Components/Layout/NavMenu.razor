@@ -6,9 +6,11 @@
 
 @inject IActivityStatisticsReader StatsReader
 @inject IBoardReadService BoardData
+@inject IServiceProvider Services
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 @{
-    var navClass = MobileTopBar ? "app-mobile-nav" : "app-header-nav d-flex flex-wrap align-center";
+    var navClass = MobileTopBar ? "app-mobile-nav" : "app-header-nav d-flex flex-nowrap align-center";
 }
 
 @if (MobileTopBar)
@@ -93,16 +95,44 @@ else
         return NavMenuPaths.IsActivePath(Nav.ToBaseRelativePath(Nav.Uri), path, match);
     }
 
+    private string? _lastPrefetchPath;
+    private long _lastPrefetchTick;
+
     private void Prefetch(string path)
     {
+        var now = Environment.TickCount64;
+        if (string.Equals(_lastPrefetchPath, path, StringComparison.Ordinal)
+            && now - _lastPrefetchTick < 5_000)
+        {
+            return;
+        }
+
+        _lastPrefetchPath = path;
+        _lastPrefetchTick = now;
+
         if (path == "stats")
         {
+            _ = Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader
+                ? preloader.EnsureLoadedAsync()
+                : Task.CompletedTask;
+            _ = JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/statisticsScrolling.js");
             _ = StatsReader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days, null);
             _ = BoardData.GetStreakMapAsync();
         }
         else if (path == "upcoming")
         {
+            if (Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader)
+            {
+                _ = preloader.EnsureLoadedAsync();
+            }
             _ = BoardData.GetSnapshotAsync();
+        }
+        else if (path == "settings")
+        {
+            if (Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader)
+            {
+                _ = preloader.EnsureLoadedAsync();
+            }
         }
         else if (string.IsNullOrEmpty(path))
         {

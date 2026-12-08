@@ -36,6 +36,11 @@ public sealed partial class BoardPersistenceService(
         CancellationToken cancellationToken = default) =>
         UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
 
+    private Task<(DateOnly Today, TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId)> TodayAndDayStartFullAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        UserDayContext.LoadFullAsync(dbContext, userId, timeZone, cancellationToken);
+
     private static IQueryable<BoardItemEntity> LiveBoardItems(ApplicationDbContext db, Guid userId) =>
         db.BoardItems.Where(x => x.UserId == userId && x.DeletedAtUtc == null && !x.IsArchived);
 
@@ -97,6 +102,7 @@ public sealed partial class BoardPersistenceService(
             return conflict ?? new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
 
+        var beforeStatsState = StatsRelevantState.From(entity);
         entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
         if (!await mutate(entity))
         {
@@ -116,10 +122,67 @@ public sealed partial class BoardPersistenceService(
             return await BuildConflictFromDatabaseAsync(userId, section, itemId, cancellationToken);
         }
 
+        var invalidateStats = beforeStatsState != StatsRelevantState.From(entity);
         var model = toModel is null ? null : await toModel(entity);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        await boardChangeNotifier.NotifyBoardChangedAsync(userId, invalidateStats, cancellationToken);
         AppTelemetry.RecordMutation(section.ToString(), "ok");
         return new BoardMutationResult(BoardMutationStatus.Ok, model);
+    }
+
+    private sealed record StatsRelevantState
+    {
+        public required string Title { get; init; }
+        public required string? Tags { get; init; }
+        public required BoardSection Section { get; init; }
+        public required DateTime? DailyStartDate { get; init; }
+        public required int DailyRepeatType { get; init; }
+        public required int DailyRepeatInterval { get; init; }
+        public required int DailyWeekdays { get; init; }
+        public required DateTime? DailyLastCompletedOn { get; init; }
+        public required int TodoRepeat { get; init; }
+        public required int TodoRepeatInterval { get; init; }
+        public required int? TodoRepeatAnchorDay { get; init; }
+        public required DateTime? TodoRepeatEndDate { get; init; }
+        public required DateTime? TodoLastCompletedOn { get; init; }
+        public required DateTime? HabitPeriodStart { get; init; }
+        public required int? TargetCount { get; init; }
+        public required int HabitWeekdays { get; init; }
+        public required int ResetPeriod { get; init; }
+        public required int Counter { get; init; }
+        public required int NegativeCounter { get; init; }
+        public required bool TrackPlus { get; init; }
+        public required bool TrackMinus { get; init; }
+        public required bool IsCompleted { get; init; }
+        public required bool IsArchived { get; init; }
+        public required DateTimeOffset? DeletedAtUtc { get; init; }
+
+        public static StatsRelevantState From(BoardItemEntity entity) => new()
+        {
+            Title = entity.Title,
+            Tags = entity.Tags,
+            Section = entity.Section,
+            DailyStartDate = entity.DailyStartDate,
+            DailyRepeatType = entity.DailyRepeatType,
+            DailyRepeatInterval = entity.DailyRepeatInterval,
+            DailyWeekdays = entity.DailyWeekdays,
+            DailyLastCompletedOn = entity.DailyLastCompletedOn,
+            TodoRepeat = entity.TodoRepeat,
+            TodoRepeatInterval = entity.TodoRepeatInterval,
+            TodoRepeatAnchorDay = entity.TodoRepeatAnchorDay,
+            TodoRepeatEndDate = entity.TodoRepeatEndDate,
+            TodoLastCompletedOn = entity.TodoLastCompletedOn,
+            HabitPeriodStart = entity.HabitPeriodStart,
+            TargetCount = entity.TargetCount,
+            HabitWeekdays = entity.HabitWeekdays,
+            ResetPeriod = entity.ResetPeriod,
+            Counter = entity.Counter,
+            NegativeCounter = entity.NegativeCounter,
+            TrackPlus = entity.TrackPlus,
+            TrackMinus = entity.TrackMinus,
+            IsCompleted = entity.IsCompleted,
+            IsArchived = entity.IsArchived,
+            DeletedAtUtc = entity.DeletedAtUtc
+        };
     }
 
     /// <summary>

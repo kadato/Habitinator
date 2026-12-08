@@ -1,6 +1,7 @@
 @using Microsoft.JSInterop
 @using Microsoft.Extensions.DependencyInjection
 @using App.Shared.RCL.Services.Board.Local
+@using App.Shared.RCL.Services.Js
 @inject IServiceProvider Services
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -26,20 +27,8 @@
         }
 
         _hooked = true;
-        try
-        {
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardLocalStore.js");
-            _selfRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("habBoardStore.onHidden", _selfRef);
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
+        _selfRef = DotNetObjectReference.Create(this);
+        await BoardStoreJs.SafeRegisterOnHiddenAsync(JS, _selfRef);
     }
 
     /// <summary>Flushes the debounced in-memory mirror when the tab hides.</summary>
@@ -56,31 +45,8 @@
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            await JS.InvokeVoidAsync("habBoardStore.clearHidden");
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
-        catch (JSException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation or hot reload.
-        }
-        finally
-        {
-            _selfRef?.Dispose();
-        }
-
+        await BoardStoreJs.SafeClearHiddenAsync(JS);
+        _selfRef?.Dispose();
         GC.SuppressFinalize(this);
     }
 }

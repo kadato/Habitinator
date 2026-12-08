@@ -154,7 +154,9 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     {
         try
         {
-            var email = await _js.InvokeAsync<string?>("habitinatorAuthIdentity.get");
+            var email = _js is IJSInProcessRuntime sync
+                ? sync.Invoke<string?>("habitinatorAuthIdentity.get")
+                : await _js.InvokeAsync<string?>("habitinatorAuthIdentity.get");
             return string.IsNullOrWhiteSpace(email) ? null : email;
         }
         catch (Exception ex)
@@ -168,7 +170,14 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     {
         try
         {
-            await _js.InvokeVoidAsync("habitinatorAuthIdentity.set", email);
+            if (_js is IJSInProcessRuntime sync)
+            {
+                sync.InvokeVoid("habitinatorAuthIdentity.set", email);
+            }
+            else
+            {
+                await _js.InvokeVoidAsync("habitinatorAuthIdentity.set", email);
+            }
         }
         catch (Exception ex)
         {
@@ -180,7 +189,14 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     {
         try
         {
-            await _js.InvokeVoidAsync("habitinatorAuthIdentity.clear");
+            if (_js is IJSInProcessRuntime sync)
+            {
+                sync.InvokeVoid("habitinatorAuthIdentity.clear");
+            }
+            else
+            {
+                await _js.InvokeVoidAsync("habitinatorAuthIdentity.clear");
+            }
         }
         catch (Exception ex)
         {
@@ -192,7 +208,9 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     {
         try
         {
-            return await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isOnline");
+            return _js is IJSInProcessRuntime sync
+                ? sync.Invoke<bool>("habitinatorAuthIdentity.isOnline")
+                : await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isOnline");
         }
         catch (Exception ex)
         {

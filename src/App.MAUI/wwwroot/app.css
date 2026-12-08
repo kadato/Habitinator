@@ -71,134 +71,37 @@
 }
 
 
-/* MAUI Blazor Hybrid specific top bar layout rules */
-.app-top-bar.mud-appbar,
-.app-top-bar.mud-appbar-dense,
-.app-top-bar {
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
+/* MAUI Blazor Hybrid platform-specific app bar offsets and safe areas.
+   Shared .app-top-bar*, .app-header-*, and .app-profile-menu-popover live in App.Shared.RCL/css/app.css. */
+.app-shell--maui .app-top-bar.mud-appbar,
+.app-shell--maui .app-top-bar.mud-appbar-dense,
+.app-shell--maui .app-top-bar {
     padding-top: 0.2rem !important;
     padding-bottom: 0.2rem !important;
-    padding-left: var(--space-4) !important;
-    padding-right: var(--space-4) !important;
-    column-gap: var(--space-6);
     min-height: var(--topbar-height) !important;
     height: auto !important;
-    background-color: var(--mud-palette-surface) !important;
-    border-bottom: 1px solid var(--mud-palette-divider) !important;
     overflow: visible !important;
 }
 
-.app-top-bar.mud-appbar {
-    display: flex !important;
-}
-
-.app-top-bar .app-top-bar-toolbar,
-.app-top-bar .mud-toolbar-appbar,
-.app-top-bar .mud-toolbar {
-    flex: 1 1 auto !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
+.app-shell--maui .app-top-bar .app-top-bar-toolbar,
+.app-shell--maui .app-top-bar .mud-toolbar-appbar,
+.app-shell--maui .app-top-bar .mud-toolbar {
     min-height: var(--topbar-height) !important;
     height: auto !important;
-    box-sizing: border-box;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    display: flex !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     overflow: visible !important;
 }
 
-/* -- MAUI app bar measures ~3.9rem. Override the shared fallback -- */
-@media (max-width: 959.98px) {
-    .app-shell-layout {
-        --app-top-bar-offset: 3.9rem;
-        --board-sticky-top: 3.9rem;
-    }
-}
-
 /* Desktop MAUI room under the auto-height app bar before the content */
 @media (min-width: 960px) {
-    .app-shell-layout {
+    .app-shell--maui.app-shell-layout {
         --app-top-bar-offset: 4rem;
         --board-sticky-top: 4rem;
     }
 
-    .app-shell-layout .app-shell-main.mud-main-content {
+    .app-shell--maui.app-shell-layout .app-shell-main.mud-main-content {
         padding-top: calc(var(--app-top-bar-offset) + var(--space-5)) !important;
-    }
-}
-
-/* -- Horizontal padding on very narrow MAUI screens -- */
-@media (max-width: 767.98px) {
-    .board-main-container.mud-container {
-        padding-left: var(--space-5) !important;
-        padding-right: var(--space-5) !important;
-        padding-top: var(--space-2) !important;
-        padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px)) !important;
-    }
-}
-
-.app-top-bar__row {
-    display: flex !important;
-    flex: 1 1 0%;
-    width: 100%;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    flex-wrap: wrap !important;
-    row-gap: var(--space-1);
-    column-gap: 1.25rem;
-    align-items: center !important;
-    justify-content: flex-start !important;
-}
-
-.app-top-bar__flex-spacer {
-    flex: 1 1 auto;
-    min-width: var(--space-4) !important;
-    align-self: stretch !important;
-}
-
-.app-top-bar__left {
-    gap: var(--space-5) 0;
-    align-items: center;
-    min-width: 0;
-    flex: 0 1 auto;
-    display: flex;
-}
-
-.app-top-bar__right {
-    gap: 0.6rem 0.9rem;
-    align-items: center;
-    min-width: 0;
-    flex: 0 0 auto !important;
-    margin-left: 0 !important;
-    justify-content: flex-end;
-    display: flex;
-}
-
-.app-top-bar__title {
-    margin: 0;
-    margin-right: 0.9rem;
-    flex-shrink: 0;
-    font-weight: 850 !important;
-    letter-spacing: -0.03em;
-    color: var(--mud-palette-primary);
-    line-height: 1.15 !important;
-}
-
-/* On small screens the app bar is a single row, the desktop-only row wrapper
-   must not claim flex space, and the mobile nav must span the full remaining width with equal tabs. */
-@media (min-width: 768px) and (max-width: 959.98px) {
-    .mud-appbar.app-top-bar .app-top-bar__row {
-        display: none !important;
-    }
-
-    .mud-appbar.app-top-bar .app-top-bar__stack .app-mobile-nav {
-        flex: 1 1 0% !important;
-        min-width: 0 !important;
     }
 }
 
@@ -206,55 +109,22 @@
    command palette, AI assistant, and sync status, so it stays visible and the
    content clears it. */
 @media (max-width: 767.98px) {
-    .mud-appbar.app-top-bar .app-mobile-nav {
-        display: none !important;
-    }
-
-    .app-shell-layout {
+    .app-shell--maui.app-shell-layout {
         --app-top-bar-offset: 3.9rem;
         --board-sticky-top: 3.9rem;
     }
 
-    .app-shell-layout .app-shell-main.mud-main-content {
+    .app-shell--maui.app-shell-layout .app-shell-main.mud-main-content {
         padding-top: calc(var(--app-top-bar-offset) + var(--space-1)) !important;
         padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
-}
 
-.app-header-profile-btn.mud-icon-button {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--radius-xl) !important;
-    background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent) !important;
-}
-
-/* Account rail */
-.app-header-user-rail {
-    gap: 0.6rem 0.9rem;
-    justify-content: flex-end;
-    display: flex;
-    align-items: center;
-}
-
-.app-header-username-btn {
-    max-width: 12rem;
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-transform: none !important;
-}
-
-/* Profile menu dropdown popover */
-.app-profile-menu-popover {
-    margin-top: 8px;
-    border-radius: var(--radius-xl) !important;
-    border: 1px solid var(--mud-palette-divider) !important;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
-    background-color: var(--mud-palette-surface) !important;
-    overflow: hidden;
-}
-
-.app-profile-menu-popover .dropdown-header {
-    background-color: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
+    .app-shell--maui .board-main-container.mud-container {
+        padding-left: var(--space-5) !important;
+        padding-right: var(--space-5) !important;
+        padding-top: var(--space-2) !important;
+        padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px)) !important;
+    }
 }
 
 .status-bar-safe-area {

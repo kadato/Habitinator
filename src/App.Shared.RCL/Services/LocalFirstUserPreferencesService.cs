@@ -9,7 +9,7 @@ namespace App.Shared.RCL.Services;
 ///     from the platform store, saves persist locally and best-effort to the server, and a background
 ///     refresh keeps the local copy aligned with the server.
 /// </summary>
-public sealed class LocalFirstUserPreferencesService : LocalFirstSettingsServiceBase<UserPreferences>, IUserPreferencesService
+public sealed class LocalFirstUserPreferencesService : LocalFirstSettingsServiceBase<UserPreferences>, IUserPreferencesService, IFastUserPreferencesService
 {
     private const string PreferencesKey = "user_preferences_v1";
 

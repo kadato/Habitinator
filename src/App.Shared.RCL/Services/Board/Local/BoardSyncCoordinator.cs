@@ -213,7 +213,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
             if (progressed)
             {
-                InvalidateStatisticsCache();
+                await InvalidateStatisticsCacheAsync();
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -324,13 +324,33 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         await RefreshPendingCountAsync(cancellationToken);
     }
 
-    private void InvalidateStatisticsCache()
+    private bool TryGetDirectService<T>(out T? service) where T : class
     {
         try
         {
-            using var scope = _services.CreateScope();
+            service = _services.GetService<T>();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            service = null;
+            return false;
+        }
+    }
+
+    private async Task InvalidateStatisticsCacheAsync()
+    {
+        try
+        {
+            if (TryGetDirectService<IActivityStatisticsReader>(out var directStats))
+            {
+                directStats?.MarkStale();
+                return;
+            }
+
+            await using var scope = _services.CreateAsyncScope();
             var stats = scope.ServiceProvider.GetService<IActivityStatisticsReader>();
-            stats?.InvalidateCache();
+            stats?.MarkStale();
         }
         catch (Exception ex)
         {
@@ -340,18 +360,39 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
     private async Task FlushPendingQueuesAsync(CancellationToken cancellationToken)
     {
-        using var scope = _services.CreateScope();
-        if (scope.ServiceProvider.GetService<IUserActivityLogService>() is RemoteUserActivityLogService remoteFlush)
+        if (TryGetDirectService<IUserActivityLogService>(out var directActivity)
+            && TryGetDirectService<INotificationSettingsService>(out var directNotifications)
+            && TryGetDirectService<IUserPreferencesService>(out var directPrefs))
+        {
+            await FlushPendingQueuesCoreAsync(directActivity, directNotifications, directPrefs, cancellationToken);
+            return;
+        }
+
+        await using var scope = _services.CreateAsyncScope();
+        await FlushPendingQueuesCoreAsync(
+            scope.ServiceProvider.GetService<IUserActivityLogService>(),
+            scope.ServiceProvider.GetService<INotificationSettingsService>(),
+            scope.ServiceProvider.GetService<IUserPreferencesService>(),
+            cancellationToken);
+    }
+
+    private static async Task FlushPendingQueuesCoreAsync(
+        IUserActivityLogService? activityLog,
+        INotificationSettingsService? notifications,
+        IUserPreferencesService? preferences,
+        CancellationToken cancellationToken)
+    {
+        if (activityLog is RemoteUserActivityLogService remoteFlush)
         {
             await remoteFlush.TryFlushPendingAsync(cancellationToken);
         }
 
-        if (scope.ServiceProvider.GetService<INotificationSettingsService>() is ISettingsSyncFlush notificationFlush)
+        if (notifications is ISettingsSyncFlush notificationFlush)
         {
             await notificationFlush.FlushPendingAsync(cancellationToken);
         }
 
-        if (scope.ServiceProvider.GetService<IUserPreferencesService>() is ISettingsSyncFlush prefsFlush)
+        if (preferences is ISettingsSyncFlush prefsFlush)
         {
             await prefsFlush.FlushPendingAsync(cancellationToken);
         }
@@ -366,22 +407,21 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             var settingsPending = 0;
             try
             {
-                using var scope = _services.CreateScope();
-                if (scope.ServiceProvider.GetService<IUserActivityLogService>() is RemoteUserActivityLogService remote)
+                if (TryGetDirectService<IUserActivityLogService>(out var directActivity)
+                    && TryGetDirectService<INotificationSettingsService>(out var directNotifications)
+                    && TryGetDirectService<IUserPreferencesService>(out var directPrefs))
                 {
-                    activityPending = await remote.GetPendingCountAsync(cancellationToken);
+                    (activityPending, settingsPending) = await CountPendingQueuesAsync(
+                        directActivity, directNotifications, directPrefs, cancellationToken);
                 }
-
-                if (scope.ServiceProvider.GetService<INotificationSettingsService>() is ISettingsSyncFlush notificationFlush
-                    && notificationFlush.HasPending())
+                else
                 {
-                    settingsPending++;
-                }
-
-                if (scope.ServiceProvider.GetService<IUserPreferencesService>() is ISettingsSyncFlush prefsFlush
-                    && prefsFlush.HasPending())
-                {
-                    settingsPending++;
+                    await using var scope = _services.CreateAsyncScope();
+                    (activityPending, settingsPending) = await CountPendingQueuesAsync(
+                        scope.ServiceProvider.GetService<IUserActivityLogService>(),
+                        scope.ServiceProvider.GetService<INotificationSettingsService>(),
+                        scope.ServiceProvider.GetService<IUserPreferencesService>(),
+                        cancellationToken);
                 }
             }
             catch (Exception ex)
@@ -399,6 +439,34 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         {
             _logger.LogTrace(ex, "Could not refresh sync pending count.");
         }
+    }
+
+    private static async Task<(int ActivityPending, int SettingsPending)> CountPendingQueuesAsync(
+        IUserActivityLogService? activityLog,
+        INotificationSettingsService? notifications,
+        IUserPreferencesService? preferences,
+        CancellationToken cancellationToken)
+    {
+        var activityPending = 0;
+        var settingsPending = 0;
+        if (activityLog is RemoteUserActivityLogService remote)
+        {
+            activityPending = await remote.GetPendingCountAsync(cancellationToken);
+        }
+
+        if (notifications is ISettingsSyncFlush notificationFlush
+            && notificationFlush.HasPending())
+        {
+            settingsPending++;
+        }
+
+        if (preferences is ISettingsSyncFlush prefsFlush
+            && prefsFlush.HasPending())
+        {
+            settingsPending++;
+        }
+
+        return (activityPending, settingsPending);
     }
 
     private async Task PeriodicLoopAsync(CancellationToken cancellationToken)

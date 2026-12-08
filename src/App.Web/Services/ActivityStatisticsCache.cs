@@ -47,6 +47,8 @@ public sealed class ActivityStatisticsCache : IDisposable
     {
         private const int MaxEntriesPerUser = 32;
 
+        public (TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId)? DayContext { get; set; }
+
         public BoundedCache<(string? Period, string? Tag, DateOnly Today), ActivityOverviewDto> Overview { get; } = new(MaxEntriesPerUser);
 
         public BoundedCache<(string? Period, string? Tag, DateOnly Today), ActivityDashboardDto> Dashboard { get; } = new(MaxEntriesPerUser);

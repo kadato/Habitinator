@@ -26,7 +26,12 @@ public sealed class IndexedDbActivityEventLocalStore : IActivityEventLocalStore,
     public async Task AppendAsync(string userKey, UserActivityEventRecord record, CancellationToken cancellationToken = default)
     {
         await EnsureScriptAsync(cancellationToken);
-        await _js.InvokeVoidAsync("habActivityStore.append", cancellationToken, userKey, SharedJson.Serialize(record));
+        await _js.InvokeVoidAsync(
+            "habActivityStore.append",
+            cancellationToken,
+            userKey,
+            SharedJson.Serialize(record),
+            record.OccurredAtUtc.ToUnixTimeMilliseconds());
     }
 
     public async Task AppendManyAsync(

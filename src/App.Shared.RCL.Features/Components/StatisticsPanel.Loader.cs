@@ -100,12 +100,24 @@ public partial class StatisticsPanel
             return;
         }
 
+        if (ReferenceEquals(overview, _appliedOverview))
+        {
+            _loading = false;
+            _loadingDailies = false;
+            _loadingHabits = false;
+            if (await ApplyBestStreakAsync(streaksTask))
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+            return;
+        }
+
         ApplyOverview(overview);
         _loading = false;
         _loadingDailies = false;
         _loadingHabits = false;
-        await InvokeAsync(StateHasChanged);
         await ApplyBestStreakAsync(streaksTask);
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task HandleLoadErrorAsync(Exception dex, string periodKey, string? tag, Task<Dictionary<Guid, int>> streaksTask)
@@ -188,29 +200,24 @@ public partial class StatisticsPanel
     private async Task RefreshAfterDialogAsync()
     {
         _shouldScrollToEnd = false;
-        try
+
+        // Paint the locally updated optimistic and cached stats first without a network
+        // fetch. Wait for the outbox drain to deliver the check-in, then run one
+        // authoritative network revalidation instead of two overlapping fetches.
+        var tag = string.IsNullOrEmpty(_tagFilter) ? null : _tagFilter;
+        if (Stats.TryGetCachedOverview(_selectedPeriodKey, tag, out var cachedOverview)
+            && cachedOverview is not null
+            && !ReferenceEquals(cachedOverview, _appliedOverview))
         {
-            Stats.InvalidateCache();
-        }
-        catch
-        {
-            // Best-effort cleanup. A stale cache entry makes the next load retry.
+            ApplyOverview(cachedOverview);
+            await InvokeAsync(StateHasChanged);
         }
 
-        // Start the sync and the first revalidation together. Cached stats
-        // show at once while the network read runs in the background.
-        var syncTask = DrainBoardSyncAsync();
-        await RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey));
-        if (!await syncTask)
-        {
-            return;
-        }
+        await DrainBoardSyncAsync();
 
-        // The sync delivered the check-in. Replace the first read with one that
-        // includes it, even when the first read is still running.
         try
         {
-            Stats.InvalidateCache();
+            Stats.MarkStale();
         }
         catch
         {

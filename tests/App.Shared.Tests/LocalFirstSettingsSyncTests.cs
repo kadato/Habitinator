@@ -240,6 +240,26 @@ public sealed class LocalFirstSettingsSyncTests
         (await service.GetAsync()).Theme.Should().Be(AppTheme.Dark);
     }
 
+    [Fact]
+    public async Task Fast_Read_Returns_Defaults_Immediately_And_Refreshes_In_Background()
+    {
+        var store = new MemoryLocalSettingsStore();
+        var server = UserPreferences.CreateDefault();
+        server.Theme = AppTheme.Dark;
+        var handler = new SettingsHandler<UserPreferences>(server);
+        using var service = CreatePreferencesService(store, handler);
+
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Changed += (_, _) => changed.TrySetResult();
+
+        var fast = await service.GetFastAsync();
+        fast.Theme.Should().Be(AppTheme.System);
+
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        (await service.GetFastAsync()).Theme.Should().Be(AppTheme.Dark);
+    }
+
     private static LocalFirstUserPreferencesService CreatePreferencesService(
         ILocalSettingsStore store,
         HttpMessageHandler handler) =>

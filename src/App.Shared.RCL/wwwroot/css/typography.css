@@ -83,10 +83,10 @@ html,
 body {
     font-family: var(--hab-font-sans);
     font-size: 16px;
+    font-size-adjust: from-font;
     line-height: var(--hab-leading-normal);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
     font-optical-sizing: auto;
     font-variant-ligatures: common-ligatures;
     -webkit-text-size-adjust: 100%;

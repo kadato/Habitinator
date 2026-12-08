@@ -103,23 +103,35 @@ html.light-theme {
     top: 0;
     left: 0;
     right: 0;
-    height: 2px;
-    background: var(--mud-palette-primary);
+    height: 3px;
+    background: color-mix(in srgb, var(--mud-palette-primary, #2563eb) 18%, transparent);
     opacity: 0;
     z-index: 20000;
     pointer-events: none;
     overflow: hidden;
-    animation: habLoadingBarIn var(--dur-slow) var(--ease-out) 0.4s forwards;
-    transition: opacity var(--dur-slow) ease;
+    animation: habLoadingBarIn var(--dur-normal, 0.15s) var(--ease-out, ease-out) 0.1s forwards;
+    transition: opacity var(--dur-normal, 0.15s) ease;
 }
 
+#habitinator-loading-bar::before,
 #habitinator-loading-bar::after {
     content: "";
     position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-    transform: translateX(-100%);
-    animation: habLoadingBarSweep 1.4s var(--ease-standard) infinite;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: var(--mud-palette-primary, #2563eb);
+    transform-origin: left center;
+    will-change: transform;
+}
+
+#habitinator-loading-bar::before {
+    animation: habLoadingBarPrimary 1.8s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+}
+
+#habitinator-loading-bar::after {
+    animation: habLoadingBarSecondary 1.8s cubic-bezier(0.165, 0.84, 0.44, 1) 0.9s infinite;
 }
 
 @keyframes habLoadingBarIn {
@@ -128,9 +140,27 @@ html.light-theme {
     }
 }
 
-@keyframes habLoadingBarSweep {
-    to {
-        transform: translateX(100%);
+@keyframes habLoadingBarPrimary {
+    0% {
+        transform: translateX(-100%) scaleX(0.1);
+    }
+    50% {
+        transform: translateX(25%) scaleX(0.55);
+    }
+    100% {
+        transform: translateX(100%) scaleX(0.15);
+    }
+}
+
+@keyframes habLoadingBarSecondary {
+    0% {
+        transform: translateX(-100%) scaleX(0.15);
+    }
+    60% {
+        transform: translateX(45%) scaleX(0.45);
+    }
+    100% {
+        transform: translateX(100%) scaleX(0.1);
     }
 }
 
@@ -140,8 +170,13 @@ html.light-theme {
         opacity: 0.9;
     }
 
-    #habitinator-loading-bar::after {
+    #habitinator-loading-bar::before {
         animation: none;
+        transform: scaleX(0.4);
+    }
+
+    #habitinator-loading-bar::after {
+        display: none;
     }
 }
 
@@ -219,7 +254,9 @@ a {
     border-color: rgba(56, 189, 248, 0.4) !important;
 }
 
-.dark-theme .mud-button-text-primary {
+.dark-theme .mud-button-text-primary,
+.dark-theme .mud-icon-button.mud-primary-text,
+.dark-theme .mud-primary-text {
     color: #60a5fa !important;
 }
 
@@ -495,8 +532,16 @@ input[type="number"].mud-input-slot {
 }
 
 /* App bar: MudToolBar can shrink-wrap. Force full width + flex spacer so user/logout stay on the right edge */
-.mud-appbar.app-top-bar {
+.mud-appbar.app-top-bar,
+.app-top-bar.mud-appbar,
+.app-top-bar {
     display: flex !important;
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    padding: 0.15rem var(--space-4);
+    column-gap: var(--space-5);
+    background-color: var(--mud-palette-surface) !important;
+    border-bottom: 1px solid var(--mud-palette-divider) !important;
 }
 
 .mud-appbar.app-top-bar .mud-toolbar-appbar.app-top-bar-toolbar,
@@ -508,6 +553,8 @@ input[type="number"].mud-input-slot {
     display: flex !important;
     flex-wrap: wrap !important;
     align-items: center !important;
+    justify-content: flex-start;
+    box-sizing: border-box;
 }
 
 .mud-appbar.app-top-bar .app-top-bar__row {
@@ -516,9 +563,11 @@ input[type="number"].mud-input-slot {
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap;
+    row-gap: var(--space-1);
+    column-gap: var(--space-5);
     align-items: center !important;
-    justify-content: flex-start !important;
+    justify-content: space-between;
     box-sizing: border-box !important;
 }
 
@@ -528,9 +577,106 @@ input[type="number"].mud-input-slot {
     align-self: stretch !important;
 }
 
+.mud-appbar.app-top-bar .app-top-bar__left {
+    display: flex;
+    gap: var(--space-5) 0;
+    align-items: center;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
 .mud-appbar.app-top-bar .app-top-bar__right {
+    display: flex;
+    gap: var(--space-4);
     flex: 0 0 auto !important;
     margin-left: 0 !important;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.app-top-bar__title {
+    margin: 0;
+    margin-right: 0.9rem;
+    flex-shrink: 0;
+    font-weight: 850 !important;
+    letter-spacing: -0.03em;
+    color: var(--hab-type-daily-ink);
+    line-height: 1.15 !important;
+}
+
+.app-header-user-rail {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem 0.9rem;
+    justify-content: flex-end;
+}
+
+.app-header-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-8);
+    height: var(--space-8);
+    border-radius: var(--radius-lg) !important;
+    color: var(--hab-primary-ink);
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent) !important;
+    cursor: pointer;
+}
+
+.app-header-username-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 12rem;
+    height: 2.25rem;
+    padding: 0 0.9rem;
+    border-radius: var(--radius-lg);
+    color: var(--mud-palette-primary-text);
+    background-color: var(--mud-palette-primary);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: none !important;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.app-profile-menu-popover {
+    margin-top: 8px;
+    border-radius: var(--radius-xl) !important;
+    border: 1px solid var(--mud-palette-divider) !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
+    background-color: var(--mud-palette-surface) !important;
+    overflow: hidden;
+}
+
+.app-profile-menu-popover .dropdown-header {
+    background-color: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
+}
+
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    z-index: 2000;
+    padding: var(--space-5) var(--space-6);
+    background: var(--mud-palette-primary);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: var(--space-1);
+}
+
+.skip-link:focus {
+    left: var(--space-4);
+    top: var(--space-4);
+    width: auto;
+    height: auto;
+    overflow: visible;
 }
 
 .text-transform-none {
@@ -569,27 +715,23 @@ input[type="number"].mud-input-slot {
     display: none !important;
 }
 
-/* Mobile app chrome: hide the redundant brand title and collapse the bar so the
-   nav tabs and profile actions share a single compact row. */
+/* Mobile app chrome. On phones below 768px, hide the brand title and keep one
+   compact row. On tablets from 768px to 959.98px, stack the brand and utility row
+   above the nav tabs so controls and localized nav labels never crowd on one line. */
 @media (max-width: 959.98px) {
-    .app-branding--header {
-        display: none !important;
-    }
-
     .app-top-bar__stack {
-        flex-direction: row !important;
-        align-items: center !important;
-        gap: var(--space-4) !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: var(--space-2) !important;
         width: 100% !important;
     }
 
     .app-top-bar__row {
-        flex: 0 0 auto !important;
-        width: auto !important;
-        column-gap: var(--space-1) !important;
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        column-gap: var(--space-2) !important;
         min-width: 0;
         margin: 0 !important;
-        order: 1 !important;
     }
 
     .app-top-bar__right {
@@ -597,17 +739,16 @@ input[type="number"].mud-input-slot {
     }
 
     .app-mobile-nav {
-        flex: 1 1 auto !important;
-        width: auto !important;
-        padding: 0 !important;
-        order: 2 !important;
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        padding: 0 0 0.15rem !important;
     }
 
-    /* Compact profile icons on mobile */
+    /* Compact profile icons on tablet and mobile */
     .app-header-user-rail {
         flex-direction: row !important;
         gap: var(--space-1);
-        justify-content: flex-start;
+        justify-content: flex-end;
         align-items: center;
     }
 
@@ -637,12 +778,10 @@ input[type="number"].mud-input-slot {
         display: none !important;
     }
 
-    /* Single-row mobile app bar. Offset main content below fixed app bar.
-       Keep the extra gap small but never less than the actual app bar height,
-       so the first card sits close to the nav without clipping under it. */
+    /* Two-row tablet app bar with the brand and utility rail above full-width nav tabs. */
     .app-shell-layout {
-        --app-top-bar-offset: 4.25rem;
-        --board-sticky-top: 4.25rem;
+        --app-top-bar-offset: 6.75rem;
+        --board-sticky-top: 6.75rem;
     }
 
     .app-shell-layout .app-shell-main.mud-main-content {
@@ -655,6 +794,36 @@ input[type="number"].mud-input-slot {
     gap: var(--space-2) var(--space-4);
     margin-left: 0;
     align-items: center;
+    flex-wrap: nowrap;
+}
+
+@media (min-width: 960px) and (max-width: 1180px) {
+    .mud-appbar.app-top-bar .app-top-bar__row {
+        column-gap: var(--space-2);
+    }
+
+    .app-top-bar__title {
+        margin-right: 0.5rem;
+    }
+
+    .app-header-nav {
+        gap: var(--space-1);
+    }
+
+    .app-header-nav .app-header-nav-slot .app-header-nav-btn.mud-button-root {
+        padding: var(--space-2) 0.55rem !important;
+        font-size: 0.82rem;
+    }
+
+    .app-header-user-rail {
+        gap: 0.35rem 0.5rem;
+    }
+
+    .app-header-username-btn {
+        max-width: 9.5rem;
+        padding: 0 0.65rem;
+        font-size: 0.82rem;
+    }
 }
 
 .app-header-nav-slot {
@@ -709,7 +878,7 @@ input[type="number"].mud-input-slot {
 }
 
 .github-repo-link.mud-icon-button:hover {
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
     background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent) !important;
 }
 
@@ -771,7 +940,7 @@ input[type="number"].mud-input-slot {
 }
 
 .app-mobile-nav__item--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 40%, transparent);
 }
@@ -1170,7 +1339,7 @@ input[type="number"].mud-input-slot {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
     cursor: pointer;
     align-self: flex-start !important;
-    transition: transform var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+    transition: transform var(--dur-fast) var(--ease-standard), opacity var(--dur-fast) var(--ease-standard);
 }
 
 .habitinator-toast:focus-visible {

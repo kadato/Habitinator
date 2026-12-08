@@ -36,7 +36,7 @@ public partial class GlobalTimerPanel : IDisposable
 
         try
         {
-            var prefs = await PreferencesService.GetAsync();
+            var prefs = await PreferencesService.GetFastAsync();
             TimerService.WorkDuration = TimeSpan.FromMinutes(prefs.PomodoroWorkDurationMinutes);
             TimerService.ShortBreakDuration = TimeSpan.FromMinutes(prefs.PomodoroShortBreakMinutes);
             TimerService.LongBreakDuration = TimeSpan.FromMinutes(prefs.PomodoroLongBreakMinutes);

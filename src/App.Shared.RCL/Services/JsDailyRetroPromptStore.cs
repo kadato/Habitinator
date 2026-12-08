@@ -21,19 +21,21 @@ public sealed class JsDailyRetroPromptStore : IDailyRetroPromptStore
 
     private string GetKey() => LocalFirstRemoteStore.KeyFor(_sessionProvider.Email, BaseKey);
 
-    public Task<DateOnly?> GetLastPromptResolvedLocalDateAsync(CancellationToken cancellationToken = default)
+    public async Task<DateOnly?> GetLastPromptResolvedLocalDateAsync(CancellationToken cancellationToken = default)
     {
+        await _sessionProvider.WaitForReadyAsync(cancellationToken);
         var s = _localStore.Read(GetKey());
         if (string.IsNullOrWhiteSpace(s) || !DateOnly.TryParse(s, CultureInfo.InvariantCulture, out var d))
         {
-            return Task.FromResult<DateOnly?>(null);
+            return null;
         }
 
-        return Task.FromResult<DateOnly?>(d);
+        return d;
     }
 
     public async Task SetPromptResolvedForTodayAsync(CancellationToken cancellationToken = default)
     {
+        await _sessionProvider.WaitForReadyAsync(cancellationToken);
         await _userDay.InitializeAsync(cancellationToken);
         var ymd = _userDay.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         _localStore.Write(GetKey(), ymd);

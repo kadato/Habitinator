@@ -29,6 +29,7 @@
                             @if (!string.IsNullOrWhiteSpace(GetRunningTargetLabel()))
                             {
                                 <span class="timer-mobile-header-target" title="@GetRunningTargetLabel()">@GetRunningTargetLabel()</span>
+                                <span class="timer-mobile-header-mode-badge timer-mobile-header-mode-badge--target-fallback">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
                             }
                             else
                             {
@@ -41,6 +42,7 @@
                             @if (!string.IsNullOrWhiteSpace(GetRunningTargetLabel()))
                             {
                                 <span class="timer-mobile-header-target" title="@GetRunningTargetLabel()">@GetRunningTargetLabel()</span>
+                                <span class="timer-mobile-header-mode-badge timer-mobile-header-mode-badge--target-fallback">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
                             }
                         }
                     </span>
@@ -301,12 +303,14 @@
      {
           <div class="timer-inputs-pair">
              <div class="timer-target-input-row" title="@Loc.Board["Empty = open session."]">
+                 <span id="timer-target-empty-hint" class="hab-visually-hidden">@Loc.Board["Empty = open session."]</span>
                  <MudAutocomplete T="string"
                                   Value="@_sessionTargetText"
                                   ValueChanged="OnSessionTargetValueChanged"
                                   SearchFunc="SearchSessionTargetsAsync"
                                   Label="@Loc.Board["Session target"]"
                                   Placeholder="@Loc.Board["Search board or custom label"]"
+                                  aria-describedby="timer-target-empty-hint"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Class="timer-target-field flex-grow-1"
@@ -354,6 +358,10 @@
                                     OnAdornmentClick="ToggleFocusHelp"
                                     Error="@_focusDurationParseError"
                                     ErrorText="@_focusDurationErrorText"/>
+                      <MudOverlay Visible="@_showFocusHelp"
+                                  OnClick="CloseFocusHelp"
+                                  DarkBackground="false"
+                                  ZIndex="1200" />
                       <MudPopover Open="@_showFocusHelp"
                                   AnchorOrigin="Origin.BottomRight"
                                   TransformOrigin="Origin.TopRight"

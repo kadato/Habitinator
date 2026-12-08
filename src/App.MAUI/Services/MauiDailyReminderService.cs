@@ -50,10 +50,12 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private readonly IClock _clock;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
+    private readonly CancellationTokenSource _disposeCts = new();
     private readonly Lock _lastActionGate = new();
     private string? _lastActionKey;
     private DateTimeOffset _lastActionAt;
     private bool _launchActionChecked;
+    private volatile bool _disposed;
     private int _syncRequested;
     private int _syncLoopRunning;
     private int _publishingChildren;
@@ -89,7 +91,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
     {
         // Remote pull already updated the local mirror before this runs. Rescheduling here
         // replaces the stale notification content with what the server shows.
-        return SynchronizeAsync();
+        return SynchronizeAsync(CancellationToken.None);
     }
 
     private void OnBoardMutated(object? sender, EventArgs e) => RequestSynchronize();
@@ -134,7 +136,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
         {
             var today = await ResolveLocalTodayAsync(CancellationToken.None);
             var outcome = await DailyReminderActionHandler
-                .ApplyAsync(actionId, request.ReturningData, today, _board);
+                .ApplyAsync(actionId, request.ReturningData, today, _board, _disposeCts.Token);
             if (outcome is DailyReminderActionOutcome.Invalid or DailyReminderActionOutcome.NoLongerApplies)
             {
                 _logger.LogInformation(
@@ -182,11 +184,12 @@ public sealed partial class MauiDailyReminderService : IDisposable
 
     private void StartSyncLoopIfIdle()
     {
-        if (Interlocked.CompareExchange(ref _syncLoopRunning, 1, 0) != 0)
+        if (_disposed || Interlocked.CompareExchange(ref _syncLoopRunning, 1, 0) != 0)
         {
             return;
         }
 
+        var token = _disposeCts.Token;
         _ = Task.Run(async () =>
         {
             try
@@ -194,10 +197,14 @@ public sealed partial class MauiDailyReminderService : IDisposable
                 do
                 {
                     Interlocked.Exchange(ref _syncRequested, 0);
-                    await Task.Delay(200);
-                    await SynchronizeAsync();
+                    await Task.Delay(200, token);
+                    await SynchronizeAsync(token);
                 }
-                while (Interlocked.CompareExchange(ref _syncRequested, 0, 0) == 1);
+                while (!_disposed && Interlocked.CompareExchange(ref _syncRequested, 0, 0) == 1);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // Service is disposing.
             }
             catch (Exception ex)
             {
@@ -206,22 +213,29 @@ public sealed partial class MauiDailyReminderService : IDisposable
             finally
             {
                 Interlocked.Exchange(ref _syncLoopRunning, 0);
-                if (Volatile.Read(ref _syncRequested) == 1)
+                if (!_disposed && Volatile.Read(ref _syncRequested) == 1)
                 {
                     StartSyncLoopIfIdle();
                 }
             }
-        });
+        }, CancellationToken.None);
     }
 
     public async Task SynchronizeAsync(CancellationToken cancellationToken = default)
     {
-        if (!LocalNotificationCenter.Current.IsSupported)
+        if (_disposed || !LocalNotificationCenter.Current.IsSupported)
         {
             return;
         }
 
-        await _syncGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _syncGate.WaitAsync(cancellationToken);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
         try
         {
             await ProcessLaunchActionAsync();
@@ -662,10 +676,30 @@ public sealed partial class MauiDailyReminderService : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         _notificationSettings.Changed -= OnSettingsChanged;
         _board.Mutated -= OnBoardMutated;
         _remoteRefresh?.UnregisterForRemoteRefresh(OnRemoteRefreshedAsync);
 
-        _syncGate.Dispose();
+        try
+        {
+            _disposeCts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed.
+        }
+
+        if (_syncGate.Wait(TimeSpan.FromSeconds(1), CancellationToken.None))
+        {
+            _syncGate.Dispose();
+        }
+
+        _disposeCts.Dispose();
     }
 }

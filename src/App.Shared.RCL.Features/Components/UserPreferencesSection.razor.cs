@@ -24,7 +24,6 @@ public partial class UserPreferencesSection
     private const string AutoTimeZoneValue = "Auto";
     private string? _displayNameError;
     private string? _dateFormatError;
-    private string? _dayStartError;
     private bool _useSystemTheme = true;
     private string _pinnedThemeBtnLabel = Loc.Settings["Light mode"];
     private Variant _pinnedThemeBtnVariant = Variant.Outlined;
@@ -292,7 +291,6 @@ public partial class UserPreferencesSection
     {
         _displayNameError = null;
         _dateFormatError = null;
-        _dayStartError = null;
 
         if (Model is null)
         {
@@ -315,7 +313,7 @@ public partial class UserPreferencesSection
             _dateFormatError = Loc.Settings["Date format is not valid."];
         }
 
-        return _displayNameError is null && _dateFormatError is null && _dayStartError is null;
+        return _displayNameError is null && _dateFormatError is null;
     }
 
 }

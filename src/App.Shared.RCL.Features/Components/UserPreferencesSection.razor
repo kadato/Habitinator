@@ -96,10 +96,6 @@
                                TimeChanged="OnDayStartChanged"
                                Variant="Variant.Outlined"
                                TimeEditMode="TimeEditMode.Normal"/>
-                @if (_dayStartError is not null)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Error">@_dayStartError</MudText>
-                }
                 <MudSelect T="string" Label="@Loc.Settings["Timezone"]" Variant="Variant.Outlined" dense="true"
                            Value="_timeZoneSelection" ValueChanged="OnTimeZoneChanged">
                     <MudSelectItem Value="@AutoTimeZoneValue">@Loc.Settings["Auto ({0})", _detectedTimeZoneLabel]</MudSelectItem>

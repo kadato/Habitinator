@@ -711,8 +711,16 @@
 
 /* Phones: the collapsed header keeps the mode badge so the bar is not blank while
    idle, and drops the target label that the expanded panel repeats. */
+.timer-mobile-header-mode-badge--target-fallback {
+    display: none;
+}
+
 @media (max-width: 767.98px) {
     .timer-mobile-header-target {
         display: none !important;
+    }
+
+    .timer-mobile-header-mode-badge--target-fallback {
+        display: inline-flex;
     }
 }

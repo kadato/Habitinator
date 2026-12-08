@@ -73,8 +73,22 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing || _disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         TimerService.StateChanged -= HandleTimerChanged;
         TimerService.Ticked -= HandleTimerChanged;
         Nav.LocationChanged -= HandleLocationChanged;

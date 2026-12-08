@@ -45,12 +45,15 @@
                 @Loc.Settings["You stay signed in."]
             </MudText>
             <MudTextField T="string" Label="@Loc.Settings["Current password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                          autocomplete="current-password"
                           Value="_currentPassword" ValueChanged="v => _currentPassword = v"
                           Error="_currentPasswordError is not null" ErrorText="@_currentPasswordError" />
             <MudTextField T="string" Label="@Loc.Settings["New password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                          autocomplete="new-password"
                           Value="_newPassword" ValueChanged="v => _newPassword = v"
                           Error="_newPasswordError is not null" ErrorText="@_newPasswordError" />
             <MudTextField T="string" Label="@Loc.Settings["Confirm new password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                          autocomplete="new-password"
                           Value="_confirmPassword" ValueChanged="v => _confirmPassword = v"
                           Error="_confirmPasswordError is not null" ErrorText="@_confirmPasswordError" />
             @if (_passwordFormError is not null)

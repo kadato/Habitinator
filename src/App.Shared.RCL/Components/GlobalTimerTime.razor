@@ -10,9 +10,22 @@
 
     private void HandleTick() => _ = InvokeAsync(StateHasChanged);
 
+    private bool _disposed;
+
     public void Dispose()
     {
-        TimerService.Ticked -= HandleTick;
+        Dispose(true);
         GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing || _disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        TimerService.Ticked -= HandleTick;
     }
 }

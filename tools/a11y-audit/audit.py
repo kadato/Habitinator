@@ -178,7 +178,8 @@ AUDIT_JS = r"""
   const iw = window.innerWidth;
   if (sw > iw + 1) push("no-horizontal-overflow","no-horizontal-overflow",`scrollWidth ${sw} > innerWidth ${iw}`, document.body);
 
-  // 15. contrast (simple): sample text elements, flag ratio < 4.5 for small text
+  // 15. contrast, WCAG AA: 4.5:1 for normal text, 3.0:1 for large text.
+  // Large text is at least 24px, or at least 18.66px when bold.
   const lum = (rgb) => {
     const m = rgb.match(/rgba?\(([^)]+)\)/);
     if (!m) return null;
@@ -199,27 +200,44 @@ AUDIT_JS = r"""
       if (bg && !/rgba\(.*,\s*0(\.0*)?\)/.test(bg) && bg!=="transparent") return bg;
       cur = cur.parentElement;
     }
-    // root background
     const rcs = getComputedStyle(document.documentElement);
-    // Mud dark theme: body bg near #030712, light near white; fallback
     const bodyBg = getComputedStyle(document.body).backgroundColor;
     if (bodyBg && bodyBg!=="rgba(0, 0, 0, 0)") return bodyBg;
     return rcs.backgroundColor || "rgb(255,255,255)";
   };
-  const textEls = [...document.querySelectorAll("p,span,a,button,li,label,h1,h2,h3,h4,div.cal-row__meta,div.board-card__notes")].filter(visible).slice(0,120);
+  const textEls = [...document.querySelectorAll("p,span,a,button,li,label,h1,h2,h3,h4,div.cal-row__meta,div.board-card__notes")].filter(visible).slice(0,200);
   for (const el of textEls) {
     try {
+      if (el.matches(":disabled,[aria-disabled='true']") || el.closest(":disabled,[aria-disabled='true']")) continue;
+      if (!(el.innerText || "").trim()) continue;
       const cs = getComputedStyle(el);
       const fg = cs.color;
       const bg = bgOf(el);
       const f = lum(fg), b = lum(bg);
       const r = ratio(f,b);
-      if (r!==null && r<3.0) {
-        const fs = parseFloat(cs.fontSize||"16");
-        push("contrast-minimum","contrast-minimum",`Contrast ${r.toFixed(2)}:1 fg=${fg} bg=${bg} "${(el.innerText||"").slice(0,40)}"`, el);
-        if (violations.filter(v=>v.rule==="contrast-minimum").length>8) break;
+      const fs = parseFloat(cs.fontSize||"16");
+      const fw = parseInt(cs.fontWeight||"400", 10) || 400;
+      const isLarge = fs >= 24 || (fs >= 18.66 && fw >= 700);
+      const minRatio = isLarge ? 3.0 : 4.5;
+      if (r!==null && r < minRatio) {
+        push("contrast-minimum","contrast-minimum",`Contrast ${r.toFixed(2)}:1 (<${minRatio}:1) fg=${fg} bg=${bg} "${(el.innerText||"").slice(0,40)}"`, el);
+        if (violations.filter(v=>v.rule==="contrast-minimum").length>12) break;
       }
     } catch(e){}
+  }
+
+  // 16. open dialogs and popovers: check the role and label.
+  for (const dlg of document.querySelectorAll('[role="dialog"], .mud-dialog')) {
+    if (!visible(dlg)) continue;
+    if (!dlg.getAttribute("aria-label") && !dlg.getAttribute("aria-labelledby")) {
+      push("dialog-has-name","dialog-has-name","Open dialog missing aria-label or aria-labelledby", dlg);
+    }
+  }
+  for (const pop of document.querySelectorAll('.mud-popover-open')) {
+    if (!visible(pop)) continue;
+    if (pop.querySelectorAll('button,a[href],[role="menuitem"],[role="option"]').length > 0 && !pop.textContent.trim()) {
+      push("popover-has-content","popover-has-content","Open popover contains empty interactive items", pop);
+    }
   }
 
   return violations;
@@ -281,9 +299,31 @@ def snapshot_names(page, ctx):
     return missing, unnamed, ax_nodes, aria
 
 
-def run_theme(browser, base, theme):
+def audit_open_overlays(page):
+    """Best-effort check of open popovers and dialogs on the current route."""
+    extra = []
+    triggers = page.locator(
+        '[aria-haspopup="menu"], [aria-haspopup="listbox"], button:has-text("Command palette")'
+    )
+    count = min(triggers.count(), 2)
+    for i in range(count):
+        btn = triggers.nth(i)
+        try:
+            if not btn.is_visible():
+                continue
+            btn.click(timeout=1500)
+            page.wait_for_timeout(250)
+            extra.extend(page.evaluate(AUDIT_JS))
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(150)
+        except Exception:
+            pass
+    return extra
+
+
+def run_theme(browser, base, theme, viewport):
     ctx = browser.new_context(
-        viewport={"width": 1280, "height": 800},
+        viewport=viewport,
         color_scheme=theme,
     )
     ctx.add_cookies(
@@ -313,6 +353,7 @@ def run_theme(browser, base, theme):
             "() => document.documentElement.classList.contains('dark-theme') ? 'dark' : (document.documentElement.classList.contains('light-theme') ? 'light' : 'unknown')"
         )
         violations = page.evaluate(AUDIT_JS)
+        violations.extend(audit_open_overlays(page))
         if actual != theme:
             violations.append(
                 {
@@ -350,9 +391,19 @@ def main():
     ap.add_argument("--base", default="http://127.0.0.1:5050")
     ap.add_argument("--out", default="tools/a11y-audit/baseline.json")
     ap.add_argument("--themes", default="light,dark")
+    ap.add_argument("--viewports", default="1280x800,768x1024")
     args = ap.parse_args()
 
     themes = [t.strip() for t in args.themes.split(",") if t.strip()]
+    viewports = []
+    for vp in args.viewports.split(","):
+        vp = vp.strip()
+        if "x" in vp:
+            w, h = vp.split("x", 1)
+            viewports.append({"width": int(w), "height": int(h)})
+    if not viewports:
+        viewports = [{"width": 1280, "height": 800}]
+
     results = {}
     total = 0
     with sync_playwright() as p:
@@ -360,9 +411,12 @@ def main():
             headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"]
         )
         for theme in themes:
-            r, t = run_theme(browser, args.base, theme)
-            results.update(r)
-            total += t
+            for viewport in viewports:
+                r, t = run_theme(browser, args.base, theme, viewport)
+                tag = f"{viewport['width']}x{viewport['height']}"
+                for k, v in r.items():
+                    results[f"{tag} {k}"] = v
+                total += t
         browser.close()
 
     # group by rule

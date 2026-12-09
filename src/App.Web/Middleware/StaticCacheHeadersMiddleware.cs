@@ -6,7 +6,6 @@ public sealed class StaticCacheHeadersMiddleware(RequestDelegate next)
     [
         "/_framework/",
         "/_content/",
-        "/_next/",
         "/lib/",
         "/js/",
         "/css/",
@@ -20,26 +19,25 @@ public sealed class StaticCacheHeadersMiddleware(RequestDelegate next)
         if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
         {
             var path = context.Request.Path.Value ?? string.Empty;
-            context.Response.OnStarting(() =>
+            var isImmutable = ImmutablePrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            var isDiscovery = !isImmutable && IsDiscoveryFile(path);
+
+            if (isImmutable || isDiscovery)
             {
-                if (context.Response.Headers.ContainsKey("Cache-Control"))
+                context.Response.OnStarting(() =>
                 {
+                    if (context.Response.Headers.ContainsKey("Cache-Control"))
+                    {
+                        return Task.CompletedTask;
+                    }
+
+                    context.Response.Headers.CacheControl = isImmutable
+                        ? "public, max-age=31536000, immutable"
+                        : "public, max-age=3600";
+
                     return Task.CompletedTask;
-                }
-
-                if (ImmutablePrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-                {
-                    context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
-                    return Task.CompletedTask;
-                }
-
-                if (IsDiscoveryFile(path))
-                {
-                    context.Response.Headers.CacheControl = "public, max-age=3600";
-                }
-
-                return Task.CompletedTask;
-            });
+                });
+            }
         }
 
         await next(context);

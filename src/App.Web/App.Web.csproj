@@ -65,4 +65,23 @@
     <Using Include="App.Shared.RCL.Localization" />
   </ItemGroup>
 
+  <!-- MudBlazor gives its StaticWebAsset entries a plain RelativePath without
+       #[.{fingerprint}]?. SDK build and publish compression then attach .gz and .br
+       endpoints only to the unfingerprinted route. Rewriting RelativePath to include the
+       fingerprint token before compression lets ApplyCompressionNegotiation serve
+       precompressed MudBlazor CSS and JS on the immutable fingerprinted endpoints too. -->
+  <Target Name="EnableFingerprintedMudBlazorCompression"
+          BeforeTargets="ResolveBuildCompressedStaticWebAssetsConfiguration;ResolvePublishCompressedStaticWebAssetsConfiguration">
+    <ItemGroup>
+      <StaticWebAsset Update="@(StaticWebAsset)"
+                      Condition="'%(SourceId)' == 'MudBlazor' and '%(RelativePath)' == 'MudBlazor.min.css'">
+        <RelativePath>MudBlazor.min#[.{fingerprint}]?.css</RelativePath>
+      </StaticWebAsset>
+      <StaticWebAsset Update="@(StaticWebAsset)"
+                      Condition="'%(SourceId)' == 'MudBlazor' and '%(RelativePath)' == 'MudBlazor.min.js'">
+        <RelativePath>MudBlazor.min#[.{fingerprint}]?.js</RelativePath>
+      </StaticWebAsset>
+    </ItemGroup>
+  </Target>
+
 </Project>

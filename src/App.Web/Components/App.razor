@@ -117,15 +117,9 @@
             }
         })();
     </script>
-    @if (RoutesAreInteractive)
-    {
-        <link rel="preload" href=@Assets["_framework/blazor.web.js"] as="script" crossorigin="anonymous"/>
-        <link rel="preload" href=@Assets["_content/MudBlazor/MudBlazor.min.js"] as="script" crossorigin="anonymous"/>
-        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/boardLocalStore.js"] as="script"/>
-        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] as="script"/>
-    }
     <link rel="preload" href="@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-400.woff2")" as="font" type="font/woff2" crossorigin="anonymous"/>
     <link rel="preload" href="@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-600.woff2")" as="font" type="font/woff2" crossorigin="anonymous"/>
+    <link rel="preload" href="@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-700.woff2")" as="font" type="font/woff2" crossorigin="anonymous"/>
 
     <script>
         // CSP-safe theme, viewport, and timezone readers for Blazor JS interop. Call these instead of eval().
@@ -182,6 +176,9 @@
         window.habitinatorGetTimezoneOffsetMinutes = window.habitinatorGetTimezoneOffsetMinutes || function () {
             try { return new Date().getTimezoneOffset(); } catch (e) { return 0; }
         };
+        @if (RoutesAreInteractive)
+        {
+        <text>
         window.habitinatorAssets = {
             "lib/microsoft-signalr/signalr.min.js": "@Assets["lib/microsoft-signalr/signalr.min.js"]",
             "js/boardHub.js": "@Assets["js/boardHub.js"]",
@@ -206,6 +203,8 @@
             "_content/App.Shared.RCL/js/dialogFocus.js": "@Assets["_content/App.Shared.RCL/js/dialogFocus.js"]",
             "_content/App.Shared.RCL/js/upcomingCalendar.js": "@Assets["_content/App.Shared.RCL/js/upcomingCalendar.js"]"
         };
+        </text>
+        }
     </script>
 
     <link rel="stylesheet" href=@Assets["_content/MudBlazor/MudBlazor.min.css"]/>
@@ -223,16 +222,7 @@
         @@font-face { font-family: "Karla"; font-style: normal; font-weight: 800; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-800.woff2")") format("woff2"); }
     </style>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/app.css"]/>
-    @if (RoutesAreInteractive)
-    {
-        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
-        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
-        <noscript>
-            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"]/>
-            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"]/>
-        </noscript>
-    }
-    else
+    @if (!RoutesAreInteractive)
     {
         <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
     }
@@ -249,6 +239,16 @@
             <link rel="preload" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
             <noscript><link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/></noscript>
         }
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+        <noscript>
+            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"]/>
+            <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"]/>
+        </noscript>
+        <link rel="preload" href=@Assets["_framework/blazor.web.js"] as="script" crossorigin="anonymous"/>
+        <link rel="preload" href=@Assets["_content/MudBlazor/MudBlazor.min.js"] as="script" crossorigin="anonymous"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/boardLocalStore.js"] as="script"/>
+        <link rel="preload" href=@Assets["_content/App.Shared.RCL/js/scriptLoader.js"] as="script"/>
     }
     <ImportMap/>
     <link rel="icon" href="/favicon.ico" sizes="any"/>
@@ -299,9 +299,11 @@ else
     };
     window.habitinatorSetWasmLoaded = function () {
         window.habitinatorWasmLoaded = true;
+        window.dispatchEvent(new CustomEvent('habitinator-wasm-loaded'));
     };
     window.habitinatorRemoveLoadingBar = function () {
         window.habitinatorWasmLoaded = true;
+        window.dispatchEvent(new CustomEvent('habitinator-wasm-loaded'));
         var bar = document.getElementById('habitinator-loading-bar');
         if (bar) {
             // The CSS fade-in fills forwards, so start the fade-out from the
@@ -465,20 +467,18 @@ else
                             controller.postMessage({ type: 'habitinator-warm-cache', urls: urls });
                         }
                     }
-                    function warmWhenReady(remaining) {
-                        if (globalThis.habitinatorWasmLoaded || remaining <= 0) {
+                    function warmWhenReady() {
+                        if (globalThis.habitinatorWasmLoaded) {
                             warm();
                             return;
                         }
-                        setTimeout(function () { warmWhenReady(remaining - 1); }, 500);
+                        window.addEventListener('habitinator-wasm-loaded', warm, { once: true });
                     }
                     navigator.serviceWorker.ready.then(function () {
                         if (navigator.serviceWorker.controller) {
-                            warmWhenReady(120);
+                            warmWhenReady();
                         } else {
-                            navigator.serviceWorker.addEventListener('controllerchange', function () {
-                                warmWhenReady(120);
-                            }, { once: true });
+                            navigator.serviceWorker.addEventListener('controllerchange', warmWhenReady, { once: true });
                         }
                     });
                 })();

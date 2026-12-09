@@ -87,6 +87,14 @@ builder.Services.AddResponseCompression(options =>
         ResponseCompressionMimeTypes);
 });
 
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.ZstandardCompressionProviderOptions>(options =>
+{
+    options.CompressionOptions = new System.IO.Compression.ZstandardCompressionOptions
+    {
+        Quality = 1
+    };
+});
+
 builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(options =>
 {
     // Compress dynamic responses only. MapStaticAssets precompresses static assets.
@@ -169,7 +177,8 @@ public partial class Program
 {
     protected Program() { }
 
-    internal static readonly string[] ResponseCompressionMimeTypes = ["application/octet-stream", "application/wasm"];
+    internal static readonly string[] ResponseCompressionMimeTypes =
+        ["application/octet-stream", "application/wasm", "text/calendar", "image/svg+xml", "application/linkset+json"];
 
     internal static void ConfigureTelemetry(IServiceCollection services, string? otlpEndpoint)
     {

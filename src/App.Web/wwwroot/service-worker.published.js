@@ -8,13 +8,19 @@ const FRAMEWORK_CACHE = 'habitinator-framework-v11';
 // query flag makes the server render the WASM routes for this one response.
 const OFFLINE_SHELL_URL = '/?offlineShell=1';
 
-// Shell assets are always precached for offline rendering.
-const SHELL_ASSETS = [
+// Static root assets the HTML shell does not reference with <link> or <script> tags.
+const CORE_SHELL_ASSETS = [
     '/manifest.webmanifest',
     '/favicon.ico',
     '/favicon.png',
     '/favicon.svg',
-    '/apple-touch-icon.png',
+    '/apple-touch-icon.png'
+];
+
+// Fallback shell assets used only if fetching /?offlineShell=1 fails during install.
+// When the offline shell succeeds, readShellAssets() extracts the exact fingerprinted URLs
+// instead of downloading duplicate unfingerprinted copies.
+const FALLBACK_SHELL_ASSETS = [
     '/_content/App.Shared.RCL/css/tokens.css',
     '/_content/App.Shared.RCL/css/typography.css',
     '/_content/App.Shared.RCL/css/app.css',
@@ -69,7 +75,10 @@ globalThis.addEventListener('install', event => {
             console.warn('Habitinator SW: Network error precaching the offline shell:', err);
         }
 
-        const shellUrls = [...new Set([...SHELL_ASSETS, ...discoveredShellAssets])];
+        const resolvedShellAssets = discoveredShellAssets.length > 0
+            ? discoveredShellAssets
+            : FALLBACK_SHELL_ASSETS;
+        const shellUrls = [...new Set([...CORE_SHELL_ASSETS, ...resolvedShellAssets])];
         const frameworkAndContentUrls = shellUrls.filter(u => FRAMEWORK_ASSET_PATTERN.test(u) || CONTENT_ASSET_PATTERN.test(u));
         const appShellUrls = shellUrls.filter(u => !FRAMEWORK_ASSET_PATTERN.test(u) && !CONTENT_ASSET_PATTERN.test(u));
         await Promise.all([
@@ -99,6 +108,13 @@ function readShellAssets(html, excludedUrls) {
     for (const match of html.matchAll(attrPattern)) {
         const normalized = normalizeAssetPath(match[1].replaceAll('&amp;', '&'));
         if (normalized && !normalized.startsWith('/api/') && !excluded.has(normalized)) {
+            found.add(normalized);
+        }
+    }
+    const fontUrlPattern = /url\(["']?([^"')]+?\.woff2?)["']?\)/gi;
+    for (const match of html.matchAll(fontUrlPattern)) {
+        const normalized = normalizeAssetPath(match[1].replaceAll('&amp;', '&'));
+        if (normalized && !excluded.has(normalized)) {
             found.add(normalized);
         }
     }

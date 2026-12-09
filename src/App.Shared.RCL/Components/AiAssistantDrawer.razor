@@ -31,7 +31,7 @@
                            Preferences="@_preferences"
                            ActiveModel="@_activeModel"
                            ModelOptions="@_modelOptions"
-                           Threads="@ThreadStore.Threads.ToList()"
+                           Threads="@ThreadStore.Threads"
                            ActiveThreadId="@ThreadStore.ActiveThreadId"
                            OnSwitchModel="SwitchModelAsync"
                            OnSwitchThread="SwitchThreadAsync"
@@ -47,12 +47,12 @@
         }
 
         <div id="ai-messages-scroll-area" class="ai-drawer-body flex-grow-1 px-4 py-3 overflow-y-auto">
-            <AiAssistantMessageList Entries="@ThreadStore.ActiveEntries.ToList()"
+            <AiAssistantMessageList Entries="@ThreadStore.ActiveEntries"
                                     AiEnabled="@AiEnabled"
                                     HasApiKey="@(_preferences?.Ai.ApiKeyConfigured != false)"
                                     IsSending="@_isSending"
                                     IsStreaming="@_isStreaming"
-                                    QuickPrompts="@_quickPrompts.ToList()"
+                                    QuickPrompts="@_quickPrompts"
                                     OnNavigateSettings="NavigateToSettings"
                                     OnQuickPrompt="SendQuickPromptAsync"
                                     OnCopy="CopyToClipboardAsync"
@@ -66,7 +66,7 @@
 
         <AiAssistantComposer InputText="@_inputText"
                              InputTextChanged="OnInputChangedAsync"
-                             Mentions="@_mentionItems.ToList()"
+                             Mentions="@_mentionItems"
                              AiEnabled="@AiEnabled"
                              Offline="@BoardSync.IsOffline"
                              IsSending="@_isSending"

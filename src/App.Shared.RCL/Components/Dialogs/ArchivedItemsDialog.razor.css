@@ -144,6 +144,8 @@
     background: var(--mud-palette-surface);
     border: 1px solid color-mix(in srgb, var(--mud-palette-divider) 45%, transparent);
     border-radius: var(--radius-lg);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
 }
 .archive-row-icon {
     width: 28px; height: 28px;

@@ -42,15 +42,20 @@ globalThis.HabitinatorAiChat = {
                 for (const item of open) item.classList.remove("show-actions");
                 if (!wasOpen) message.classList.add("show-actions");
             } catch (error_) { /* never break taps */ }
-        });
+        }, { passive: true });
 
         // Reaching the bottom by hand dismisses the jump button.
+        var scrollRaf = 0;
         scrollArea.addEventListener("scroll", function () {
-            try {
-                if (globalThis.HabitinatorAiChat.isNearBottom(scrollArea)) {
-                    globalThis.HabitinatorAiChat.hideJump(scrollArea);
-                }
-            } catch (error_) { /* scroll hint is best effort */ }
+            if (scrollRaf) return;
+            scrollRaf = requestAnimationFrame(function () {
+                scrollRaf = 0;
+                try {
+                    if (globalThis.HabitinatorAiChat.isNearBottom(scrollArea)) {
+                        globalThis.HabitinatorAiChat.hideJump(scrollArea);
+                    }
+                } catch (error_) { /* a failed scroll hint does not affect the chat */ }
+            });
         }, { passive: true });
     },
     area: function () {

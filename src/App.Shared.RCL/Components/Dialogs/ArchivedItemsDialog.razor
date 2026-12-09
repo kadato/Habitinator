@@ -1,11 +1,13 @@
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @inject IBoardDataService BoardData
 @inject IUserNotifier Notifier
 @inject IUserDateFormatService DateFormatService
 @inject IDialogService DialogService
 @inject IJSRuntime JS
+@inject IServiceProvider Services
 @implements IAsyncDisposable
 
 <MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
@@ -74,7 +76,10 @@
                 }
 
                 <div class="archived-list" @ref="_listRef">
-                    @if (GetFilteredItems().Count == 0)
+                    @{
+                        var filteredEntries = GetFilteredItems();
+                    }
+                    @if (filteredEntries.Count == 0)
                     {
                         <div class="empty-state">
                             <MudIcon Icon="@Icons.Material.Filled.Inbox" Class="empty-icon"  aria-hidden="true" />
@@ -82,59 +87,17 @@
                             <div class="empty-subtext">@(string.IsNullOrWhiteSpace(_searchQuery) ? Loc.Dialogs["Nothing here."] : Loc.Dialogs["Try another search."])</div>
                         </div>
                     }
+                    else if (filteredEntries.Count > 40)
+                    {
+                        <Virtualize Items="@filteredEntries" Context="entry" ItemSize="64" OverscanCount="6">
+                            @ArchivedRow(entry)
+                        </Virtualize>
+                    }
                     else
                     {
-                        @foreach (var entry in GetFilteredItems())
+                        @foreach (var entry in filteredEntries)
                         {
-                            var item = entry.Item;
-                            var section = entry.Section;
-                            var iconClass = section switch
-                            {
-                                BoardSection.Habit => "archive-row-icon--habit",
-                                BoardSection.Daily => "archive-row-icon--daily",
-                                BoardSection.Todo => "archive-row-icon--todo",
-                                _ => ""
-                            };
-                            var itemIcon = section switch
-                            {
-                                BoardSection.Habit => Icons.Material.Filled.Autorenew,
-                                BoardSection.Daily => Icons.Material.Filled.CalendarToday,
-                                BoardSection.Todo => Icons.Material.Filled.FormatListBulleted,
-                                _ => Icons.Material.Filled.Help
-                            };
-                            var metaText = item switch
-                            {
-                                HabitItem habit => Loc.Dialogs["Resets {0}, {1} logged, {2} negative logs", ResetPeriodLabel(habit.ResetPeriod), habit.Counter, habit.NegativeCounter],
-                                DailyItem daily => Loc.Dialogs["Streak {0} days", daily.Counter],
-                                TodoItem todo => todo.TodoDueDate is { } due ? Loc.Dialogs["Due {0}", DateFormatService.Format(due)] : Loc.Dialogs["No due date"],
-                                _ => string.Empty
-                            };
-
-                            <div class="archive-row" @key="item.Id">
-                                <MudIcon Icon="@itemIcon" Class="@($"archive-row-icon {iconClass}")"  aria-hidden="true" />
-                                <div class="archive-row-info">
-                                    <span class="archive-row-title" title="@item.Title">@item.Title</span>
-                                    <span class="archive-row-meta">@metaText</span>
-                                </div>
-                                <div class="archive-row-actions">
-                                    <MudButton StartIcon="@Icons.Material.Filled.Unarchive"
-                                               Color="Color.Primary"
-                                               Variant="Variant.Text"
-                                               Size="Size.Medium"
-                                               OnClick="@(() => UnarchiveAsync(item))"
-                                               Disabled="_isClosing">
-                                        @Loc.Dialogs["Restore"]
-                                    </MudButton>
-                                    <MudButton StartIcon="@Icons.Material.Filled.DeleteForever"
-                                               Color="Color.Error"
-                                               Variant="Variant.Text"
-                                               Size="Size.Medium"
-                                               OnClick="@(() => DeletePermanentlyAsync(item))"
-                                               Disabled="_isClosing">
-                                        @Loc.Dialogs["Delete"]
-                                    </MudButton>
-                                </div>
-                            </div>
+                            @ArchivedRow(entry)
                         }
                     }
                 </div>
@@ -170,12 +133,67 @@
     private List<ArchivedItemEntry> _allEntries = new();
     private readonly Dictionary<Guid, Task> _inFlightTasks = new();
     private bool _isClosing;
+    private bool _mutated;
+
+    private RenderFragment ArchivedRow(ArchivedItemEntry entry) => __builder =>
+    {
+        var item = entry.Item;
+        var section = entry.Section;
+        var iconClass = section switch
+        {
+            BoardSection.Habit => "archive-row-icon--habit",
+            BoardSection.Daily => "archive-row-icon--daily",
+            BoardSection.Todo => "archive-row-icon--todo",
+            _ => ""
+        };
+        var itemIcon = section switch
+        {
+            BoardSection.Habit => Icons.Material.Filled.Autorenew,
+            BoardSection.Daily => Icons.Material.Filled.CalendarToday,
+            BoardSection.Todo => Icons.Material.Filled.FormatListBulleted,
+            _ => Icons.Material.Filled.Help
+        };
+        var metaText = item switch
+        {
+            HabitItem habit => Loc.Dialogs["Resets {0}, {1} logged, {2} negative logs", ResetPeriodLabel(habit.ResetPeriod), habit.Counter, habit.NegativeCounter],
+            DailyItem daily => Loc.Dialogs["Streak {0} days", daily.Counter],
+            TodoItem todo => todo.TodoDueDate is { } due ? Loc.Dialogs["Due {0}", DateFormatService.Format(due)] : Loc.Dialogs["No due date"],
+            _ => string.Empty
+        };
+
+        <div class="archive-row" @key="item.Id">
+            <MudIcon Icon="@itemIcon" Class="@($"archive-row-icon {iconClass}")"  aria-hidden="true" />
+            <div class="archive-row-info">
+                <span class="archive-row-title" title="@item.Title">@item.Title</span>
+                <span class="archive-row-meta">@metaText</span>
+            </div>
+            <div class="archive-row-actions">
+                <MudButton StartIcon="@Icons.Material.Filled.Unarchive"
+                           Color="Color.Primary"
+                           Variant="Variant.Text"
+                           Size="Size.Medium"
+                           OnClick="@(() => UnarchiveAsync(item))"
+                           Disabled="_isClosing">
+                    @Loc.Dialogs["Restore"]
+                </MudButton>
+                <MudButton StartIcon="@Icons.Material.Filled.DeleteForever"
+                           Color="Color.Error"
+                           Variant="Variant.Text"
+                           Size="Size.Medium"
+                           OnClick="@(() => DeletePermanentlyAsync(item))"
+                           Disabled="_isClosing">
+                    @Loc.Dialogs["Delete"]
+                </MudButton>
+            </div>
+        </div>
+    };
     private ElementReference _headerRef;
     private ElementReference _listRef;
     private MudTextField<string>? _searchField;
     private bool _searchFocused;
     private DotNetObjectReference<ArchivedItemsDialog>? _swipeRef;
     private bool _swipeStarted;
+    private IUndoService? _undoService;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -253,6 +271,11 @@
 
     public async ValueTask DisposeAsync()
     {
+        if (_undoService is not null)
+        {
+            _undoService.OnUndoPerformed -= HandleHistoryPerformed;
+            _undoService.OnRedoPerformed -= HandleHistoryPerformed;
+        }
         try
         {
             await JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _headerRef);
@@ -285,7 +308,22 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _undoService = Services.GetService(typeof(IUndoService)) as IUndoService;
+        if (_undoService is not null)
+        {
+            _undoService.OnUndoPerformed += HandleHistoryPerformed;
+            _undoService.OnRedoPerformed += HandleHistoryPerformed;
+        }
         await LoadArchivedItemsAsync();
+    }
+
+    private void HandleHistoryPerformed(object? sender, EventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadArchivedItemsAsync();
+            StateHasChanged();
+        });
     }
 
     private async Task LoadArchivedItemsAsync()
@@ -433,7 +471,11 @@
             try
             {
                 var success = await operation();
-                if (!success)
+                if (success)
+                {
+                    _mutated = true;
+                }
+                else
                 {
                     await Notifier.NotifyAsync(Loc.Dialogs["Failed to {0} \"{1}\".", failureActionName, item.Title], Severity.Error);
                     RestoreEntry(entry);
@@ -480,6 +522,13 @@
             // Handled individually
         }
 
-        MudDialog.Close();
+        if (_mutated)
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            MudDialog.Cancel();
+        }
     }
 }

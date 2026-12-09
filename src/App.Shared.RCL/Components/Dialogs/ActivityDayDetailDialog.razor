@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.DependencyInjection
 @using App.Shared.RCL.Services.Board.Local
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @inject IActivityStatisticsReader Stats
 @inject IBoardDataService BoardData
@@ -63,12 +64,12 @@
         }
         else if (_detail is { Events.Count: 0 })
         {
-            @if (!string.IsNullOrWhiteSpace(TagFilter))
+            @if (_parsedFilterTags.Length > 0)
             {
                 <div class="d-flex align-center gap-1 flex-wrap mb-3">
-                    @foreach (var t in TagFilter.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    @foreach (var t in _parsedFilterTags)
                     {
-                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="ma-0">@t</MudChip>
+                        <MudChip @key="t" T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="ma-0">@t</MudChip>
                     }
                 </div>
             }
@@ -79,26 +80,42 @@
         }
         else if (_detail is not null)
         {
-            @if (!string.IsNullOrWhiteSpace(TagFilter))
+            @if (_parsedFilterTags.Length > 0)
             {
                 <div class="d-flex align-center gap-1 flex-wrap mb-3">
-                    @foreach (var t in TagFilter.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    @foreach (var t in _parsedFilterTags)
                     {
-                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" Class="ma-0">@t</MudChip>
+                        <MudChip @key="t" T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" Class="ma-0">@t</MudChip>
                     }
                 </div>
             }
             <div class="stats-day-timeline" tabindex="0" role="group" aria-label="@Loc.Dialogs["Events for {0}", _shownDateLabel]">
-                @foreach (var ev in _detail.Events)
+                @if (_detail.Events.Count > 40)
                 {
-                    <div class="stats-day-event">
-                        <span class="stats-day-event__time">@FormatLocalTime(ev.OccurredAtUtc)</span>
-                        <MudIcon Icon="@GetEventIcon(ev.EventType)" Size="Size.Small" Class="@($"stats-day-event__icon {GetIconClass(ev.EventType)}")" aria-hidden="true" />
-                        <div class="stats-day-event__body">
-                            <span class="stats-day-event__title">@GetEventTitle(ev)@FormatTimerSuffix(ev)</span>
-                            <span class="stats-day-event__meta">@GetEventMeta(ev)</span>
+                    <Virtualize Items="@AsVirtualizeEvents(_detail.Events)" Context="ev" ItemSize="52" OverscanCount="6">
+                        <div class="stats-day-event" @key="ev">
+                            <span class="stats-day-event__time">@FormatLocalTime(ev.OccurredAtUtc)</span>
+                            <MudIcon Icon="@GetEventIcon(ev.EventType)" Size="Size.Small" Class="@($"stats-day-event__icon {GetIconClass(ev.EventType)}")" aria-hidden="true" />
+                            <div class="stats-day-event__body">
+                                <span class="stats-day-event__title">@GetEventTitle(ev)@FormatTimerSuffix(ev)</span>
+                                <span class="stats-day-event__meta">@GetEventMeta(ev)</span>
+                            </div>
                         </div>
-                    </div>
+                    </Virtualize>
+                }
+                else
+                {
+                    @foreach (var ev in _detail.Events)
+                    {
+                        <div class="stats-day-event" @key="ev">
+                            <span class="stats-day-event__time">@FormatLocalTime(ev.OccurredAtUtc)</span>
+                            <MudIcon Icon="@GetEventIcon(ev.EventType)" Size="Size.Small" Class="@($"stats-day-event__icon {GetIconClass(ev.EventType)}")" aria-hidden="true" />
+                            <div class="stats-day-event__body">
+                                <span class="stats-day-event__title">@GetEventTitle(ev)@FormatTimerSuffix(ev)</span>
+                                <span class="stats-day-event__meta">@GetEventMeta(ev)</span>
+                            </div>
+                        </div>
+                    }
                 }
             </div>
         }
@@ -192,6 +209,22 @@
     private bool _mutated;
     private int _reloadVersion;
     private int _loadVersion;
+    private string? _lastTagFilter;
+    private string[] _parsedFilterTags = [];
+
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(_lastTagFilter, TagFilter, StringComparison.Ordinal))
+        {
+            _lastTagFilter = TagFilter;
+            _parsedFilterTags = string.IsNullOrWhiteSpace(TagFilter)
+                ? []
+                : TagFilter.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+    }
+
+    private static ICollection<ActivityDayEventDto> AsVirtualizeEvents(IReadOnlyList<ActivityDayEventDto> events) =>
+        events as ICollection<ActivityDayEventDto> ?? [.. events];
 
     protected override async Task OnInitializedAsync()
     {
@@ -301,6 +334,8 @@
         await InvokeAsync(StateHasChanged); // Plain reload. Stepping days never mutates.
     }
 
+    private long _lastWheelTicks;
+
     private Task OnDateWheelAsync(WheelEventArgs e)
     {
         var offset = 0;
@@ -323,6 +358,13 @@
             return Task.CompletedTask;
         }
 
+        var nowTicks = Environment.TickCount64;
+        if (nowTicks - _lastWheelTicks < 120)
+        {
+            return Task.CompletedTask;
+        }
+
+        _lastWheelTicks = nowTicks;
         return StepDayAsync(offset);
     }
 

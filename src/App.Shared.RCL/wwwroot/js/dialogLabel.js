@@ -59,7 +59,7 @@
     var observer = new MutationObserver(function (mutations) {
         mutations.forEach(function (mutation) {
             mutation.addedNodes.forEach(function (node) {
-                if (node.nodeType === 1) {
+                if (node.nodeType === 1 && !node.closest?.('.board-columns-stage, .ai-messages-list, .stats-panel, .cal-body')) {
                     labelDialogs(node);
                 }
             });

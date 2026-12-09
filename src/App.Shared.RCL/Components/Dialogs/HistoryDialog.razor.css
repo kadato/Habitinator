@@ -31,6 +31,8 @@
     min-height: 44px;
     padding: 0.25rem 0;
     border-bottom: 1px solid var(--mud-palette-lines-default);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
 }
 
 .history-row__label {

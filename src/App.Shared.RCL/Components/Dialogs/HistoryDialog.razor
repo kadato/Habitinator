@@ -1,4 +1,5 @@
 @using App.Shared.RCL.Services
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 
 @using MudBlazor
 
@@ -11,7 +12,7 @@
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header">
                 <div class="hab-modal__topbar hab-modal__topbar--minimal">
-                    <DialogCloseButton OnClose="Close" />
+                    <DialogCloseButton OnClose="CloseAsync" />
                 </div>
                 <MudText Typo="Typo.h6" Class="font-weight-bold mb-1">@Loc.Dialogs["Undo history"]</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
@@ -19,50 +20,86 @@
                 </MudText>
             </div>
             <div class="hab-modal__body">
-                @if (!UndoService.CanUndo && !UndoService.CanRedo)
+                @if (_undoEntries.Count == 0 && _redoEntries.Count == 0)
                 {
                     <p class="history-empty">@Loc.Dialogs["No changes yet."]</p>
                 }
                 else
                 {
-                    @if (UndoService.CanUndo)
+                    @if (_undoEntries.Count > 0)
                     {
                         <section class="history-section" aria-labelledby="history-undo">
                             <h3 id="history-undo" class="history-section__title">@Loc.Dialogs["Undo"]</h3>
                             <ul class="history-list">
-                                @foreach (var entry in UndoService.UndoHistory)
+                                @if (_undoEntries.Count > 40)
                                 {
-                                    <li class="history-row" @key="entry.Id">
-                                        <span class="history-row__label">@entry.Description</span>
-                                        <MudButton Size="Size.Small"
-                                                   Variant="Variant.Text"
-                                                   Color="Color.Default"
-                                                   Disabled="_busy"
-                                                   OnClick="() => UndoEntryAsync(entry.Id)">
-                                            @Loc.Dialogs["Undo"]
-                                        </MudButton>
-                                    </li>
+                                    <Virtualize Items="@AsVirtualizeEntries(_undoEntries)" Context="entry" ItemSize="48" OverscanCount="6">
+                                        <li class="history-row" @key="entry.Id">
+                                            <span class="history-row__label">@entry.Description</span>
+                                            <MudButton Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Disabled="_busy"
+                                                       OnClick="() => UndoEntryAsync(entry.Id)">
+                                                @Loc.Dialogs["Undo"]
+                                            </MudButton>
+                                        </li>
+                                    </Virtualize>
+                                }
+                                else
+                                {
+                                    @foreach (var entry in _undoEntries)
+                                    {
+                                        <li class="history-row" @key="entry.Id">
+                                            <span class="history-row__label">@entry.Description</span>
+                                            <MudButton Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Disabled="_busy"
+                                                       OnClick="() => UndoEntryAsync(entry.Id)">
+                                                @Loc.Dialogs["Undo"]
+                                            </MudButton>
+                                        </li>
+                                    }
                                 }
                             </ul>
                         </section>
                     }
-                    @if (UndoService.CanRedo)
+                    @if (_redoEntries.Count > 0)
                     {
                         <section class="history-section" aria-labelledby="history-redo">
                             <h3 id="history-redo" class="history-section__title">@Loc.Dialogs["Redo"]</h3>
                             <ul class="history-list">
-                                @foreach (var entry in UndoService.RedoHistory)
+                                @if (_redoEntries.Count > 40)
                                 {
-                                    <li class="history-row" @key="entry.Id">
-                                        <span class="history-row__label">@entry.Description</span>
-                                        <MudButton Size="Size.Small"
-                                                   Variant="Variant.Text"
-                                                   Color="Color.Default"
-                                                   Disabled="_busy"
-                                                   OnClick="() => RedoEntryAsync(entry.Id)">
-                                            @Loc.Dialogs["Redo"]
-                                        </MudButton>
-                                    </li>
+                                    <Virtualize Items="@AsVirtualizeEntries(_redoEntries)" Context="entry" ItemSize="48" OverscanCount="6">
+                                        <li class="history-row" @key="entry.Id">
+                                            <span class="history-row__label">@entry.Description</span>
+                                            <MudButton Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Disabled="_busy"
+                                                       OnClick="() => RedoEntryAsync(entry.Id)">
+                                                @Loc.Dialogs["Redo"]
+                                            </MudButton>
+                                        </li>
+                                    </Virtualize>
+                                }
+                                else
+                                {
+                                    @foreach (var entry in _redoEntries)
+                                    {
+                                        <li class="history-row" @key="entry.Id">
+                                            <span class="history-row__label">@entry.Description</span>
+                                            <MudButton Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Disabled="_busy"
+                                                       OnClick="() => RedoEntryAsync(entry.Id)">
+                                                @Loc.Dialogs["Redo"]
+                                            </MudButton>
+                                        </li>
+                                    }
                                 }
                             </ul>
                         </section>
@@ -70,7 +107,7 @@
                 }
             </div>
             <div class="hab-modal__footer d-flex justify-end">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">@Loc.Dialogs["Close"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CloseAsync">@Loc.Dialogs["Close"]</MudButton>
             </div>
         </div>
     </DialogContent>
@@ -83,11 +120,24 @@
     [Parameter] public Func<Task>? OnChanged { get; set; }
 
     private bool _busy;
+    private IReadOnlyList<UndoHistoryEntry> _undoEntries = [];
+    private IReadOnlyList<UndoHistoryEntry> _redoEntries = [];
+    private Task _pendingRefreshTask = Task.CompletedTask;
 
     protected override void OnInitialized()
     {
+        RefreshEntries();
         UndoService.OnStateChanged += HandleStateChanged;
     }
+
+    private void RefreshEntries()
+    {
+        _undoEntries = UndoService.UndoHistory;
+        _redoEntries = UndoService.RedoHistory;
+    }
+
+    private static ICollection<UndoHistoryEntry> AsVirtualizeEntries(IReadOnlyList<UndoHistoryEntry> entries) =>
+        entries as ICollection<UndoHistoryEntry> ?? [.. entries];
 
     private bool _disposed;
 
@@ -110,20 +160,24 @@
 
     private void HandleStateChanged(object? sender, EventArgs e)
     {
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            RefreshEntries();
+            StateHasChanged();
+        });
     }
 
     private Task UndoEntryAsync(Guid id)
     {
-        return RunAsync(() => UndoService.UndoAsync(id));
+        return RunAsync(id, isUndo: true, () => UndoService.UndoAsync(id));
     }
 
     private Task RedoEntryAsync(Guid id)
     {
-        return RunAsync(() => UndoService.RedoAsync(id));
+        return RunAsync(id, isUndo: false, () => UndoService.RedoAsync(id));
     }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Guid id, bool isUndo, Func<Task> action)
     {
         if (_busy)
         {
@@ -131,13 +185,21 @@
         }
 
         _busy = true;
+        ApplyOptimisticMove(id, isUndo);
+        StateHasChanged();
         try
         {
             await action();
+            RefreshEntries();
             if (OnChanged is not null)
             {
-                await OnChanged();
+                _pendingRefreshTask = NotifyChangedSafelyAsync(OnChanged);
             }
+        }
+        catch
+        {
+            RefreshEntries();
+            throw;
         }
         finally
         {
@@ -146,8 +208,51 @@
         }
     }
 
-    private void Close()
+    private void ApplyOptimisticMove(Guid id, bool isUndo)
     {
+        if (isUndo)
+        {
+            var entry = _undoEntries.FirstOrDefault(e => e.Id == id);
+            if (entry is not null)
+            {
+                _undoEntries = [.. _undoEntries.Where(e => e.Id != id)];
+                _redoEntries = [entry, .. _redoEntries];
+            }
+        }
+        else
+        {
+            var entry = _redoEntries.FirstOrDefault(e => e.Id == id);
+            if (entry is not null)
+            {
+                _redoEntries = [.. _redoEntries.Where(e => e.Id != id)];
+                _undoEntries = [entry, .. _undoEntries];
+            }
+        }
+    }
+
+    private static async Task NotifyChangedSafelyAsync(Func<Task> onChanged)
+    {
+        try
+        {
+            await onChanged();
+        }
+        catch
+        {
+            // Subscribers report refresh errors. The dialog keeps working.
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        try
+        {
+            await _pendingRefreshTask;
+        }
+        catch
+        {
+            // Close even if the pending refresh failed.
+        }
+
         MudDialog.Close();
     }
 }

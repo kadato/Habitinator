@@ -117,7 +117,17 @@
     private string _appliedTags = string.Empty;
     private int _activeOptionIndex = -1;
     private string? _tagLimitError;
+    private bool _pendingSearchFocus;
     private string ListboxId => string.IsNullOrWhiteSpace(TriggerId) ? "tag-picker-listbox" : $"{TriggerId}-listbox";
+
+    private static readonly IReadOnlyDictionary<string, object> ExpandedTrueAria =
+        new Dictionary<string, object> { { "aria-expanded", "true" } };
+    private static readonly IReadOnlyDictionary<string, object> ExpandedFalseAria =
+        new Dictionary<string, object> { { "aria-expanded", "false" } };
+    private static readonly IReadOnlyDictionary<string, object> HiddenTrueAria =
+        new Dictionary<string, object> { { "aria-hidden", "true" } };
+    private static readonly IReadOnlyDictionary<string, object> HiddenFalseAria =
+        new Dictionary<string, object> { { "aria-hidden", "false" } };
 
     private sealed record TagPickerOption(string Label, bool IsAdd)
     {
@@ -244,15 +254,29 @@
         {
             _tagSearch = string.Empty;
             await LoadTagSuggestionsAsync();
-            await Task.Delay(100);
-            try
-            {
-                await _tagSearchField.FocusAsync();
-            }
-            catch
-            {
-                // Ignored when the field is not focusable, e.g. during dialog teardown
-            }
+            _pendingSearchFocus = true;
+        }
+        else
+        {
+            _pendingSearchFocus = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_pendingSearchFocus || !_tagPickerOpen)
+        {
+            return;
+        }
+
+        _pendingSearchFocus = false;
+        try
+        {
+            await _tagSearchField.FocusAsync();
+        }
+        catch
+        {
+            // Ignored when the field is not focusable, for example, during dialog teardown
         }
     }
 
@@ -383,6 +407,6 @@
     }
 
     private string DropdownClass => _tagPickerOpen ? "habit-tag-picker__dropdown habit-tag-picker__dropdown--open" : "habit-tag-picker__dropdown";
-    private Dictionary<string, object> TagTriggerAria => new() { { "aria-expanded", _tagPickerOpen ? "true" : "false" } };
-    private Dictionary<string, object> DropdownAria => new() { { "aria-hidden", !_tagPickerOpen ? "true" : "false" } };
+    private IReadOnlyDictionary<string, object> TagTriggerAria => _tagPickerOpen ? ExpandedTrueAria : ExpandedFalseAria;
+    private IReadOnlyDictionary<string, object> DropdownAria => _tagPickerOpen ? HiddenFalseAria : HiddenTrueAria;
 }

@@ -20,7 +20,7 @@
                     <nav class="cmd-palette-breadcrumbs" aria-label="@Loc.Board["Current path"]"><ol class="cmd-palette-breadcrumbs__list">
                         @foreach (var crumb in _breadcrumbs)
                         {
-                            <li class="cmd-palette-crumb">@crumb</li>
+                            <li class="cmd-palette-crumb" @key="crumb">@crumb</li>
                             
                         }
                     </ol></nav>
@@ -62,7 +62,7 @@
                 {
                     @foreach (var group in _groupedItems)
                     {
-                        <div class="cmd-palette-group" role="group" aria-label="@GetCategoryLabel(group.Key)">
+                        <div class="cmd-palette-group" @key="group.Key" role="group" aria-label="@GetCategoryLabel(group.Key)">
                             <div class="cmd-palette-group-title" aria-hidden="true">@GetGroupTitle(group.Key)</div>
                             @foreach (var item in group)
                             {
@@ -70,6 +70,7 @@
                                 var isDanger = item.IsDanger;
                                 var itemDomId = $"cmd-item-{item.Id}";
                                 <div id="@itemDomId"
+                                     @key="item.Id"
                                      class="cmd-palette-item @(isSelected ? "cmd-palette-item--selected" : "") @(isDanger ? "cmd-palette-item--danger" : "")"
                                      role="option"
                                      aria-selected="@(isSelected ? "true" : "false")"
@@ -102,7 +103,7 @@
                                         <div class="cmd-palette-badge-wrap">
                                             @foreach (var part in GetShortcutParts(item.ShortcutBadge))
                                             {
-                                                <kbd class="cmd-palette-kbd">@part</kbd>
+                                                <kbd class="cmd-palette-kbd" @key="part">@part</kbd>
                                             }
                                         </div>
                                     }

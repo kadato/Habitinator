@@ -221,6 +221,11 @@
 }
 
 /* Chat Message Bubbles. Both hug content. Neither stretches full width. */
+.ai-message {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 100px;
+}
+
 .ai-message--user {
     align-self: flex-end;
     max-width: 82%;

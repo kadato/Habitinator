@@ -1,6 +1,7 @@
 @using System.Runtime.CompilerServices
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 @using MudBlazor
 
 @if (!AiEnabled)
@@ -56,6 +57,7 @@ else if (!HasApiKey)
             @foreach (var qp in QuickPrompts)
             {
                 <button type="button"
+                        @key="qp.Prompt"
                         class="ai-prompt-pill"
                         disabled="@(!AiEnabled)"
                         @onclick="() => OnQuickPrompt.InvokeAsync(qp.Prompt)">
@@ -68,20 +70,103 @@ else if (!HasApiKey)
 }
 
 <div class="ai-message-list d-flex flex-column gap-3">
-    @for (var localIndex = 0; localIndex < Entries.Count; localIndex++)
+    @if (_visibleMessages.Count > 40)
     {
-        var entry = Entries[localIndex];
-        if (entry.Message.Role is "system" or "tool")
+        <Virtualize Items="@_visibleMessages" Context="msg" ItemSize="110" OverscanCount="6">
+            @MessageItem(msg)
+        </Virtualize>
+    }
+    else
+    {
+        @foreach (var msg in _visibleMessages)
         {
-            continue;
+            @MessageItem(msg)
         }
+    }
 
+    @if (IsSending && !IsStreaming)
+    {
+        <div class="ai-message ai-message--assistant d-flex flex-column">
+            <div class="ai-message-bubble ai-message-bubble--pending pa-3 rounded-lg" role="status">
+                <span class="ai-visually-hidden">@Loc.Ai["Working on your request…"]</span>
+                <span class="ai-typing-dots" aria-hidden="true">
+                    <span class="ai-dot"></span>
+                    <span class="ai-dot"></span>
+                    <span class="ai-dot"></span>
+                </span>
+            </div>
+        </div>
+    }
+
+    <div id="ai-messages-bottom"></div>
+</div>
+
+@code {
+    /// <summary>
+    ///     Markdown and suggestion parsing are the expensive part of a chat render. Streaming
+    ///     replaces the last message's content on every token. The cache keeps one result per
+    ///     entry and re-parses only the entry whose content reference changed.
+    /// </summary>
+    private static readonly ConditionalWeakTable<AiChatEntry, RenderedEntry> RenderCache = new();
+
+    [Parameter] public IReadOnlyList<AiChatEntry> Entries { get; set; } = [];
+
+    [Parameter] public bool AiEnabled { get; set; }
+
+    [Parameter] public bool HasApiKey { get; set; } = true;
+
+    [Parameter] public bool IsSending { get; set; }
+
+    [Parameter] public bool IsStreaming { get; set; }
+
+    [Parameter] public IReadOnlyList<AiChatQuickPrompt> QuickPrompts { get; set; } = [];
+
+    [Parameter] public EventCallback OnNavigateSettings { get; set; }
+
+    [Parameter] public EventCallback<string> OnQuickPrompt { get; set; }
+
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+
+    [Parameter] public EventCallback OnRegenerate { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public EventCallback<int> OnEditUserMessage { get; set; }
+
+    [Parameter] public EventCallback<AiChatSuggestedItem> OnQuickAdd { get; set; }
+
+    [Parameter] public EventCallback<AiChatEntry> OnToggleDetails { get; set; }
+
+    [Parameter] public EventCallback<AiToolExecution> OnConfirmArchive { get; set; }
+
+    private readonly record struct VisibleMessage(AiChatEntry Entry, int Index, bool IsLast);
+
+    private readonly List<VisibleMessage> _visibleMessages = [];
+
+    protected override void OnParametersSet()
+    {
+        _visibleMessages.Clear();
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            var entry = Entries[i];
+            if (entry.Message.Role is "system" or "tool")
+            {
+                continue;
+            }
+
+            _visibleMessages.Add(new VisibleMessage(entry, i, i == Entries.Count - 1));
+        }
+    }
+
+    private RenderFragment MessageItem(VisibleMessage msg) => __builder =>
+    {
+        var entry = msg.Entry;
         var isUser = entry.Message.Role == "user";
-        var isLast = localIndex == Entries.Count - 1;
-        var editIndex = localIndex;
+        var isLast = msg.IsLast;
+        var editIndex = msg.Index;
         var isError = !isUser && (entry.Message.Content?.StartsWith("⚠️", StringComparison.Ordinal) == true);
         var rendered = RenderedFor(entry);
-        <div class="ai-message @(isUser ? "ai-message--user" : "ai-message--assistant") d-flex flex-column">
+        <div @key="entry" class="ai-message @(isUser ? "ai-message--user" : "ai-message--assistant") d-flex flex-column">
             <div class="ai-message-bubble pa-3 rounded-lg position-relative">
                 @if (!isUser)
                 {
@@ -99,6 +184,7 @@ else if (!HasApiKey)
                             @foreach (var s in suggestions)
                             {
                                 <button type="button"
+                                        @key="s"
                                         class="ai-prompt-pill"
                                         style="font-size: 0.75rem; padding: 2px 8px;"
                                         @onclick="() => OnQuickAdd.InvokeAsync(s)">
@@ -164,62 +250,7 @@ else if (!HasApiKey)
                 </div>
             </div>
         </div>
-    }
-
-    @if (IsSending && !IsStreaming)
-    {
-        <div class="ai-message ai-message--assistant d-flex flex-column">
-            <div class="ai-message-bubble ai-message-bubble--pending pa-3 rounded-lg" role="status">
-                <span class="ai-visually-hidden">@Loc.Ai["Working on your request…"]</span>
-                <span class="ai-typing-dots" aria-hidden="true">
-                    <span class="ai-dot"></span>
-                    <span class="ai-dot"></span>
-                    <span class="ai-dot"></span>
-                </span>
-            </div>
-        </div>
-    }
-
-    <div id="ai-messages-bottom"></div>
-</div>
-
-@code {
-    /// <summary>
-    ///     Markdown and suggestion parsing are the expensive part of a chat render. Streaming
-    ///     replaces the last message's content on every token, so cache the result per entry
-    ///     and re-parse only the entry whose content reference changed.
-    /// </summary>
-    private static readonly ConditionalWeakTable<AiChatEntry, RenderedEntry> RenderCache = new();
-
-    [Parameter] public IReadOnlyList<AiChatEntry> Entries { get; set; } = [];
-
-    [Parameter] public bool AiEnabled { get; set; }
-
-    [Parameter] public bool HasApiKey { get; set; } = true;
-
-    [Parameter] public bool IsSending { get; set; }
-
-    [Parameter] public bool IsStreaming { get; set; }
-
-    [Parameter] public IReadOnlyList<AiChatQuickPrompt> QuickPrompts { get; set; } = [];
-
-    [Parameter] public EventCallback OnNavigateSettings { get; set; }
-
-    [Parameter] public EventCallback<string> OnQuickPrompt { get; set; }
-
-    [Parameter] public EventCallback<string> OnCopy { get; set; }
-
-    [Parameter] public EventCallback OnRegenerate { get; set; }
-
-    [Parameter] public EventCallback OnRetry { get; set; }
-
-    [Parameter] public EventCallback<int> OnEditUserMessage { get; set; }
-
-    [Parameter] public EventCallback<AiChatSuggestedItem> OnQuickAdd { get; set; }
-
-    [Parameter] public EventCallback<AiChatEntry> OnToggleDetails { get; set; }
-
-    [Parameter] public EventCallback<AiToolExecution> OnConfirmArchive { get; set; }
+    };
 
     private static RenderedEntry RenderedFor(AiChatEntry entry)
     {

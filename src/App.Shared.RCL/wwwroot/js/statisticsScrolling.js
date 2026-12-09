@@ -3,26 +3,24 @@
 // a programmatic scrollLeft assignment into a slow crawl across the whole grid.
 globalThis.scrollHeatmapsToEnd = function () {
     requestAnimationFrame(() => {
-        const wraps = document.querySelectorAll('.stats-heatmap-wrap');
-        wraps.forEach(wrap => {
-            const max = wrap.scrollWidth - wrap.clientWidth;
-            if (wrap.scrollLeft < max - 2) {
-                const prev = wrap.style.scrollBehavior;
-                wrap.style.scrollBehavior = 'auto';
-                wrap.scrollLeft = wrap.scrollWidth;
-                wrap.style.scrollBehavior = prev;
-            }
-        });
-        const weekBars = document.querySelectorAll('.stats-week-bars');
-        weekBars.forEach(bar => {
-            const max = bar.scrollWidth - bar.clientWidth;
-            if (bar.scrollLeft < max - 2) {
-                const prev = bar.style.scrollBehavior;
-                bar.style.scrollBehavior = 'auto';
-                bar.scrollLeft = bar.scrollWidth;
-                bar.style.scrollBehavior = prev;
-            }
-        });
+        const updates = [];
+        const collect = (selector) => {
+            document.querySelectorAll(selector).forEach(el => {
+                const max = el.scrollWidth - el.clientWidth;
+                if (el.scrollLeft < max - 2) {
+                    updates.push({ el, target: el.scrollWidth });
+                }
+            });
+        };
+        collect('.stats-heatmap-wrap');
+        collect('.stats-week-bars');
+
+        for (const { el, target } of updates) {
+            const prev = el.style.scrollBehavior;
+            el.style.scrollBehavior = 'auto';
+            el.scrollLeft = target;
+            el.style.scrollBehavior = prev;
+        }
     });
 };
 

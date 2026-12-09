@@ -1,4 +1,5 @@
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @using App.Shared.RCL.Components.Dialogs
 @using App.Shared.RCL.Models
@@ -174,9 +175,10 @@
                         var totalVisible = (showHabits ? habitCount : 0) + (showDailies ? dailyCount : 0);
                         var allDailies = showDailies && _dailyView is not null ? _dailyView.Graphs : (IReadOnlyList<DailyContributionGraphDto>)Array.Empty<DailyContributionGraphDto>();
                         var allHabits = showHabits && _habitView is not null ? _habitView.Graphs : (IReadOnlyList<HabitContributionGraphDto>)Array.Empty<HabitContributionGraphDto>();
-                        var visibleDailies = allDailies.Take(_visibleConsistencyCount).ToList();
-                        var visibleHabits = allHabits.Take(_visibleConsistencyCount).ToList();
-                        var hiddenCount = (allDailies.Count - visibleDailies.Count) + (allHabits.Count - visibleHabits.Count);
+                        var visibleDailyCount = Math.Min(allDailies.Count, _visibleConsistencyCount);
+                        var visibleHabitCount = Math.Min(allHabits.Count, _visibleConsistencyCount);
+                        var hiddenCount = (allDailies.Count - visibleDailyCount) + (allHabits.Count - visibleHabitCount);
+                        var renderedCount = visibleDailyCount + visibleHabitCount;
 
                         @if (totalVisible == 0)
                         {
@@ -186,102 +188,52 @@
                                 <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Medium" Class="mt-2" OnClick="ResetConsistencyFiltersAsync">@Loc.Stats["Show all"]</MudButton>
                             </div>
                         }
+                        else if (renderedCount > 24)
+                        {
+                            var consistencyRows = BuildConsistencyRows(allDailies, visibleDailyCount, allHabits, visibleHabitCount);
+                            <div class="mt-3 stats-consistency-grid stats-consistency-virtual">
+                                <Virtualize Items="@consistencyRows" Context="row" ItemSize="230" OverscanCount="3">
+                                    <div @key="row.Key" class="stats-consistency-row">
+                                        @if (row.FirstDaily is { } d1)
+                                        {
+                                            @DailyConsistencyCard(d1)
+                                        }
+                                        else if (row.FirstHabit is { } h1)
+                                        {
+                                            @HabitConsistencyCard(h1)
+                                        }
+                                        @if (row.SecondDaily is { } d2)
+                                        {
+                                            @DailyConsistencyCard(d2)
+                                        }
+                                        else if (row.SecondHabit is { } h2)
+                                        {
+                                            @HabitConsistencyCard(h2)
+                                        }
+                                    </div>
+                                </Virtualize>
+                            </div>
+                        }
                         else
                         {
                             <MudGrid Spacing="3" Class="mt-3 stats-consistency-grid">
                                 @if (showDailies && _dailyView is not null)
                                 {
-                                    @foreach (var daily in visibleDailies)
+                                    @for (var i = 0; i < visibleDailyCount; i++)
                                     {
-                                        var cellIx = GetDailyCellIndex(daily);
+                                        var daily = allDailies[i];
                                         <MudItem @key="daily.BoardItemId" xs="12" md="6">
-                                            <div class="stats-daily-block pa-3 border rounded stats-block-bg">
-                                                <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
-                                                    <button type="button" class="stats-daily-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
-                                                    <div class="stats-block-meta d-flex align-center gap-2">
-                                                        @if (ItemFocusLabel(daily.FocusMinutes) is { } dailyFocus)
-                                                        {
-                                                            <span class="stats-item-focus">@dailyFocus</span>
-                                                        }
-                                                        <span class="stats-habit-ratio stats-habit-ratio--daily" title="@GetDailyRatioTooltip(daily)">@GetDailyRatioLabel(daily)</span>
-                                                    </div>
-                                                </div>
-                                                <div class="stats-daily-streak-stats">
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@daily.CurrentStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
-                                                    </div>
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@daily.PreviousStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
-                                                    </div>
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@daily.LongestStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
-                                                    </div>
-                                                </div>
-                                                <StatsHeatmapGrid Columns="daily.GridWeekColumns"
-                                                                   RegionLabel="@(Loc.Stats["Activity heatmap for {0}", daily.Title])"
-                                                                   Cells="cellIx"
-                                                                   ShowMonthLabels="false"
-                                                                   IsTodayFunc="_isTodayFunc"
-                                                                   CellClassFunc="_dailyCellClassFunc"
-                                                                   CellTitleFunc="_dailyCellTitleFunc"
-                                                                   OnCellClick="@((r, c) => OpenDailyDayDetailAsync(daily, r, c))"/>
-                                            </div>
+                                            @DailyConsistencyCard(daily)
                                         </MudItem>
                                     }
                                 }
                                 @if (showHabits && _habitView is not null)
                                 {
-                                    @foreach (var habit in visibleHabits)
+                                    @for (var i = 0; i < visibleHabitCount; i++)
                                     {
-                                        var cellIx = GetHabitCellIndex(habit);
+                                        var habit = allHabits[i];
                                         <MudItem @key="habit.BoardItemId" xs="12" md="6">
-                                            <div class="stats-habit-block pa-3 border rounded stats-block-bg">
-                                                <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
-                                                    <div class="stats-habit-heading">
-                                                        <button type="button" class="stats-habit-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" @onclick="() => OpenHabitHeatmapAsync(habit)">@habit.Title</button>
-                                                        @if (HabitGoalLabel(habit) is { } goalLabel)
-                                                        {
-                                                            <span class="stats-habit-goal" title="@HabitGoalTitle(habit)">@goalLabel</span>
-                                                        }
-                                                        @if (HabitScheduleLabel(habit) is { } scheduleLabel)
-                                                        {
-                                                            <span class="stats-habit-schedule" title="@(Loc.Stats["Due days: {0}", scheduleLabel])">@scheduleLabel</span>
-                                                        }
-                                                    </div>
-                                                    <div class="stats-block-meta d-flex align-center gap-2">
-                                                        @if (ItemFocusLabel(habit.FocusMinutes) is { } habitFocus)
-                                                        {
-                                                            <span class="stats-item-focus">@habitFocus</span>
-                                                        }
-                                                        <span class="stats-habit-ratio" title="@FormatHabitRatioTooltip(habit.ActiveDayCount, habit.PeriodDayCount)">@HabitActiveRatioLabel(habit.ActiveDayCount, habit.PeriodDayCount)</span>
-                                                    </div>
-                                                </div>
-                                                <div class="stats-daily-streak-stats stats-habit-streak-stats" role="group" aria-label="@GetHabitStreakTooltip(habit)" title="@GetHabitStreakTooltip(habit)">
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@habit.CurrentStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
-                                                    </div>
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@habit.PreviousStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
-                                                    </div>
-                                                    <div class="stats-daily-streak-stat">
-                                                        <span class="stats-daily-streak-stat__value">@habit.LongestStreak</span>
-                                                        <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
-                                                    </div>
-                                                </div>
-                                                <StatsHeatmapGrid Columns="habit.GridWeekColumns"
-                                                                   RegionLabel="@(Loc.Stats["Activity heatmap for {0}", habit.Title])"
-                                                                   Cells="cellIx"
-                                                                   ShowMonthLabels="false"
-                                                                   IsTodayFunc="_isTodayFunc"
-                                                                   CellClassFunc="_habitCellClassFunc"
-                                                                   CellTitleFunc="_habitCellTitleFunc"
-                                                                   OnCellClick="@((r, c) => OpenHabitDayDetailAsync(habit, r, c))"/>
-                                            </div>
+                                            @HabitConsistencyCard(habit)
                                         </MudItem>
                                     }
                                 }
@@ -302,12 +254,12 @@
                                     </MudItem>
                                 }
                             </MudGrid>
-                            @if (hiddenCount > 0)
-                            {
-                                <div class="d-flex justify-end mt-3">
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" OnClick="ShowAllConsistency">@Loc.Stats["Show all {0} graphs", totalVisible]</MudButton>
-                                </div>
-                            }
+                        }
+                        @if (totalVisible > 0 && hiddenCount > 0)
+                        {
+                            <div class="d-flex justify-end mt-3">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" OnClick="ShowAllConsistency">@Loc.Stats["Show all {0} graphs", totalVisible]</MudButton>
+                            </div>
                         }
                     }
                 </MudPaper>
@@ -336,7 +288,7 @@
                                             </span>
                                             <span class="stats-filter-trigger__texts">
                                                 <span class="stats-filter-trigger__caption">@Loc.Stats["Tags"]</span>
-                                                <span class="stats-filter-trigger__value">@(HasAvailableTags ? GetMultiSelectionText(_selectedTags.ToList()) : Loc.Stats["No tags yet"])</span>
+                                                <span class="stats-filter-trigger__value">@(HasAvailableTags ? GetMultiSelectionText(_selectedTags) : Loc.Stats["No tags yet"])</span>
                                             </span>
                                             <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Class="stats-filter-trigger__chevron" aria-hidden="true" />
                                         </span>
@@ -395,7 +347,7 @@
                                 <div class="d-flex flex-wrap align-center gap-1 mt-1">
                                     @foreach (var tag in _selectedTags)
                                     {
-                                        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" OnClose="() => OnRemoveTagFilterAsync(tag)" Class="ma-0">@tag</MudChip>
+                                        <MudChip @key="tag" T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small" OnClose="() => OnRemoveTagFilterAsync(tag)" Class="ma-0">@tag</MudChip>
                                     }
                                     @if (_selectedTags.Count > 1)
                                     {
@@ -404,10 +356,12 @@
                                 </div>
                             }
 
-                            @if (_periodBusy)
-                            {
-                                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-0"/>
-                            }
+                            <div class="stats-period-progress-slot" aria-hidden="@(!_periodBusy)">
+                                @if (_periodBusy)
+                                {
+                                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-0"/>
+                                }
+                            </div>
 
                             <div class="stats-sidebar-range">
                                 <span class="stats-sidebar-range__label">@Loc.Stats["Range"]</span>
@@ -436,6 +390,123 @@
 
 @code {
     private string _consistencyTab = "all";
+
+    private sealed record ConsistencyRow(
+        Guid Key,
+        DailyContributionGraphDto? FirstDaily,
+        HabitContributionGraphDto? FirstHabit,
+        DailyContributionGraphDto? SecondDaily,
+        HabitContributionGraphDto? SecondHabit);
+
+    private static List<ConsistencyRow> BuildConsistencyRows(
+        IReadOnlyList<DailyContributionGraphDto> dailies,
+        int dailyCount,
+        IReadOnlyList<HabitContributionGraphDto> habits,
+        int habitCount)
+    {
+        var total = dailyCount + habitCount;
+        var rows = new List<ConsistencyRow>((total + 1) / 2);
+        for (var i = 0; i < total; i += 2)
+        {
+            var firstDaily = i < dailyCount ? dailies[i] : null;
+            var firstHabit = i >= dailyCount ? habits[i - dailyCount] : null;
+            var secondIdx = i + 1;
+            var secondDaily = secondIdx < dailyCount ? dailies[secondIdx] : null;
+            var secondHabit = secondIdx >= dailyCount && secondIdx < total ? habits[secondIdx - dailyCount] : null;
+            var key = firstDaily?.BoardItemId ?? firstHabit!.BoardItemId;
+            rows.Add(new ConsistencyRow(key, firstDaily, firstHabit, secondDaily, secondHabit));
+        }
+
+        return rows;
+    }
+
+    private RenderFragment DailyConsistencyCard(DailyContributionGraphDto daily) => __builder =>
+    {
+        var cellIx = GetDailyCellIndex(daily);
+        <div class="stats-daily-block pa-3 border rounded stats-block-bg">
+            <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
+                <button type="button" class="stats-daily-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", daily.Title])" @onclick="() => OpenDailyHeatmapAsync(daily)">@daily.Title</button>
+                <div class="stats-block-meta d-flex align-center gap-2">
+                    @if (ItemFocusLabel(daily.FocusMinutes) is { } dailyFocus)
+                    {
+                        <span class="stats-item-focus">@dailyFocus</span>
+                    }
+                    <span class="stats-habit-ratio stats-habit-ratio--daily" title="@GetDailyRatioTooltip(daily)">@GetDailyRatioLabel(daily)</span>
+                </div>
+            </div>
+            <div class="stats-daily-streak-stats">
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@daily.CurrentStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
+                </div>
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@daily.PreviousStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
+                </div>
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@daily.LongestStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
+                </div>
+            </div>
+            <StatsHeatmapGrid Columns="daily.GridWeekColumns"
+                               RegionLabel="@(Loc.Stats["Activity heatmap for {0}", daily.Title])"
+                               Cells="cellIx"
+                               ShowMonthLabels="false"
+                               IsTodayFunc="_isTodayFunc"
+                               CellClassFunc="_dailyCellClassFunc"
+                               CellTitleFunc="_dailyCellTitleFunc"
+                               OnCellClick="@((r, c) => OpenDailyDayDetailAsync(daily, r, c))"/>
+        </div>
+    };
+
+    private RenderFragment HabitConsistencyCard(HabitContributionGraphDto habit) => __builder =>
+    {
+        var cellIx = GetHabitCellIndex(habit);
+        <div class="stats-habit-block pa-3 border rounded stats-block-bg">
+            <div class="stats-block-head d-flex align-center justify-space-between gap-2 mb-1">
+                <div class="stats-habit-heading">
+                    <button type="button" class="stats-habit-title stats-title-btn" title="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" aria-label="@(Loc.Stats["View streaks and heatmap for {0}", habit.Title])" @onclick="() => OpenHabitHeatmapAsync(habit)">@habit.Title</button>
+                    @if (HabitGoalLabel(habit) is { } goalLabel)
+                    {
+                        <span class="stats-habit-goal" title="@HabitGoalTitle(habit)">@goalLabel</span>
+                    }
+                    @if (HabitScheduleLabel(habit) is { } scheduleLabel)
+                    {
+                        <span class="stats-habit-schedule" title="@(Loc.Stats["Due days: {0}", scheduleLabel])">@scheduleLabel</span>
+                    }
+                </div>
+                <div class="stats-block-meta d-flex align-center gap-2">
+                    @if (ItemFocusLabel(habit.FocusMinutes) is { } habitFocus)
+                    {
+                        <span class="stats-item-focus">@habitFocus</span>
+                    }
+                    <span class="stats-habit-ratio" title="@FormatHabitRatioTooltip(habit.ActiveDayCount, habit.PeriodDayCount)">@HabitActiveRatioLabel(habit.ActiveDayCount, habit.PeriodDayCount)</span>
+                </div>
+            </div>
+            <div class="stats-daily-streak-stats stats-habit-streak-stats" role="group" aria-label="@GetHabitStreakTooltip(habit)" title="@GetHabitStreakTooltip(habit)">
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@habit.CurrentStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Current"]</span>
+                </div>
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@habit.PreviousStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Previous"]</span>
+                </div>
+                <div class="stats-daily-streak-stat">
+                    <span class="stats-daily-streak-stat__value">@habit.LongestStreak</span>
+                    <span class="stats-daily-streak-stat__label">@Loc.Stats["Longest"]</span>
+                </div>
+            </div>
+            <StatsHeatmapGrid Columns="habit.GridWeekColumns"
+                               RegionLabel="@(Loc.Stats["Activity heatmap for {0}", habit.Title])"
+                               Cells="cellIx"
+                               ShowMonthLabels="false"
+                               IsTodayFunc="_isTodayFunc"
+                               CellClassFunc="_habitCellClassFunc"
+                               CellTitleFunc="_habitCellTitleFunc"
+                               OnCellClick="@((r, c) => OpenHabitDayDetailAsync(habit, r, c))"/>
+        </div>
+    };
 
     private async Task ResetConsistencyFiltersAsync()
     {

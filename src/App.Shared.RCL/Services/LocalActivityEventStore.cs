@@ -28,7 +28,10 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     private readonly Lock _cacheGate = new();
     private readonly SemaphoreSlim _migrationLock = new(1, 1);
     private long _lastPruneTicks;
+    private long _version;
     private bool _disposed;
+
+    internal long Version => Volatile.Read(ref _version);
 
     public LocalActivityEventStore(
         IActivityEventLocalStore? store = null,
@@ -59,6 +62,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
                 cached.Add(record);
             }
         }
+        Interlocked.Increment(ref _version);
 
         try
         {
@@ -118,6 +122,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
         {
             _memoryCache.Remove(key);
         }
+        Interlocked.Increment(ref _version);
 
         lock (_migratedGate)
         {

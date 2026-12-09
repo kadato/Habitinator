@@ -600,6 +600,31 @@
     border-radius: var(--radius-lg);
     border: 1px solid color-mix(in srgb, var(--mud-palette-divider) 55%, transparent);
     background: var(--mud-palette-surface);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 230px;
+}
+
+.stats-consistency-virtual {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.stats-consistency-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 959.98px) {
+    .stats-consistency-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.stats-period-progress-slot {
+    height: 4px;
+    overflow: hidden;
 }
 
 .stats-habit-title,

@@ -27,14 +27,19 @@ public static class ActivityStatisticsCalculator
         // UserActivityEventRecord is a struct, so FirstOrDefault() on an empty list
         // returns a default record with year 1. That used to build 2,000+ period
         // options for any user without a completed daily.
-        var first = allUserEvents
-            .Where(e => e.EventType == ActivityEventType.DailyComplete)
-            .OrderBy(e => e.OccurredAtUtc)
-            .Take(1)
-            .ToList();
+        DateTimeOffset? earliestDaily = null;
+        for (var i = 0; i < allUserEvents.Count; i++)
+        {
+            var e = allUserEvents[i];
+            if (e.EventType == ActivityEventType.DailyComplete
+                && (earliestDaily is null || e.OccurredAtUtc < earliestDaily.Value))
+            {
+                earliestDaily = e.OccurredAtUtc;
+            }
+        }
 
-        var minYear = first.Count > 0
-            ? DailySchedule.LocalDay(first[0].OccurredAtUtc, timeZone, dayStartLocalTime).Year
+        var minYear = earliestDaily is { } firstAt
+            ? DailySchedule.LocalDay(firstAt, timeZone, dayStartLocalTime).Year
             : maxYear;
         if (minYear > maxYear)
         {

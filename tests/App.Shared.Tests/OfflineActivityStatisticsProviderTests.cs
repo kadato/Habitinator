@@ -92,6 +92,49 @@ public sealed class OfflineActivityStatisticsProviderTests
         asyncBoard.DisposedAsync.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task BuildOverviewAsync_CacheHitSkipsGetAllClone_WhenLocalActivityEventStoreUnchanged()
+    {
+        var itemId = Guid.NewGuid();
+        var snapshot = new BoardSnapshot(
+            [new HabitItem { Id = itemId, Title = "Read", CreatedAtUtc = DateTimeOffset.UtcNow }],
+            [],
+            []);
+        var board = Substitute.For<IBoardReadService>();
+        board.TryGetCachedSnapshot(out Arg.Any<BoardSnapshot?>())
+            .Returns(call =>
+            {
+                call[0] = snapshot;
+                return true;
+            });
+
+        var backing = new InMemoryActivityEventLocalStore();
+        using var eventStore = new LocalActivityEventStore(backing);
+        await eventStore.AppendAsync(new(DateTimeOffset.UtcNow, ActivityEventType.HabitPlus, itemId, null, null));
+
+        var services = new ServiceCollection();
+        services.AddSingleton(board);
+        await using var provider = services.BuildServiceProvider();
+        using var offline = new OfflineActivityStatisticsProvider(
+            provider,
+            eventStore,
+            NullLogger<OfflineActivityStatisticsProvider>.Instance);
+
+        var first = await offline.BuildOverviewAsync(null, null);
+        first.Dashboard.TotalEvents.Should().Be(1);
+
+        var second = await offline.BuildOverviewAsync(null, null);
+        second.Should().BeSameAs(first);
+
+        await eventStore.AppendAsync(new(DateTimeOffset.UtcNow, ActivityEventType.HabitPlus, itemId, null, null));
+        var afterAppend = await offline.BuildOverviewAsync(null, null);
+        afterAppend.Dashboard.TotalEvents.Should().Be(2);
+
+        await eventStore.ClearAsync();
+        var afterClear = await offline.BuildOverviewAsync(null, null);
+        afterClear.Dashboard.TotalEvents.Should().Be(0);
+    }
+
     private sealed class AsyncDisposableBoardReadService(BoardSnapshot boardSnapshot) : IBoardReadService, IAsyncDisposable
     {
         public bool DisposedAsync { get; private set; }

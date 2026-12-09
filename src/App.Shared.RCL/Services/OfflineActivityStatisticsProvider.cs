@@ -15,6 +15,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
     private readonly ILogger<OfflineActivityStatisticsProvider> _logger;
     private readonly ConcurrentDictionary<string, ActivityOverviewDto> _overviewCache = new();
     private readonly ConcurrentDictionary<string, int> _overviewEventCount = new();
+    private readonly ConcurrentDictionary<string, long> _overviewEventVersion = new();
     private readonly ConcurrentDictionary<string, int> _overviewBoardHash = new();
     private readonly ConcurrentDictionary<string, DateOnly> _overviewDay = new();
 
@@ -41,6 +42,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         // recompute is cheap next to serving statistics that no longer match the event log.
         _overviewCache.Clear();
         _overviewEventCount.Clear();
+        _overviewEventVersion.Clear();
         _overviewBoardHash.Clear();
         _overviewDay.Clear();
     }
@@ -49,19 +51,55 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
     {
         var userKey = await GetActiveUserKeyAsync(cancellationToken) ?? string.Empty;
         var cacheKey = $"{userKey}|{periodKey}|{tag}";
-        var snapshot = await GetBoardSnapshotAsync(cancellationToken);
-        var allEvents = await _eventStore.GetAllAsync(cancellationToken);
-        var boardHash = ComputeBoardHash(snapshot);
-        var eventCount = allEvents.Count;
-        var (today, dayStart, timeZone) = await GetTodayAndDayStartAsync(cancellationToken);
+        var snapshotTask = GetBoardSnapshotAsync(cancellationToken);
+        var dayTask = GetTodayAndDayStartAsync(cancellationToken);
 
-        if (_overviewCache.TryGetValue(cacheKey, out var cached) &&
-            _overviewEventCount.TryGetValue(cacheKey, out var cachedCount) && cachedCount == eventCount &&
-            _overviewBoardHash.TryGetValue(cacheKey, out var cachedHash) && cachedHash == boardHash &&
-            _overviewDay.TryGetValue(cacheKey, out var cachedDay) && cachedDay == today)
+        IReadOnlyList<UserActivityEventRecord> allEvents;
+        BoardSnapshot snapshot;
+        DateOnly today;
+        TimeSpan? dayStart;
+        IUserTimeZoneService? timeZone;
+        int boardHash;
+        long? localStoreVersion = null;
+
+        if (_eventStore is LocalActivityEventStore localStore)
         {
-            return cached;
+            await Task.WhenAll(snapshotTask, dayTask);
+            snapshot = await snapshotTask;
+            (today, dayStart, timeZone) = await dayTask;
+            boardHash = ComputeBoardHash(snapshot);
+            localStoreVersion = localStore.Version;
+
+            if (_overviewCache.TryGetValue(cacheKey, out var cached) &&
+                _overviewEventVersion.TryGetValue(cacheKey, out var cachedVersion) && cachedVersion == localStoreVersion &&
+                _overviewBoardHash.TryGetValue(cacheKey, out var cachedHash) && cachedHash == boardHash &&
+                _overviewDay.TryGetValue(cacheKey, out var cachedDay) && cachedDay == today)
+            {
+                return cached;
+            }
+
+            localStoreVersion = localStore.Version;
+            allEvents = await _eventStore.GetAllAsync(cancellationToken);
         }
+        else
+        {
+            var eventsTask = _eventStore.GetAllAsync(cancellationToken);
+            await Task.WhenAll(snapshotTask, eventsTask, dayTask);
+            snapshot = await snapshotTask;
+            allEvents = await eventsTask;
+            (today, dayStart, timeZone) = await dayTask;
+            boardHash = ComputeBoardHash(snapshot);
+
+            if (_overviewCache.TryGetValue(cacheKey, out var cached) &&
+                _overviewEventCount.TryGetValue(cacheKey, out var cachedCount) && cachedCount == allEvents.Count &&
+                _overviewBoardHash.TryGetValue(cacheKey, out var cachedHash) && cachedHash == boardHash &&
+                _overviewDay.TryGetValue(cacheKey, out var cachedDay) && cachedDay == today)
+            {
+                return cached;
+            }
+        }
+
+        var eventCount = allEvents.Count;
 
         var overview = await Task.Run(() =>
         {
@@ -92,6 +130,10 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         }, cancellationToken);
         _overviewCache[cacheKey] = overview;
         _overviewEventCount[cacheKey] = eventCount;
+        if (localStoreVersion is { } version)
+        {
+            _overviewEventVersion[cacheKey] = version;
+        }
         _overviewBoardHash[cacheKey] = boardHash;
         _overviewDay[cacheKey] = today;
         return overview;
@@ -134,14 +176,19 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
 
     public async Task<ActivityDayDetailDto> BuildDayDetailAsync(DateOnly day, string? tag, CancellationToken cancellationToken = default)
     {
-        var snapshot = await GetBoardSnapshotAsync(cancellationToken);
-        var allEvents = await _eventStore.GetAllAsync(cancellationToken);
-        var (_, dayStart, timeZone) = await GetTodayAndDayStartAsync(cancellationToken);
-
         var fromUtc = day.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = day.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
-        var filtered = FilterEvents(allEvents, fromUtc, toUtc, tag, snapshot)
+        var snapshotTask = GetBoardSnapshotAsync(cancellationToken);
+        var eventsTask = _eventStore.GetInRangeAsync(fromUtc, toUtc, cancellationToken);
+        var dayTask = GetTodayAndDayStartAsync(cancellationToken);
+        await Task.WhenAll(snapshotTask, eventsTask, dayTask);
+
+        var snapshot = await snapshotTask;
+        var rangeEvents = await eventsTask;
+        var (_, dayStart, timeZone) = await dayTask;
+
+        var filtered = FilterEvents(rangeEvents, fromUtc, toUtc, tag, snapshot)
             .Where(e => DailySchedule.LocalDay(e.OccurredAtUtc, timeZone, dayStart) == day)
             .ToList();
 

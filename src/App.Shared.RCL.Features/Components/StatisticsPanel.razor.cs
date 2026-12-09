@@ -62,6 +62,10 @@ public partial class StatisticsPanel : IDisposable
 
     [Inject] public App.Shared.RCL.Services.Board.Local.IBoardSyncRequestor SyncRequestor { get; set; } = default!;
 
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private IUndoService? _undoService;
+
     private void LogFallback(Exception ex, string message) =>
         Logger.LogDebug(ex, "{Message}", message);
 
@@ -107,6 +111,12 @@ public partial class StatisticsPanel : IDisposable
             // Best effort. Banner updates on next render.
         }
         UserDay.DayChanged += OnUserDayChanged;
+        _undoService = Services.GetService(typeof(IUndoService)) as IUndoService;
+        if (_undoService is not null)
+        {
+            _undoService.OnUndoPerformed += HandleHistoryPerformed;
+            _undoService.OnRedoPerformed += HandleHistoryPerformed;
+        }
         _heatmapToday = UserDay.Today;
         if (TryRestoreInitialOverview())
         {
@@ -164,7 +174,32 @@ public partial class StatisticsPanel : IDisposable
             // Best effort during disposal.
         }
         UserDay.DayChanged -= OnUserDayChanged;
+        if (_undoService is not null)
+        {
+            _undoService.OnUndoPerformed -= HandleHistoryPerformed;
+            _undoService.OnRedoPerformed -= HandleHistoryPerformed;
+        }
         _subscription.Dispose();
+    }
+
+    private void HandleHistoryPerformed(object? sender, EventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            try
+            {
+                await RefreshAfterDialogAsync();
+            }
+            catch
+            {
+                // Keep the current view if refresh fails.
+            }
+        });
     }
 
     private void OnBoardSyncChanged(object? sender, EventArgs e)

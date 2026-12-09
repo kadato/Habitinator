@@ -199,10 +199,21 @@ globalThis.habActivityStore = (function () {
           return;
         }
 
-        var q = tx.objectStore(EVENT_STORE).index(USER_INDEX).getAll(userKey);
+        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
+        var range;
+        try {
+          range = IDBKeyRange.bound([userKey, -Infinity], [userKey, Infinity]);
+        } catch (err) {
+          range = null;
+        }
+        var q = range
+          ? index.getAll(range)
+          : tx.objectStore(EVENT_STORE).index(USER_INDEX).getAll(userKey);
         q.onsuccess = function () {
           var rows = q.result || [];
-          rows.sort(compareRows);
+          if (!range) {
+            rows.sort(compareRows);
+          }
           resolve(rows.map(rowJson).filter(isNonEmptyString));
         };
         q.onerror = function () {

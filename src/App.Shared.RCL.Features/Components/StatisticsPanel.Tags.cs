@@ -52,21 +52,23 @@ public partial class StatisticsPanel
     private Task OnSelectAllTagsChangedAsync(bool selectAll) =>
         selectAll ? OnSelectAllTagsAsync() : OnClearTagFiltersAsync();
 
-    private static string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
+    private static string GetMultiSelectionText(IReadOnlyCollection<string> selectedValues)
     {
         if (selectedValues is null || selectedValues.Count == 0)
         {
             return Loc.Stats["All tags"];
         }
 
-        if (selectedValues.Count == 1)
+        if (selectedValues.Count <= 2)
         {
-            return selectedValues[0];
-        }
+            using var enumerator = selectedValues.GetEnumerator();
+            if (!enumerator.MoveNext())
+            {
+                return Loc.Stats["All tags"];
+            }
 
-        if (selectedValues.Count == 2)
-        {
-            return $"{selectedValues[0]}, {selectedValues[1]}";
+            var first = enumerator.Current;
+            return enumerator.MoveNext() ? $"{first}, {enumerator.Current}" : first;
         }
 
         return Loc.Stats["{0} tags selected", selectedValues.Count];

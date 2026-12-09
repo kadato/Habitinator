@@ -1309,7 +1309,7 @@
     text-transform: none !important;
     box-shadow: 0 2px 8px color-mix(in srgb, var(--mud-palette-primary) 20%, transparent) !important;
     width: 100%;
-    transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, filter var(--dur-fast) ease, transform var(--dur-fast) ease !important;
+    transition: background-color var(--dur-fast) ease, transform var(--dur-fast) ease !important;
 }
 .hab-modal__footer .hab-primary-btn.mud-button-root:hover {
     filter: brightness(1.04);

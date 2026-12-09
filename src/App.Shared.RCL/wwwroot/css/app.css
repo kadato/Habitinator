@@ -1330,9 +1330,9 @@ input[type="number"].mud-input-slot {
     min-width: 0 !important;
     width: fit-content !important;
     max-width: min(26rem, calc(100vw - 1.5rem)) !important;
-    background: color-mix(in srgb, var(--mud-palette-surface) 92%, var(--mud-palette-background-gray) 8%) !important;
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    background: color-mix(in srgb, var(--mud-palette-surface) 96%, var(--mud-palette-background-gray) 4%) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     color: var(--mud-palette-text-primary) !important;
     border-radius: var(--radius-xl) !important;
     border: 1px solid color-mix(in srgb, var(--mud-palette-divider) 70%, transparent) !important;
@@ -2398,6 +2398,12 @@ input[type="number"].mud-input-slot {
 }
 
 @media (max-width: 959.98px) {
+    .mud-snackbar.habitinator-toast,
+    .habitinator-toast {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
     /* The card header repeats the section tabs, which name the column and show the count.
        The header is a Mud root, so this rule lives here instead of the scoped BoardColumn CSS. */
     .board-column .mud-card-header {

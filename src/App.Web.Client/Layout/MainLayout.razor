@@ -211,7 +211,7 @@
     {
         if (SessionProvider.IsLoggedIn)
         {
-            _ = WarmUpCachesAsync();
+            WarmUpCaches();
         }
         else
         {
@@ -261,10 +261,10 @@
         }
 
         BoardSyncRequestor.Start();
-        _ = WarmUpCachesAsync();
+        WarmUpCaches();
     }
 
-    private async Task WarmUpCachesAsync()
+    private void WarmUpCaches()
     {
         if (!SessionProvider.IsLoggedIn || Interlocked.CompareExchange(ref _warmUpStarted, 1, 0) != 0)
         {
@@ -274,20 +274,10 @@
         try
         {
             // The loop was waiting for an explicit start, not the constructor.
+            // Statistics and streak maps load lazily when the user hovers or touches
+            // the Statistics link, or opens /stats. That avoids a 370-day query
+            // after every "/" load.
             BoardSyncRequestor.Start();
-            // Let the board sync run before the stats warmup. The warmup is
-            // only useful when the user opens Statistics.
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            if (!SessionProvider.IsLoggedIn)
-            {
-                Interlocked.Exchange(ref _warmUpStarted, 0);
-                return;
-            }
-
-            await Task.WhenAll(
-                StatsReader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days, null),
-                BoardData.GetStreakMapAsync()
-            );
         }
         catch
         {

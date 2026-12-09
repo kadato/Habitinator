@@ -366,7 +366,7 @@
                             <span class="board-habit-goal @(HabitGoalMet ? "board-habit-goal--met" : string.Empty)" title="@HabitGoalTitle" aria-label="@HabitGoalTitle">
                                 <span class="board-habit-goal__value">@HabitCounter / @HabitTargetCount</span>
                                 <span class="board-habit-goal__track" aria-hidden="true">
-                                    <span class="board-habit-goal__fill" style="width: @(HabitGoalPercent)%"></span>
+                                    <span class="board-habit-goal__fill" style="transform: scaleX(@HabitGoalScale)"></span>
                                 </span>
                                 @if (HabitGoalMet)
                                 {

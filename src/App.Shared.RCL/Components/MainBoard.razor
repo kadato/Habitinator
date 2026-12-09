@@ -59,10 +59,12 @@
             @Loc.Board["Signed out. Showing saved board data. Reconnect to sign in."]
         </MudAlert>
     }
-    @if (_isLoading && _initialLoadComplete)
-    {
-        <MudProgressLinear Color="Color.Primary" Indeterminate="true"/>
-    }
+    <div class="board-loading-bar-slot" aria-hidden="@(!(_isLoading && _initialLoadComplete))">
+        @if (_isLoading && _initialLoadComplete)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true"/>
+        }
+    </div>
 
     @if (_loadError is not null)
     {
@@ -151,6 +153,7 @@
                     @foreach (var filter in QuickFilterOptions)
                     {
                         <button type="button"
+                                @key="filter"
                                 class="@GetQuickFilterClass(filter)"
                                 aria-pressed="@((filter == QuickFilter).ToString().ToLowerInvariant())"
                                 title="@GetQuickFilterTitle(filter)"
@@ -392,11 +395,11 @@
                                   OnUseTemplate="OnboardingUseTemplateAsync"
                                   OnDismiss="OnboardingDismissAsync" />
         }
-        <div class="board-columns-stage">
-            @* Until the viewport script answers, render both branches. CSS hides the
-               wrong one, so phones never see an empty board during boot, and a failed
-               viewport script leaves a usable board instead of a blank page. *@
-            @if (_isMobileViewport is null || _isMobileViewport is true)
+        <div class="board-columns-stage @(_isMobileViewport is null ? "board-columns-stage--ssr" : null)">
+            @* During SSR, _isMobileViewport is null. Render the mobile switcher and the single
+               three-column grid. CSS shows only the active section on narrow viewports.
+               Once JS answers, only the matching mobile or desktop branch stays mounted. *@
+            @if (_isMobileViewport is true)
             {
                 <div class="board-columns-mobile" @ref="_swipeAreaRef">
                 <div class="board-section-switcher" role="tablist" aria-label="@Loc.Board["Board sections"]">
@@ -476,13 +479,57 @@
                 }
                 </div>
             }
+            @if (_isMobileViewport is null)
+            {
+                <div class="board-section-switcher" role="tablist" aria-label="@Loc.Board["Board sections"]">
+                    <button type="button"
+                            @ref="_sectionTab0Ref"
+                            role="tab"
+                            id="board-tab-0"
+                            aria-controls="board-tab-panel-0"
+                            aria-selected="@(_mobileSectionIndex == 0)"
+                            tabindex="@(_mobileSectionIndex == 0 ? "0" : "-1")"
+                            class="@GetSectionSwitcherClass(0)"
+                            @onclick="() => SetMobileSectionIndex(0)"
+                            @onkeydown="OnMobileSectionKeyDownAsync">
+                        <span class="board-section-switcher__label">@Loc.Board["Habits"]</span>
+                        <span class="board-section-switcher__count">@FilteredHabits.Count</span>
+                    </button>
+                    <button type="button"
+                            @ref="_sectionTab1Ref"
+                            role="tab"
+                            id="board-tab-1"
+                            aria-controls="board-tab-panel-1"
+                            aria-selected="@(_mobileSectionIndex == 1)"
+                            tabindex="@(_mobileSectionIndex == 1 ? "0" : "-1")"
+                            class="@GetSectionSwitcherClass(1)"
+                            @onclick="() => SetMobileSectionIndex(1)"
+                            @onkeydown="OnMobileSectionKeyDownAsync">
+                        <span class="board-section-switcher__label">@Loc.Board["Dailies"]</span>
+                        <span class="board-section-switcher__count">@DailiesDueOpenCount</span>
+                    </button>
+                    <button type="button"
+                            @ref="_sectionTab2Ref"
+                            role="tab"
+                            id="board-tab-2"
+                            aria-controls="board-tab-panel-2"
+                            aria-selected="@(_mobileSectionIndex == 2)"
+                            tabindex="@(_mobileSectionIndex == 2 ? "0" : "-1")"
+                            class="@GetSectionSwitcherClass(2)"
+                            @onclick="() => SetMobileSectionIndex(2)"
+                            @onkeydown="OnMobileSectionKeyDownAsync">
+                        <span class="board-section-switcher__label">@Loc.Board["To-dos"]</span>
+                        <span class="board-section-switcher__count">@OpenTodoCount</span>
+                    </button>
+                </div>
+            }
             @if (_isMobileViewport is null || _isMobileViewport is false)
             {
                 <div class="board-columns-desktop">
                     <MudGrid Spacing="2" Class="board-columns-grid w-100">
                         @foreach (var col in BoardColumns)
                         {
-                            <MudItem xs="12" md="4" @key="col.Section">
+                            <MudItem xs="12" md="4" @key="col.Section" Class="@GetSsrMobileSlotClass((int)col.Section)">
                                 <BoardColumn Section="col.Section"
                                              Items="col.Items"
                                              SearchQuery="@_appliedSearchText"
@@ -503,8 +550,8 @@
     else if (_isLoading && !_initialLoadComplete)
     {
         <span class="hab-visually-hidden" role="status">@Loc.Board["Loading board…"]</span>
-        <div class="board-columns-stage" aria-hidden="true">
-            @if (_isMobileViewport is null || _isMobileViewport is true)
+        <div class="board-columns-stage @(_isMobileViewport is null ? "board-columns-stage--ssr" : null)" aria-hidden="true">
+            @if (_isMobileViewport is true)
             {
                 <div class="board-columns-mobile">
                     <div class="board-section-switcher" role="group" aria-label="@Loc.Board["Loading board sections"]" aria-busy="true">
@@ -524,17 +571,34 @@
                     <BoardColumnSkeleton Section="BoardSection.Habit" />
                 </div>
             }
+            @if (_isMobileViewport is null)
+            {
+                <div class="board-section-switcher" role="group" aria-label="@Loc.Board["Loading board sections"]" aria-busy="true">
+                    <button type="button" class="board-section-switcher__btn board-section-switcher__btn--active" disabled aria-pressed="true">
+                        <span class="board-section-switcher__label">@Loc.Board["Habits"]</span>
+                        <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
+                    </button>
+                    <button type="button" class="board-section-switcher__btn" disabled aria-pressed="false">
+                        <span class="board-section-switcher__label">@Loc.Board["Dailies"]</span>
+                        <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
+                    </button>
+                    <button type="button" class="board-section-switcher__btn" disabled aria-pressed="false">
+                        <span class="board-section-switcher__label">@Loc.Board["To-dos"]</span>
+                        <MudSkeleton Width="24px" Height="20px" SkeletonType="SkeletonType.Rectangle" Class="rounded" />
+                    </button>
+                </div>
+            }
             @if (_isMobileViewport is null || _isMobileViewport is false)
             {
                 <div class="board-columns-desktop">
                     <MudGrid Spacing="2" Class="board-columns-grid w-100">
-                        <MudItem xs="12" md="4">
+                        <MudItem xs="12" md="4" Class="@GetSsrMobileSlotClass(0)">
                             <BoardColumnSkeleton Section="BoardSection.Habit" />
                         </MudItem>
-                        <MudItem xs="12" md="4">
+                        <MudItem xs="12" md="4" Class="@GetSsrMobileSlotClass(1)">
                             <BoardColumnSkeleton Section="BoardSection.Daily" />
                         </MudItem>
-                        <MudItem xs="12" md="4">
+                        <MudItem xs="12" md="4" Class="@GetSsrMobileSlotClass(2)">
                             <BoardColumnSkeleton Section="BoardSection.Todo" />
                         </MudItem>
                     </MudGrid>

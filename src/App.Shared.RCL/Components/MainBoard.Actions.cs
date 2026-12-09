@@ -90,10 +90,12 @@ public partial class MainBoard
         await CloseTagsMenuAsync();
 
         var dialog = await DialogService.ShowAsync<TagManagerDialog>(string.Empty, DialogDefaults.Wide);
-        await dialog.Result;
-
-        _lastLocalMutationTime = DateTimeOffset.UtcNow;
-        await LoadBoardAsync();
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: true })
+        {
+            _lastLocalMutationTime = DateTimeOffset.UtcNow;
+            await LoadBoardAsync();
+        }
     }
 
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
@@ -105,10 +107,12 @@ public partial class MainBoard
         await CloseTagsMenuAsync();
 
         var dialog = await DialogService.ShowAsync<ArchivedItemsDialog>(string.Empty, DialogDefaults.Wide);
-        await dialog.Result;
-
-        _lastLocalMutationTime = DateTimeOffset.UtcNow;
-        await LoadBoardAsync();
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: true })
+        {
+            _lastLocalMutationTime = DateTimeOffset.UtcNow;
+            await LoadBoardAsync();
+        }
     }
 
     private async Task CloseTagsMenuAsync()

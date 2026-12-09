@@ -232,12 +232,17 @@ public partial class MainBoard
             {
                 // No server rows were prerendered. The coordinator pulls once right
                 // after the first board load, and that pull drops rows the server
-                // deleted. Wait for it, then reload the local mirror so a demo
-                // reseed or a delete from another device cannot offer a daily the
-                // server no longer has. The wait is capped so a slow network never
-                // holds the prompt for long.
-                await WaitForInitialSyncAsync();
-                await LoadBoardAsync(usePrerenderedState: false);
+                // deleted. Wait for it only if an initial sync has not completed yet,
+                // and reload only if a sync actually completed while waiting.
+                var beforeSync = BoardSync.LastSyncedUtc;
+                if (beforeSync is null)
+                {
+                    await WaitForInitialSyncAsync();
+                    if (BoardSync.LastSyncedUtc != beforeSync)
+                    {
+                        await LoadBoardAsync(usePrerenderedState: false);
+                    }
+                }
             }
 
             var missed = DailySchedule.GetYesterdayUncompletedDailies(Dailies, today, TimeZoneService);
@@ -286,11 +291,6 @@ public partial class MainBoard
 
                 var label = committed.Count == 1 ? "1 daily" : $"{committed.Count} dailies";
                 await Notifier.NotifyAsync($"You logged {label} for yesterday.", Severity.Success);
-            }
-            else
-            {
-                await LoadBoardAsync();
-                await RefreshStreaksAsync();
             }
         }
         catch (Exception)

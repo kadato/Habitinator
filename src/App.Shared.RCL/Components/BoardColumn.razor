@@ -1,4 +1,5 @@
 @namespace App.Shared.RCL.Components
+@using Microsoft.AspNetCore.Components.Web.Virtualization
 
 <MudCard Class="@($"board-column {GetAccentClass()}")" Elevation="0" Outlined="false">
     <MudCardHeader Class="pb-1">
@@ -267,11 +268,22 @@
             else
             {
                 <div class="board-list" role="list" aria-label="@Loc.Board["{0} items", GetTitle()]">
-                    @foreach (var item in visibleItems)
+                    @if (visibleItems.Count > 40)
                     {
-                        <div @key="item.Id" class="board-list-item" role="listitem">
-                            @ItemCard(item)
-                        </div>
+                        <Virtualize Items="@AsVirtualizeItems(visibleItems)" Context="item" ItemSize="92" OverscanCount="6">
+                            <div @key="item.Id" class="board-list-item" role="listitem">
+                                @ItemCard(item)
+                            </div>
+                        </Virtualize>
+                    }
+                    else
+                    {
+                        @foreach (var item in visibleItems)
+                        {
+                            <div @key="item.Id" class="board-list-item" role="listitem">
+                                @ItemCard(item)
+                            </div>
+                        }
                     }
                 </div>
             }

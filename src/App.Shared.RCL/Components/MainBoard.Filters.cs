@@ -25,6 +25,14 @@ public partial class MainBoard
     private readonly HashSet<int> _mountedMobileSections = [];
     private ColumnSpec[] _cachedBoardColumns = [];
     private List<string> _cachedTagMenu = [];
+    private IReadOnlyList<HabitItem>? _lastTagMenuHabits;
+    private IReadOnlyList<DailyItem>? _lastTagMenuDailies;
+    private IReadOnlyList<TodoItem>? _lastTagMenuTodos;
+    private IReadOnlyList<HabitItem>? _lastFilteredHabitsSource;
+    private IReadOnlyList<DailyItem>? _lastFilteredDailiesSource;
+    private IReadOnlyList<TodoItem>? _lastFilteredTodosSource;
+    private string? _lastFilterSignature;
+    private DateOnly _lastFilterDay;
     private string _cachedTagsTriggerTitle = Loc.Board["Filter by tags"];
     private int _cachedDailiesDueOpenCount;
     private int _cachedOpenTodoCount;
@@ -55,6 +63,18 @@ public partial class MainBoard
         index == _mobileSectionIndex
             ? "board-section-switcher__btn board-section-switcher__btn--active"
             : "board-section-switcher__btn";
+
+    private string? GetSsrMobileSlotClass(int sectionIndex)
+    {
+        if (_isMobileViewport is not null)
+        {
+            return null;
+        }
+
+        return sectionIndex == _mobileSectionIndex
+            ? "board-col-slot--mobile-active"
+            : "board-col-slot--mobile-hidden";
+    }
 
     private string GetTagsTriggerClass() =>
         SelectedFilterTagCount > 0
@@ -223,6 +243,7 @@ public partial class MainBoard
     private void RecomputeFilters()
     {
         _appliedSearchText = _searchText;
+        var today = UserDay.Today;
         if (_quickFilter == BoardQuickFilter.All
             && _selectedFilterTags.Count == 0
             && string.IsNullOrWhiteSpace(_searchText))
@@ -233,15 +254,35 @@ public partial class MainBoard
             _filteredHabits = Habits;
             _filteredDailies = Dailies;
             _filteredTodos = Todos;
+            _lastFilteredHabitsSource = null;
+            _lastFilteredDailiesSource = null;
+            _lastFilteredTodosSource = null;
+            _lastFilterSignature = null;
         }
         else
         {
-            _filteredHabits = FilterItems(Habits, BoardSection.Habit);
-            _filteredDailies = FilterItems(Dailies, BoardSection.Daily);
-            _filteredTodos = FilterItems(Todos, BoardSection.Todo);
+            var filterSignature = $"{(int)_quickFilter}|{_requireAllFilterTags}|{_searchText.Trim()}|{string.Join('\u001f', _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))}";
+            var filterCriteriaChanged = !string.Equals(filterSignature, _lastFilterSignature, StringComparison.Ordinal)
+                || _lastFilterDay != today;
+            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredHabitsSource, Habits))
+            {
+                _filteredHabits = FilterItems(Habits, BoardSection.Habit);
+                _lastFilteredHabitsSource = Habits;
+            }
+            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredDailiesSource, Dailies))
+            {
+                _filteredDailies = FilterItems(Dailies, BoardSection.Daily);
+                _lastFilteredDailiesSource = Dailies;
+            }
+            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredTodosSource, Todos))
+            {
+                _filteredTodos = FilterItems(Todos, BoardSection.Todo);
+                _lastFilteredTodosSource = Todos;
+            }
+            _lastFilterSignature = filterSignature;
+            _lastFilterDay = today;
         }
 
-        var today = UserDay.Today;
         _cachedDailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
         _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
         _todayDailyScheduled = Dailies.Count(d =>
@@ -253,11 +294,19 @@ public partial class MainBoard
         _todayOverdueCount =
             Dailies.Count(d => !d.IsCompleted && DailyRollover.GetOldestMiss(d, today, TimeZoneService) is not null)
             + Todos.Count(t => !t.IsCompleted && t.TodoDueDate is { } due && due < today);
-        _cachedTagMenu = Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
-            .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        if (!ReferenceEquals(_lastTagMenuHabits, Habits)
+            || !ReferenceEquals(_lastTagMenuDailies, Dailies)
+            || !ReferenceEquals(_lastTagMenuTodos, Todos))
+        {
+            _lastTagMenuHabits = Habits;
+            _lastTagMenuDailies = Dailies;
+            _lastTagMenuTodos = Todos;
+            _cachedTagMenu = Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
+                .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
         _cachedTagsTriggerTitle = SelectedFilterTagCount == 0
             ? Loc.Board["Filter by tags"]
             : Loc.Board["Tags: {0}", string.Join(", ", _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))];

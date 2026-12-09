@@ -22,7 +22,7 @@ public static class DailyRollover
     /// oldest such date. Items checked off today are never overdue.
     /// </summary>
     public static IReadOnlyDictionary<Guid, DateOnly> GetOverdueSince(
-        IReadOnlyList<DailyItem> dailies,
+        IEnumerable<DailyItem> dailies,
         DateOnly today,
         IUserTimeZoneService? tz = null,
         int maxDaysBack = MaxCatchUpDays)

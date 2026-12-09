@@ -196,24 +196,83 @@ public partial class GlobalTimerPanel : IDisposable
         return false;
     }
 
+    private readonly List<(BoardSection Section, Guid Id, string Title)> _lastTargetSignature = [];
+    private bool _hasDuplicateTargetTitles;
+
+    private bool AreSessionTargetEntriesUnchanged()
+    {
+        if (_hasDuplicateTargetTitles || (_lastTargetSignature.Count == 0 && (Habits.Count + Dailies.Count + Todos.Count) == 0))
+        {
+            return false;
+        }
+
+        var total = Habits.Count + Dailies.Count + Todos.Count;
+        if (total != _lastTargetSignature.Count)
+        {
+            return false;
+        }
+
+        var idx = 0;
+        foreach (var h in Habits)
+        {
+            var entry = _lastTargetSignature[idx++];
+            if (entry.Section != BoardSection.Habit || entry.Id != h.Id || !string.Equals(entry.Title, h.Title, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        foreach (var d in Dailies)
+        {
+            var entry = _lastTargetSignature[idx++];
+            if (entry.Section != BoardSection.Daily || entry.Id != d.Id || !string.Equals(entry.Title, d.Title, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        foreach (var t in Todos)
+        {
+            var entry = _lastTargetSignature[idx++];
+            if (entry.Section != BoardSection.Todo || entry.Id != t.Id || !string.Equals(entry.Title, t.Title, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private void RebuildSessionTargetOptions()
     {
-        _sessionLabelToTarget.Clear();
+        if (AreSessionTargetEntriesUnchanged())
+        {
+            return;
+        }
 
-        var all = new List<(BoardSection Section, BoardItem Item)>();
+        _sessionLabelToTarget.Clear();
+        _lastTargetSignature.Clear();
+        _hasDuplicateTargetTitles = false;
+
+        var total = Habits.Count + Dailies.Count + Todos.Count;
+        var all = new List<(BoardSection Section, BoardItem Item)>(total);
+        _lastTargetSignature.EnsureCapacity(total);
         foreach (var h in Habits)
         {
             all.Add((BoardSection.Habit, h));
+            _lastTargetSignature.Add((BoardSection.Habit, h.Id, h.Title));
         }
 
         foreach (var d in Dailies)
         {
             all.Add((BoardSection.Daily, d));
+            _lastTargetSignature.Add((BoardSection.Daily, d.Id, d.Title));
         }
 
         foreach (var t in Todos)
         {
             all.Add((BoardSection.Todo, t));
+            _lastTargetSignature.Add((BoardSection.Todo, t.Id, t.Title));
         }
 
         var groups = all
@@ -222,6 +281,10 @@ public partial class GlobalTimerPanel : IDisposable
         foreach (var g in groups)
         {
             var disambiguate = g.Count() > 1;
+            if (disambiguate)
+            {
+                _hasDuplicateTargetTitles = true;
+            }
             foreach (var (section, item) in g
                          .OrderBy(x => x.Section)
                          .ThenBy(x => x.Item.Id))

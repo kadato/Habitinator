@@ -25,6 +25,7 @@ globalThis.HabitinatorMobileBack = (function () {
     var expectingDomRemoval = false;
     var expectTimer = 0;
     var observer = null;
+    var recountFrame = 0;
 
     function isDrawerOpen(el) {
         return el?.classList
@@ -93,6 +94,16 @@ globalThis.HabitinatorMobileBack = (function () {
             }
         }
         prevCount = n;
+    }
+
+    function scheduleRecount() {
+        if (recountFrame) {
+            return;
+        }
+        recountFrame = requestAnimationFrame(function () {
+            recountFrame = 0;
+            recount();
+        });
     }
 
     function onPopState() {
@@ -190,7 +201,7 @@ globalThis.HabitinatorMobileBack = (function () {
             if (!document.body) {
                 return;
             }
-            observer = new MutationObserver(recount);
+            observer = new MutationObserver(scheduleRecount);
             observer.observe(document.body, {
                 childList: true,
                 subtree: true,

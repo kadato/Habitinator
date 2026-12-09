@@ -197,27 +197,50 @@ public partial class BoardColumn : IAsyncDisposable
 
     private sealed record ColumnFilterChoice(string Label, bool IsActive, Action Select);
 
-    private IReadOnlyList<ColumnFilterChoice> GetColumnFilterChoices() => Section switch
+    private (BoardSection Section, int FilterKey)? _filterChoicesCacheKey;
+    private IReadOnlyList<ColumnFilterChoice> _filterChoicesCache = [];
+
+    private IReadOnlyList<ColumnFilterChoice> GetColumnFilterChoices()
     {
-        BoardSection.Habit =>
-        [
-            new(Loc.Board["All"], _habitFilter == HabitListFilter.All, () => SetHabitFilter(HabitListFilter.All)),
-            new(Loc.Board["1-2 logs"], _habitFilter == HabitListFilter.Weak, () => SetHabitFilter(HabitListFilter.Weak)),
-            new(Loc.Board["3+ logs"], _habitFilter == HabitListFilter.Strong, () => SetHabitFilter(HabitListFilter.Strong))
-        ],
-        BoardSection.Daily =>
-        [
-            new(Loc.Board["All"], _dailyFilter == DailyListFilter.All, () => SetDailyFilter(DailyListFilter.All)),
-            new(Loc.Board["Due now"], _dailyFilter == DailyListFilter.Due, () => SetDailyFilter(DailyListFilter.Due)),
-            new(Loc.Board["Later"], _dailyFilter == DailyListFilter.NotDue, () => SetDailyFilter(DailyListFilter.NotDue))
-        ],
-        _ =>
-        [
-            new(Loc.Board["Active"], _todoFilter == TodoListFilter.Active, () => SetTodoFilter(TodoListFilter.Active)),
-            new(Loc.Board["Scheduled"], _todoFilter == TodoListFilter.Scheduled, () => SetTodoFilter(TodoListFilter.Scheduled)),
-            new(Loc.Board["Done"], _todoFilter == TodoListFilter.Done, () => SetTodoFilter(TodoListFilter.Done))
-        ]
-    };
+        var filterKey = Section switch
+        {
+            BoardSection.Habit => (int)_habitFilter,
+            BoardSection.Daily => (int)_dailyFilter,
+            _ => (int)_todoFilter
+        };
+        var key = (Section, filterKey);
+        if (_filterChoicesCacheKey == key)
+        {
+            return _filterChoicesCache;
+        }
+
+        _filterChoicesCacheKey = key;
+        _filterChoicesCache = Section switch
+        {
+            BoardSection.Habit =>
+            [
+                new(Loc.Board["All"], _habitFilter == HabitListFilter.All, () => SetHabitFilter(HabitListFilter.All)),
+                new(Loc.Board["1-2 logs"], _habitFilter == HabitListFilter.Weak, () => SetHabitFilter(HabitListFilter.Weak)),
+                new(Loc.Board["3+ logs"], _habitFilter == HabitListFilter.Strong, () => SetHabitFilter(HabitListFilter.Strong))
+            ],
+            BoardSection.Daily =>
+            [
+                new(Loc.Board["All"], _dailyFilter == DailyListFilter.All, () => SetDailyFilter(DailyListFilter.All)),
+                new(Loc.Board["Due now"], _dailyFilter == DailyListFilter.Due, () => SetDailyFilter(DailyListFilter.Due)),
+                new(Loc.Board["Later"], _dailyFilter == DailyListFilter.NotDue, () => SetDailyFilter(DailyListFilter.NotDue))
+            ],
+            _ =>
+            [
+                new(Loc.Board["Active"], _todoFilter == TodoListFilter.Active, () => SetTodoFilter(TodoListFilter.Active)),
+                new(Loc.Board["Scheduled"], _todoFilter == TodoListFilter.Scheduled, () => SetTodoFilter(TodoListFilter.Scheduled)),
+                new(Loc.Board["Done"], _todoFilter == TodoListFilter.Done, () => SetTodoFilter(TodoListFilter.Done))
+            ]
+        };
+        return _filterChoicesCache;
+    }
+
+    private static ICollection<BoardItem> AsVirtualizeItems(IReadOnlyList<BoardItem> items) =>
+        items as ICollection<BoardItem> ?? [.. items];
 
     private bool IsDefaultColumnFilter() => Section switch
     {

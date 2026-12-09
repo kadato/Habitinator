@@ -367,13 +367,17 @@ public partial class MainBoard : IAsyncDisposable
 
             // Local mirror is empty. Wait briefly for auth state before pulling remote rows
             // so a returning user never sees an empty board flash before the initial hydrate.
+            var wasLoggedIn = ClientSession.IsLoggedIn;
             await EnsureAuthReadyAsync();
-            await LoadAsync(() => LoadBoardAsync());
-            if (_loadError is not null || HasBoardItems())
+            if (!wasLoggedIn && ClientSession.IsLoggedIn)
             {
-                _initialLoadComplete = true;
-                InitialBoardLoad.MarkComplete();
-                return;
+                await LoadAsync(() => LoadBoardAsync());
+                if (_loadError is not null || HasBoardItems())
+                {
+                    _initialLoadComplete = true;
+                    InitialBoardLoad.MarkComplete();
+                    return;
+                }
             }
 
             // Empty local mirror. Pull once while skeletons stay up. A returning
@@ -388,9 +392,8 @@ public partial class MainBoard : IAsyncDisposable
                     // timeout when the server is unreachable. The sync loop retries later.
                     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                     await BoardSyncRequestor.SyncNowAsync(cts.Token);
+                    await LoadBoardAsync();
                 }
-
-                await LoadBoardAsync();
             }
             catch
             {

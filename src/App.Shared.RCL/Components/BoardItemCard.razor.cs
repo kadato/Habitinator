@@ -343,6 +343,9 @@ public partial class BoardItemCard
 
     private int HabitGoalPercent => Habit is { } habit ? HabitGoal.ProgressPercent(habit) : 0;
 
+    private string HabitGoalScale =>
+        (HabitGoalPercent / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
     private string HabitGoalTitle =>
         Habit is { TargetCount: { } target } habit
             ? Loc.Board["{0} of {1} positive logs {2}", habit.Counter, target, HabitGoal.PeriodWord(habit.ResetPeriod)]

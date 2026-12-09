@@ -53,6 +53,22 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   let isListenersAdded = false;
   let isEnabled = true;
 
+  function isTextEditing() {
+    const activeElement = document.activeElement;
+    if (!activeElement) {
+      return false;
+    }
+    const tag = activeElement.tagName.toLowerCase();
+    if (tag === 'textarea' || activeElement.isContentEditable) {
+      return true;
+    }
+    if (tag === 'input') {
+      const type = (activeElement.type || 'text').toLowerCase();
+      return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image', 'hidden'].includes(type);
+    }
+    return false;
+  }
+
   function isEditing() {
     const activeElement = document.activeElement;
     return activeElement && (
@@ -542,11 +558,11 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   function handleUndo(e, modalOpen) {
-    const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && matchesKey(e, 'KeyZ', 'z');
+    const isUndo = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && matchesKey(e, 'KeyZ', 'z');
     if (!isUndo) {
       return false;
     }
-    if (isEditing() || modalOpen) {
+    if (isTextEditing() || modalOpen) {
       return true;
     }
     e.preventDefault();
@@ -565,7 +581,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     if (!isRedo) {
       return false;
     }
-    if (isEditing() || modalOpen) {
+    if (isTextEditing() || modalOpen) {
       return true;
     }
     e.preventDefault();

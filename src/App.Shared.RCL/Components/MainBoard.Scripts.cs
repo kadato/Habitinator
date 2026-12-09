@@ -87,11 +87,15 @@ public partial class MainBoard
             : $"habitinator-onboarding-dismissed:{email}";
     }
 
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "String JS interop return value is primitive and trim-safe.")]
     private async Task LoadOnboardingDismissedAsync()
     {
         try
         {
-            var value = await JS.InvokeAsync<string?>("localStorage.getItem", OnboardingStorageKey());
+            var key = OnboardingStorageKey();
+            var value = JS is IJSInProcessRuntime sync
+                ? sync.Invoke<string?>("localStorage.getItem", key)
+                : await JS.InvokeAsync<string?>("localStorage.getItem", key);
             _onboardingDismissed = string.Equals(value, "1", StringComparison.Ordinal);
         }
         catch
@@ -333,24 +337,28 @@ public partial class MainBoard
         try
         {
             _selfRef = DotNetObjectReference.Create(this);
-            await ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.CommandPalette);
+            await Task.WhenAll(
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.CommandPalette),
+                ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.BoardViewport));
             await KeyboardShortcutsJs.StartAsync(JS, _selfRef);
 
-            await ScriptLoaderJs.LoadAsync(JS, ScriptLoaderJs.BoardViewport);
             var previousMobile = _isMobileViewport;
-            try
+            if (_isMobileViewport is null || _isPhoneViewport is null)
             {
-                _isMobileViewport = await BoardViewportJs.IsMobileAsync(JS);
-                _isPhoneViewport = await BoardViewportJs.IsPhoneAsync(JS);
-                UiSessionState.IsMobileViewport = _isMobileViewport;
-                UiSessionState.IsPhoneViewport = _isPhoneViewport;
-            }
-            catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-            {
-                // Leave the viewport unknown. The board renders both branches and CSS
-                // picks one, so a failed probe cannot leave a phone with an empty board.
-                _isMobileViewport = null;
-                _isPhoneViewport = null;
+                try
+                {
+                    _isMobileViewport = await BoardViewportJs.IsMobileAsync(JS);
+                    _isPhoneViewport = await BoardViewportJs.IsPhoneAsync(JS);
+                    UiSessionState.IsMobileViewport = _isMobileViewport;
+                    UiSessionState.IsPhoneViewport = _isPhoneViewport;
+                }
+                catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
+                {
+                    // Leave the viewport unknown. The board renders both branches and CSS
+                    // picks one, so a failed probe cannot leave a phone with an empty board.
+                    _isMobileViewport = null;
+                    _isPhoneViewport = null;
+                }
             }
             await BoardViewportJs.WatchAsync(JS, _selfRef);
             if (_isMobileViewport is not null && _isMobileViewport != previousMobile)

@@ -113,40 +113,50 @@ public partial class BoardColumn
 
     private bool PruneSortOrderOverrides(Dictionary<Guid, BoardItem> byId)
     {
-        var removed = false;
-        foreach (var id in _sortOrderOverrides.Keys.ToList())
+        if (_sortOrderOverrides.Count == 0)
         {
-            if (!byId.TryGetValue(id, out var item))
-            {
-                _sortOrderOverrides.Remove(id);
-                removed = true;
-                continue;
-            }
+            return false;
+        }
 
-            if (item.SortOrder is { } serverOrder
-                && Math.Abs(serverOrder - _sortOrderOverrides[id]) < 0.0001)
+        List<Guid>? toRemove = null;
+        foreach (var (id, pendingOrder) in _sortOrderOverrides)
+        {
+            if (!byId.TryGetValue(id, out var item)
+                || (item.SortOrder is { } serverOrder && Math.Abs(serverOrder - pendingOrder) < 0.0001))
             {
-                _sortOrderOverrides.Remove(id);
-                removed = true;
+                (toRemove ??= []).Add(id);
             }
         }
 
-        return removed;
+        if (toRemove is null)
+        {
+            return false;
+        }
+
+        foreach (var id in toRemove)
+        {
+            _sortOrderOverrides.Remove(id);
+        }
+
+        return true;
     }
 
     private bool PruneOptimisticOverrides(Dictionary<Guid, BoardItem> byId)
     {
-        var removed = false;
-        foreach (var id in _optimisticOverrides.Keys.ToList())
+        if (_optimisticOverrides.Count == 0)
+        {
+            return false;
+        }
+
+        List<Guid>? toRemove = null;
+        foreach (var (id, overrideItem) in _optimisticOverrides)
         {
             if (!byId.TryGetValue(id, out var serverItem))
             {
-                _optimisticOverrides.Remove(id);
-                removed = true;
+                (toRemove ??= []).Add(id);
                 continue;
             }
 
-            var overrideItem = _optimisticOverrides[id];
             var match = CommonMatches(serverItem, overrideItem) && Section switch
             {
                 BoardSection.Habit => serverItem is HabitItem serverHabit && overrideItem is HabitItem overrideHabit
@@ -172,12 +182,21 @@ public partial class BoardColumn
 
             if (match)
             {
-                _optimisticOverrides.Remove(id);
-                removed = true;
+                (toRemove ??= []).Add(id);
             }
         }
 
-        return removed;
+        if (toRemove is null)
+        {
+            return false;
+        }
+
+        foreach (var id in toRemove)
+        {
+            _optimisticOverrides.Remove(id);
+        }
+
+        return true;
     }
 
     private static bool CommonMatches(BoardItem serverItem, BoardItem overrideItem)
@@ -272,7 +291,7 @@ public partial class BoardColumn
     private List<BoardItem> FilterDailies()
     {
         var today = BoardToday();
-        var dailies = EffectiveItems.OfType<DailyItem>().ToList();
+        var dailies = EffectiveItems.OfType<DailyItem>();
         _overdueSinceByItemId = DailyRollover.GetOverdueSince(dailies, today, TimeZoneService);
         return _dailyFilter switch
         {
@@ -349,7 +368,7 @@ public partial class BoardColumn
     private async Task<bool> ApplyMutationAsync(
         Guid itemId,
         Action apply,
-        Action onSuccess,
+        Func<bool> onSuccess,
         Action rollback,
         Func<Task> mutation,
         string failureMessage)
@@ -368,9 +387,13 @@ public partial class BoardColumn
 
         if (ok)
         {
-            onSuccess();
-            InvalidateVisibleCache();
-            StateHasChanged();
+            // When OnChanged re-rendered with the updated snapshot,
+            // PruneOptimisticState may have cleared the optimistic entry.
+            if (onSuccess())
+            {
+                InvalidateVisibleCache();
+                StateHasChanged();
+            }
         }
         else
         {

@@ -1,4 +1,5 @@
 .board-shell {
+    position: relative;
     --board-sticky-top: 4.5rem;
     color: var(--mud-palette-text-primary);
     display: flex;
@@ -7,6 +8,17 @@
     /* App bar + MudMainContent padding */
     min-height: calc(100vh - 7rem);
     min-height: calc(100dvh - 7rem);
+}
+
+.board-loading-bar-slot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 20;
+    pointer-events: none;
+    overflow: hidden;
 }
 
 @media (max-width: 959.98px) {
@@ -358,6 +370,18 @@
 
     .board-columns-desktop {
         display: none !important;
+    }
+
+    .board-columns-stage--ssr .board-columns-desktop {
+        display: block !important;
+    }
+
+    .board-columns-stage--ssr ::deep .board-col-slot--mobile-hidden {
+        display: none !important;
+    }
+
+    .board-columns-stage--ssr ::deep .board-col-slot--mobile-active {
+        padding-top: var(--space-5) !important;
     }
 
     .board-section-switcher {

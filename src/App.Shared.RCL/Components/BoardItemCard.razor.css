@@ -747,9 +747,12 @@ a.board-todo-due:hover {
 
 .board-habit-goal__fill {
     display: block;
+    width: 100%;
     height: 100%;
     border-radius: inherit;
     background: currentColor;
+    transform-origin: left;
+    transition: transform var(--dur-normal) var(--ease-out);
 }
 
 .board-habit-goal__check {

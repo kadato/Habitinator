@@ -42,13 +42,18 @@ public interface ICacheInvalidationPublisher
         PublishAsync(userId, cancellationToken);
 }
 
-public sealed class PostgresCacheInvalidationPublisher(NpgsqlDataSource dataSource) : ICacheInvalidationPublisher
+public sealed class PostgresCacheInvalidationPublisher(
+    NpgsqlDataSource dataSource,
+    WebInstanceId? instanceId = null) : ICacheInvalidationPublisher
 {
     public Task PublishAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        PublishPayloadAsync(userId.ToString("D"), cancellationToken);
+        PublishPayloadAsync(FormatPayload(userId.ToString("D")), cancellationToken);
 
     public Task PublishBoardOnlyAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        PublishPayloadAsync($"{userId:D}:board", cancellationToken);
+        PublishPayloadAsync(FormatPayload($"{userId:D}:board"), cancellationToken);
+
+    private string FormatPayload(string target) =>
+        instanceId is { Value.Length: > 0 } ? $"{target}|{instanceId.Value}" : target;
 
     private async Task PublishPayloadAsync(string payload, CancellationToken cancellationToken)
     {
@@ -151,15 +156,27 @@ public sealed class CacheInvalidationListener(
     {
         if (string.Equals(args.Channel, CacheInvalidationChannel.Name, StringComparison.Ordinal))
         {
+            var span = args.Payload.AsSpan();
+            var sep = span.IndexOf('|');
+            if (sep > 0 && sep < span.Length - 1)
+            {
+                if (span[(sep + 1)..].Equals(instanceId.Value, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                span = span[..sep];
+            }
+
             const string boardSuffix = ":board";
-            if (args.Payload.EndsWith(boardSuffix, StringComparison.Ordinal)
-                && Guid.TryParse(args.Payload.AsSpan(0, args.Payload.Length - boardSuffix.Length), out var boardUserId))
+            if (span.EndsWith(boardSuffix, StringComparison.Ordinal)
+                && Guid.TryParse(span[..^boardSuffix.Length], out var boardUserId))
             {
                 invalidator.InvalidateBoardOnly(boardUserId);
                 return;
             }
 
-            if (Guid.TryParse(args.Payload, out var userId))
+            if (Guid.TryParse(span, out var userId))
             {
                 invalidator.Invalidate(userId);
                 return;

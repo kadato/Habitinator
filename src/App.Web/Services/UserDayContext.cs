@@ -29,11 +29,30 @@ internal static class UserDayContext
         IUserTimeZoneService timeZone,
         CancellationToken cancellationToken)
     {
+        if (timeZone is ServerTimeZoneService serverTz
+            && serverTz.TryGetCachedDayContext(userId, out var cached))
+        {
+            return cached;
+        }
+
         var prefs = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => u.UserPreferences)
             .FirstOrDefaultAsync(cancellationToken);
         timeZone.SetOverride(prefs?.TimeZoneOverrideId);
-        return (DailySchedule.LocalToday(timeZone, prefs?.DayStartLocalTime), prefs?.DayStartLocalTime, prefs?.TimeZoneOverrideId);
+        var result = (
+            DailySchedule.LocalToday(timeZone, prefs?.DayStartLocalTime),
+            prefs?.DayStartLocalTime,
+            prefs?.TimeZoneOverrideId);
+        if (timeZone is ServerTimeZoneService serverTzToCache)
+        {
+            serverTzToCache.SetCachedDayContext(
+                userId,
+                result.Item1,
+                result.DayStartLocalTime,
+                result.TimeZoneOverrideId);
+        }
+
+        return result;
     }
 }

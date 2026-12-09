@@ -457,7 +457,7 @@ public sealed partial class BoardPersistenceService
         List<BoardItemEntity> entities,
         CancellationToken cancellationToken)
     {
-        var (today, dayStart) = await UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
+        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
         var dailies = entities.Where(x => x.Section == BoardSection.Daily).ToList();
         var streaks = dailies.Count == 0
             ? EmptyDailyStreaks
@@ -492,7 +492,7 @@ public sealed partial class BoardPersistenceService
         await dbContext.SaveChangesAsync(cancellationToken);
         await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
 
-        var (today, dayStart) = await UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
+        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
         var dailies = entities.Where(x => x.Section == BoardSection.Daily).ToList();
         var streaks = dailies.Count == 0
             ? EmptyDailyStreaks

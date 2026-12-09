@@ -145,8 +145,8 @@ public static class DependencyInjectionExtensions
         services.AddScoped<BoardRemoteNotifyBridge>();
         services.AddSingleton(sp => new MemoryCacheStore<CachedBoardSnapshot>(
             sp.GetRequiredService<IMemoryCache>(),
-            "",
-            TimeSpan.FromSeconds(30)));
+            "snapshot_",
+            TimeSpan.FromMinutes(5)));
         services.AddSingleton(sp => new MemoryCacheStore<CachedStreakMap>(
             sp.GetRequiredService<IMemoryCache>(),
             "streak_map_",

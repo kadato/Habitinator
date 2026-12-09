@@ -2,6 +2,7 @@ using App.Web.Services;
 
 using FluentAssertions;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -241,6 +242,63 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
     public void Fanout_payload_rejects_unreadable_values(string payload)
     {
         BoardFanoutPayload.TryParse(payload, out _, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Notifier_excludes_originating_signalr_connection_when_header_is_present()
+    {
+        var invalidator = Substitute.For<IBoardCacheInvalidator>();
+        var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
+        var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
+        var hubFanout = Substitute.For<IBoardHubFanout>();
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Board-Hub-Connection-Id"] = "conn-123";
+        var accessor = Substitute.For<IHttpContextAccessor>();
+        accessor.HttpContext.Returns(httpContext);
+        var notifier = new BoardChangeNotifier(
+            invalidator,
+            cachePublisher,
+            fanoutPublisher,
+            hubFanout,
+            NullLogger<BoardChangeNotifier>.Instance,
+            accessor);
+        var userId = Guid.NewGuid();
+
+        await notifier.NotifyBoardChangedAsync(userId);
+
+        await hubFanout.Received(1).SendBoardChangedAsync(userId, "conn-123");
+        await hubFanout.DidNotReceive().SendBoardChangedAsync(userId);
+    }
+
+    [Fact]
+    public async Task MemoryCacheStore_coalesces_concurrent_misses_and_guards_against_invalidation()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var store = new MemoryCacheStore<string>(memory, "test:", TimeSpan.FromMinutes(5));
+        var key = Guid.NewGuid();
+        var calls = 0;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var tasks = Enumerable.Range(0, 8).Select(_ => store.GetOrCreateAsync(
+            key,
+            isValid: null,
+            async _ =>
+            {
+                Interlocked.Increment(ref calls);
+                started.TrySetResult();
+                await release.Task;
+                return "stale-value";
+            })).ToArray();
+
+        await started.Task;
+        store.Invalidate(key);
+        release.SetResult();
+
+        var results = await Task.WhenAll(tasks);
+        calls.Should().Be(1, "concurrent cache misses must share one factory invocation");
+        results.Should().AllSatisfy(r => r.Value.Should().Be("stale-value"));
+        store.TryGet(key, out _).Should().BeFalse("an invalidated in-flight load must not repopulate the cache");
     }
 
     private static IBoardHubFanout CreateHubFanout()

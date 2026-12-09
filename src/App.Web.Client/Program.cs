@@ -20,9 +20,12 @@ builder.Services.AddHabitinatorMudServices();
 builder.Services.AddScoped<LazyAssemblyLoader>();
 builder.Services.AddScoped<IFeatureAssemblyPreloader, WasmFeatureAssemblyPreloader>();
 
-// Configure Named HttpClient "api" referencing the host's base URL
+// The named "api" HttpClient uses the host base URL. BoardHubConnectionHeaderHandler adds the
+// SignalR connection id to mutations, so the server does not notify the tab that sent them.
 Uri baseUri = new(builder.HostEnvironment.BaseAddress);
-builder.Services.AddHttpClient("api", client => client.BaseAddress = baseUri);
+builder.Services.AddTransient<BoardHubConnectionHeaderHandler>();
+builder.Services.AddHttpClient("api", client => client.BaseAddress = baseUri)
+    .AddHttpMessageHandler<BoardHubConnectionHeaderHandler>();
 
 // Register platform abstractions
 builder.Services.AddSingleton<ILocalSettingsStore, WasmLocalSettingsStore>();

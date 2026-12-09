@@ -48,19 +48,37 @@ public sealed partial class BoardPersistenceService
     public async Task<BoardSnapshot> GetSnapshotAsync(Guid userId, int? limit, CancellationToken cancellationToken = default)
     {
         using var activity = AppTelemetry.Activity.StartActivity("board.snapshot");
-        if (limit is null && snapshotCache.TryGet(userId, out var cached))
+        if (limit is null)
         {
-            timeZone.SetOverride(cached.TimeZoneOverrideId);
-            var cachedToday = DailySchedule.LocalToday(timeZone, cached.DayStartLocalTime);
-            if (cached.Today == cachedToday)
-            {
-                AppTelemetry.RecordSnapshotCache(hit: true);
-                return cached.Snapshot;
-            }
+            var (cachedEntry, hit) = await snapshotCache.GetOrCreateAsync(
+                userId,
+                cached =>
+                {
+                    timeZone.SetOverride(cached.TimeZoneOverrideId);
+                    return cached.Today == DailySchedule.LocalToday(timeZone, cached.DayStartLocalTime);
+                },
+                async ct =>
+                {
+                    var (snapshot, today, dayStart, tzOverride, streakMap) =
+                        await LoadSnapshotFromDbAsync(userId, limit: null, ct);
+                    streakCache.Set(userId, new CachedStreakMap(streakMap, today, dayStart, tzOverride));
+                    return new CachedBoardSnapshot(snapshot, today, dayStart, tzOverride);
+                },
+                cancellationToken);
+            timeZone.SetOverride(cachedEntry.TimeZoneOverrideId);
+            AppTelemetry.RecordSnapshotCache(hit);
+            return cachedEntry.Snapshot;
         }
 
-        var (today, dayStart, tzOverride) = await TodayAndDayStartFullAsync(userId, cancellationToken);
         AppTelemetry.RecordSnapshotCache(hit: false);
+        var (uncachedSnapshot, _, _, _, _) = await LoadSnapshotFromDbAsync(userId, limit, cancellationToken);
+        return uncachedSnapshot;
+    }
+
+    private async Task<(BoardSnapshot Snapshot, DateOnly Today, TimeSpan? DayStart, string? TzOverride, Dictionary<Guid, int> StreakMap)>
+        LoadSnapshotFromDbAsync(Guid userId, int? limit, CancellationToken cancellationToken)
+    {
+        var (today, dayStart, tzOverride) = await TodayAndDayStartFullAsync(userId, cancellationToken);
         await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var query = LiveBoardItems(readDb, userId)
             .AsNoTracking()
@@ -78,38 +96,33 @@ public sealed partial class BoardPersistenceService
         var dailies = items.Where(x => x.Section == BoardSection.Daily).ToList();
         var dailyStreaks = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
         var snapshot = BuildSnapshot(items, today, dailyStreaks, truncated);
-        if (limit is null)
-        {
-            snapshotCache.Set(userId, new CachedBoardSnapshot(snapshot, today, dayStart, tzOverride));
-            var streakMap = new Dictionary<Guid, int>(dailyStreaks);
-            streakCache.Set(userId, new CachedStreakMap(streakMap, today, dayStart, tzOverride));
-        }
-
+        var streakMap = new Dictionary<Guid, int>(dailyStreaks);
         AppTelemetry.RecordSnapshot(snapshot.Habits.Count + snapshot.Dailies.Count + snapshot.Todos.Count);
-        return snapshot;
+        return (snapshot, today, dayStart, tzOverride, streakMap);
     }
 
     public async Task<Dictionary<Guid, int>> GetDailyStreakMapAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        if (streakCache.TryGet(userId, out var cached))
-        {
-            timeZone.SetOverride(cached.TimeZoneOverrideId);
-            var cachedToday = DailySchedule.LocalToday(timeZone, cached.DayStartLocalTime);
-            if (cached.Today == cachedToday)
+        var (cachedEntry, _) = await streakCache.GetOrCreateAsync(
+            userId,
+            cached =>
             {
-                return cached.Streaks;
-            }
-        }
-
-        var (today, dayStart, tzOverride) = await TodayAndDayStartFullAsync(userId, cancellationToken);
-        await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var dailies = await LiveBoardItems(readDb, userId).AsNoTracking()
-            .Where(x => x.Section == BoardSection.Daily)
-            .ToListAsync(cancellationToken);
-        var map = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
-        var result = new Dictionary<Guid, int>(map);
-        streakCache.Set(userId, new CachedStreakMap(result, today, dayStart, tzOverride));
-        return result;
+                timeZone.SetOverride(cached.TimeZoneOverrideId);
+                return cached.Today == DailySchedule.LocalToday(timeZone, cached.DayStartLocalTime);
+            },
+            async ct =>
+            {
+                var (today, dayStart, tzOverride) = await TodayAndDayStartFullAsync(userId, ct);
+                await using var readDb = await dbContextFactory.CreateDbContextAsync(ct);
+                var dailies = await LiveBoardItems(readDb, userId).AsNoTracking()
+                    .Where(x => x.Section == BoardSection.Daily)
+                    .ToListAsync(ct);
+                var map = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, ct);
+                return new CachedStreakMap(new Dictionary<Guid, int>(map), today, dayStart, tzOverride);
+            },
+            cancellationToken);
+        timeZone.SetOverride(cachedEntry.TimeZoneOverrideId);
+        return cachedEntry.Streaks;
     }
 
     public async Task<BoardSnapshot> GetArchivedSnapshotAsync(Guid userId, CancellationToken cancellationToken = default)

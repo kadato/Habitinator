@@ -42,8 +42,11 @@ public sealed class WebUserPreferencesService(
             }
 
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-            var prefs = row?.UserPreferences ?? UserPreferences.CreateDefault();
+            var storedPrefs = await db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.UserPreferences)
+                .FirstOrDefaultAsync(cancellationToken);
+            var prefs = storedPrefs ?? UserPreferences.CreateDefault();
             timeZone.SetOverride(prefs.TimeZoneOverrideId);
 
             _cachedUserId = userId;
@@ -91,6 +94,11 @@ public sealed class WebUserPreferencesService(
         await db.SaveChangesAsync(cancellationToken);
         _cachedUserId = userId;
         _cachedPreferences = saved;
+        if (timeZone is ServerTimeZoneService serverTz)
+        {
+            serverTz.ClearCachedDayContext();
+        }
+        timeZone.SetOverride(saved.TimeZoneOverrideId);
         Changed?.Invoke(this, EventArgs.Empty);
         await boardChangeNotifier.NotifyBoardChangedAsync(userId.Value, cancellationToken);
     }

@@ -11,7 +11,6 @@ namespace App.Web.Services;
 /// <summary>Paged incremental board changes for sync clients.</summary>
 public sealed class BoardSyncDeltaService(
     IDbContextFactory<ApplicationDbContext> dbContextFactory,
-    ApplicationDbContext dbContext,
     IUserTimeZoneService timeZone,
     DailyStreakCalculationService streakCalculator)
 {
@@ -43,35 +42,10 @@ public sealed class BoardSyncDeltaService(
 
         using var activity = AppTelemetry.Activity.StartActivity("board.sync_delta");
         await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var newerTask = FetchNewerRowsAsync(readDb, userId, cursorTs, limit, cancellationToken);
-
-        Task<List<BoardItemEntity>> boundaryTask;
-        ApplicationDbContext? boundaryDb = null;
-        if (cursorId.HasValue)
-        {
-            boundaryDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-            boundaryTask = FetchBoundaryRowsAsync(boundaryDb, userId, cursorTs, cursorId, limit, cancellationToken);
-        }
-        else
-        {
-            boundaryTask = Task.FromResult(new List<BoardItemEntity>());
-        }
-
-        List<BoardItemEntity> newer;
-        List<BoardItemEntity> boundary;
-        try
-        {
-            await Task.WhenAll(newerTask, boundaryTask);
-            newer = await newerTask;
-            boundary = await boundaryTask;
-        }
-        finally
-        {
-            if (boundaryDb != null)
-            {
-                await boundaryDb.DisposeAsync();
-            }
-        }
+        var newer = await FetchNewerRowsAsync(readDb, userId, cursorTs, limit, cancellationToken);
+        var boundary = cursorId.HasValue
+            ? await FetchBoundaryRowsAsync(readDb, userId, cursorTs, cursorId, limit, cancellationToken)
+            : [];
         var (changed, truncated) = BuildChangedPage(newer, boundary, limit);
 
         // When no rows changed, skip the user day-context read and streak query.
@@ -82,7 +56,7 @@ public sealed class BoardSyncDeltaService(
             return new BoardSyncDelta([], [], cursorTs.ToString("O"));
         }
 
-        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
+        var (today, dayStart) = await UserDayContext.LoadAsync(readDb, userId, timeZone, cancellationToken);
         var dailyRows = changed.Where(x => x.DeletedAtUtc is null && x.Section == BoardSection.Daily).ToList();
         var dailyStreaks = await streakCalculator.BuildDailyStreakMapAsync(userId, dailyRows, today, dayStart, readDb, cancellationToken);
 
@@ -92,11 +66,6 @@ public sealed class BoardSyncDeltaService(
         AppTelemetry.RecordSyncDelta(upserts.Count, deletedIds.Count);
         return new BoardSyncDelta(upserts, deletedIds, nextCursor);
     }
-
-    private Task<(DateOnly Today, TimeSpan? DayStartLocalTime)> TodayAndDayStartAsync(
-        Guid userId,
-        CancellationToken cancellationToken) =>
-        UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
 
     private static async Task<List<BoardItemEntity>> FetchNewerRowsAsync(
         ApplicationDbContext readDb,
@@ -132,18 +101,17 @@ public sealed class BoardSyncDeltaService(
         }
 
         // Same-watermark rows share one timestamp, usually from a bulk rebalance.
-        // Cap the scan so one skewed watermark cannot pull the whole table.
+        // Filter by Id in SQL and cap the scan, so rows that share one timestamp
+        // still come back in pages.
         var take = Math.Clamp(limit + 1, 1, SyncMaxPageSize + 1);
-        var sameWatermark = await readDb.BoardItems
+        return await readDb.BoardItems
             .AsNoTracking()
             .Where(x => x.UserId == userId
-                        && (x.DeletedAtUtc ?? x.UpdatedAtUtc) == cursorTs)
+                        && (x.DeletedAtUtc ?? x.UpdatedAtUtc) == cursorTs
+                        && x.Id.CompareTo(lastId) > 0)
             .OrderBy(x => x.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
-        return sameWatermark
-            .Where(x => x.Id.CompareTo(lastId) > 0)
-            .ToList();
     }
 
     private static (List<BoardItemEntity> Changed, bool Truncated) BuildChangedPage(

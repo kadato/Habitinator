@@ -9,11 +9,17 @@ namespace App.Web.Services;
 public interface IBoardHubFanout
 {
     Task SendBoardChangedAsync(Guid userId);
+
+    Task SendBoardChangedAsync(Guid userId, string? excludedConnectionId) =>
+        SendBoardChangedAsync(userId);
 }
 
 public sealed class BoardHubFanout(IHubContext<BoardHub> hub, ILogger<BoardHubFanout> logger) : IBoardHubFanout
 {
-    public async Task SendBoardChangedAsync(Guid userId)
+    public Task SendBoardChangedAsync(Guid userId) =>
+        SendBoardChangedAsync(userId, excludedConnectionId: null);
+
+    public async Task SendBoardChangedAsync(Guid userId, string? excludedConnectionId)
     {
         // Call SendCoreAsync with an empty arg list. SendAsync(hub, cancelToken) can bind to
         // SendAsync(string, object? arg1, CancellationToken) and pass the token as a hub payload.
@@ -22,9 +28,11 @@ public sealed class BoardHubFanout(IHubContext<BoardHub> hub, ILogger<BoardHubFa
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await hub.Clients
-                .Group(BoardHub.UserGroupName(userId))
-                .SendCoreAsync(BoardHubClient.BoardChanged, [], cts.Token);
+            var groupName = BoardHub.UserGroupName(userId);
+            var target = string.IsNullOrWhiteSpace(excludedConnectionId)
+                ? hub.Clients.Group(groupName)
+                : hub.Clients.GroupExcept(groupName, excludedConnectionId);
+            await target.SendCoreAsync(BoardHubClient.BoardChanged, [], cts.Token);
         }
         catch (Exception ex)
         {

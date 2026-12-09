@@ -16,12 +16,15 @@ public sealed class BoardChangeNotifier(
     ICacheInvalidationPublisher invalidationPublisher,
     IBoardFanoutPublisher fanoutPublisher,
     IBoardHubFanout hubFanout,
-    ILogger<BoardChangeNotifier> logger) : IBoardChangeNotifier
+    ILogger<BoardChangeNotifier> logger,
+    IHttpContextAccessor? httpContextAccessor = null) : IBoardChangeNotifier
 {
+    private const string ConnectionIdHeader = "X-Board-Hub-Connection-Id";
+
     public Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default) =>
         NotifyBoardChangedAsync(userId, invalidateActivityStats: true, cancellationToken);
 
-    public async Task NotifyBoardChangedAsync(
+    public Task NotifyBoardChangedAsync(
         Guid userId,
         bool invalidateActivityStats,
         CancellationToken cancellationToken = default)
@@ -35,24 +38,27 @@ public sealed class BoardChangeNotifier(
             cacheInvalidator.InvalidateBoardOnly(userId);
         }
 
-        // The mutation already committed, so each publish gets its own short deadline instead of the
-        // request token. A client that disconnects must not leave another instance stale. The two
-        // publishes are independent, so they run at the same time instead of one after the other.
-        await Task.WhenAll(
-            PublishSafelyAsync(
-                "Cache invalidation",
-                token => invalidateActivityStats
-                    ? invalidationPublisher.PublishAsync(userId, token)
-                    : invalidationPublisher.PublishBoardOnlyAsync(userId, token),
-                userId),
-            PublishSafelyAsync(
-                "Board fanout",
-                token => fanoutPublisher.PublishAsync(userId, token),
-                userId));
+        var excludedConnectionId = httpContextAccessor?.HttpContext?.Request.Headers[ConnectionIdHeader].FirstOrDefault();
 
-        // The SignalR send runs in the background so a slow client never blocks the mutating
-        // HTTP request.
-        _ = hubFanout.SendBoardChangedAsync(userId);
+        // The mutation and this process's cache invalidation are already done.
+        // Cross-instance pg_notify publishes and SignalR fanout run in the background,
+        // so mutations never wait for notification round-trips.
+        _ = PublishSafelyAsync(
+            "Cache invalidation",
+            token => invalidateActivityStats
+                ? invalidationPublisher.PublishAsync(userId, token)
+                : invalidationPublisher.PublishBoardOnlyAsync(userId, token),
+            userId);
+        _ = PublishSafelyAsync(
+            "Board fanout",
+            token => fanoutPublisher.PublishAsync(userId, token),
+            userId);
+
+        _ = string.IsNullOrWhiteSpace(excludedConnectionId)
+            ? hubFanout.SendBoardChangedAsync(userId)
+            : hubFanout.SendBoardChangedAsync(userId, excludedConnectionId);
+
+        return Task.CompletedTask;
     }
 
     private async Task PublishSafelyAsync(

@@ -148,7 +148,7 @@ public sealed class ActivityStatisticsService(
         var fromUtc = rangeStart.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = rangeEnd.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
-        var (availableTags, allowedIds) = await LoadTagFilterAsync(userId, tag, cancellationToken);
+        var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, cancellationToken);
 
         var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
             .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
@@ -204,41 +204,16 @@ public sealed class ActivityStatisticsService(
         return overview;
     }
 
-    private async Task<(IReadOnlyList<string> AvailableTags, HashSet<Guid>? AllowedIds)> LoadTagFilterAsync(
+    private static async Task<(IReadOnlyList<string> AvailableTags, HashSet<Guid>? AllowedIds)> LoadTagFilterAsync(
+        ApplicationDbContext db,
         Guid userId,
         string? tag,
         CancellationToken cancellationToken)
     {
-        await using var dbTags = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var availableTagsTask = GetDistinctTagsForUserAsync(dbTags, userId, cancellationToken);
-        Task<HashSet<Guid>?> allowedIdsTask;
-        ApplicationDbContext? dbIds = null;
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            dbIds = await dbFactory.CreateDbContextAsync(cancellationToken);
-            allowedIdsTask = GetBoardItemIdsMatchingTagOrNullAsync(dbIds, userId, tag, cancellationToken);
-        }
-        else
-        {
-            allowedIdsTask = Task.FromResult<HashSet<Guid>?>(null);
-        }
-
-        HashSet<Guid>? allowedIds;
-        IReadOnlyList<string> availableTags;
-        try
-        {
-            await Task.WhenAll(availableTagsTask, allowedIdsTask);
-            allowedIds = await allowedIdsTask;
-            availableTags = await availableTagsTask;
-        }
-        finally
-        {
-            if (dbIds != null)
-            {
-                await dbIds.DisposeAsync();
-            }
-        }
-
+        var availableTags = await GetDistinctTagsForUserAsync(db, userId, cancellationToken);
+        var allowedIds = !string.IsNullOrWhiteSpace(tag)
+            ? await GetBoardItemIdsMatchingTagOrNullAsync(db, userId, tag, cancellationToken)
+            : null;
         return (availableTags, allowedIds);
     }
 
@@ -299,7 +274,7 @@ public sealed class ActivityStatisticsService(
         var fromUtc = start.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = end.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
-        var (availableTags, allowedIds) = await LoadTagFilterAsync(userId, tag, cancellationToken);
+        var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, cancellationToken);
 
         var rows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
             .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))

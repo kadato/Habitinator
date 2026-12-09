@@ -25,8 +25,11 @@ public sealed class WebNotificationSettingsService(
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        return row?.NotificationSettings ?? NotificationSettings.CreateDefault();
+        var settings = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.NotificationSettings)
+            .FirstOrDefaultAsync(cancellationToken);
+        return settings ?? NotificationSettings.CreateDefault();
     }
 
     public async Task SaveAsync(NotificationSettings settings, CancellationToken cancellationToken = default)

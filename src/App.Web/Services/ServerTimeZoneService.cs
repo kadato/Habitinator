@@ -11,6 +11,32 @@ namespace App.Web.Services;
 public sealed class ServerTimeZoneService : IUserTimeZoneService
 {
     private TimeZoneInfo? _timeZoneInfo;
+    private (Guid UserId, DateOnly Today, TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId)? _cachedDayContext;
+
+    internal bool TryGetCachedDayContext(
+        Guid userId,
+        out (DateOnly Today, TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId) value)
+    {
+        if (_cachedDayContext is { } cached && cached.UserId == userId)
+        {
+            value = (cached.Today, cached.DayStartLocalTime, cached.TimeZoneOverrideId);
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    internal void SetCachedDayContext(
+        Guid userId,
+        DateOnly today,
+        TimeSpan? dayStartLocalTime,
+        string? timeZoneOverrideId)
+    {
+        _cachedDayContext = (userId, today, dayStartLocalTime, timeZoneOverrideId);
+    }
+
+    internal void ClearCachedDayContext() => _cachedDayContext = null;
 
     public string? TimeZoneId => _timeZoneInfo?.Id;
 

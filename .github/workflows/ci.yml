@@ -233,14 +233,6 @@ jobs:
           --logger "trx;LogFileName=App.Web.E2E.trx"
           --results-directory "${{ github.workspace }}/TestResults"
 
-      - name: Upload visual diffs
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-visual-diffs
-          # The comparer writes next to the test binary, not the workspace root.
-          path: tests/App.Web.E2E/bin/Release/net11.0/TestResults/visual/**
-
       - name: Upload web app log
         if: failure()
         uses: actions/upload-artifact@v7

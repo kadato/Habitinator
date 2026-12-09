@@ -263,6 +263,11 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
         IReadOnlyList<Guid> deletedIds,
         CancellationToken cancellationToken = default)
     {
+        if (upserts.Count == 0 && deletedIds.Count == 0)
+        {
+            return;
+        }
+
         var existing = await _inner.ListItemsAsync(userKey, includeArchived: true, cancellationToken);
         var awaitingCreate = existing.ToDictionary(row => row.Id, row => row.AwaitingServerCreate);
 

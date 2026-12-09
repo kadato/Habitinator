@@ -203,15 +203,15 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                 return;
             }
 
-            var progressed = await SyncOnceAsync(cancellationToken);
+            var (progressed, dataChanged) = await SyncOnceAsync(cancellationToken);
             if (progressed)
             {
-                await RecordProgressAsync(notifyOnProgress, cancellationToken);
+                await RecordProgressAsync(notifyOnProgress && dataChanged, cancellationToken);
             }
 
             await ReportStuckAsync(cancellationToken);
 
-            if (progressed)
+            if (dataChanged)
             {
                 await InvalidateStatisticsCacheAsync();
             }
@@ -231,14 +231,10 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
     }
 
-    private async Task<bool> SyncOnceAsync(CancellationToken cancellationToken)
+    private async Task<(bool Progressed, bool DataChanged)> SyncOnceAsync(CancellationToken cancellationToken)
     {
-        var progressed = await DrainOutboxAsync(cancellationToken);
-
-        if (await _board.TryPullRemoteMirrorAsync(cancellationToken))
-        {
-            progressed = true;
-        }
+        var drained = await DrainOutboxAsync(cancellationToken);
+        var (pulled, pullChanged) = await _board.TryPullRemoteMirrorDetailedAsync(cancellationToken);
 
         try
         {
@@ -249,7 +245,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             _logger.LogTrace(ex, "Activity and settings pending flush failed.");
         }
 
-        return progressed;
+        return (drained || pulled, drained || pullChanged);
     }
 
     private async Task<bool> DrainOutboxAsync(CancellationToken cancellationToken)

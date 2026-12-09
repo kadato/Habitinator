@@ -28,7 +28,7 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
             var paused = services.GetService<IBoardSyncStatus>()?.IsPaused
                 ?? services.GetService<BoardSyncStatus>()?.IsPaused
                 ?? false;
-            if (!paused)
+            if (!paused && refresh is not SyncBeforeNotifyRefreshService)
             {
                 requestor?.RequestSync();
             }

@@ -11,12 +11,15 @@ public sealed partial class LocalFirstBoardDataService
     /// pull instead of a delta, so rows deleted without tombstones cannot linger as ghosts.</summary>
     private static readonly TimeSpan FullMirrorMaxAge = TimeSpan.FromHours(24);
 
-    public async Task<bool> TryPullRemoteMirrorAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> TryPullRemoteMirrorAsync(CancellationToken cancellationToken = default) =>
+        (await TryPullRemoteMirrorDetailedAsync(cancellationToken)).Success;
+
+    internal async Task<(bool Success, bool Changed)> TryPullRemoteMirrorDetailedAsync(CancellationToken cancellationToken = default)
     {
         var userKey = await users.GetUserKeyAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(userKey) || !await users.HasAuthAsync(cancellationToken))
         {
-            return false;
+            return (false, false);
         }
 
         await store.EnsureReadyAsync(cancellationToken);
@@ -42,24 +45,26 @@ public sealed partial class LocalFirstBoardDataService
         // whenever one outbox row stayed behind, because the snapshot path refused
         // to replace the mirror while the outbox was non-empty.
         var pulledDelta = false;
+        var deltaChanged = false;
         if (!string.IsNullOrWhiteSpace(cursor))
         {
-            (var hasResult, var success) = await TryPullDeltaMirrorAsync(userKey, cursor, cancellationToken);
+            (var hasResult, var success, var changed) = await TryPullDeltaMirrorAsync(userKey, cursor, cancellationToken);
             if (hasResult)
             {
                 pulledDelta = success;
+                deltaChanged = changed;
                 if (!fullMirrorStale || !success)
                 {
-                    return success;
+                    return (success, changed);
                 }
             }
         }
 
         var pulledSnapshot = await TryPullSnapshotMirrorAsync(userKey, cancellationToken);
-        return pulledSnapshot || pulledDelta;
+        return (pulledSnapshot || pulledDelta, pulledSnapshot || deltaChanged);
     }
 
-    private async Task<(bool HasResult, bool Success)> TryPullDeltaMirrorAsync(string userKey, string cursor, CancellationToken cancellationToken)
+    private async Task<(bool HasResult, bool Success, bool Changed)> TryPullDeltaMirrorAsync(string userKey, string cursor, CancellationToken cancellationToken)
     {
         // Pull paged deltas and merge them before applying so a large backlog
         // never arrives as one huge payload. Pages share one apply so skip-id
@@ -83,7 +88,7 @@ public sealed partial class LocalFirstBoardDataService
             catch (Exception ex)
             {
                 logger.LogDebug(ex, "Sync delta pull failed; falling back to a full snapshot.");
-                return (true, false);
+                return (true, false, false);
             }
 
             if (pageDelta is null || pageDelta.Items is null || pageDelta.DeletedItemIds is null)
@@ -93,7 +98,7 @@ public sealed partial class LocalFirstBoardDataService
                     // A malformed delta must not advance the cursor. Clear it so the
                     // next pull asks for a full snapshot instead.
                     await ResetSyncCursorAsync(cancellationToken);
-                    return (false, false);
+                    return (false, false, false);
                 }
 
                 break;
@@ -108,6 +113,25 @@ public sealed partial class LocalFirstBoardDataService
             }
 
             pageCursor = pageDelta.NextCursor;
+        }
+
+        if (items.Count == 0 && deleted.Count == 0)
+        {
+            await _gate.WaitAsync(cancellationToken);
+            try
+            {
+                var meta = await store.GetMetaAsync(cancellationToken);
+                if (!string.Equals(meta.LastSyncCursorUtc, finalCursor, StringComparison.Ordinal))
+                {
+                    meta.LastSyncCursorUtc = finalCursor;
+                    await store.SetMetaAsync(meta, cancellationToken);
+                }
+                return (true, true, false);
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
 
         var delta = new BoardSyncDelta(items, deleted, finalCursor);
@@ -125,7 +149,7 @@ public sealed partial class LocalFirstBoardDataService
             meta.LastSyncCursorUtc = delta.NextCursor;
             await store.SetMetaAsync(meta, cancellationToken);
             _cache.Invalidate();
-            return (true, true);
+            return (true, true, true);
         }
         finally
         {

@@ -45,8 +45,10 @@ public sealed class UserDayService(
                 return;
             }
 
-            await timeZone.InitializeAsync();
-            _dayStartLocalTime = await LoadDayStartAsync(cancellationToken);
+            var tzTask = timeZone.InitializeAsync();
+            var dayStartTask = LoadDayStartAsync(cancellationToken);
+            await Task.WhenAll(tzTask, dayStartTask);
+            _dayStartLocalTime = await dayStartTask;
             _initialized = true;
             _lastSeenDay = Today;
             _preferences.Value.Changed += OnPreferencesChanged;

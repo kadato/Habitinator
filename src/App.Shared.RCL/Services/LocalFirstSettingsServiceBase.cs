@@ -39,6 +39,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     private readonly SemaphoreSlim _flushGate = new(1, 1);
     private readonly SemaphoreSlim _stateGate = new(1, 1);
     private readonly Lock _pendingGate = new();
+    private readonly Lock _localCacheGate = new();
+    private (string Key, string? Raw, TSettings Value)? _localCache;
     private int _saveVersion;
     private DateTime _lastRefreshStartedUtc = DateTime.MinValue;
 
@@ -90,6 +92,28 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
     public Task<TSettings> GetFastAsync(CancellationToken cancellationToken = default) =>
         GetCoreAsync(waitForRemoteIfMissing: false, cancellationToken);
 
+    private (TSettings Value, string? Raw) ReadLocalCached(string key)
+    {
+        var raw = SafeRead(key);
+        lock (_localCacheGate)
+        {
+            if (_localCache is { } cached
+                && string.Equals(cached.Key, key, StringComparison.Ordinal)
+                && string.Equals(cached.Raw, raw, StringComparison.Ordinal))
+            {
+                return (cached.Value, raw);
+            }
+        }
+
+        var value = _deserialize(raw);
+        lock (_localCacheGate)
+        {
+            _localCache = (key, raw, value);
+        }
+
+        return (value, raw);
+    }
+
     private async Task<TSettings> GetCoreAsync(bool waitForRemoteIfMissing, CancellationToken cancellationToken)
     {
         // The session email is part of the local key. Wait for the first auth read,
@@ -97,7 +121,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         await _sessionProvider.WaitForReadyAsync(cancellationToken);
 
         var key = GetKey();
-        var localSettings = _store.GetLocal(key);
+        var (localSettings, rawLocal) = ReadLocalCached(key);
+        var hasLocal = rawLocal is not null;
 
         if (!_sessionProvider.IsLoggedIn || IsPaused())
         {
@@ -110,7 +135,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return localSettings;
         }
 
-        if (!HasLocalValue(key))
+        if (!hasLocal)
         {
             if (!waitForRemoteIfMissing)
             {
@@ -159,19 +184,6 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         }
 
         return localSettings;
-    }
-
-    private bool HasLocalValue(string key)
-    {
-        try
-        {
-            return _localStore.Read(key) is not null;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Could not read local settings key {Key}.", key);
-            return false;
-        }
     }
 
     public async Task SaveAsync(TSettings settings, CancellationToken cancellationToken = default)
@@ -683,6 +695,10 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
+        lock (_localCacheGate)
+        {
+            _localCache = null;
+        }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

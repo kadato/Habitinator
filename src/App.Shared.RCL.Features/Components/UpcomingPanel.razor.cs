@@ -70,7 +70,10 @@ public partial class UpcomingPanel : IDisposable
 
     private const int OverduePageSize = 4;
     private bool _showAllOverdue;
-    private IReadOnlyList<TodoItem> GetVisibleOverdue() => _showAllOverdue ? _overdue : _overdue.Take(OverduePageSize).ToList();
+    private IReadOnlyList<TodoItem> GetVisibleOverdue() =>
+        _showAllOverdue || _overdue.Count <= OverduePageSize
+            ? _overdue
+            : [.. _overdue.Take(OverduePageSize)];
 
     private void ToggleOverdueExpanded() => _showAllOverdue = !_showAllOverdue;
 
@@ -78,6 +81,8 @@ public partial class UpcomingPanel : IDisposable
 
     private int TodayDailyPct => _todayDailyScheduled == 0 ? 100 : (int)Math.Round(100.0 * _todayDailyDone / _todayDailyScheduled);
     private int TodayTodoPct => _todayTodoTotal == 0 ? 100 : (int)Math.Round(100.0 * _todayTodoDone / _todayTodoTotal);
+    private string TodayDailyScale => (TodayDailyPct / 100.0).ToString("0.###", CultureInfo.InvariantCulture);
+    private string TodayTodoScale => (TodayTodoPct / 100.0).ToString("0.###", CultureInfo.InvariantCulture);
 
     private int FilterAllCount => _selectedAllDailies + _selectedAllTodos;
 
@@ -165,6 +170,8 @@ public partial class UpcomingPanel : IDisposable
     {
         Nav.LocationChanged += OnLocationChanged;
         UserDay.DayChanged += OnUserDayChanged;
+        UndoService.OnUndoPerformed += HandleHistoryPerformed;
+        UndoService.OnRedoPerformed += HandleHistoryPerformed;
         _remoteBoardRefresh = Services.GetService(typeof(IRemoteBoardRefreshService)) as IRemoteBoardRefreshService;
         _remoteBoardRefresh?.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
 
@@ -192,6 +199,22 @@ public partial class UpcomingPanel : IDisposable
         {
             await LoadAsync();
         }
+    }
+
+    private void HandleHistoryPerformed(object? sender, EventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await RefreshAsync();
+                StateHasChanged();
+            }
+            catch
+            {
+                // Keep the current view if refresh fails.
+            }
+        });
     }
 
     private Task HandleRemoteBoardRefreshedAsync() => InvokeAsync(async () =>
@@ -638,6 +661,8 @@ public partial class UpcomingPanel : IDisposable
         {
             Nav.LocationChanged -= OnLocationChanged;
             UserDay.DayChanged -= OnUserDayChanged;
+            UndoService.OnUndoPerformed -= HandleHistoryPerformed;
+            UndoService.OnRedoPerformed -= HandleHistoryPerformed;
             _remoteBoardRefresh?.UnregisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
             _swipeRef?.Dispose();
             _swipeRef = null;

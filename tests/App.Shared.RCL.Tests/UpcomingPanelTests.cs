@@ -465,6 +465,31 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
             TimeSpan.FromSeconds(5));
     }
 
+    [Fact]
+    public async Task Refreshes_When_Undo_Or_Redo_Is_Performed()
+    {
+        var today = new DateOnly(2024, 1, 8);
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
+        var todo = new TodoItem { Id = Guid.NewGuid(), Title = "Initial todo", TodoDueDate = today };
+        var undoneTodo = todo with { Title = "Restored todo" };
+        var redoneTodo = todo with { Title = "Redone todo" };
+
+        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(new BoardSnapshot([], [], [todo])),
+                Task.FromResult(new BoardSnapshot([], [], [undoneTodo])),
+                Task.FromResult(new BoardSnapshot([], [], [redoneTodo])));
+
+        var cut = _ctx.Render<UpcomingPanel>();
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Initial todo"), TimeSpan.FromSeconds(5));
+
+        _undo.OnUndoPerformed += Raise.Event();
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Restored todo"), TimeSpan.FromSeconds(5));
+
+        _undo.OnRedoPerformed += Raise.Event();
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Redone todo"), TimeSpan.FromSeconds(5));
+    }
+
     private static AngleSharp.Dom.IElement MonthCell(IRenderedComponent<UpcomingPanel> cut, DateOnly date) =>
         cut.Find($".cal-grid--month button[data-cal-date='{date:yyyy-MM-dd}']");
 }

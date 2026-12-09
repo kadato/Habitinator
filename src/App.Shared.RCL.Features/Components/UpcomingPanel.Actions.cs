@@ -257,8 +257,20 @@ public partial class UpcomingPanel
         {
             var parameters = new DialogParameters<EditTodoDialog> { { x => x.Item, todo } };
             var dialog = await Dialogs.ShowAsync<EditTodoDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
-            await dialog.Result;
-            await RefreshAsync();
+            var result = await dialog.Result;
+            if (result is { Canceled: false, Data: EditTodoDialogResult edit }
+                && edit.Action is EditDialogAction.Delete or EditDialogAction.Archive
+                && _snapshot is not null)
+            {
+                ApplySnapshot(_snapshot with { Todos = [.. _snapshot.Todos.Where(t => t.Id != todo.Id)] });
+                await RefreshAsync();
+                return;
+            }
+
+            if (!BoardData.TryGetCachedSnapshot(out var cached) || !ReferenceEquals(cached, _snapshot))
+            {
+                await RefreshAsync();
+            }
         }
         catch (Exception)
         {
@@ -272,8 +284,20 @@ public partial class UpcomingPanel
         {
             var parameters = new DialogParameters<EditDailyDialog> { { x => x.Item, daily } };
             var dialog = await Dialogs.ShowAsync<EditDailyDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
-            await dialog.Result;
-            await RefreshAsync();
+            var result = await dialog.Result;
+            if (result is { Canceled: false, Data: EditDailyDialogResult edit }
+                && edit.Action is EditDialogAction.Delete or EditDialogAction.Archive
+                && _snapshot is not null)
+            {
+                ApplySnapshot(_snapshot with { Dailies = [.. _snapshot.Dailies.Where(d => d.Id != daily.Id)] });
+                await RefreshAsync();
+                return;
+            }
+
+            if (!BoardData.TryGetCachedSnapshot(out var cached) || !ReferenceEquals(cached, _snapshot))
+            {
+                await RefreshAsync();
+            }
         }
         catch (Exception)
         {

@@ -61,7 +61,7 @@
                     <div class="cal-progress">
                         <span class="cal-progress__label">@Loc.Stats["Dailies {0}/{1}", _todayDailyDone, _todayDailyScheduled]</span>
                         <div class="cal-progress__track" role="progressbar" aria-label="@(Loc.Stats["Dailies today: {0} of {1} done", _todayDailyDone, _todayDailyScheduled])" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
-                            <div class="cal-progress__fill" style="width: @(TodayDailyPct)%"></div>
+                            <div class="cal-progress__fill" style="transform: scaleX(@TodayDailyScale)"></div>
                         </div>
                         <span class="cal-progress__pct">@TodayDailyPct%</span>
                     </div>
@@ -71,7 +71,7 @@
                     <div class="cal-progress">
                         <span class="cal-progress__label">@Loc.Stats["To-dos {0}/{1}", _todayTodoDone, _todayTodoTotal]</span>
                         <div class="cal-progress__track cal-progress__track--todo" role="progressbar" aria-label="@(Loc.Stats["To-dos due today: {0} of {1} done", _todayTodoDone, _todayTodoTotal])" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
-                            <div class="cal-progress__fill cal-progress__fill--todo" style="width: @(TodayTodoPct)%"></div>
+                            <div class="cal-progress__fill cal-progress__fill--todo" style="transform: scaleX(@TodayTodoScale)"></div>
                         </div>
                         <span class="cal-progress__pct">@TodayTodoPct%</span>
                     </div>
@@ -305,7 +305,7 @@
                     <div class="cal-week" aria-hidden="true">
                         @foreach (var label in OrderedWeekdayLabels())
                         {
-                            <span>@label</span>
+                            <span @key="label">@label</span>
                         }
                     </div>
                     <div class="cal-grid cal-grid--month" role="grid" aria-label="@(Loc.Stats["{0} days", MonthTitle])">
@@ -314,14 +314,14 @@
                         }
                         @foreach (var week in GridWeeks())
                         {
-                            <div class="cal-week-row" role="row">
+                            <div class="cal-week-row" @key="week[0]" role="row">
                                 @foreach (var date in week)
                                 {
                                     var dailies = CellDailies(date);
                                     var todos = CellTodos(date);
                                     var chips = MonthChips(date, dailies, todos);
-                                    var shown = chips.Take(3).ToList();
-                                    var extra = MonthOverflowCount(dailies, todos, shown.Count);
+                                    var shownCount = Math.Min(3, chips.Count);
+                                    var extra = MonthOverflowCount(dailies, todos, shownCount);
                                     <button type="button"
                                             role="gridcell"
                                             class="@CellClass(date)"
@@ -336,9 +336,10 @@
                                         </span>
                                         <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
                                         <span class="cal-cell__chips">
-                                            @foreach (var chip in shown)
+                                            @for (var chipIdx = 0; chipIdx < shownCount; chipIdx++)
                                             {
-                                                <span class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
+                                                var chip = chips[chipIdx];
+                                                <span @key="chip" class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
                                             }
                                             @if (extra > 0)
                                             {
@@ -371,8 +372,8 @@
                             var dailies = CellDailies(date);
                             var todos = CellTodos(date);
                             var chips = CellChips(date, dailies, todos);
-                            var shown = chips.Take(5).ToList();
-                            var extra = chips.Count - shown.Count;
+                            var shownCount = Math.Min(5, chips.Count);
+                            var extra = chips.Count - shownCount;
                             <button type="button"
                                     class="@(CellClass(date) + " cal-cell--week")"
                                     aria-current="@(date == _selected ? "date" : null)"
@@ -384,9 +385,10 @@
                                 </span>
                                 <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
                                 <span class="cal-cell__chips">
-                                    @foreach (var chip in shown)
+                                    @for (var chipIdx = 0; chipIdx < shownCount; chipIdx++)
                                     {
-                                        <span class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
+                                        var chip = chips[chipIdx];
+                                        <span @key="chip" class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
                                     }
                                     @if (extra > 0)
                                     {

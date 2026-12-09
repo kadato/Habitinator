@@ -37,7 +37,11 @@ public sealed record DailyUpdateRequest(
     int Counter = 0,
     double? SortOrder = null,
     int Weekdays = 0,
-    BoardPriority Priority = BoardPriority.None);
+    BoardPriority Priority = BoardPriority.None,
+    bool RestoreOccurrenceState = false,
+    DateOnly? PostponedUntil = null,
+    DateOnly? PostponedFrom = null,
+    DateOnly? SkippedOn = null);
 
 [ValidatableType]
 public sealed record TodoUpdateRequest(

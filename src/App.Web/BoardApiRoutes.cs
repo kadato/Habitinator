@@ -451,7 +451,11 @@ internal static class BoardApiRoutes
                 request.SortOrder,
                 expected,
                 request.Weekdays,
-                request.Priority), ct));
+                request.Priority,
+                request.RestoreOccurrenceState,
+                request.PostponedUntil,
+                request.PostponedFrom,
+                request.SkippedOn), ct));
 
     private static Task<IResult> HandleCompleteDailyForDateAsync(
         [AsParameters] BoardMutationContext ctx,

@@ -554,7 +554,38 @@ public sealed partial class LocalFirstBoardDataService
             entry.BaseItemJson = baseJson;
         }
 
+        if (entry.Kind == BoardOutboxOperationKind.UpdateDaily)
+        {
+            entry.PayloadJson = PreserveDailyOccurrenceRestore(entry.PayloadJson, superseded);
+        }
+
         return (entry, [.. superseded.Select(o => o.OperationId)]);
+    }
+
+    private static string PreserveDailyOccurrenceRestore(string payloadJson, List<BoardOutboxEntry> superseded)
+    {
+        var latest = SharedJson.Deserialize<UpdateDailyOutboxPayload>(payloadJson);
+        if (latest is null || latest.RestoreOccurrenceState)
+        {
+            return payloadJson;
+        }
+
+        var priorRestore = superseded
+            .OrderByDescending(o => o.CreatedAtUtc)
+            .Select(o => SharedJson.Deserialize<UpdateDailyOutboxPayload>(o.PayloadJson))
+            .FirstOrDefault(p => p is { RestoreOccurrenceState: true });
+        if (priorRestore is null)
+        {
+            return payloadJson;
+        }
+
+        return SharedJson.SerializeObject(latest with
+        {
+            RestoreOccurrenceState = true,
+            PostponedUntil = priorRestore.PostponedUntil,
+            PostponedFrom = priorRestore.PostponedFrom,
+            SkippedOn = priorRestore.SkippedOn
+        });
     }
 
     private static void HandleSortOrderUpdate(BoardLocalRow row, double? sortOrder)
@@ -675,7 +706,11 @@ public sealed partial class LocalFirstBoardDataService
                     expected,
                     row.SortOrder,
                     DailyWeekdays.Normalize(args.Weekdays),
-                    row.Priority)),
+                    row.Priority,
+                    args.RestoreOccurrenceState,
+                    row.DailyPostponedUntil,
+                    row.DailyPostponedFrom,
+                    row.DailySkippedOn)),
                 async row =>
                 {
                     row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
@@ -688,6 +723,12 @@ public sealed partial class LocalFirstBoardDataService
                     row.DailyWeekdays = DailyWeekdays.Normalize(args.Weekdays);
                     row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                     row.Counter = args.Counter;
+                    if (args.RestoreOccurrenceState)
+                    {
+                        row.DailyPostponedUntil = args.PostponedUntil;
+                        row.DailyPostponedFrom = args.PostponedFrom;
+                        row.DailySkippedOn = args.SkippedOn;
+                    }
                     HandleSortOrderUpdate(row, args.SortOrder);
                 },
                 cancellationToken),

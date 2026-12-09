@@ -98,7 +98,11 @@ public sealed record UpdateDailyOutboxPayload(
     DateTimeOffset? ExpectedServerUpdatedAtUtc = null,
     double? SortOrder = null,
     int Weekdays = 0,
-    BoardPriority Priority = BoardPriority.None) : IOutboxItemIdPayload;
+    BoardPriority Priority = BoardPriority.None,
+    bool RestoreOccurrenceState = false,
+    DateOnly? PostponedUntil = null,
+    DateOnly? PostponedFrom = null,
+    DateOnly? SkippedOn = null) : IOutboxItemIdPayload;
 
 public static class BoardOutboxPayloadMapper
 {

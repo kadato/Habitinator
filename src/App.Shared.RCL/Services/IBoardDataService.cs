@@ -85,7 +85,11 @@ public sealed record UpdateDailyArgs(
     double? SortOrder = null,
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
     int Weekdays = 0,
-    BoardPriority Priority = BoardPriority.None)
+    BoardPriority Priority = BoardPriority.None,
+    bool RestoreOccurrenceState = false,
+    DateOnly? PostponedUntil = null,
+    DateOnly? PostponedFrom = null,
+    DateOnly? SkippedOn = null)
 {
     public static UpdateDailyArgs From(DailyItem item) => new(
         item.Title,

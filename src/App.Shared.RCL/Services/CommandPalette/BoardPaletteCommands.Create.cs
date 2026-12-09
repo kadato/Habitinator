@@ -54,8 +54,12 @@ internal sealed partial class BoardPaletteCommands
         _close();
         try
         {
-            var item = await BoardQuickAdd.CreateWithDetailsAsync(_boardData, section, parsedTitle, tags, dueDate,
-                priority: priority);
+            BoardItem item;
+            using (_undo.BeginBatch(Loc.Board["Added \"{0}\"", parsedTitle]))
+            {
+                item = await BoardQuickAdd.CreateWithDetailsAsync(_boardData, section, parsedTitle, tags, dueDate,
+                    priority: priority);
+            }
 
             await _notifyRefresh();
             var dueSuffix = dueDate.HasValue ? Loc.Board[" (Due: {0})", dueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)] : "";

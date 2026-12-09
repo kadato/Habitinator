@@ -526,7 +526,11 @@ public sealed class RemoteBoardDataService : IBoardDataService
             args.Counter,
             args.SortOrder,
             args.Weekdays,
-            args.Priority);
+            args.Priority,
+            args.RestoreOccurrenceState,
+            args.PostponedUntil,
+            args.PostponedFrom,
+            args.SkippedOn);
         return SendBoardItemMutationAsync(
             HttpMethod.Put,
             $"api/board/dailies/{itemId}",

@@ -255,6 +255,12 @@ public sealed partial class BoardPersistenceService
                 entity.DailyRepeatInterval = n;
                 entity.DailyWeekdays = weekdays;
                 entity.Counter = streakClamped;
+                if (args.RestoreOccurrenceState)
+                {
+                    entity.DailyPostponedUntil = args.PostponedUntil?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    entity.DailyPostponedFrom = args.PostponedFrom?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    entity.DailySkippedOn = args.SkippedOn?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                }
 
                 // Always reconcile the streak backfill, even when Counter and the schedule
                 // look unchanged. Otherwise a save that only renames the item skips it.

@@ -253,7 +253,11 @@ public sealed partial class LocalFirstBoardDataService
                             p.SortOrder,
                             null,
                             p.Weekdays,
-                            p.Priority),
+                            p.Priority,
+                            p.RestoreOccurrenceState,
+                            p.PostponedUntil,
+                            p.PostponedFrom,
+                            p.SkippedOn),
                         head.OperationId,
                         p.ExpectedServerUpdatedAtUtc,
                         cancellationToken);

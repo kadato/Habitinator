@@ -930,7 +930,7 @@ public sealed class UndoableBoardDataServiceTests
     }
 
     [Fact]
-    public async Task UpdateHabitAsync_sort_only_should_not_register_undo()
+    public async Task UpdateHabitAsync_sort_only_should_register_undo_and_restore_sort_order()
     {
         var item = new HabitItem
         {
@@ -938,26 +938,93 @@ public sealed class UndoableBoardDataServiceTests
             Title = "Habit",
             SortOrder = 1.0,
         };
+        var current = item;
         _inner.GetItemAsync(item.Id, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(item));
-        _inner.UpdateHabitAsync(
-                item.Id,
-                new UpdateHabitArgs(
-                    item.Title, item.Notes, item.Tags,
-                    item.TrackPlus, item.TrackMinus, item.ResetPeriod,
-                    item.Counter, item.NegativeCounter, item.ChecklistJson, 2.0),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(item with { SortOrder = 2.0 }));
+            .Returns(_ => Task.FromResult<BoardItem?>(current));
+        _inner.UpdateHabitAsync(item.Id, Arg.Any<UpdateHabitArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateHabitArgs>(1);
+                current = current with { SortOrder = args.SortOrder ?? current.SortOrder };
+                return Task.FromResult<BoardItem?>(current);
+            });
         _undoService.IsUndoing.Returns(false);
+
+        Func<Task>? undo = null;
+        Func<Task>? redo = null;
+        _undoService.RegisterUndo(
+                Arg.Any<string>(),
+                Arg.Any<Func<Task>>(),
+                Arg.Any<Func<Task>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<UndoReplayGroup>())
+            .Returns(call =>
+            {
+                undo = call.ArgAt<Func<Task>>(1);
+                redo = call.ArgAt<Func<Task>>(2);
+                return Guid.NewGuid();
+            });
 
         await _undoableService.UpdateHabitAsync(
             item.Id,
-            new UpdateHabitArgs(
-                item.Title, item.Notes, item.Tags,
-                item.TrackPlus, item.TrackMinus, item.ResetPeriod,
-                item.Counter, item.NegativeCounter, item.ChecklistJson, SortOrder: 2.0));
+            UpdateHabitArgs.From(item) with { SortOrder = 2.0 });
 
-        _undoService.DidNotReceive().RegisterUndo(Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<UndoReplayGroup>());
+        _undoService.Received(1).RegisterUndo(
+            Arg.Is("Reorder \"Habit\""),
+            Arg.Any<Func<Task>>(),
+            Arg.Any<Func<Task>>(),
+            Arg.Is<IReadOnlyCollection<string>>(keys => keys.Contains($"item:{item.Id:N}:sortorder")),
+            Arg.Any<UndoReplayGroup>());
+        current.SortOrder.Should().Be(2.0);
+
+        await undo!();
+        current.SortOrder.Should().Be(1.0);
+
+        await redo!();
+        current.SortOrder.Should().Be(2.0);
+    }
+
+    [Fact]
+    public async Task UpdateDailyAsync_and_UpdateTodoAsync_sort_only_should_register_undo_and_restore_sort_order()
+    {
+        var daily = new DailyItem { Id = Guid.NewGuid(), Title = "Daily", SortOrder = 10.0 };
+        var todo = new TodoItem { Id = Guid.NewGuid(), Title = "Todo", SortOrder = 20.0 };
+        BoardItem currentDaily = daily;
+        BoardItem currentTodo = todo;
+
+        _inner.GetItemAsync(daily.Id, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(currentDaily));
+        _inner.GetItemAsync(todo.Id, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(currentTodo));
+        _inner.UpdateDailyAsync(daily.Id, Arg.Any<UpdateDailyArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateDailyArgs>(1);
+                currentDaily = ((DailyItem)currentDaily) with { SortOrder = args.SortOrder ?? currentDaily.SortOrder };
+                return Task.FromResult<BoardItem?>(currentDaily);
+            });
+        _inner.UpdateTodoAsync(todo.Id, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateTodoArgs>(1);
+                currentTodo = ((TodoItem)currentTodo) with { SortOrder = args.SortOrder ?? currentTodo.SortOrder };
+                return Task.FromResult<BoardItem?>(currentTodo);
+            });
+
+        using var realUndo = CreateRealUndoService();
+        var undoable = new UndoableBoardDataService(_inner, realUndo);
+
+        await undoable.UpdateDailyAsync(daily.Id, UpdateDailyArgs.From(daily) with { SortOrder = 1.5 });
+        await undoable.UpdateTodoAsync(todo.Id, UpdateTodoArgs.From(todo) with { SortOrder = 2.5 });
+
+        realUndo.UndoHistory.Select(e => e.Description).Should().Equal("Reorder \"Todo\"", "Reorder \"Daily\"");
+
+        await realUndo.UndoAsync();
+        currentTodo.SortOrder.Should().Be(20.0);
+
+        await realUndo.UndoAsync();
+        currentDaily.SortOrder.Should().Be(10.0);
+
+        await realUndo.RedoAsync();
+        currentDaily.SortOrder.Should().Be(1.5);
     }
 
     [Fact]
@@ -1663,5 +1730,195 @@ public sealed class UndoableBoardDataServiceTests
         current.TodoRepeatInterval.Should().Be(1);
         current.TodoRepeatAnchorDay.Should().Be(15);
         current.TodoRepeatEndDate.Should().Be(new DateOnly(2027, 3, 15));
+    }
+
+    [Fact]
+    public async Task Checklist_text_edit_and_reorder_should_register_undo_and_restore()
+    {
+        var itemId = Guid.NewGuid();
+        var lineA = Guid.NewGuid();
+        var lineB = Guid.NewGuid();
+        var initialJson = DailyChecklistJson.Serialize(
+        [
+            new DailyChecklistItem(lineA, "First"),
+            new DailyChecklistItem(lineB, "Second"),
+        ]);
+        var renamedAndReorderedJson = DailyChecklistJson.Serialize(
+        [
+            new DailyChecklistItem(lineB, "Second"),
+            new DailyChecklistItem(lineA, "First edited"),
+        ]);
+
+        var current = new TodoItem { Id = itemId, Title = "Task", ChecklistJson = initialJson };
+        _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(current));
+        _inner.UpdateTodoAsync(itemId, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateTodoArgs>(1);
+                current = current with { ChecklistJson = args.ChecklistJson };
+                return Task.FromResult<BoardItem?>(current);
+            });
+
+        using var realUndo = CreateRealUndoService();
+        var undoable = new UndoableBoardDataService(_inner, realUndo);
+
+        await undoable.UpdateTodoAsync(itemId, UpdateTodoArgs.From(current) with { ChecklistJson = renamedAndReorderedJson });
+        realUndo.CanUndo.Should().BeTrue();
+
+        await realUndo.UndoAsync();
+        var restored = DailyChecklistJson.Parse(current.ChecklistJson);
+        restored.Select(x => (x.Id, x.Text)).Should().Equal((lineA, "First"), (lineB, "Second"));
+
+        await realUndo.RedoAsync();
+        var redone = DailyChecklistJson.Parse(current.ChecklistJson);
+        redone.Select(x => (x.Id, x.Text)).Should().Equal((lineB, "Second"), (lineA, "First edited"));
+    }
+
+    [Fact]
+    public async Task Subtask_redo_should_preserve_disjoint_title_and_sort_order_edits()
+    {
+        var itemId = Guid.NewGuid();
+        var lineA = Guid.NewGuid();
+        var uncheckedJson = DailyChecklistJson.Serialize([new DailyChecklistItem(lineA, "Step 1")]);
+        var checkedJson = DailyChecklistJson.Serialize([new DailyChecklistItem(lineA, "Step 1", IsDone: true)]);
+
+        var current = new TodoItem { Id = itemId, Title = "Original", SortOrder = 1.0, ChecklistJson = uncheckedJson };
+        _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(current));
+        _inner.UpdateTodoAsync(itemId, Arg.Any<UpdateTodoArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateTodoArgs>(1);
+                current = current with
+                {
+                    Title = args.Title,
+                    ChecklistJson = args.ChecklistJson,
+                    SortOrder = args.SortOrder ?? current.SortOrder
+                };
+                return Task.FromResult<BoardItem?>(current);
+            });
+
+        using var realUndo = CreateRealUndoService();
+        var recording = new RecordingUndoService(realUndo);
+        var undoable = new UndoableBoardDataService(_inner, recording);
+
+        await undoable.UpdateTodoAsync(itemId, UpdateTodoArgs.From(current) with { ChecklistJson = checkedJson });
+        await undoable.UpdateTodoAsync(itemId, UpdateTodoArgs.From(current) with { Title = "Renamed", SortOrder = 5.0 });
+
+        await recording.UndoAsync(recording.RegisteredIds[0]);
+        DailyChecklistJson.Parse(current.ChecklistJson).Single().IsDone.Should().BeFalse();
+        current.Title.Should().Be("Renamed");
+        current.SortOrder.Should().Be(5.0);
+
+        await realUndo.RedoAsync();
+        DailyChecklistJson.Parse(current.ChecklistJson).Single().IsDone.Should().BeTrue();
+        current.Title.Should().Be("Renamed");
+        current.SortOrder.Should().Be(5.0);
+    }
+
+    [Fact]
+    public async Task PostponeDailyAsync_and_SkipDailyForDateAsync_should_register_undo_and_restore_occurrence_state()
+    {
+        var itemId = Guid.NewGuid();
+        var today = new DateOnly(2026, 12, 9);
+        var tomorrow = today.AddDays(1);
+        var current = new DailyItem { Id = itemId, Title = "Stretch", SortOrder = 1.0 };
+
+        _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<BoardItem?>(current));
+        _inner.PostponeDailyAsync(itemId, tomorrow, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                current = current with { DailyPostponedFrom = today, DailyPostponedUntil = tomorrow, IsCompleted = false };
+                return Task.FromResult<DailyItem?>(current);
+            });
+        _inner.SkipDailyForDateAsync(itemId, today, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                current = current with { DailySkippedOn = today, IsCompleted = false };
+                return Task.FromResult<DailyItem?>(current);
+            });
+        _inner.UpdateDailyAsync(itemId, Arg.Any<UpdateDailyArgs>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var args = call.ArgAt<UpdateDailyArgs>(1);
+                if (args.RestoreOccurrenceState)
+                {
+                    current = current with
+                    {
+                        DailyPostponedUntil = args.PostponedUntil,
+                        DailyPostponedFrom = args.PostponedFrom,
+                        DailySkippedOn = args.SkippedOn
+                    };
+                }
+                return Task.FromResult<BoardItem?>(current);
+            });
+
+        using var realUndo = CreateRealUndoService();
+        var undoable = new UndoableBoardDataService(_inner, realUndo);
+
+        await undoable.PostponeDailyAsync(itemId, tomorrow);
+        current.DailyPostponedUntil.Should().Be(tomorrow);
+
+        await realUndo.UndoAsync();
+        current.DailyPostponedUntil.Should().BeNull();
+        current.DailyPostponedFrom.Should().BeNull();
+
+        await realUndo.RedoAsync();
+        current.DailyPostponedUntil.Should().Be(tomorrow);
+
+        await realUndo.UndoAsync();
+        await undoable.SkipDailyForDateAsync(itemId, today);
+        current.DailySkippedOn.Should().Be(today);
+
+        await realUndo.UndoAsync();
+        current.DailySkippedOn.Should().BeNull();
+
+        await realUndo.RedoAsync();
+        current.DailySkippedOn.Should().Be(today);
+    }
+
+    [Fact]
+    public async Task CompleteDailyAsync_should_register_undo_and_redo()
+    {
+        var itemId = Guid.NewGuid();
+        var today = new DateOnly(2026, 12, 9);
+        var current = new DailyItem { Id = itemId, Title = "Journal", IsCompleted = false };
+
+        _inner.CompleteDailyAsync(itemId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                current = current with { IsCompleted = true, DailyLastCompletedOn = today };
+                return Task.FromResult<DailyItem?>(current);
+            });
+        _inner.ToggleItemAsync(BoardSection.Daily, itemId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                var next = !current.IsCompleted;
+                current = current with { IsCompleted = next, DailyLastCompletedOn = next ? today : null };
+                return Task.FromResult<BoardItem?>(current);
+            });
+
+        using var realUndo = CreateRealUndoService();
+        var undoable = new UndoableBoardDataService(_inner, realUndo);
+
+        await undoable.CompleteDailyAsync(itemId);
+        current.IsCompleted.Should().BeTrue();
+
+        await realUndo.UndoAsync();
+        current.IsCompleted.Should().BeFalse();
+
+        await realUndo.RedoAsync();
+        current.IsCompleted.Should().BeTrue();
+    }
+
+    private static UndoService CreateRealUndoService()
+    {
+        var snackbar = Substitute.For<ISnackbar>();
+        var settingsService = Substitute.For<INotificationSettingsService>();
+        var notificationRules = Substitute.For<INotificationSettingsRules>();
+        settingsService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new NotificationSettings()));
+        notificationRules.UndoVisibleStateDurationMs(Arg.Any<NotificationToastDuration>())
+            .Returns(12_000);
+        return new UndoService(snackbar, settingsService, notificationRules, NullLogger<UndoService>.Instance);
     }
 }

@@ -13,6 +13,11 @@ public sealed partial class LocalBoardDbContext(DbContextOptions<LocalBoardDbCon
 
     public DbSet<LocalActivityEventRow> ActivityEvents => Set<LocalActivityEventRow>();
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.AddInterceptors(SqlitePragmaConnectionInterceptor.Instance);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalBoardStoreMetaRow>(e =>

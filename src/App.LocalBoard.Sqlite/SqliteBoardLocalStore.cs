@@ -13,10 +13,10 @@ public sealed class SqliteBoardLocalStore(
     ILogger<SqliteBoardLocalStore> logger) : IBoardLocalStore, IDisposable
 {
     /// <summary>Bump when <see cref="EnsureSqliteBoardColumnsAsync" /> gains a migration step.</summary>
-    internal const int CurrentSchemaVersion = 8;
+    internal const int CurrentSchemaVersion = 9;
 
     // PRAGMA does not accept parameters. Keep this in sync with CurrentSchemaVersion.
-    private const string SetSchemaVersionSql = "PRAGMA user_version = 8;";
+    private const string SetSchemaVersionSql = "PRAGMA user_version = 9;";
 
     private readonly SemaphoreSlim _schemaLock = new(1, 1);
     private volatile bool _schemaReady;
@@ -44,18 +44,7 @@ public sealed class SqliteBoardLocalStore(
 
             await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
             await db.Database.EnsureCreatedAsync(cancellationToken);
-            try
-            {
-                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
-                await db.Database.ExecuteSqlRawAsync("PRAGMA synchronous=NORMAL;", cancellationToken);
-                await db.Database.ExecuteSqlRawAsync("PRAGMA cache_size=-64000;", cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogTrace(ex, "Failed to enable WAL mode.");
-            }
-
-            await EnsureSqliteBoardColumnsAsync(db, cancellationToken);
+            await EnsureSqliteBoardColumnsAsync(db, logger, cancellationToken);
             _schemaReady = true;
         }
         finally
@@ -613,11 +602,24 @@ public sealed class SqliteBoardLocalStore(
     public async Task DeleteOutboxAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var existing = await db.Outbox.FindAsync([operationId], cancellationToken);
-        if (existing is not null)
+        await db.Outbox
+            .Where(o => o.OperationId == operationId)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public async Task DeleteOutboxBatchAsync(IReadOnlyList<Guid> operationIds, CancellationToken cancellationToken = default)
+    {
+        if (operationIds.Count == 0)
         {
-            db.Outbox.Remove(existing);
-            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        foreach (var chunk in operationIds.Chunk(500))
+        {
+            await db.Outbox
+                .Where(o => chunk.Contains(o.OperationId))
+                .ExecuteDeleteAsync(cancellationToken);
         }
     }
 
@@ -684,25 +686,34 @@ public sealed class SqliteBoardLocalStore(
         LastFailureWasTransient = entry.LastFailureWasTransient
     };
 
-    private static async Task EnsureSqliteBoardColumnsAsync(LocalBoardDbContext db, CancellationToken cancellationToken)
+    private static async Task EnsureSqliteBoardColumnsAsync(
+        LocalBoardDbContext db,
+        ILogger<SqliteBoardLocalStore> logger,
+        CancellationToken cancellationToken)
     {
         var schemaVersion = await GetSchemaVersionAsync(db, cancellationToken);
-        if (schemaVersion < CurrentSchemaVersion)
+        if (schemaVersion >= CurrentSchemaVersion)
         {
-            var boardColumns = await GetTableColumnsAsync(db, "BoardItems", cancellationToken);
-            var metaColumns = await GetTableColumnsAsync(db, "Meta", cancellationToken);
-            var outboxColumns = await GetTableColumnsAsync(db, "Outbox", cancellationToken);
-            await EnsureBoardItemColumnsAsync(db, boardColumns, cancellationToken);
-            await EnsureMetaColumnsAsync(db, metaColumns, cancellationToken);
-            await EnsureOutboxColumnsAsync(db, outboxColumns, cancellationToken);
+            return;
         }
 
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogTrace(ex, "Failed to enable WAL mode.");
+        }
+
+        var boardColumns = await GetTableColumnsAsync(db, "BoardItems", cancellationToken);
+        var metaColumns = await GetTableColumnsAsync(db, "Meta", cancellationToken);
+        var outboxColumns = await GetTableColumnsAsync(db, "Outbox", cancellationToken);
+        await EnsureBoardItemColumnsAsync(db, boardColumns, cancellationToken);
+        await EnsureMetaColumnsAsync(db, metaColumns, cancellationToken);
+        await EnsureOutboxColumnsAsync(db, outboxColumns, cancellationToken);
         await EnsureBoardIndexesAsync(db, cancellationToken);
-
-        if (schemaVersion < CurrentSchemaVersion)
-        {
-            await db.Database.ExecuteSqlRawAsync(SetSchemaVersionSql, cancellationToken);
-        }
+        await db.Database.ExecuteSqlRawAsync(SetSchemaVersionSql, cancellationToken);
     }
 
     private static async Task EnsureBoardItemColumnsAsync(

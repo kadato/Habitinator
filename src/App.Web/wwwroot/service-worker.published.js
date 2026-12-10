@@ -1,5 +1,5 @@
-const CACHE_NAME = 'habitinator-v11';
-const FRAMEWORK_CACHE = 'habitinator-framework-v11';
+const CACHE_NAME = 'habitinator-v12';
+const FRAMEWORK_CACHE = 'habitinator-framework-v12';
 // API responses are authenticated and are not safe to share between accounts in
 // one cache. The app's local mirror already covers offline reads.
 

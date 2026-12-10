@@ -222,7 +222,7 @@
         @@font-face { font-family: "Karla"; font-style: normal; font-weight: 800; font-display: swap; src: url("@FontAssetUrl("_content/App.Shared.RCL/fonts/karla-800.woff2")") format("woff2"); }
     </style>
     <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/app.css"]/>
-    @if (!RoutesAreInteractive)
+    @if (!RoutesAreInteractive || IsAuthPageRoute || IsOfflineShell)
     {
         <link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/>
     }
@@ -238,6 +238,11 @@
         {
             <link rel="preload" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
             <noscript><link rel="stylesheet" href=@Assets["_content/App.Shared.RCL.Features/App.Shared.RCL.Features.bundle.scp.css"]/></noscript>
+        }
+        @if (!IsAuthPageRoute && !IsOfflineShell)
+        {
+            <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
+            <noscript><link rel="stylesheet" href=@Assets["_content/App.Shared.RCL/css/auth-pages.css"]/></noscript>
         }
         <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/ai-assistant.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
         <link rel="preload" href=@Assets["_content/App.Shared.RCL/css/dialogs.css"] as="style" onload="this.onload=null;this.rel='stylesheet'"/>
@@ -548,6 +553,21 @@ else
     /// </summary>
     private bool RoutesAreInteractive => GetRoutesRenderMode() is not null;
 
+    private bool IsOfflineShell =>
+        HttpContext?.Request.Query.ContainsKey("offlineShell") == true;
+
+    private bool IsAuthPageRoute
+    {
+        get
+        {
+            var path = HttpContext?.Request.Path.Value;
+            return !string.IsNullOrEmpty(path)
+                && (path.StartsWith("/auth/", StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("/auth", StringComparison.OrdinalIgnoreCase)
+                    || path.StartsWith("/privacy", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     private bool IsFeatureRoute
     {
         get
@@ -575,7 +595,7 @@ else
 
         // The service worker caches this shell for offline reloads. It must stay
         // interactive so the client can restore the local identity and board.
-        if (HttpContext?.Request.Query.ContainsKey("offlineShell") == true)
+        if (IsOfflineShell)
         {
             return InteractiveWebAssembly;
         }

@@ -62,6 +62,34 @@ public sealed class BoardPrerenderIntegrationTests(PostgresWebAppFactory factory
         html.Should().Contain("src=\"_framework/blazor.web", "the offline shell must boot the client to read the local mirror");
     }
 
+    [Fact]
+    public async Task Signed_in_guest_layout_pages_include_popover_provider_and_auth_styles()
+    {
+        var client = await CreateSignedInClientAsync();
+
+        foreach (var path in new[] { "/privacy", "/auth/login" })
+        {
+            var res = await client.GetAsync(path);
+            res.EnsureSuccessStatusCode();
+            var html = await res.Content.ReadAsStringAsync();
+
+            html.Should().Contain("mud-popover-provider", "{0} renders MudTooltip in GuestLayout and needs MudPopoverProvider", path);
+            html.Should().Contain("auth-pages", "{0} needs auth-pages.css even when the user is signed in", path);
+        }
+    }
+
+    [Fact]
+    public async Task Offline_shell_includes_auth_pages_stylesheet_for_signed_out_or_auth_views()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var res = await client.GetAsync("/?offlineShell=1");
+        res.EnsureSuccessStatusCode();
+        var html = await res.Content.ReadAsStringAsync();
+
+        html.Should().Contain("auth-pages", "the cached offline shell renders HomeLanding when signed out");
+    }
+
     private async Task<HttpClient> CreateSignedInClientAsync()
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

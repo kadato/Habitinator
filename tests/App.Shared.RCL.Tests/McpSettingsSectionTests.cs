@@ -114,4 +114,15 @@ public sealed class McpSettingsSectionTests : IAsyncDisposable
 
         await _accountActions.Received(1).RevokeMcpTokenAsync(token.Id, Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task Shows_endpoint_url_and_gemini_setup_before_generating_token()
+    {
+        var cut = _ctx.Render<McpSettingsSection>();
+
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain(McpClientConfigSnippets.FallbackEndpoint));
+        cut.Markup.Should().Contain("Gemini and Antigravity");
+        cut.Markup.Should().Contain("Connected apps");
+        cut.Markup.Should().Contain("mcp_config.json");
+    }
 }

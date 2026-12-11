@@ -1,4 +1,4 @@
-/* MCP token details panel */
+/* MCP endpoint and token panels */
 .mcp-token-panel {
     background: var(--mud-palette-background);
     border: 1px solid var(--mud-palette-lines-default);
@@ -15,6 +15,45 @@
     color: var(--mud-palette-text-primary);
     min-width: 0;
     max-width: 100%;
+    padding: 0.45rem 0.65rem !important;
+}
+
+.mcp-token-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) auto;
+    gap: 0.65rem;
+    align-items: center;
+}
+
+.mcp-token-form ::deep .mud-input-control {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+.mcp-token-form ::deep .mud-input-control-helper-container {
+    display: none !important;
+}
+
+.mcp-token-form ::deep .mcp-token-form__submit {
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.mcp-token-row + .mcp-token-row {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.mcp-tab-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.mcp-snippet-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
 }
 
 .mcp-snippet-pre {
@@ -27,8 +66,8 @@
     background: var(--mud-palette-background);
     border: 1px solid var(--mud-palette-lines-default);
     border-radius: var(--radius-sm, 4px);
-    padding: 8px 10px;
-    margin: 0 0 4px 0;
+    padding: 10px 12px;
+    margin: 0;
     color: var(--mud-palette-text-primary);
     max-width: 100%;
     min-width: 0;
@@ -38,10 +77,26 @@
 }
 
 /* Snippet copy buttons sit at the right edge on desktop. */
-.pa-2 ::deep .mcp-copy-btn {
+.mcp-tab-body ::deep .mcp-copy-btn {
     display: flex;
     width: fit-content;
     margin-left: auto;
+}
+
+@media (max-width: 767.98px) {
+    .mcp-token-form {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .mcp-token-form__label {
+        grid-column: 1 / -1;
+    }
+
+    .mcp-token-form ::deep .mcp-token-form__submit {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-height: 44px;
+    }
 }
 
 @media (max-width: 600px) {

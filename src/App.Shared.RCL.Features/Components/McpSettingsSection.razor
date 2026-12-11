@@ -7,6 +7,7 @@
 @inject IHttpClientFactory HttpFactory
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <MudStack Spacing="3">
     @if (ShowTitle)
@@ -16,31 +17,190 @@
 
     <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
         <MudStack Spacing="3">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <div>
-                    <div class="d-flex align-center gap-2 mb-1">
-                        <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Small" Color="Color.Primary" />
-                        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@Loc.Settings["External AI access (MCP)"]</MudText>
-                    </div>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
-                        @Loc.Settings["Give an AI client its own token."]
-                    </MudText>
+            <div>
+                <div class="d-flex align-center gap-2 mb-1">
+                    <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Small" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="font-weight-bold">@Loc.Settings["External AI access (MCP)"]</MudText>
                 </div>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                    @Loc.Settings["Connect Gemini web chat, Antigravity, Claude, Cursor, VS Code, OpenCode, or scripts to your board."]
+                </MudText>
             </div>
 
-            <div class="d-flex flex-wrap gap-2 align-end">
+            <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2">
+                <MudText Typo="Typo.caption" Class="font-weight-bold">@Loc.Settings["MCP endpoint URL"]</MudText>
+                <div class="d-flex align-center gap-1 min-w-0 overflow-hidden">
+                    <code class="d-block rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@EffectiveEndpoint</code>
+                    <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                                   Size="Size.Medium"
+                                   aria-label="@Loc.Settings["Copy MCP endpoint"]"
+                                   OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, EffectiveEndpoint, Loc.Settings["Endpoint URL copied."])' />
+                </div>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @Loc.Settings["Use OAuth with no key needed, or create a personal token below."]
+                </MudText>
+            </div>
+
+            <MudTabs Elevation="0" Rounded="true" Outlined="true">
+                <MudTabPanel Text="@Loc.Settings["Gemini and Antigravity"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                            @Loc.Settings["For Gemini web chat, open Settings, Connected apps, and Add custom app. Paste the MCP endpoint URL. Sign in to approve access."]
+                        </MudAlert>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Antigravity at ~/.gemini/config/mcp_config.json, OAuth:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpAntigravityOAuthSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpAntigravityOAuthSnippet(), Loc.Settings["Antigravity OAuth configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Antigravity at ~/.gemini/config/mcp_config.json, with a Bearer token:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpAntigravitySnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpAntigravitySnippet(), Loc.Settings["Antigravity configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["OAuth"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                            @Loc.Settings["No key needed. Approve access in your browser."]
+                        </MudAlert>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Claude Desktop, Cursor, or VS Code:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpClaudeOAuthSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeOAuthSnippet(), Loc.Settings["OAuth configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["OpenCode:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeOAuthSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeOAuthSnippet(), Loc.Settings["OpenCode OAuth config copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Claude Code CLI:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCliOAuth()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeCodeCliOAuth(), Loc.Settings["Claude Code CLI command copied."])'>@Loc.Settings["Copy command"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["OpenCode CLI:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeCliOAuth()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeCliOAuth(), Loc.Settings["OpenCode CLI command copied."])'>@Loc.Settings["Copy command"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["Claude"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Paste into Claude Desktop config, then restart Claude."]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeSnippet(), Loc.Settings["Claude configuration copied."])'>@Loc.Settings["Copy Desktop config"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Or add to Claude Code CLI:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCli()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeCodeCli(), Loc.Settings["Claude Code command copied."])'>@Loc.Settings["Copy CLI command"]</MudButton>
+                        </div>
+
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                            @Loc.Settings["Desktop config locations: macOS at"] <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>@Loc.Settings[", Windows at"] <code>%APPDATA%\Claude\claude_desktop_config.json</code>@Loc.Settings[", Linux at"] <code>~/.config/Claude/claude_desktop_config.json</code>.
+                        </MudText>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["OpenCode"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Save the token as an environment variable:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpExportEnv(), Loc.Settings["Export command copied."])'>@Loc.Settings["Copy export command"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Add to OpenCode with the CLI:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeCli()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeCli(), Loc.Settings["OpenCode command copied."])'>@Loc.Settings["Copy CLI command"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Or paste into"] <code>opencode.jsonc</code> @Loc.Settings["directly:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpOpenCodeSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeSnippet(), Loc.Settings["OpenCode configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["Hermes"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Save the token as an environment variable:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpExportEnv(), Loc.Settings["Export command copied."])'>@Loc.Settings["Copy export command"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Append to"] <code>~/.hermes/config.yaml</code>:</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpHermesAppend()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHermesAppend(), Loc.Settings["Hermes append command copied."])'>@Loc.Settings["Copy append command"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Or paste this block under"] <code>mcp_servers</code> @Loc.Settings["in"] <code>config.yaml</code>:</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpHermesSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHermesSnippet(), Loc.Settings["Hermes configuration copied."])'>@Loc.Settings["Copy Hermes config"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["Cursor or VS Code"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Paste into"] <code>.vscode/mcp.json</code> @Loc.Settings["or Cursor MCP settings."]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeSnippet(), Loc.Settings["Cursor or VS Code config copied."])'>@Loc.Settings["Copy config"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@Loc.Settings["Terminal or curl"]">
+                    <div class="pa-3 pa-sm-4 mcp-tab-body">
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Health check:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpHealthCheckCurl()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHealthCheckCurl(), Loc.Settings["Health check command copied."])'>@Loc.Settings["Copy health check"]</MudButton>
+                        </div>
+
+                        <div class="mcp-snippet-block">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["List tools:"]</MudText>
+                            <pre class="mcp-snippet-pre">@GetMcpCurlSnippet()</pre>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpCurlSnippet(), Loc.Settings["curl command copied."])'>@Loc.Settings["Copy curl"]</MudButton>
+                        </div>
+                    </div>
+                </MudTabPanel>
+            </MudTabs>
+
+            <MudDivider />
+
+            <div>
+                <MudText Typo="Typo.subtitle2" HtmlTag="h3" Class="font-weight-bold mb-1">@Loc.Settings["Personal tokens"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+                    @Loc.Settings["Give an AI client its own token."] @Loc.Settings["A token with full access edits everything. A tracking only token logs completions and focus sessions. A read only token cannot modify items."]
+                </MudText>
+            </div>
+
+            <div class="mcp-token-form">
                 <MudTextField T="string"
                               Label="@Loc.Settings["Token label"]"
                               Variant="Variant.Outlined"
-                              dense="true"
+                              Margin="Margin.Dense"
                               Placeholder="@Loc.Settings["e.g. laptop"]"
                               Value="_mcpLabel"
                               ValueChanged="v => _mcpLabel = v"
-                              Class="flex-grow-1" />
+                              Class="mcp-token-form__label" />
                 <MudSelect T="string"
                            Label="@Loc.Settings["Scope"]"
                            Variant="Variant.Outlined"
-                           dense="true"
+                           Margin="Margin.Dense"
                            Value="_mcpScope"
                            ValueChanged="v => _mcpScope = v">
                     <MudSelectItem Value="@McpTokenScopes.Full">@Loc.Settings["Full access"]</MudSelectItem>
@@ -50,7 +210,7 @@
                 <MudSelect T="int"
                            Label="@Loc.Settings["Expiry"]"
                            Variant="Variant.Outlined"
-                           dense="true"
+                           Margin="Margin.Dense"
                            Value="_mcpDays"
                            ValueChanged="v => _mcpDays = v">
                     <MudSelectItem Value="7">@Loc.Settings["{0} days", 7]</MudSelectItem>
@@ -62,8 +222,7 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            Size="Size.Medium"
-                           Style="align-self: stretch;"
-                           Class="flex-shrink-0 ms-auto"
+                           Class="mcp-token-form__submit"
                            Disabled="_generatingMcpToken"
                            StartIcon="@(_generatingMcpToken ? null : Icons.Material.Filled.Key)"
                            OnClick="GenerateMcpTokenAsync">
@@ -81,7 +240,7 @@
 
             @if (_mcpTokenResponse is not null)
             {
-                <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2 mt-2">
+                <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2">
                     <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                         <MudText Typo="Typo.caption" Class="font-weight-bold">
                             @Loc.Settings["Valid until {0} ({1} days)", _mcpTokenResponse.ExpiresAtUtc.ToString("u"), _mcpTokenResponse.Days]
@@ -106,7 +265,7 @@
                     <div>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Endpoint URL:"]</MudText>
                         <div class="d-flex align-center gap-1 min-w-0 overflow-hidden">
-                            <code class="d-block pa-1 rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Endpoint</code>
+                            <code class="d-block rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Endpoint</code>
                             <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
                                            Size="Size.Medium"
                                            aria-label="@Loc.Settings["Copy MCP endpoint"]"
@@ -116,12 +275,15 @@
                     <div>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Settings["Bearer Token:"]</MudText>
                         <div class="d-flex align-center gap-1 min-w-0 overflow-hidden">
-                            <code class="d-block pa-1 rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Token</code>
+                            <code class="d-block rounded text-truncate font-monospace flex-grow-1 min-w-0 mcp-token-panel__code">@_mcpTokenResponse.Token</code>
                             <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
                                            Size="Size.Medium"
                                            aria-label="@Loc.Settings["Copy MCP token"]"
                                            OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, _mcpTokenResponse.Token, Loc.Settings["Bearer token copied."])' />
                         </div>
+                        <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-1 d-block">
+                            @Loc.Settings["Copy it now. You cannot see this token again."]
+                        </MudText>
                     </div>
                 </div>
             }
@@ -135,7 +297,7 @@
                 </MudAlert>
             }
 
-            <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2 mt-2">
+            <div class="mcp-token-panel pa-3 rounded-lg border d-flex flex-column gap-2">
                 <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                     <MudText Typo="Typo.caption" Class="font-weight-bold">
                         @Loc.Settings["Issued tokens ({0} active)", _mcpActiveCount]
@@ -182,9 +344,9 @@
                 {
                     @foreach (var token in _mcpTokens)
                     {
-                        <div class="d-flex align-center justify-space-between gap-2">
+                        <div class="d-flex align-center justify-space-between gap-2 mcp-token-row">
                             <div class="min-w-0">
-                                <div class="d-flex align-center gap-1">
+                                <div class="d-flex align-center gap-1 flex-wrap">
                                     <MudText Typo="Typo.caption" Class="font-weight-bold text-truncate">@token.Label</MudText>
                                     <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@GetMcpScopeColor(token.Scope)">@McpTokenScopes.DisplayName(token.Scope)</MudChip>
                                 </div>
@@ -223,123 +385,6 @@
                     }
                 }
             </div>
-
-            <MudTabs Elevation="0" Rounded="true" Outlined="true" Class="mt-1">
-                <MudTabPanel Text="@Loc.Settings["OAuth"]">
-                    <div class="pa-2">
-                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
-                            @Loc.Settings["No key needed. Approve in browser."]
-                        </MudAlert>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                            @Loc.Settings["Claude Desktop, Cursor, or VS Code:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpClaudeOAuthSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeOAuthSnippet(), Loc.Settings["OAuth configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["OpenCode:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpOpenCodeOAuthSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeOAuthSnippet(), Loc.Settings["OpenCode OAuth config copied."])'>@Loc.Settings["Copy config"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Claude Code CLI:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCliOAuth()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeCodeCliOAuth(), Loc.Settings["Claude Code CLI command copied."])'>@Loc.Settings["Copy command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["OpenCode CLI:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpOpenCodeCliOAuth()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeCliOAuth(), Loc.Settings["OpenCode CLI command copied."])'>@Loc.Settings["Copy command"]</MudButton>
-                    </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@Loc.Settings["Claude"]">
-                    <div class="pa-2">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                            @Loc.Settings["Paste into Claude Desktop config, then restart Claude."]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeSnippet(), Loc.Settings["Claude configuration copied."])'>@Loc.Settings["Copy Desktop config"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Or add to Claude Code CLI:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpClaudeCodeCli()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeCodeCli(), Loc.Settings["Claude Code command copied."])'>@Loc.Settings["Copy CLI command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
-                            @Loc.Settings["Desktop config locations: macOS at"] <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>@Loc.Settings[", Windows at"] <code>%APPDATA%\Claude\claude_desktop_config.json</code>@Loc.Settings[", Linux at"] <code>~/.config/Claude/claude_desktop_config.json</code>.
-                        </MudText>
-                    </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@Loc.Settings["OpenCode"]">
-                    <div class="pa-2">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                            @Loc.Settings["Save the token as an environment variable:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpExportEnv(), Loc.Settings["Export command copied."])'>@Loc.Settings["Copy export command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Add to OpenCode with the CLI:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpOpenCodeCli()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeCli(), Loc.Settings["OpenCode command copied."])'>@Loc.Settings["Copy CLI command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Or paste into"] <code>opencode.jsonc</code> @Loc.Settings["directly:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpOpenCodeSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpOpenCodeSnippet(), Loc.Settings["OpenCode configuration copied."])'>@Loc.Settings["Copy config"]</MudButton>
-                    </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@Loc.Settings["Hermes"]">
-                    <div class="pa-2">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                            @Loc.Settings["Save the token as an environment variable:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpExportEnv()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpExportEnv(), Loc.Settings["Export command copied."])'>@Loc.Settings["Copy export command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Append to"] <code>~/.hermes/config.yaml</code>:
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpHermesAppend()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHermesAppend(), Loc.Settings["Hermes append command copied."])'>@Loc.Settings["Copy append command"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["Or paste this block under"] <code>mcp_servers</code> @Loc.Settings["in"] <code>config.yaml</code>:
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpHermesSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHermesSnippet(), Loc.Settings["Hermes configuration copied."])'>@Loc.Settings["Copy Hermes config"]</MudButton>
-                    </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@Loc.Settings["Cursor or VS Code"]">
-                    <div class="pa-2">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">@Loc.Settings["Paste into"] <code>.vscode/mcp.json</code> @Loc.Settings["or Cursor MCP settings."]</MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpClaudeSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpClaudeSnippet(), Loc.Settings["Cursor or VS Code config copied."])'>@Loc.Settings["Copy config"]</MudButton>
-                    </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@Loc.Settings["Terminal or curl"]">
-                    <div class="pa-2">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                            @Loc.Settings["Health check:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpHealthCheckCurl()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpHealthCheckCurl(), Loc.Settings["Health check command copied."])'>@Loc.Settings["Copy health check"]</MudButton>
-
-                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3 mb-1 d-block">
-                            @Loc.Settings["List tools:"]
-                        </MudText>
-                        <pre class="mcp-snippet-pre">@GetMcpCurlSnippet()</pre>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Medium" Color="Color.Primary" Class="mcp-copy-btn" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick='() => ClipboardCopy.CopyAsync(JS, Snackbar, GetMcpCurlSnippet(), Loc.Settings["curl command copied."])'>@Loc.Settings["Copy curl"]</MudButton>
-                    </div>
-                </MudTabPanel>
-            </MudTabs>
         </MudStack>
     </MudPaper>
 </MudStack>
@@ -361,6 +406,27 @@
     private bool _confirmRevokeAll;
     private Guid? _confirmRevokeTokenId;
     private bool _revokingAll;
+
+    private string EffectiveEndpoint
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(_mcpTokenResponse?.Endpoint))
+            {
+                return _mcpTokenResponse.Endpoint;
+            }
+
+            if (Uri.TryCreate(Nav.BaseUri, UriKind.Absolute, out var baseUri)
+                && (baseUri.Scheme == Uri.UriSchemeHttps || baseUri.Scheme == Uri.UriSchemeHttp)
+                && !string.Equals(baseUri.Host, "0.0.0.0", StringComparison.OrdinalIgnoreCase)
+                && !(string.Equals(baseUri.Host, "localhost", StringComparison.OrdinalIgnoreCase) && baseUri.IsDefaultPort))
+            {
+                return $"{baseUri.GetLeftPart(UriPartial.Authority).TrimEnd('/')}/mcp";
+            }
+
+            return McpClientConfigSnippets.FallbackEndpoint;
+        }
+    }
 
     private int _mcpActiveCount => _mcpTokens.Count(t => t.RevokedAtUtc is null && t.ExpiresAtUtc > DateTime.UtcNow);
 
@@ -524,44 +590,50 @@
         }
     }
 
+    private string GetMcpAntigravityOAuthSnippet() =>
+        McpClientConfigSnippets.AntigravityOAuth(EffectiveEndpoint);
+
+    private string GetMcpAntigravitySnippet() =>
+        McpClientConfigSnippets.Antigravity(EffectiveEndpoint, _mcpTokenResponse?.Token);
+
     private string GetMcpClaudeOAuthSnippet() =>
-        McpClientConfigSnippets.ClaudeOAuth(_mcpTokenResponse?.Endpoint);
+        McpClientConfigSnippets.ClaudeOAuth(EffectiveEndpoint);
 
     private string GetMcpClaudeCodeCliOAuth() =>
-        McpClientConfigSnippets.ClaudeCodeCliOAuth(_mcpTokenResponse?.Endpoint);
+        McpClientConfigSnippets.ClaudeCodeCliOAuth(EffectiveEndpoint);
 
     private string GetMcpOpenCodeOAuthSnippet() =>
-        McpClientConfigSnippets.OpenCodeOAuth(_mcpTokenResponse?.Endpoint);
+        McpClientConfigSnippets.OpenCodeOAuth(EffectiveEndpoint);
 
     private string GetMcpOpenCodeCliOAuth() =>
-        McpClientConfigSnippets.OpenCodeCliOAuth(_mcpTokenResponse?.Endpoint);
+        McpClientConfigSnippets.OpenCodeCliOAuth(EffectiveEndpoint);
 
     private string GetMcpExportEnv() =>
         McpClientConfigSnippets.ExportEnv(_mcpTokenResponse?.Token);
 
     private string GetMcpClaudeSnippet() =>
-        McpClientConfigSnippets.Claude(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
+        McpClientConfigSnippets.Claude(EffectiveEndpoint, _mcpTokenResponse?.Token);
 
     private string GetMcpClaudeCodeCli() =>
-        McpClientConfigSnippets.ClaudeCodeCli(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
+        McpClientConfigSnippets.ClaudeCodeCli(EffectiveEndpoint, _mcpTokenResponse?.Token);
 
     private string GetMcpOpenCodeSnippet() =>
-        McpClientConfigSnippets.OpenCode(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
+        McpClientConfigSnippets.OpenCode(EffectiveEndpoint, _mcpTokenResponse?.Token, useEnvVar: true);
 
     private string GetMcpOpenCodeCli() =>
-        McpClientConfigSnippets.OpenCodeCli(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
+        McpClientConfigSnippets.OpenCodeCli(EffectiveEndpoint, _mcpTokenResponse?.Token, useEnvVar: true);
 
     private string GetMcpHermesSnippet() =>
-        McpClientConfigSnippets.Hermes(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
+        McpClientConfigSnippets.Hermes(EffectiveEndpoint, _mcpTokenResponse?.Token, useEnvVar: true);
 
     private string GetMcpHermesAppend() =>
-        McpClientConfigSnippets.HermesAppend(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token, useEnvVar: true);
+        McpClientConfigSnippets.HermesAppend(EffectiveEndpoint, _mcpTokenResponse?.Token, useEnvVar: true);
 
     private string GetMcpCurlSnippet() =>
-        McpClientConfigSnippets.Curl(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
+        McpClientConfigSnippets.Curl(EffectiveEndpoint, _mcpTokenResponse?.Token);
 
     private string GetMcpHealthCheckCurl() =>
-        McpClientConfigSnippets.HealthCheckCurl(_mcpTokenResponse?.Endpoint, _mcpTokenResponse?.Token);
+        McpClientConfigSnippets.HealthCheckCurl(EffectiveEndpoint, _mcpTokenResponse?.Token);
 
     private async Task TestMcpConnectionAsync()
     {

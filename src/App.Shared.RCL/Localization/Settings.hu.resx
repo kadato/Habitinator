@@ -18,6 +18,9 @@
   <data name=", Windows at" xml:space="preserve">
     <value>, Windows:</value>
   </data>
+  <data name="A token with full access edits everything. A tracking only token logs completions and focus sessions. A read only token cannot modify items." xml:space="preserve">
+    <value>A teljes hozzáférés mindent szerkeszt. A követés csak teljesítéseket és fókuszidőket rögzít. A csak olvasható nem módosíthat elemeket.</value>
+  </data>
   <data name="Account" xml:space="preserve">
     <value>Fiók</value>
   </data>
@@ -56,6 +59,18 @@
   </data>
   <data name="an unknown date" xml:space="preserve">
     <value>ismeretlen dátum</value>
+  </data>
+  <data name="Antigravity at ~/.gemini/config/mcp_config.json, OAuth:" xml:space="preserve">
+    <value>Antigravity at ~/.gemini/config/mcp_config.json, OAuth:</value>
+  </data>
+  <data name="Antigravity at ~/.gemini/config/mcp_config.json, with a Bearer token:" xml:space="preserve">
+    <value>Antigravity at ~/.gemini/config/mcp_config.json, with a Bearer token:</value>
+  </data>
+  <data name="Antigravity configuration copied." xml:space="preserve">
+    <value>Antigravity konfiguráció másolva.</value>
+  </data>
+  <data name="Antigravity OAuth configuration copied." xml:space="preserve">
+    <value>Antigravity OAuth konfiguráció másolva.</value>
   </data>
   <data name="App settings." xml:space="preserve">
     <value>Alkalmazásbeállítások.</value>
@@ -159,6 +174,9 @@
   <data name="Confirm revoke all" xml:space="preserve">
     <value>Az összes visszavonásának megerősítése</value>
   </data>
+  <data name="Connect Gemini web chat, Antigravity, Claude, Cursor, VS Code, OpenCode, or scripts to your board." xml:space="preserve">
+    <value>Kapcsolj Gemini webes csevegést, Antigravity, Claude, Cursor, VS Code, OpenCode klienst vagy szkripteket a tábládhoz.</value>
+  </data>
   <data name="Copy append command" xml:space="preserve">
     <value>Hozzáfűzési parancs másolása</value>
   </data>
@@ -188,6 +206,9 @@
   </data>
   <data name="Copy it now. The URL is not shown again." xml:space="preserve">
     <value>Másold ki most. Az URL többé nem jelenik meg.</value>
+  </data>
+  <data name="Copy it now. You cannot see this token again." xml:space="preserve">
+    <value>Másold ki most. A token később nem jelenik meg újra.</value>
   </data>
   <data name="Copy MCP endpoint" xml:space="preserve">
     <value>MCP-végpont másolása</value>
@@ -254,6 +275,9 @@
   </data>
   <data name="Cursor or VS Code config copied." xml:space="preserve">
     <value>A Cursor vagy VS Code konfigurációja kimásolva.</value>
+  </data>
+  <data name="Custom: {0}" xml:space="preserve">
+    <value>Egyéni: {0}</value>
   </data>
   <data name="Daily reminder" xml:space="preserve">
     <value>Napi emlékeztető</value>
@@ -357,26 +381,17 @@
   <data name="Expiry" xml:space="preserve">
     <value>Lejárat</value>
   </data>
+  <data name="Export bundle downloaded." xml:space="preserve">
+    <value>Az exportcsomag letöltve.</value>
+  </data>
   <data name="Export command copied." xml:space="preserve">
     <value>Exportparancs kimásolva.</value>
-  </data>
-  <data name="Export data" xml:space="preserve">
-    <value>Adatok exportálása</value>
   </data>
   <data name="Export CSV + JSON" xml:space="preserve">
     <value>CSV + JSON exportálása</value>
   </data>
-  <data name="Export bundle downloaded." xml:space="preserve">
-    <value>Az exportcsomag letöltve.</value>
-  </data>
-  <data name="Or download a ZIP with the JSON backup plus CSV tables for spreadsheets and other apps." xml:space="preserve">
-    <value>Vagy tölts le egy ZIP-et a JSON biztonsági mentéssel és CSV táblázatokkal táblázatkezelőkhöz és más alkalmazásokhoz.</value>
-  </data>
-  <data name="ZIP download isn't available here. Use the JSON export." xml:space="preserve">
-    <value>Itt nem érhető el a ZIP letöltés. Használd a JSON exportot.</value>
-  </data>
-  <data name="The export could not be loaded." xml:space="preserve">
-    <value>Az exportot nem sikerült betölteni.</value>
+  <data name="Export data" xml:space="preserve">
+    <value>Adatok exportálása</value>
   </data>
   <data name="Export downloaded." xml:space="preserve">
     <value>Export letöltve.</value>
@@ -399,8 +414,14 @@
   <data name="Following system preference" xml:space="preserve">
     <value>A rendszer beállítását követi</value>
   </data>
+  <data name="For Gemini web chat, open Settings, Connected apps, and Add custom app. Paste the MCP endpoint URL. Sign in to approve access." xml:space="preserve">
+    <value>A Gemini webes csevegéshez nyisd meg a Beállítások, Kapcsolt alkalmazások és Egyéni alkalmazás hozzáadása menüt. Illeszd be az MCP végpont URL-jét. Jelentkezz be a jóváhagyáshoz.</value>
+  </data>
   <data name="Full access" xml:space="preserve">
     <value>Teljes hozzáférés</value>
+  </data>
+  <data name="Gemini and Antigravity" xml:space="preserve">
+    <value>Gemini és Antigravity</value>
   </data>
   <data name="General" xml:space="preserve">
     <value>Általános</value>
@@ -513,6 +534,9 @@
   <data name="Loading…" xml:space="preserve">
     <value>Betöltés…</value>
   </data>
+  <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
+    <value>A helyi tárhely {0}%-ban megtelt. A böngésző törölheti a mentett változásokat. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
+  </data>
   <data name="Long" xml:space="preserve">
     <value>Hosszú</value>
   </data>
@@ -530,6 +554,9 @@
   </data>
   <data name="MCP connected. {0} tools available." xml:space="preserve">
     <value>MCP csatlakoztatva. {0} eszköz érhető el.</value>
+  </data>
+  <data name="MCP endpoint URL" xml:space="preserve">
+    <value>MCP végpont URL</value>
   </data>
   <data name="MCP test failed: {0}" xml:space="preserve">
     <value>Az MCP-teszt nem sikerült: {0}</value>
@@ -552,8 +579,8 @@
   <data name="New token" xml:space="preserve">
     <value>Új token</value>
   </data>
-  <data name="No key needed. Approve in browser." xml:space="preserve">
-    <value>Nem kell kulcs. Hagyd jóvá a böngészőben.</value>
+  <data name="No key needed. Approve access in your browser." xml:space="preserve">
+    <value>Nem kell kulcs. Hagyd jóvá a hozzáférést a böngészőben.</value>
   </data>
   <data name="No tokens yet." xml:space="preserve">
     <value>Még nincs token.</value>
@@ -615,6 +642,9 @@
   <data name="or Cursor MCP settings." xml:space="preserve">
     <value>fájlba vagy a Cursor MCP-beállításaiba.</value>
   </data>
+  <data name="Or download a ZIP with the JSON backup plus CSV tables for spreadsheets and other apps." xml:space="preserve">
+    <value>Vagy tölts le egy ZIP-et a JSON biztonsági mentéssel és CSV táblázatokkal táblázatkezelőkhöz és más alkalmazásokhoz.</value>
+  </data>
   <data name="Or paste into" xml:space="preserve">
     <value>Vagy illeszd be közvetlenül az</value>
   </data>
@@ -635,6 +665,9 @@
   </data>
   <data name="Pause automatic sync" xml:space="preserve">
     <value>Automatikus szinkronizálás szüneteltetése</value>
+  </data>
+  <data name="Personal tokens" xml:space="preserve">
+    <value>Személyes tokenek</value>
   </data>
   <data name="Pomodoro timer" xml:space="preserve">
     <value>Pomodoro-időzítő</value>
@@ -780,9 +813,6 @@
   <data name="Testing…" xml:space="preserve">
     <value>Tesztelés…</value>
   </data>
-  <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
-    <value>A helyi tárhely {0}%-ban megtelt. A böngésző törölheti a mentett változásokat. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
-  </data>
   <data name="The browser may clear this data when storage is low." xml:space="preserve">
     <value>A böngésző törölheti ezeket az adatokat, ha kevés a tárhely.</value>
   </data>
@@ -791,6 +821,9 @@
   </data>
   <data name="The current URL stops working. You can create a new one." xml:space="preserve">
     <value>A jelenlegi URL nem működik tovább. Létrehozhatsz egy újat.</value>
+  </data>
+  <data name="The export could not be loaded." xml:space="preserve">
+    <value>Az exportot nem sikerült betölteni.</value>
   </data>
   <data name="Theme" xml:space="preserve">
     <value>Téma</value>
@@ -828,6 +861,9 @@
   <data name="Unknown" xml:space="preserve">
     <value>Ismeretlen</value>
   </data>
+  <data name="Use OAuth with no key needed, or create a personal token below." xml:space="preserve">
+    <value>Használj OAuth-ot kulcs nélkül, vagy hozz létre személyes tokent alább.</value>
+  </data>
   <data name="Used {0} of {1}." xml:space="preserve">
     <value>{0} / {1} használatban.</value>
   </data>
@@ -854,6 +890,9 @@
   </data>
   <data name="Your profile" xml:space="preserve">
     <value>Profilod</value>
+  </data>
+  <data name="ZIP download isn't available here. Use the JSON export." xml:space="preserve">
+    <value>Itt nem érhető el a ZIP letöltés. Használd a JSON exportot.</value>
   </data>
   <data name="{0} days" xml:space="preserve">
     <value>{0} nap</value>

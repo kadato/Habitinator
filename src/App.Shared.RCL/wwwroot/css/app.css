@@ -208,7 +208,7 @@ html, body {
     color: var(--mud-palette-text-primary);
     -webkit-tap-highlight-color: transparent;
     accent-color: var(--hab-accent-focus);
-    caret-color: var(--mud-palette-primary);
+    caret-color: var(--hab-primary-ink);
     /* Off-canvas overlays (AI drawer, menus) sit past the right edge when
        closed. Clip them so they never create a page-level horizontal bar. */
     overflow-x: clip;
@@ -229,6 +229,13 @@ html, body {
     color: var(--mud-palette-text-primary);
 }
 
+/* Global keyboard focus fallback. Class-scoped :focus-visible rules in
+   component CSS outrank this where they define their own ring. */
+:focus-visible {
+    outline: 2px solid var(--hab-primary-ink, var(--mud-palette-primary));
+    outline-offset: 2px;
+}
+
 html.dark-theme, html.dark-theme body {
     background-color: var(--hab-bg-dark);
 }
@@ -239,47 +246,47 @@ html.dark-theme, html.dark-theme body {
 }
 
 a {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 /* Dark theme: primary blue #2563eb fails contrast on dark surfaces (3.9:1).
    Use lighter blue for text, links, and outlined controls. Filled buttons
    keep the dark primary background with white text, which passes. */
 .dark-theme a {
-    color: #60a5fa;
+    color: var(--hab-primary-ink);
 }
 
 .dark-theme .mud-button-outlined-primary {
-    color: #38bdf8 !important;
-    border-color: rgba(56, 189, 248, 0.4) !important;
+    color: var(--hab-primary-bright) !important;
+    border-color: color-mix(in srgb, var(--hab-primary-bright) 40%, transparent) !important;
 }
 
 .dark-theme .mud-button-text-primary,
 .dark-theme .mud-icon-button.mud-primary-text,
 .dark-theme .mud-primary-text {
-    color: #60a5fa !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 .dark-theme .app-bottom-nav__item--active,
 .dark-theme .app-mobile-nav__item--active,
 .dark-theme .app-mobile-nav__item--active .app-mobile-nav__icon {
-    color: #60a5fa !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 .dark-theme .undo-toast-btn {
     color: var(--mud-palette-text-primary);
-    border-color: #60a5fa;
+    border-color: var(--mud-palette-primary);
 }
 
 .dark-theme .undo-toast-btn:hover {
-    background: #213657;
-    border-color: #5b8fd6;
-    color: #bfdbfe;
+    background: color-mix(in srgb, var(--hab-primary-ink) 22%, var(--mud-palette-surface));
+    border-color: color-mix(in srgb, var(--hab-primary-ink) 55%, transparent);
+    color: var(--hab-type-daily-ink);
 }
 
 .dark-theme .undo-toast-btn:active {
-    background: #2a4569;
-    color: #bfdbfe;
+    background: color-mix(in srgb, var(--hab-primary-ink) 30%, var(--mud-palette-surface));
+    color: var(--hab-type-daily-ink);
 }
 
 /* Dark theme: tinted active pills and badges use theme colors that are too
@@ -292,14 +299,14 @@ html.dark-theme .board-filter-btn--active,
 html.dark-theme .stats-segment__btn--active,
 html.dark-theme .habit-tag-chip,
 html.dark-theme .edit-daily-shell--daily .edit-daily-checklist__add {
-    color: #60a5fa !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 html.dark-theme .stats-habit-ratio,
 html.dark-theme .hab-modal--habit .habit-tag-chip,
 html.dark-theme .edit-daily-shell--habit .habit-tag-chip,
 html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
-    color: #2dd4bf !important;
+    color: var(--hab-teal-bright) !important;
 }
 
 /* Visually hidden headings keep page structure for assistive technology. They never
@@ -459,6 +466,9 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
 }
 
 .settings-section-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -494,7 +504,7 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
         flex-direction: column;
         gap: 2px;
         padding: var(--space-2) var(--space-1);
-        font-size: 0.68rem;
+        font-size: 0.72rem;
         line-height: 1.2;
         min-height: 56px;
     }
@@ -507,9 +517,24 @@ html.dark-theme .edit-daily-shell--habit .edit-daily-checklist__add {
 /* Very narrow phones: drop the horizontal padding so all six columns fit. */
 @media (max-width: 359.98px) {
     .settings-section-switcher__btn {
-        font-size: 0.68rem;
+        font-size: 0.72rem;
         padding: var(--space-2) 0;
     }
+}
+
+/* 404 page links. Flex gap keeps separators from travelling with a wrapped
+   link. The last link never orphans its separator. */
+.notfound-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    align-items: center;
+}
+
+.notfound-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
 }
 
 /* Soften card container borders app-wide. Outlined MudPaper cards in settings and stats. */
@@ -857,6 +882,17 @@ input[type="number"].mud-input-slot {
     border-color: transparent !important;
 }
 
+/* Header utility labels stay icon-only until the row has room to spare. */
+.app-header-action-btn__label {
+    display: none;
+}
+
+@media (min-width: 1280px) {
+    .app-header-action-btn__label {
+        display: inline;
+    }
+}
+
 /* GitHub repo link in the desktop header. MudButton root lives outside
    component CSS isolation, so the visuals live here with the header nav. */
 .github-repo-link.mud-icon-button {
@@ -993,6 +1029,30 @@ input[type="number"].mud-input-slot {
     }
 }
 
+@media (min-width: 960px) {
+    .app-shell-layout.app-shell--web {
+        --app-top-bar-offset: 3.5rem;
+        --board-sticky-top: 4rem;
+    }
+
+    .app-shell-layout.app-shell--web .app-shell-main.mud-main-content {
+        padding-top: calc(var(--app-top-bar-offset) + var(--space-4)) !important;
+        padding-bottom: var(--space-7) !important;
+    }
+
+    .app-shell-layout.app-shell--web .board-main-container.mud-container {
+        padding-left: var(--space-7) !important;
+        padding-right: var(--space-7) !important;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 959.98px) {
+    .app-shell-layout.app-shell--web {
+        --app-top-bar-offset: 6.25rem;
+        --board-sticky-top: 6.25rem;
+    }
+}
+
 /* On wide screens the board container grows past ExtraLarge. Columns spread across the width instead of leaving empty margins. Cards keep their max width. */
 @media (min-width: 1280px) {
     .board-main-container.mud-container {
@@ -1010,20 +1070,21 @@ input[type="number"].mud-input-slot {
 
     .app-shell-layout.app-shell--web {
         --app-top-bar-offset: 0rem;
+        --board-sticky-top: 0rem;
     }
 
-    .app-shell--web .app-shell-layout .app-shell-main.mud-main-content {
-        padding-top: max(var(--space-2), env(safe-area-inset-top, 0px)) !important;
+    .app-shell-layout.app-shell--web .app-shell-main.mud-main-content {
+        padding-top: max(var(--space-4), env(safe-area-inset-top, 0px)) !important;
     }
 
     /* Guests keep the top bar, so keep the offset. Without this the auth
        header logo slides under the fixed bar and looks cropped. */
-    .app-shell--web:has(.app-top-bar--guest) {
+    .app-shell-layout.app-shell--web:has(.app-top-bar--guest) {
         --app-top-bar-offset: 4.25rem;
     }
 
-    .app-shell--web:has(.app-top-bar--guest) .app-shell-main.mud-main-content {
-        padding-top: calc(4.25rem + var(--space-1)) !important;
+    .app-shell-layout.app-shell--web:has(.app-top-bar--guest) .app-shell-main.mud-main-content {
+        padding-top: calc(4.25rem + var(--space-2)) !important;
     }
 }
 
@@ -1035,6 +1096,7 @@ input[type="number"].mud-input-slot {
     min-width: 0;
     overflow-x: clip;
     box-sizing: border-box;
+    padding-block: var(--space-4) var(--space-8);
 }
 
 /* Keep tab headers and panels inside the settings width. */
@@ -1253,8 +1315,10 @@ input[type="number"].mud-input-slot {
 }
 
 #blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
+    color-scheme: light dark;
+    background: var(--mud-palette-surface, #ffffff);
+    color: var(--mud-palette-text-primary, #0f172a);
+    border-top: 2px solid var(--mud-palette-error, #b91c1c);
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
     box-sizing: border-box;
@@ -1293,12 +1357,13 @@ input[type="number"].mud-input-slot {
     max-width: 1200px;
     margin: 0 auto;
     width: 100%;
+    padding-block: var(--space-4) var(--space-8);
 }
 
 @media (max-width: 959.98px) {
     .settings-page-wrapper,
     .stats-page-wrapper {
-        padding-top: var(--space-2);
+        padding-block: var(--space-2) var(--space-7);
     }
 }
 
@@ -1440,7 +1505,7 @@ input[type="number"].mud-input-slot {
     height: var(--size);
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 .undo-toast-icon .mud-icon {
@@ -1799,7 +1864,7 @@ input[type="number"].mud-input-slot {
 .stats-day-event:nth-child(odd) { background: var(--mud-palette-surface); }
 .stats-day-event__time { font-family: var(--hab-font-mono); font-size: 0.78rem; font-weight: 650; letter-spacing: 0.01em; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; text-align: right; }
 .stats-day-event__icon { font-size: 1.15rem !important; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.stats-day-event__icon--daily { color: var(--mud-palette-primary); }
+.stats-day-event__icon--daily { color: var(--hab-primary-ink); }
 .stats-day-event__icon--todo { color: var(--hab-type-todo-ink); }
 .stats-day-event__icon--plus { color: var(--hab-type-habit); }
 .stats-day-event__icon--minus { color: var(--hab-type-habit-bad); }
@@ -2078,7 +2143,7 @@ input[type="number"].mud-input-slot {
 }
 
 .stats-filter-menu-panel__clear:hover {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
 }
 
@@ -2235,8 +2300,8 @@ input[type="number"].mud-input-slot {
         max-width: none !important;
         margin-left: 0 !important;
         margin-right: 0 !important;
-        left: max(var(--space-5), env(safe-area-inset-left, 0px)) !important;
-        right: max(var(--space-5), env(safe-area-inset-right, 0px)) !important;
+        left: max(var(--space-6), env(safe-area-inset-left, 0px)) !important;
+        right: max(var(--space-6), env(safe-area-inset-right, 0px)) !important;
         bottom: calc(var(--app-bottom-nav-offset, 4.5rem) + 0.5rem) !important;
         z-index: 500 !important;
         background: var(--mud-palette-surface);
@@ -2253,15 +2318,21 @@ input[type="number"].mud-input-slot {
         bottom: calc(var(--app-bottom-nav-offset, 4.5rem) + 0.5rem + var(--kb-height, 0px)) !important;
     }
 
-    /* Command palette and AI assistant move to the thumb bar on web phones. */
+    /* Command palette and AI assistant move to the thumb bar on web phones.
+       Each action shows an icon plus a visible label. The search field loses the width. */
     .app-shell--web .board-stat-strip .board-trigger-btn.board-bar-extra {
         display: inline-flex !important;
-        width: 44px !important;
+        align-items: center;
+        gap: var(--space-1);
+        width: auto !important;
         min-width: 44px !important;
-        max-width: 44px !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
+        max-width: none !important;
+        padding-left: var(--space-2) !important;
+        padding-right: var(--space-2) !important;
         flex: 0 0 auto !important;
+        font-size: 0.8rem;
+        font-weight: 650;
+        line-height: 1;
     }
 
     .app-shell--web .board-stat-strip .board-bar-extra--command {
@@ -2279,6 +2350,27 @@ input[type="number"].mud-input-slot {
     .app-shell-layout .board-stat-strip .board-archive-trigger,
     .app-shell-layout .board-stat-strip .board-select-trigger {
         display: none !important;
+    }
+}
+
+/* On narrow phones, Tags shows only its icon. The labelled thumb actions fit.
+   The extra buttons tighten. The search field keeps a usable width. */
+@media (max-width: 599.98px) {
+    .app-shell--web .board-stat-strip .board-tags-menu-activator .board-trigger-label,
+    .app-shell--web .board-stat-strip .board-tags-menu-activator .board-trigger-chevron {
+        display: none;
+    }
+
+    .app-shell--web .board-stat-strip .board-tags-menu-activator .board-trigger-btn {
+        padding-left: var(--space-2) !important;
+        padding-right: var(--space-2) !important;
+    }
+
+    .app-shell--web .board-stat-strip .board-trigger-btn.board-bar-extra {
+        gap: var(--space-1);
+        font-size: 0.72rem;
+        padding-left: var(--space-1) !important;
+        padding-right: var(--space-1) !important;
     }
 }
 
@@ -2329,6 +2421,18 @@ input[type="number"].mud-input-slot {
     box-shadow: none !important;
 }
 
+/* Desktop trims the strip padding and the search strip bottom margin. The
+   shell gap still separates the strips from the columns. */
+@media (min-width: 960px) {
+    .board-today-strip {
+        padding: 0.25rem 0.55rem !important;
+    }
+
+    .board-stat-strip {
+        margin-bottom: 0 !important;
+    }
+}
+
 .board-column .mud-card-header,
 .board-column .mud-card-content,
 .board-column .mud-card-actions {
@@ -2351,9 +2455,20 @@ input[type="number"].mud-input-slot {
     padding-right: 0.85rem !important;
 }
 
+/* Desktop columns trim the vertical padding. Phones and tablets keep the
+   larger padding above. */
+@media (min-width: 960px) {
+    .board-column .mud-card-header {
+        padding: var(--space-1) 0.85rem 0.1rem !important;
+    }
+
+    .board-column .mud-card-content {
+        padding: 0 0.85rem 0.5rem !important;
+    }
+}
+
 .board-column .board-column-info-btn {
     opacity: 0.7;
-    margin-left: -6px !important;
 }
 
 .board-column .board-column-info-btn .mud-icon-button {
@@ -2362,17 +2477,17 @@ input[type="number"].mud-input-slot {
 
 .board-column--habit .board-count-badge {
     background-color: color-mix(in srgb, var(--hab-type-habit) 15%, transparent);
-    color: var(--hab-type-habit);
+    color: var(--hab-type-habit-ink);
 }
 
 .board-column--daily .board-count-badge {
     background-color: color-mix(in srgb, var(--mud-palette-primary) 15%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 .board-column--todo .board-count-badge {
     background-color: color-mix(in srgb, var(--hab-type-todo) 15%, transparent);
-    color: var(--hab-type-todo);
+    color: var(--hab-type-todo-ink);
 }
 
 @media (max-width: 959.98px) {
@@ -2727,7 +2842,7 @@ input[type="number"].mud-input-slot {
 /* AI Streaming Response Visuals */
 .ai-streaming-cursor {
     display: inline-block;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     font-weight: 700;
     animation: ai-cursor-blink 0.8s infinite;
     margin-left: 2px;
@@ -2740,7 +2855,7 @@ input[type="number"].mud-input-slot {
 
 .ai-streaming-badge {
     font-size: 0.65rem;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background: var(--mud-palette-action-default-hover);
     border: 1px solid var(--mud-palette-primary);
     padding: 1px 6px;
@@ -2822,7 +2937,7 @@ input[type="number"].mud-input-slot {
 
 .ai-rendered-markdown .ai-check-icon {
     font-size: 1.1rem !important;
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
     user-select: none !important;
     line-height: 1 !important;
 }
@@ -2852,7 +2967,7 @@ input[type="number"].mud-input-slot {
     border-radius: 4px !important;
     font-family: var(--hab-font-mono, monospace) !important;
     font-size: 0.85em !important;
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 .ai-rendered-markdown .ai-code-block {

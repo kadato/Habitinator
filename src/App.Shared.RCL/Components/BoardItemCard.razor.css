@@ -163,7 +163,7 @@
     cursor: pointer;
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent));
     border-color: color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 button.board-card__tag-badge--more:focus-visible {
@@ -214,7 +214,7 @@ button.board-card__tag-badge--more:focus-visible {
 }
 
 .board-card__title:hover ::deep .board-card__title-chevron {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     opacity: 1;
 }
 
@@ -382,7 +382,7 @@ a.board-todo-due:hover {
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--hab-type-todo) 10%, transparent);
     color: color-mix(in srgb, var(--hab-type-todo) 78%, var(--mud-palette-text-primary));
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 650;
     line-height: 1.2;
     white-space: nowrap;
@@ -546,8 +546,8 @@ a.board-todo-due:hover {
 }
 
 .board-sq--good {
-    background: var(--hab-type-habit);
-    border-color: var(--hab-type-habit);
+    background: var(--hab-type-habit-fill);
+    border-color: var(--hab-type-habit-fill);
 }
 
 .board-sq--bad {
@@ -771,7 +771,7 @@ a.board-todo-due:hover {
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--hab-type-habit) 10%, transparent);
     color: color-mix(in srgb, var(--hab-type-habit) 78%, var(--mud-palette-text-primary));
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 650;
     line-height: 1.2;
     white-space: nowrap;
@@ -800,8 +800,8 @@ a.board-todo-due:hover {
     border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
     background: color-mix(in srgb, var(--mud-palette-primary) 11%, transparent);
-    color: var(--mud-palette-primary);
-    font-size: 0.64rem;
+    color: var(--hab-primary-ink);
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1;
@@ -1036,7 +1036,7 @@ a.board-todo-due:hover {
 }
 
 .board-check--select {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 55%, transparent);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
 }
@@ -1045,12 +1045,6 @@ a.board-todo-due:hover {
     color: #fff;
     border-color: var(--mud-palette-primary);
     background: var(--mud-palette-primary);
-}
-
-.board-pending-chip {
-    display: inline-flex;
-    align-items: center;
-    color: var(--mud-palette-text-secondary);
 }
 
 @media (forced-colors: active) {

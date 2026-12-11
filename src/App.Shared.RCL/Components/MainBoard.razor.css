@@ -29,60 +29,62 @@
 
 /* The .board-today-strip root is a MudPaper, so its rule lives in global app.css. */
 
+/* The search strip and the today strip share one toolbar wrapper. The strips
+   stack below wide screens. From wide up they sit on one row, with the search
+   field taking the spare width. */
+.board-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+/* Above phone width the today strip shrink-wraps its controls to the right
+   edge instead of spanning the whole row. Phones keep the full-width strip,
+   where the quick filters fill it as five equal segments. */
+@media (min-width: 768px) {
+    .board-toolbar ::deep .board-today-strip {
+        align-self: flex-end;
+    }
+}
+
+/* Wide screens put the quick filters on the search row. The today strip
+   drops its panel surface; the overdue pill and the segmented filter group
+   carry their own borders and backgrounds. */
+@media (min-width: 1280px) {
+    .board-toolbar {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--space-3);
+    }
+
+    .board-toolbar ::deep .board-stat-strip {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        margin-bottom: 0 !important;
+    }
+
+    .board-toolbar ::deep .board-today-strip {
+        flex: 0 0 auto;
+        align-self: auto;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .board-search-wrapper {
+        min-width: 0;
+    }
+}
+
 .board-today-strip__row {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem 0.9rem;
-}
-
-.board-today-block {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-}
-
-.board-today-block__label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--mud-palette-text-secondary);
-    white-space: nowrap;
-}
-
-.board-today-block__value {
-    font-family: var(--hab-font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--mud-palette-text-primary);
-    white-space: nowrap;
-}
-
-.board-today-track {
-    display: block;
-    width: 3.8rem;
-    min-width: 3.8rem;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 10%, transparent);
-}
-
-.board-today-track__fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--mud-palette-primary);
-    transform-origin: left;
-    transition: transform var(--dur-normal) var(--ease-out);
-}
-
-.board-today-track--todo .board-today-track__fill {
-    background: var(--hab-type-todo, var(--mud-palette-secondary));
 }
 
 .board-today-overdue {
@@ -200,7 +202,7 @@
 }
 
 .board-tag-match__btn--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
     font-weight: 700;
@@ -213,22 +215,13 @@
 
 @media (pointer: coarse) {
     .board-today-overdue {
-        min-height: 32px;
+        min-height: 44px;
     }
 }
 
 @media (max-width: 767.98px) {
     .board-today-strip__row {
         gap: 0.35rem;
-    }
-
-    .board-today-block {
-        flex: 0 0 auto;
-    }
-
-    .board-today-track {
-        width: 1.4rem;
-        min-width: 1.4rem;
     }
 
     /* Five equal segments read as one control. Content-width buttons looked
@@ -317,7 +310,7 @@
 }
 
 .board-section-switcher__btn--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
     font-weight: 700;
@@ -348,7 +341,7 @@
 
 .board-section-switcher__btn--active .board-section-switcher__count {
     background: color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 .board-section-switcher__label {
@@ -593,7 +586,7 @@
 }
 
 .board-trigger-btn--active {
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
     border-color: var(--mud-palette-primary) !important;
     background-color: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent) !important;
 }
@@ -988,6 +981,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    box-sizing: border-box;
     width: 100%;
     min-height: 36px;
 }
@@ -1045,7 +1039,7 @@
 }
 
 .board-selection-action:hover:not(:disabled) {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border-color: var(--mud-palette-primary);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
 }
@@ -1077,14 +1071,16 @@
 }
 
 /* Tablets and desktops get one tinted surface so the count and the actions
-   read as one toolbar instead of two islands at opposite ends of the row. */
+   read as one toolbar instead of two islands at opposite ends of the row.
+   Padding on every side keeps the 36px buttons off the border. The wider
+   corner matches the button radius plus that padding. */
 @media (min-width: 768px) {
     .board-selection-bar {
         min-height: 36px;
-        padding: 0 var(--space-3);
+        padding: var(--space-3);
         background: color-mix(in srgb, var(--mud-palette-primary) 5%, transparent);
         border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
-        border-radius: var(--radius-lg);
+        border-radius: var(--radius-2xl);
     }
 }
 
@@ -1135,20 +1131,30 @@
 }
 
 /* 320px cannot hold Select all next to the five actions. The cards are still
-   selectable; the bulk actions keep their full set. The quick filter row also
-   tightens here so all five chips keep their full labels on one row. */
+   selectable; the bulk actions keep their full set. Five quick-filter labels
+   also do not fit on one row here, so the row wraps to a second line instead
+   of squeezing the chips until a label spills into its neighbour. Chips keep
+   the touch height and may wrap their own text if a translation runs long. */
 @media (max-width: 359.98px) {
     .board-selection-action--select-all {
         display: none !important;
     }
 
     .board-quick-filters {
-        gap: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
     }
 
     .board-quick-filter {
-        padding-inline: 0.2rem;
+        flex: 1 1 4.6rem;
+        width: auto;
+        height: auto;
+        min-height: var(--board-segment-height);
+        padding: var(--space-2) var(--space-3);
         font-size: 0.75rem;
+        line-height: 1.2;
+        white-space: normal;
     }
 }
 
@@ -1156,6 +1162,41 @@
     .board-selection-action,
     .board-selection-close {
         border-color: ButtonBorder;
+    }
+}
+
+/* Phone board chrome budget. The today strip holds only the overdue and
+   sync controls on phones. The sync indicator only shows on web phones,
+   where the top bar, its usual home, is hidden. */
+.board-sync-pill-wrap {
+    display: none;
+    align-items: center;
+}
+
+@media (max-width: 767.98px) {
+    .app-shell--web .board-sync-pill-wrap {
+        display: inline-flex;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .board-today-strip__row {
+        gap: 0.3rem 0.6rem;
+    }
+}
+
+/* Tablets keep the Archive label next to its icon. Phones show the icon only. */
+@media (min-width: 768px) and (max-width: 959.98px) {
+    .board-archive-trigger {
+        width: auto !important;
+        min-width: 44px !important;
+        max-width: none !important;
+        padding: 0 var(--space-3) !important;
+        gap: var(--space-2);
+    }
+
+    .board-archive-trigger .board-trigger-label {
+        display: inline;
     }
 }
 

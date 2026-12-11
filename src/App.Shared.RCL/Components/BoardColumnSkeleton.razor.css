@@ -23,6 +23,7 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     line-height: 1.2 !important;
+    text-box: trim-both cap alphabetic;
 }
 
 .board-title-stack {
@@ -180,11 +181,11 @@
 
 .board-column .board-skel-badge {
     flex-shrink: 0;
+    border-radius: var(--radius-pill) !important;
 }
 
 .board-column .board-skel-info {
     flex-shrink: 0;
-    margin-left: -2px;
     opacity: 0.9;
 }
 
@@ -239,5 +240,16 @@
         height: 44px !important;
         min-width: 44px !important;
         min-height: 44px !important;
+    }
+}
+
+/* Matches the tighter desktop spacing in BoardColumn.razor.css. */
+@media (min-width: 960px) {
+    .board-filter-toolbar.mb-2 {
+        margin-bottom: var(--space-1) !important;
+    }
+
+    .board-list.mt-2 {
+        margin-top: var(--space-1) !important;
     }
 }

@@ -21,15 +21,10 @@
     }
 
     ::deep .board-main-container.mud-container {
-        padding-left: max(var(--space-5), env(safe-area-inset-left, 0px)) !important;
-        padding-right: max(var(--space-5), env(safe-area-inset-right, 0px)) !important;
+        padding-left: max(var(--space-6), env(safe-area-inset-left, 0px)) !important;
+        padding-right: max(var(--space-6), env(safe-area-inset-right, 0px)) !important;
         padding-top: var(--space-2) !important;
-    }
-
-    /* Two-row tablet web app bar measures ~6.25rem. Keep sticky controls below it. */
-    ::deep .app-shell-layout {
-        --app-top-bar-offset: 6.25rem;
-        --board-sticky-top: 6.25rem;
+        padding-bottom: var(--space-6) !important;
     }
 }
 
@@ -41,14 +36,5 @@
     ::deep .app-header-profile-btn.mud-icon-button,
     ::deep .app-mobile-nav {
         display: none !important;
-    }
-
-    ::deep .app-shell-layout {
-        --app-top-bar-offset: 0rem;
-        --board-sticky-top: 0rem;
-    }
-
-    ::deep .app-shell-layout .app-shell-main.mud-main-content {
-        padding-top: var(--space-2) !important;
     }
 }

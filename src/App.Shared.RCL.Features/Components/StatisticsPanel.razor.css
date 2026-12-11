@@ -266,7 +266,7 @@
     height: 2.5rem;
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 .stats-filter-trigger__texts {
@@ -385,7 +385,7 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-weight: 600;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     color: color-mix(in srgb, var(--mud-palette-text-secondary) 90%, var(--mud-palette-text-primary) 10%);
     opacity: 0.95;
@@ -428,7 +428,7 @@
 }
 
 ::deep .stats-kpi-card--sidebar .stats-kpi-card__label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
 }
 
 ::deep .stats-kpi-card--sidebar .stats-kpi-card__value {
@@ -509,7 +509,7 @@
 }
 
 .stats-weekly-tile__label {
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -658,14 +658,14 @@
     line-height: 1.2;
 }
 .stats-daily-streak-stat__label {
-    font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em;
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
     color: var(--mud-palette-text-secondary);
 }
 
 .stats-item-focus {
     flex-shrink: 0;
     font-family: var(--hab-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     color: var(--mud-palette-text-secondary);
@@ -804,7 +804,7 @@
 }
 .stats-hero-weekly { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid color-mix(in srgb, var(--mud-palette-divider) 60%, transparent); }
 .stats-hero-weekly__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
-.stats-hero-weekly__label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
+.stats-hero-weekly__label { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
 .stats-hero-weekly__range { font-family: var(--hab-font-mono); font-size: 0.7rem; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
 
 .stats-section-head {
@@ -901,7 +901,7 @@
 .stats-empty--inline { padding: 1rem; }
 .stats-kpi-strip__detail { display: block; font-family: var(--hab-font-mono); font-size: 0.66rem; color: var(--mud-palette-text-secondary); line-height: 1.35; margin-top: 0.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.stats-sidebar-range__label { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
+.stats-sidebar-range__label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
 .stats-sidebar-range__value { font-family: var(--hab-font-mono); font-size: 0.78rem; font-weight: 650; color: var(--mud-palette-text-primary); font-variant-numeric: tabular-nums; }
 
 .stats-load-fallback {
@@ -988,7 +988,7 @@
     }
 
     ::deep .stats-kpi-card--sidebar .stats-kpi-card__label {
-        font-size: 0.62rem;
+        font-size: 0.75rem;
         white-space: normal;
         overflow: visible;
         text-overflow: clip;

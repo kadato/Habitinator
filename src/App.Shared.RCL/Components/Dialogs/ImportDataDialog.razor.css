@@ -13,7 +13,7 @@
     padding: 0.4rem 0.9rem;
     border: 1px solid var(--mud-palette-primary);
     border-radius: 8px;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     cursor: pointer;
     font-size: 0.875rem;
     font-weight: 500;

@@ -26,6 +26,16 @@
     }
 }
 
+/* On phones, the expanded panel scrolls inside a capped sheet instead of
+   evicting the board. Collapsed, it is already a one-line status bar. */
+@media (max-width: 599.98px) {
+    .timer-panel__content {
+        max-height: 52dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
 /* The main view splits the clock from the controls on desktop. It stacks the clock above the controls on mobile. */
 .timer-main {
     display: grid;
@@ -495,6 +505,10 @@
         opacity: 1 !important;
     }
 
+    .timer-panel__content {
+        padding: 10px 20px !important;
+    }
+
     ::deep .timer-value {
         font-size: 1.8rem !important;
         white-space: nowrap;
@@ -706,6 +720,13 @@
         height: 2.5rem !important;
         min-width: 2.5rem !important;
         min-height: 2.5rem !important;
+    }
+
+    .custom-timer-toggle .toggle-btn {
+        height: 36px;
+        min-height: 36px;
+        padding-top: 6px;
+        padding-bottom: 6px;
     }
 }
 

@@ -73,7 +73,7 @@
 }
 
 .app-mobile-nav__item--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 40%, transparent);
 }
@@ -149,7 +149,7 @@
 }
 
 .app-bottom-nav__item--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 /* The longest translated label, "Statisztikák", needs a little more room. */

@@ -24,9 +24,6 @@
             }
             <div class="hab-modal__grabber" aria-hidden="true"></div>
             <div class="hab-modal__header" @ref="_headerRef">
-                <div class="hab-modal__topbar hab-modal__topbar--minimal">
-                    <DialogCloseButton OnClose="CloseDialog" />
-                </div>
                 <div class="day-stepper" role="group" aria-label="@Loc.Dialogs["Change day"]">
                     <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft"
                                    aria-label="@Loc.Dialogs["Previous day"]"
@@ -38,6 +35,7 @@
                                    Disabled="@IsNextDisabled"
                                    OnClick="() => StepDayAsync(1)"
                                    Class="day-stepper__btn" />
+                    <DialogCloseButton OnClose="CloseDialog" />
                 </div>
             </div>
             <div class="hab-modal__body" @ref="_bodyRef">

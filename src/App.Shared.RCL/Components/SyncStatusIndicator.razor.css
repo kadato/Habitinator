@@ -3,7 +3,7 @@
     color: var(--hab-accent-success);
 }
 .sync-state--syncing {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 .sync-state--offline {
     color: var(--hab-type-todo-ink);
@@ -58,6 +58,30 @@
     align-items: center;
     justify-content: center;
     line-height: 0;
+}
+
+.sync-icon-btn__label {
+    display: none;
+}
+
+/* Wide screens show the icon plus state text. Users read the sync state as words, not only as colour. */
+@media (min-width: 1280px) {
+    .sync-icon-btn {
+        width: auto;
+        min-width: 2.5rem;
+        padding: 0 0.6rem;
+        border-radius: var(--radius-lg);
+    }
+
+    .sync-icon-btn__label {
+        display: inline;
+        margin-inline-start: 0.35rem;
+        font-family: var(--hab-font-sans);
+        font-size: 0.82rem;
+        font-weight: 600;
+        line-height: 1;
+        color: inherit;
+    }
 }
 
 /* Touch icon buttons grow to 3rem, so the status button follows. */
@@ -127,5 +151,14 @@
     }
     50% {
         opacity: 0.5;
+    }
+}
+
+/* Reduced motion keeps the syncing state legible without the pulse. The
+   icon and label stay. Only the animation stops. */
+@media (prefers-reduced-motion: reduce) {
+    .sync-icon-btn.sync-state--syncing ::deep .sync-icon,
+    .sync-row.sync-state--syncing ::deep .sync-row__icon {
+        animation: none;
     }
 }

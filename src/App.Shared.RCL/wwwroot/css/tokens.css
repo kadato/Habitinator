@@ -17,6 +17,12 @@
  *   wide     min-width: 1280px     MudBlazor lg and up
  *
  * The scale mirrors MudBlazor breakpoints so CSS and MudGrid align.
+ *
+ * Navigation shape changes with width. Screens at 960px and up get filled header
+ * tabs. Screens from 768px to 959px get stacked top tabs. Web screens below 768px
+ * get a bottom tab bar. The web top bar hides at that width. MAUI phones keep
+ * their top bar. Sync state lives in the header on wide screens and in the board
+ * today strip on web phones. Keep both anchors when moving either control.
  */
 
 :root {
@@ -75,8 +81,16 @@
     --hab-type-habit-ink: light-dark(#0f766e, #5eead4); /* teal-700, teal-300 */
     --hab-type-daily-ink: light-dark(#1d4ed8, #93c5fd); /* blue-700, blue-300 */
     --hab-type-todo: #f59e0b; /* amber-500 */
-    /* Readable todo text on tinted surfaces, light and dark */
-    --hab-type-todo-ink: light-dark(#b45309, #fbbf24); /* amber-700, amber-400 */
+    /* Readable todo text on tinted surfaces, light and dark. The light value is
+       amber-800 so ink on a 12-15% tinted background still passes AA at 4.5:1. */
+    --hab-type-todo-ink: light-dark(#92400e, #fbbf24); /* amber-800, amber-400 */
+    /* Filled habit square behind a white glyph. Dark enough for white text in
+       both themes. The raw habit accent reaches only 3.74:1 under white. */
+    --hab-type-habit-fill: light-dark(#0f766e, #136f63); /* teal-700, teal-800-ish */
+    /* Bright primary and teal text on dark surfaces. The palette primary #2563eb is
+       3.43:1 on the dark surface, so dark-theme text uses these instead. */
+    --hab-primary-bright: #38bdf8; /* sky-400 */
+    --hab-teal-bright: #2dd4bf; /* teal-400 */
     --hab-type-habit-bad: #dc2626; /* red-600 */
     --hab-type-habit-bad-dark: #b91c1c; /* red-700 */
     --hab-accent-streak: #f97316; /* orange-500 */
@@ -113,5 +127,12 @@
     :root {
         --board-segment-height: 44px;
         --board-segment-font-size: 0.85rem;
+    }
+}
+
+/* Mouse users on desktop get shorter segments. Touch keeps 44px above. */
+@media (min-width: 960px) and (pointer: fine) {
+    :root {
+        --board-segment-height: 28px;
     }
 }

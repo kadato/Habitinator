@@ -214,7 +214,7 @@
     text-decoration: none;
     display: inline-flex;
     align-items: center;
-    min-height: 24px;
+    min-height: 44px;
 }
 
 /* Content links inside cards meet WCAG 2.5.8 minimum target size. */
@@ -225,13 +225,8 @@
     min-height: 24px;
 }
 
-/* Links after the first get a dash separator that travels with the link on wrap. */
-.auth-page__footer a + a::before {
-    content: "-";
-    margin-right: var(--space-4);
-    font-weight: 400;
-    color: var(--mud-palette-text-disabled);
-}
+/* No separator glyphs appear. The flex gap separates footer links. A wrapped
+   link never orphans its dash on the next line. */
 
 .auth-card .alert {
     border-radius: var(--space-4);

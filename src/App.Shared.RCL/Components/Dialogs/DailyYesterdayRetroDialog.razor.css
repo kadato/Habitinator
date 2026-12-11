@@ -1,5 +1,5 @@
 /* Rows and footer live inside the shared hab-modal shell now. */
-.daily-yesterday-date { color: var(--mud-palette-primary); font-weight: 700; font-family: var(--hab-font-mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.daily-yesterday-date { color: var(--hab-primary-ink); font-weight: 700; font-family: var(--hab-font-mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
 
 .daily-yesterday-list { display: flex; flex-direction: column; row-gap: 0.45rem; }
 

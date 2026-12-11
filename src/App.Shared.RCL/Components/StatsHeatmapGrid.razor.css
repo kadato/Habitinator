@@ -138,8 +138,10 @@ button.stats-cell:focus-visible, button.stats-cell:focus {
     border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary) 30%);
 }
 
-/* On touch, add a little more separation so adjacent day cells do not
-   merge into one target. The wrap scrolls horizontally on small screens. */
+/* On touch, cells grow to a thumb-friendly 32px with a little more
+   separation so adjacent day cells do not merge into one target. The wrap
+   scrolls horizontally on small screens. */
 @media (pointer: coarse) {
-    .stats-heatmap-container { --stats-grid-gap: 4px; }
+    .stats-heatmap-container { --stats-cell: 32px; --stats-grid-gap: 4px; }
+    .stats-heatmap-container--large { --stats-cell: 32px; }
 }

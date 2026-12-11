@@ -35,7 +35,7 @@
     font-size: 0.7rem;
     font-weight: 700;
     background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
     padding: 0.2rem 0.5rem;
     border-radius: var(--radius-sm);
@@ -85,7 +85,7 @@
 }
 .filter-tab.active {
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
 }
 
@@ -101,7 +101,7 @@
 }
 .filter-tab.active .filter-tab-count {
     background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
 }
 
 /* List keeps a stable min-height so switching tabs never jumps. The modal body
@@ -154,8 +154,8 @@
     font-size: 1rem !important;
     flex-shrink: 0;
 }
-.archive-row-icon--habit { background: color-mix(in srgb, var(--hab-type-habit) 12%, transparent); color: var(--hab-type-habit); }
-.archive-row-icon--daily { background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent); color: var(--mud-palette-primary); }
+.archive-row-icon--habit { background: color-mix(in srgb, var(--hab-type-habit) 12%, transparent); color: var(--hab-type-habit-ink); }
+.archive-row-icon--daily { background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent); color: var(--hab-primary-ink); }
 .archive-row-icon--todo  { background: color-mix(in srgb, var(--hab-type-todo) 14%, transparent); color: var(--hab-type-todo-ink); }
 
 .archive-row-info { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }

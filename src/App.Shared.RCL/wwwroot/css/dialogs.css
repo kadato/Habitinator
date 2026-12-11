@@ -427,7 +427,6 @@
 
 /* -- Tag picker -- board badge language */
 .habit-tag-picker { position: relative; width: 100%; }
-.habit-tag-picker--open { z-index: 10; }
 .habit-tag-picker__control {
     display: flex;
     align-items: center;
@@ -454,18 +453,16 @@
     border-color: var(--mud-palette-primary);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
 }
+/* Chips wrap so every selected tag stays visible, with its remove button,
+   instead of hiding past the right edge in a sideways scroll row. */
 .habit-tag-picker__chips {
     display: flex;
     flex: 1;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--mud-palette-divider) transparent;
 }
-.habit-tag-picker__chips::-webkit-scrollbar { height: 4px; }
 .habit-tag-picker__placeholder {
     font-size: 0.85rem;
     color: var(--mud-palette-text-disabled);
@@ -483,7 +480,7 @@
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
     line-height: 1.2;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     font-weight: 700;
 }
 .habit-tag-chip__text { margin-right: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 8.5rem; }
@@ -508,19 +505,18 @@
     outline: 2px solid var(--mud-palette-primary) !important;
     outline-offset: 1px !important;
 }
+/* Expands in place below the control, in the dialog body scroll. A floating
+   overlay clips against .hab-advanced with overflow hidden. It also clips against
+   the body scrollport and the modal shell. Only a sliver of the list stays visible. */
 .habit-tag-picker__dropdown {
-    position: absolute;
-    left: 0; right: 0;
-    bottom: calc(100% + 0.45rem);
-    top: auto;
-    z-index: 20;
+    margin-top: 0.5rem;
     padding: 0.6rem;
     background: var(--mud-palette-surface);
     border: 1px solid var(--mud-palette-divider);
     border-radius: var(--radius-xl);
     box-shadow:
-        0 -12px 28px rgba(15,23,42,0.12),
-        0 -4px 10px rgba(15,23,42,0.08);
+        0 8px 20px rgba(15,23,42,0.10),
+        0 1px 2px rgba(15,23,42,0.06);
     display: none;
 }
 .habit-tag-picker__dropdown--open {
@@ -593,6 +589,16 @@
 .hab-segment__btn {
     flex: 1 1 0;
     min-height: 36px;
+}
+
+/* Touch keeps a full 44px target at tablet widths too, not only on phones. */
+@media (pointer: coarse) {
+    .hab-segment__btn {
+        min-height: 44px;
+    }
+}
+
+.hab-segment__btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -899,7 +905,7 @@
     outline-offset: 2px !important;
     border-color: var(--mud-palette-primary) !important;
 }
-.edit-daily-heatmap-btn__icon { flex-shrink: 0; color: var(--mud-palette-primary); }
+.edit-daily-heatmap-btn__icon { flex-shrink: 0; color: var(--hab-primary-ink); }
 
 /* -- Modal footer -- sticky at bottom, clean breathing room and divider */
 .hab-modal__footer {
@@ -937,7 +943,7 @@
 }
 
 /* Quiet danger row at the bottom of edit dialogs. Plain buttons in normal
-   flow, no sticky pinning, no floating treatment. */
+   flow at the end of the scroll, no sticky pinning, no floating treatment. */
 .hab-modal__footer--danger {
     position: static;
     justify-content: space-between;
@@ -1053,7 +1059,7 @@
 }
 .stats-segment__btn--active {
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
 }
 
@@ -1066,13 +1072,13 @@
 .stats-habit-ratio {
     flex-shrink: 0;
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     padding: 0.15rem 0.5rem;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--hab-type-habit) 12%, transparent);
-    color: var(--hab-type-habit);
+    color: var(--hab-type-habit-ink);
     border: 1px solid color-mix(in srgb, var(--hab-type-habit) 24%, transparent);
     white-space: nowrap;
 }
@@ -1140,7 +1146,6 @@
     .edit-daily-checklist__row .mud-checkbox { padding: 10px !important; }
     .habit-tag-picker__control { min-height: 44px; }
     .habit-tag-picker__option { min-height: 44px; }
-    .habit-tag-picker__chips { overscroll-behavior-x: contain; }
     .habit-tag-chip__remove {
         width: 2rem !important;
         height: 2rem !important;
@@ -1185,11 +1190,21 @@
 }
 .day-stepper {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     column-gap: var(--space-2);
     margin-top: var(--space-2);
     min-height: 2.5rem;
+}
+
+/* The close button sits in the stepper row, lined up with the date. The
+   header reservation for the old floating topbar goes away here. */
+.hab-modal--day-details .hab-modal__header {
+    padding-right: 1rem;
+}
+
+.hab-modal--day-details .day-stepper .hab-modal__close {
+    justify-self: center;
 }
 .day-stepper__btn.mud-icon-button {
     width: 36px !important;
@@ -1405,28 +1420,13 @@ html.kb-open .edit-daily-body {
         flex: 1 1 auto;
     }
 
-    /* In-modal tag picker expands in place instead of floating. A floating
-       overlay above the control clips against the bottom-sheet bounds and
-       leaves almost no usable list space, so the dropdown joins the modal
-       body scroll with a tall list. Desktop keeps the overlay. */
-    .habit-tag-picker__dropdown {
-        position: static;
-        margin-top: 0.5rem;
-        max-height: none;
-        overflow: visible;
-        box-shadow:
-            0 1px 2px rgba(15,23,42,0.06),
-            0 8px 20px rgba(15,23,42,0.10);
-    }
-
     .habit-tag-picker__search {
         min-height: 44px;
     }
 
     /* Natural height. The modal body is the single scroller. The list
        has no cap and no scroll of its own. A capped list would nest scrollbars
-       and shrink the usable space. Desktop keeps the floating overlay
-       with the capped list. */
+       and shrink the usable space on a phone. */
     .habit-tag-picker__list {
         max-height: none;
         overflow: visible;

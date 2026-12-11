@@ -95,7 +95,7 @@
 
 .ai-model-pill:hover {
     border-color: var(--mud-palette-primary);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background-color: var(--mud-palette-action-default-hover);
 }
 
@@ -200,7 +200,7 @@
 
 .ai-prompt-pill:hover {
     border-color: var(--mud-palette-primary);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background-color: var(--mud-palette-action-default-hover);
 }
 
@@ -210,7 +210,7 @@
 
 .ai-prompt-pill__icon {
     font-size: 1rem;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     flex-shrink: 0;
 }
 
@@ -338,7 +338,7 @@
     border-radius: 999px;
     border: 1px solid var(--mud-palette-lines-default);
     background: var(--mud-palette-surface);
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     font-size: 0.75rem;
     font-weight: 700;
     cursor: pointer;
@@ -650,12 +650,19 @@
     line-height: 1.4 !important;
 }
 
+/* Checklist rows from the model are plain text, not controls. CSS hides the checkbox
+   icon. A quiet bullet takes its place so nothing looks tappable. */
 .ai-rendered-markdown .ai-check-icon,
 .ai-rendered-markdown .ai-check-icon {
-    font-size: 1.1rem !important;
-    color: var(--mud-palette-primary) !important;
-    user-select: none !important;
-    line-height: 1 !important;
+    display: none !important;
+}
+
+.ai-rendered-markdown .ai-checklist-item::before {
+    content: "•";
+    flex: 0 0 1rem;
+    text-align: center;
+    color: var(--mud-palette-text-secondary);
+    user-select: none;
 }
 
 .ai-rendered-markdown .ai-check-icon--checked,
@@ -687,7 +694,7 @@
     border-radius: 4px !important;
     font-family: var(--hab-font-mono, monospace) !important;
     font-size: 0.85em !important;
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 .ai-rendered-markdown .ai-code-block,
@@ -705,7 +712,7 @@
 
 .ai-rendered-markdown .ai-md-link,
 .ai-rendered-markdown .ai-md-link {
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
     text-decoration: underline !important;
     text-underline-offset: 2px !important;
     word-break: break-all !important;
@@ -794,7 +801,7 @@
 
 .ai-streaming-cursor {
     display: inline-block;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     font-weight: 700;
     animation: ai-cursor-blink 0.8s infinite;
     margin-left: 2px;
@@ -950,9 +957,14 @@ html.kb-open .ai-assistant-drawer {
         border-radius: 50% !important;
     }
 
-    /* The capability note is desktop-only. Phones need the composer space. */
+    /* The capability note stays on phones as one quiet line. It is the only
+       place the "never deletes" assurance appears where edits are hardest
+       to inspect, so it earns its line. */
     .ai-input-hint {
-        display: none !important;
+        display: block !important;
+        font-size: 0.72rem;
+        line-height: 1.35;
+        padding-top: var(--space-1);
     }
 }
 

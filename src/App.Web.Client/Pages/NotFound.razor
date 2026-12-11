@@ -10,15 +10,11 @@
     <a href="/">@Loc.Common["Home"]</a>
     <AuthorizeView>
         <Authorized>
-            <text>, </text>
             <a href="/upcoming" target="_self">@Loc.Common["Upcoming"]</a>
-            <text>, </text>
             <a href="/stats" target="_self">@Loc.Common["Statistics"]</a>
         </Authorized>
         <NotAuthorized>
-            <text>, </text>
             <a href="/auth/login" target="_self">@Loc.Common["Sign in"]</a>
-            <text>, </text>
             <a href="/auth/register" target="_self">@Loc.Common["Create account"]</a>
         </NotAuthorized>
     </AuthorizeView>

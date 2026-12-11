@@ -5,6 +5,9 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     line-height: 1.2 !important;
+    /* Trim the font leading so the flex row centers the visible letters
+       against the badge and info icon, not the taller invisible text box. */
+    text-box: trim-both cap alphabetic;
     /* NOTE: margin: 0 lives in global app.css (.board-title). MudText
        renders the <p> without the component scope attribute. */
 }
@@ -18,10 +21,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: var(--space-7);
+    /* One width for one- and two-digit counts, so the titles start at the
+       same position in every column. Wider counts grow the pill. */
+    min-width: 1.85rem;
     height: var(--space-7);
     padding: 0 0.45rem;
-    border-radius: var(--space-4);
+    border-radius: var(--radius-pill);
+    text-box: trim-both cap alphabetic;
     font-family: var(--hab-font-mono);
     font-size: 0.75rem;
     font-weight: 700;
@@ -90,10 +96,10 @@
     }
 }
 
-/* The filter hint explains the active filter. The line keeps its height when
-   empty, so the add fields in all three columns stay on one row. */
+/* The filter hint explains the active filter. It only takes space when it
+   has text. In the default filters every hint is empty, and a reserved blank
+   line in each column pushed the add fields and cards down for nothing. */
 .board-filter-hint {
-    min-height: 1.05rem;
     font-size: 0.75rem;
     line-height: 1.4;
     color: var(--mud-palette-text-secondary);
@@ -101,13 +107,11 @@
     margin: 0 0 var(--space-2) 0;
 }
 
-/* Phones show one column at a time and the filter lives in a menu next to the
-   add field, so an empty hint line costs a row for nothing. */
-@media (max-width: 959.98px) {
-    .board-filter-hint:empty {
-        display: none;
-    }
+.board-filter-hint:empty {
+    display: none;
+}
 
+@media (max-width: 959.98px) {
     /* The helper hides this row, but the toolbar's own display rule would win
        without this scoped selector. */
     .board-filter-toolbar.app-show-desktop-only {
@@ -159,7 +163,7 @@
 }
 
 .board-mobile-filter-btn--active {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 45%, transparent);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
 }
@@ -200,7 +204,7 @@
 
 /* The add field shows its action state. The adornment button uses the primary color when the field has focus or text. */
 .board-add-wrap:focus-within ::deep .mud-input-adornment-end .mud-icon-button {
-    color: var(--mud-palette-primary) !important;
+    color: var(--hab-primary-ink) !important;
 }
 
 .board-add-hint {
@@ -355,7 +359,7 @@
 }
 
 .board-column--daily .empty-state-icon-container {
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
     border-color: color-mix(in srgb, var(--mud-palette-primary) 24%, transparent);
 }
@@ -399,5 +403,59 @@
 @media (max-width: 767.98px) {
     .board-filter-hint {
         display: none !important;
+    }
+}
+
+/* Desktop columns tighten the gaps around the filters and the list, and the
+   add field drops to the 36px search-field height. The mb-2 and mt-2 classes
+   stay in the markup for phones and tablets. */
+@media (min-width: 960px) {
+    .board-filter-toolbar.mb-2 {
+        margin-bottom: var(--space-1) !important;
+    }
+
+    .board-list.mt-2 {
+        margin-top: var(--space-1) !important;
+    }
+}
+
+@media (min-width: 960px) and (pointer: fine) {
+    .board-add-wrap ::deep .board-add-field.mud-input-control {
+        margin: 0 !important;
+    }
+
+    /* The container is a column flex box in MudBlazor. Do not center its
+       items or the outlined field shrink-wraps to the placeholder width. */
+    .board-add-wrap ::deep .board-add-field .mud-input-control-input-container {
+        height: 36px !important;
+        min-height: 36px !important;
+        display: flex !important;
+    }
+
+    .board-add-wrap ::deep .board-add-field .mud-input-outlined {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        height: 36px !important;
+        min-height: 36px !important;
+        align-items: center !important;
+        box-sizing: border-box !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    .board-add-wrap ::deep .board-add-field input.mud-input-root {
+        font-size: 0.85rem !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        line-height: 34px !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+    }
+
+    .board-add-wrap ::deep .board-add-field .mud-input-adornment-end .mud-icon-button {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
     }
 }

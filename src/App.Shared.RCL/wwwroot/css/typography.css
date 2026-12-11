@@ -70,7 +70,7 @@
     --bs-body-font-family: var(--hab-font-sans);
     --bs-font-sans-serif: var(--hab-font-sans);
     --bs-font-monospace: var(--hab-font-mono);
-    --hab-text-xs: 0.68rem;
+    --hab-text-xs: 0.75rem;
     --hab-text-sm: 0.775rem;
     --hab-text-base: 0.875rem;
     --hab-leading-tight: 1.2;

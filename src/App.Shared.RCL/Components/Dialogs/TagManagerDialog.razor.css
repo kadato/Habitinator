@@ -64,7 +64,7 @@
     border: none;
     border-radius: var(--radius-md);
     background: transparent;
-    color: var(--mud-palette-primary);
+    color: var(--hab-primary-ink);
     font-size: 0.82rem;
     font-weight: 650;
     padding: 0.4rem 0.55rem;

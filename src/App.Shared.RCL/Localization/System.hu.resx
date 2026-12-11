@@ -69,6 +69,9 @@
   <data name="Board request failed ({0}).{1}" xml:space="preserve">
     <value>A táblakérés sikertelen ({0}).{1}</value>
   </data>
+  <data name="Changes are not being saved on this device. Free space or export a backup." xml:space="preserve">
+    <value>A módosítások nincsenek mentve ezen az eszközön. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
+  </data>
   <data name="checklist" xml:space="preserve">
     <value>ellenőrzőlista</value>
   </data>
@@ -116,9 +119,6 @@
   </data>
   <data name="Couldn't sync." xml:space="preserve">
     <value>Nem sikerült a szinkronizálás.</value>
-  </data>
-  <data name="Changes are not being saved on this device. Free space or export a backup." xml:space="preserve">
-    <value>A módosítások nincsenek mentve ezen az eszközön. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
   </data>
   <data name="counter" xml:space="preserve">
     <value>számláló</value>
@@ -183,6 +183,9 @@
   <data name="Focusing" xml:space="preserve">
     <value>Fókuszálás</value>
   </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Teljes hozzáférés</value>
+  </data>
   <data name="Full access to create, edit, reorder, track, and manage your boards." xml:space="preserve">
     <value>Teljes hozzáférés a táblák létrehozásához, szerkesztéséhez, átrendezéséhez, követéséhez és kezeléséhez.</value>
   </data>
@@ -191,6 +194,9 @@
   </data>
   <data name="goal" xml:space="preserve">
     <value>cél</value>
+  </data>
+  <data name="Granted permission" xml:space="preserve">
+    <value>Megadott jogosultság</value>
   </data>
   <data name="Habitinator AI Access" xml:space="preserve">
     <value>Habitinator MI-hozzáférés</value>
@@ -249,6 +255,9 @@
   <data name="Nothing due today." xml:space="preserve">
     <value>Ma nincs esedékes teendő.</value>
   </data>
+  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
+    <value>Egy változás még nem szinkronizált. A kijelentkezés eltávolítja erről az eszközről.</value>
+  </data>
   <data name="Optional alert when timer reaches this length. Empty = no alert." xml:space="preserve">
     <value>Opcionális riasztás, amikor az időzítő eléri ezt az időtartamot. Üres = nincs riasztás.</value>
   </data>
@@ -263,6 +272,9 @@
   </data>
   <data name="Read habits, dailies, todos, streaks, and board summaries." xml:space="preserve">
     <value>Szokások, napi teendők, teendők, sorozatok és táblaösszegzések olvasása.</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Csak olvasható</value>
   </data>
   <data name="Reference:" xml:space="preserve">
     <value>Hivatkozás:</value>
@@ -314,6 +326,9 @@
   </data>
   <data name="Something went wrong" xml:space="preserve">
     <value>Valami hiba történt</value>
+  </data>
+  <data name="Switch account" xml:space="preserve">
+    <value>Fiókváltás</value>
   </data>
   <data name="tags" xml:space="preserve">
     <value>címkék</value>
@@ -408,11 +423,17 @@
   <data name="tracking" xml:space="preserve">
     <value>követés</value>
   </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Csak követés</value>
+  </data>
   <data name="Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59." xml:space="preserve">
     <value>Próbáld ki a 25, 25m, 1:15 vagy 90s formátumot. Üres = nincs riasztás. Maximum 23:59:59.</value>
   </data>
   <data name="Unassigned" xml:space="preserve">
     <value>Nincs hozzárendelve</value>
+  </data>
+  <data name="Unsynced changes" xml:space="preserve">
+    <value>Nem szinkronizált változások</value>
   </data>
   <data name="Update available but no {0} was found in the release." xml:space="preserve">
     <value>Frissítés érhető el, de a kiadásban nem található {0}.</value>
@@ -431,12 +452,6 @@
   </data>
   <data name="You're offline." xml:space="preserve">
     <value>Offline vagy.</value>
-  </data>
-  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
-    <value>Egy változás még nem szinkronizált. A kijelentkezés eltávolítja erről az eszközről.</value>
-  </data>
-  <data name="Unsynced changes" xml:space="preserve">
-    <value>Nem szinkronizált változások</value>
   </data>
   <data name="{0} changes have not synced. Logging out removes them from this device." xml:space="preserve">
     <value>{0} változás még nem szinkronizált. A kijelentkezés eltávolítja őket erről az eszközről.</value>

@@ -35,13 +35,26 @@ public sealed class SecurityHeadersMiddlewareTests
         csp.Should().NotContain(" wss: ");
     }
 
-    private static async Task<HttpContext> InvokeAsync(string environmentName, string host)
+    private static async Task<HttpContext> InvokeAsync(string environmentName, string host, string path = "/")
     {
         var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask, new FakeEnvironment(environmentName));
         var context = new DefaultHttpContext();
         context.Request.Host = new HostString(host);
+        context.Request.Path = path;
         await middleware.InvokeAsync(context);
         return context;
+    }
+
+    [Fact]
+    public async Task OAuth_authorize_allows_external_redirect_targets_in_form_action()
+    {
+        var rootContext = await InvokeAsync(Environments.Production, "habitinator.app", "/");
+        rootContext.Response.Headers.ContentSecurityPolicy.ToString()
+            .Should().Contain("form-action 'self';");
+
+        var oauthContext = await InvokeAsync(Environments.Production, "habitinator.app", "/oauth/authorize");
+        var oauthCsp = oauthContext.Response.Headers.ContentSecurityPolicy.ToString();
+        oauthCsp.Should().Contain("form-action 'self' https: http: cursor: claude: vscode:;");
     }
 
     [Fact]

@@ -808,6 +808,70 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
         }
     }
 
+    [Fact]
+    public async Task Mcp_ToolSchemas_AreGeminiCompatible()
+    {
+        var mcp = await CreateLoggedInMcpClientAsync();
+        var tools = await mcp.ListToolsAsync();
+        tools.Should().NotBeEmpty();
+
+        foreach (var tool in tools)
+        {
+            var schema = JsonSerializer.SerializeToElement(tool.ProtocolTool.InputSchema);
+            AssertGeminiCompatibleSchema(tool.Name, schema, isRoot: true);
+        }
+    }
+
+    private static void AssertGeminiCompatibleSchema(string toolName, JsonElement node, bool isRoot)
+    {
+        node.ValueKind.Should().Be(JsonValueKind.Object, $"schema in '{toolName}' must be a JSON object");
+        node.TryGetProperty("$schema", out _).Should().BeFalse($"schema in '{toolName}' must not include $schema");
+        node.TryGetProperty("$defs", out _).Should().BeFalse($"schema in '{toolName}' must not include $defs");
+        node.TryGetProperty("definitions", out _).Should().BeFalse($"schema in '{toolName}' must not include definitions");
+        node.TryGetProperty("$ref", out _).Should().BeFalse($"schema in '{toolName}' must not include $ref");
+        node.TryGetProperty("const", out _).Should().BeFalse($"schema in '{toolName}' must not include const");
+
+        if (node.TryGetProperty("anyOf", out var anyOf) && anyOf.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var branch in anyOf.EnumerateArray())
+            {
+                if (branch.TryGetProperty("type", out var bt) && bt.ValueKind == JsonValueKind.String)
+                {
+                    bt.GetString().Should().NotBe("null", $"schema in '{toolName}' must not keep null in anyOf");
+                }
+            }
+        }
+
+        if (node.TryGetProperty("type", out var typeProp))
+        {
+            typeProp.ValueKind.Should().Be(JsonValueKind.String, $"schema in '{toolName}' must use a single string type, not a type array");
+            typeProp.GetString().Should().NotBe("null", $"schema in '{toolName}' must not use type 'null'");
+
+            if (typeProp.GetString() == "object")
+            {
+                node.TryGetProperty("properties", out _).Should().BeTrue($"object schema in '{toolName}' must declare properties");
+            }
+
+            if (typeProp.GetString() == "array")
+            {
+                node.TryGetProperty("items", out var items).Should().BeTrue($"array schema in '{toolName}' must declare items");
+                AssertGeminiCompatibleSchema(toolName, items, isRoot: false);
+            }
+        }
+        else if (isRoot)
+        {
+            Assert.Fail($"Root schema in '{toolName}' must declare type 'object'");
+        }
+
+        if (node.TryGetProperty("properties", out var props) && props.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var prop in props.EnumerateObject())
+            {
+                AssertGeminiCompatibleSchema(toolName, prop.Value, isRoot: false);
+            }
+        }
+    }
+
     private static Dictionary<string, (Dictionary<string, string> Required, Dictionary<string, string> Optional)> ParseMarkers(MatchCollection markers)
     {
         var marked = new Dictionary<string, (Dictionary<string, string> Required, Dictionary<string, string> Optional)>(StringComparer.Ordinal);

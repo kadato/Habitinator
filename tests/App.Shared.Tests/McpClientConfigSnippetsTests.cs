@@ -1,3 +1,4 @@
+using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
 using FluentAssertions;
@@ -105,5 +106,25 @@ public sealed class McpClientConfigSnippetsTests
 
         var envSnippet = McpClientConfigSnippets.HealthCheckCurl(null, null);
         envSnippet.Should().Contain("Bearer $HABITINATOR_MCP_TOKEN");
+    }
+
+    [Fact]
+    public void Antigravity_Snippets_ContainUrlAndOptionalBearer()
+    {
+        var oauthConfig = McpClientConfigSnippets.AntigravityOAuth(Endpoint);
+        oauthConfig.Should().Contain($"\"url\": \"{Endpoint}\"");
+        oauthConfig.Should().NotContain("Authorization");
+
+        var tokenConfig = McpClientConfigSnippets.Antigravity(Endpoint, Token);
+        tokenConfig.Should().Contain($"\"url\": \"{Endpoint}\"");
+        tokenConfig.Should().Contain($"Bearer {Token}");
+    }
+
+    [Fact]
+    public void McpTokenScopes_NormalizesCompoundOAuthScopes()
+    {
+        McpTokenScopes.Normalize("openid read_only").Should().Be(McpTokenScopes.ReadOnly);
+        McpTokenScopes.Normalize("profile tracking_only").Should().Be(McpTokenScopes.TrackingOnly);
+        McpTokenScopes.Normalize("openid profile").Should().Be(McpTokenScopes.Full);
     }
 }

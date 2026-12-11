@@ -61,7 +61,8 @@ internal static class OAuthHtmlTemplates
         string scope,
         string? state,
         string codeChallenge,
-        string userName)
+        string userName,
+        string? switchAccountUrl = null)
     {
         var encoder = HtmlEncoder.Default;
         var safeClient = encoder.Encode(clientName);
@@ -71,7 +72,14 @@ internal static class OAuthHtmlTemplates
         var safeClientId = encoder.Encode(clientId);
         var safeState = encoder.Encode(state ?? string.Empty);
         var safeChallenge = encoder.Encode(codeChallenge);
+        var safeSwitchUrl = string.IsNullOrWhiteSpace(switchAccountUrl) ? null : encoder.Encode(switchAccountUrl);
         var scopeDesc = DescribeScope(scope);
+        var fullSelected = scope == McpTokenScopes.Full ? " selected" : string.Empty;
+        var trackingSelected = scope == McpTokenScopes.TrackingOnly ? " selected" : string.Empty;
+        var readSelected = scope == McpTokenScopes.ReadOnly ? " selected" : string.Empty;
+        var switchLinkHtml = safeSwitchUrl is null
+            ? string.Empty
+            : $" <a href=\"{safeSwitchUrl}\" class=\"switch-link\">{Loc.System["Switch account"]}</a>";
 
         return $$"""
         <!DOCTYPE html>
@@ -160,6 +168,32 @@ internal static class OAuthHtmlTemplates
                     display: block;
                     margin-bottom: 0.25rem;
                 }
+                .scope-label {
+                    display: block;
+                    font-size: 0.8125rem;
+                    font-weight: 600;
+                    color: var(--text);
+                    margin: 0.75rem 0 0.35rem 0;
+                }
+                .scope-select {
+                    width: 100%;
+                    padding: 0.5rem 0.65rem;
+                    border-radius: 0.45rem;
+                    border: 1px solid var(--border);
+                    background: var(--card-bg);
+                    color: var(--text);
+                    font-family: inherit;
+                    font-size: 0.875rem;
+                }
+                .switch-link {
+                    color: var(--primary);
+                    font-weight: 600;
+                    text-decoration: none;
+                    margin-left: 0.25rem;
+                }
+                .switch-link:hover {
+                    text-decoration: underline;
+                }
                 .actions {
                     display: flex;
                     gap: 0.75rem;
@@ -196,16 +230,21 @@ internal static class OAuthHtmlTemplates
                 <div class="header">
                     <span class="badge">{{Loc.System["Habitinator AI Access"]}}</span>
                     <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
-                    <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
-                </div>
-                <div class="permissions">
-                    <strong>{{Loc.System["Requested Scope: {0}", safeScope]}}</strong>
-                    <div>{{scopeDesc}}</div>
+                    <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}{{switchLinkHtml}}</p>
                 </div>
                 <form method="post" action="/oauth/authorize">
+                    <div class="permissions">
+                        <strong>{{Loc.System["Requested Scope: {0}", safeScope]}}</strong>
+                        <div>{{scopeDesc}}</div>
+                        <label for="scope-select" class="scope-label">{{Loc.System["Granted permission"]}}</label>
+                        <select id="scope-select" name="{{ScopeParam}}" class="scope-select">
+                            <option value="{{McpTokenScopes.Full}}"{{fullSelected}}>{{McpTokenScopes.Full}}, {{Loc.System["Full access"]}}</option>
+                            <option value="{{McpTokenScopes.TrackingOnly}}"{{trackingSelected}}>{{McpTokenScopes.TrackingOnly}}, {{Loc.System["Tracking only"]}}</option>
+                            <option value="{{McpTokenScopes.ReadOnly}}"{{readSelected}}>{{McpTokenScopes.ReadOnly}}, {{Loc.System["Read only"]}}</option>
+                        </select>
+                    </div>
                     <input type="hidden" name="client_id" value="{{safeClientId}}" />
                     <input type="hidden" name="redirect_uri" value="{{safeRedirect}}" />
-                    <input type="hidden" name="{{ScopeParam}}" value="{{safeScope}}" />
                     <input type="hidden" name="state" value="{{safeState}}" />
                     <input type="hidden" name="code_challenge" value="{{safeChallenge}}" />
                     <div class="actions">
@@ -227,14 +266,32 @@ internal static class OAuthHtmlTemplates
     };
 
     private static string WrapDevicePage(string title, string maxWidth, string bodyHtml) =>
-        $"""
+        $$"""
         <!DOCTYPE html>
-        <html lang="{AppCulture.CurrentLanguage}">
-        <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{title} - Habitinator</title></head>
-        <body style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
-        <div style="max-width:{maxWidth};width:90%;text-align:center;">
-        {bodyHtml}
-        </div></body></html>
+        <html lang="{{AppCulture.CurrentLanguage}}">
+        <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>{{title}} - Habitinator</title>
+            <style>
+                :root { --bg: #0f172a; --card-bg: #1e293b; --text: #f8fafc; --text-secondary: #94a3b8; --primary: #3b82f6; --border: #334155; }
+                @media (prefers-color-scheme: light) {
+                    :root { --bg: #f8fafc; --card-bg: #ffffff; --text: #0f172a; --text-secondary: #64748b; --primary: #2563eb; --border: #e2e8f0; }
+                }
+                body { margin: 0; padding: 1rem; min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; }
+                .device-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 1rem; padding: 1.75rem; max-width: {{maxWidth}}; width: 100%; box-sizing: border-box; text-align: center; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2); }
+                h1 { font-size: 1.3rem; margin: 0 0 0.75rem 0; }
+                p { color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.45; margin: 0 0 1rem 0; }
+                input { box-sizing: border-box; border-radius: 0.5rem; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+                button { border-radius: 0.5rem; border: 1px solid var(--border); cursor: pointer; font-weight: 600; background: var(--primary); color: #fff; }
+                button[value="deny"] { background: transparent; color: var(--text-secondary); margin-right: 0.5rem; }
+            </style>
+        </head>
+        <body>
+            <div class="device-card">
+                {{bodyHtml}}
+            </div>
+        </body>
+        </html>
         """;
 }

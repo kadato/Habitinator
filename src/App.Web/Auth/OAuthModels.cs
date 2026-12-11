@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace App.Web.Auth;
 
 /// <summary>Information about a registered OAuth 2.1 client.</summary>
@@ -5,7 +7,8 @@ public sealed record OAuthClient(
     string ClientId,
     string ClientName,
     IReadOnlyList<string> RedirectUris,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string TokenEndpointAuthMethod = "none");
 
 /// <summary>Active authorization code issued during the OAuth 2.1 authorization code flow.</summary>
 public sealed record OAuthAuthorizationCode(
@@ -62,7 +65,9 @@ public sealed record OAuthClientRegistrationResponse(
     IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> GrantTypes,
     IReadOnlyList<string> ResponseTypes,
-    string TokenEndpointAuthMethod);
+    string TokenEndpointAuthMethod,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ClientSecret = null);
 
 /// <summary>OAuth 2.1 token response.</summary>
 public sealed record OAuthTokenResponse(

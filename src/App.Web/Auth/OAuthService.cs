@@ -40,11 +40,19 @@ public sealed class OAuthService : IOAuthService
         var redirectUris = request.RedirectUris?.Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim()).ToList()
             ?? (IReadOnlyList<string>)[];
 
+        var authMethod = request.TokenEndpointAuthMethod?.Trim().ToLowerInvariant() switch
+        {
+            "client_secret_post" => "client_secret_post",
+            "client_secret_basic" => "client_secret_basic",
+            _ => "none"
+        };
+
         var client = new OAuthClient(
             ClientId: clientId,
             ClientName: clientName,
             RedirectUris: redirectUris,
-            CreatedAtUtc: DateTimeOffset.UtcNow);
+            CreatedAtUtc: DateTimeOffset.UtcNow,
+            TokenEndpointAuthMethod: authMethod);
 
         _clients[clientId] = client;
         return client;
@@ -316,6 +324,8 @@ public sealed class OAuthService : IOAuthService
             "vscode" => "VS Code",
             "opencode" => "OpenCode",
             "hermes" => "Hermes",
+            "antigravity" => "Antigravity",
+            "google-gemini" or "gemini-online" => "Gemini",
             _ => clientId
         };
     }

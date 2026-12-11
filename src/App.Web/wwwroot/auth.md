@@ -6,10 +6,10 @@ Habitinator board data is private. Every MCP and REST call needs the user's own 
 
 ## 1. Connect with zero-key OAuth 2.1
 
-Start here for interactive use. For interactive clients such as Claude Desktop, Cursor, VS Code, and OpenCode:
-- Add `https://habitinator.app/mcp` to your client configuration without an authorization header.
+Start here for interactive use. For interactive clients such as Gemini web chat at `gemini.google.com`, Antigravity, Claude Desktop, Cursor, VS Code, and OpenCode:
+- Add `https://habitinator.app/mcp` to your client configuration without an authorization header. For Gemini web chat, open **Settings**, **Connected apps**, and **Add custom app**.
 - The client discovers OAuth metadata at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
-- The client prompts you to approve access in your browser at `/oauth/authorize`.
+- The client prompts you to approve access in your browser at `/oauth/authorize`. `/mcp` and the OAuth discovery and token endpoints support cross-origin browser preflight requests through CORS.
 - The client exchanges the authorization code using PKCE for an access token and refresh token, rotating them automatically.
 
 ## 2. Register or sign in manually

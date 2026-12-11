@@ -1,5 +1,7 @@
 using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
@@ -8,6 +10,7 @@ using App.Web.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
 namespace App.Web.Auth;
@@ -26,35 +29,41 @@ public static class OAuthApiRoutes
     private static readonly string[] ResponseTypesSupported = ["code"];
     private static readonly string[] GrantTypesSupported = ["authorization_code", RefreshTokenParam, DeviceCodeGrantType];
     private static readonly string[] CodeChallengeMethodsSupported = ["S256"];
-    private static readonly string[] TokenEndpointAuthMethodsSupported = ["none"];
+    private static readonly string[] TokenEndpointAuthMethodsSupported = ["none", "client_secret_post", "client_secret_basic"];
+    private static readonly string[] BearerMethodsSupported = ["header"];
     private static readonly string[] ScopesSupported = [McpTokenScopes.Full, McpTokenScopes.TrackingOnly, McpTokenScopes.ReadOnly];
 
     public static void MapOAuthRoutes(this IEndpointRouteBuilder endpoints)
     {
         // RFC 9728 Protected Resource Metadata
         endpoints.MapGet("/.well-known/oauth-protected-resource", GetProtectedResourceMetadata)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         endpoints.MapGet("/.well-known/oauth-protected-resource/mcp", GetProtectedResourceMetadata)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         // RFC 8414 Authorization Server Metadata
         endpoints.MapGet("/.well-known/oauth-authorization-server", GetAuthorizationServerMetadata)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         endpoints.MapGet("/.well-known/openid-configuration", GetAuthorizationServerMetadata)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         // RFC 7591 Dynamic Client Registration
         endpoints.MapPost("/oauth/register", RegisterClientAsync)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -72,12 +81,14 @@ public static class OAuthApiRoutes
 
         // OAuth 2.1 Token Endpoint
         endpoints.MapPost("/oauth/token", TokenAsync)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
 
         // RFC 8628 Device Authorization Grant (headless agents: no pasted secrets)
         endpoints.MapPost("/oauth/device/authorize", DeviceAuthorizeAsync)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -94,6 +105,7 @@ public static class OAuthApiRoutes
 
         // RFC 7009 Token Revocation Endpoint
         endpoints.MapPost("/oauth/revoke", RevokeAsync)
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -114,6 +126,7 @@ public static class OAuthApiRoutes
         {
             ["resource"] = $"{baseUrl}/mcp",
             ["authorization_servers"] = new[] { baseUrl },
+            ["bearer_methods_supported"] = BearerMethodsSupported,
             ["scopes_supported"] = ScopesSupported
         });
     }
@@ -146,13 +159,17 @@ public static class OAuthApiRoutes
         IOAuthService oauthService)
     {
         var client = oauthService.RegisterClient(request);
+        var clientSecret = client.TokenEndpointAuthMethod is "client_secret_post" or "client_secret_basic"
+            ? "cs_" + RandomNumberGenerator.GetHexString(32)
+            : null;
         var response = new OAuthClientRegistrationResponse(
             ClientId: client.ClientId,
             ClientName: client.ClientName,
             RedirectUris: client.RedirectUris,
             GrantTypes: GrantTypesSupported,
             ResponseTypes: ResponseTypesSupported,
-            TokenEndpointAuthMethod: "none");
+            TokenEndpointAuthMethod: client.TokenEndpointAuthMethod,
+            ClientSecret: clientSecret);
 
         return Results.Json(response, statusCode: (int)HttpStatusCode.Created);
     }
@@ -186,6 +203,8 @@ public static class OAuthApiRoutes
         var normalizedScope = McpTokenScopes.Normalize(string.IsNullOrWhiteSpace(scope) ? McpTokenScopes.Full : scope);
         var clientName = client?.ClientName ?? (string.IsNullOrWhiteSpace(clientId) ? "External AI Assistant" : clientId);
         var userName = user.Identity?.Name ?? "User";
+        var returnUrlForSwitch = context.Request.Path + context.Request.QueryString;
+        var switchAccountUrl = $"/auth/login?returnUrl={Uri.EscapeDataString(returnUrlForSwitch)}";
 
         var html = OAuthHtmlTemplates.RenderConsentHtml(
             clientName: clientName,
@@ -194,7 +213,8 @@ public static class OAuthApiRoutes
             scope: normalizedScope,
             state: state,
             codeChallenge: codeChallenge,
-            userName: userName);
+            userName: userName,
+            switchAccountUrl: switchAccountUrl);
 
         return Results.Content(html, HtmlContentType);
     }
@@ -269,12 +289,16 @@ public static class OAuthApiRoutes
 
         if (action == "deny")
         {
-            var denyUrl = $"{redirectUri}?error=access_denied&error_description={Uri.EscapeDataString("The user denied the authorization request.")}";
+            var denyParams = new Dictionary<string, string?>
+            {
+                ["error"] = "access_denied",
+                ["error_description"] = "The user denied the authorization request."
+            };
             if (!string.IsNullOrWhiteSpace(state))
             {
-                denyUrl += $"&state={Uri.EscapeDataString(state)}";
+                denyParams["state"] = state;
             }
-            return Results.Redirect(denyUrl);
+            return Results.Redirect(QueryHelpers.AddQueryString(redirectUri, denyParams));
         }
 
         var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -296,13 +320,13 @@ public static class OAuthApiRoutes
             scope: normalizedScope,
             codeChallenge: codeChallenge);
 
-        var targetUrl = $"{redirectUri}?code={Uri.EscapeDataString(code)}";
+        var targetParams = new Dictionary<string, string?> { ["code"] = code };
         if (!string.IsNullOrWhiteSpace(state))
         {
-            targetUrl += $"&state={Uri.EscapeDataString(state)}";
+            targetParams["state"] = state;
         }
 
-        return Results.Redirect(targetUrl);
+        return Results.Redirect(QueryHelpers.AddQueryString(redirectUri, targetParams));
     }
 
     private sealed record TokenRequest(
@@ -316,17 +340,57 @@ public static class OAuthApiRoutes
 
     private static async Task<TokenRequest> ReadTokenRequestAsync(HttpContext context, CancellationToken cancellationToken)
     {
+        TokenRequest parsed;
         if (context.Request.HasFormContentType)
         {
-            return await ReadTokenRequestFromFormAsync(context, cancellationToken);
+            parsed = await ReadTokenRequestFromFormAsync(context, cancellationToken);
         }
-
-        if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
+        else if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
         {
-            return await ReadTokenRequestFromJsonAsync(context, cancellationToken);
+            parsed = await ReadTokenRequestFromJsonAsync(context, cancellationToken);
+        }
+        else
+        {
+            parsed = new TokenRequest(null, null, null, null, null, null, null);
         }
 
-        return new TokenRequest(null, null, null, null, null, null, null);
+        if (string.IsNullOrWhiteSpace(parsed.ClientId)
+            && TryReadBasicClientId(context.Request.Headers.Authorization.ToString(), out var basicClientId))
+        {
+            parsed = parsed with { ClientId = basicClientId };
+        }
+
+        return parsed;
+    }
+
+    private static bool TryReadBasicClientId(string? authorizationHeader, out string clientId)
+    {
+        clientId = string.Empty;
+        if (string.IsNullOrWhiteSpace(authorizationHeader)
+            || !authorizationHeader.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var encoded = authorizationHeader["Basic ".Length..].Trim();
+        try
+        {
+            var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+            var colon = decoded.IndexOf(':');
+            var rawId = colon >= 0 ? decoded[..colon] : decoded;
+            var unescaped = Uri.UnescapeDataString(rawId.Replace("+", "%20", StringComparison.Ordinal));
+            if (string.IsNullOrWhiteSpace(unescaped))
+            {
+                return false;
+            }
+
+            clientId = unescaped;
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static async Task<TokenRequest> ReadTokenRequestFromFormAsync(

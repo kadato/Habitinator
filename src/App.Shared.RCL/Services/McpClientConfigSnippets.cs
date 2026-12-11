@@ -58,6 +58,10 @@ public static class McpClientConfigSnippets
         return $"opencode mcp add habitinator --url {url}";
     }
 
+    public static string AntigravityOAuth(string? endpoint) => ClaudeOAuth(endpoint);
+
+    public static string Antigravity(string? endpoint, string? token) => Claude(endpoint, token);
+
     public static string Claude(string? endpoint, string? token)
     {
         var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;

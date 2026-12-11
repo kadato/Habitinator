@@ -49,6 +49,7 @@ internal static class McpRegistration
         .WithCompleteHandler(HandleCompleteAsync)
         .WithRequestFilters(b =>
         {
+            b.AddListToolsFilter(ListToolsFilter);
             b.AddCallToolFilter(CallToolFilter);
             b.AddGetPromptFilter(GetPromptFilter);
             b.AddReadResourceFilter(ReadResourceFilter);
@@ -58,6 +59,23 @@ internal static class McpRegistration
     }
 
 #pragma warning disable S2139 // Filters must log and rethrow so the protocol returns the error to the caller.
+    private static McpRequestHandler<ListToolsRequestParams, ListToolsResult> ListToolsFilter(
+        McpRequestHandler<ListToolsRequestParams, ListToolsResult> next) =>
+        async (ctx, ct) =>
+        {
+            var result = await next(ctx, ct);
+            foreach (var tool in result.Tools)
+            {
+                tool.InputSchema = McpSchemaNormalizer.Normalize(tool.InputSchema);
+                if (tool.OutputSchema.HasValue)
+                {
+                    tool.OutputSchema = McpSchemaNormalizer.Normalize(tool.OutputSchema.Value);
+                }
+            }
+
+            return result;
+        };
+
     private static McpRequestHandler<CallToolRequestParams, CallToolResult> CallToolFilter(
         McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         (ctx, ct) => HandleCallToolAsync(next, ctx, ct);
@@ -415,6 +433,7 @@ internal static class McpRegistration
     public static IEndpointRouteBuilder MapHabitinatorMcp(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapMcp("/mcp")
+            .RequireCors("McpPublic")
             .DisableAntiforgery()
             .RequireAuthorization("BoardOrJwt")
             .RequireRateLimiting("mcp");

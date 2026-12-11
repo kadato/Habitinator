@@ -56,6 +56,16 @@ builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddWebAuthenticationAndAuthorization(builder.Configuration, builder.Environment);
 builder.Services.AddApplicationServices(builder.Environment);
 builder.Services.AddHabitinatorMcp();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("McpPublic", policy =>
+    {
+        policy.SetIsOriginAllowed(Program.IsAllowedMcpOrigin)
+            .WithMethods("GET", "POST", "DELETE", "OPTIONS")
+            .AllowAnyHeader()
+            .WithExposedHeaders("WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version");
+    });
+});
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApiDocument();
@@ -179,6 +189,38 @@ public partial class Program
 
     internal static readonly string[] ResponseCompressionMimeTypes =
         ["application/octet-stream", "application/wasm", "text/calendar", "image/svg+xml", "application/linkset+json"];
+
+    private static readonly HashSet<string> TrustedMcpHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "gemini.google.com",
+        "aistudio.google.com",
+        "console.cloud.google.com",
+        "vertexaisearch.cloud.google.com",
+        "claude.ai",
+        "chatgpt.com",
+        "habitinator.app",
+    };
+
+    internal static bool IsAllowedMcpOrigin(string origin)
+    {
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        if (uri.IsLoopback && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            return true;
+        }
+
+        if (uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return false;
+        }
+
+        return TrustedMcpHosts.Contains(uri.Host)
+            || uri.Host.EndsWith(".googleusercontent.com", StringComparison.OrdinalIgnoreCase);
+    }
 
     internal static void ConfigureTelemetry(IServiceCollection services, string? otlpEndpoint)
     {

@@ -69,6 +69,9 @@
   <data name="Board request failed ({0}).{1}" xml:space="preserve">
     <value>Board request failed ({0}).{1}</value>
   </data>
+  <data name="Changes are not being saved on this device. Free space or export a backup." xml:space="preserve">
+    <value>Changes are not being saved on this device. Free space or export a backup.</value>
+  </data>
   <data name="checklist" xml:space="preserve">
     <value>checklist</value>
   </data>
@@ -116,9 +119,6 @@
   </data>
   <data name="Couldn't sync." xml:space="preserve">
     <value>Couldn't sync.</value>
-  </data>
-  <data name="Changes are not being saved on this device. Free space or export a backup." xml:space="preserve">
-    <value>Changes are not being saved on this device. Free space or export a backup.</value>
   </data>
   <data name="counter" xml:space="preserve">
     <value>counter</value>
@@ -183,6 +183,9 @@
   <data name="Focusing" xml:space="preserve">
     <value>Focusing</value>
   </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Full access</value>
+  </data>
   <data name="Full access to create, edit, reorder, track, and manage your boards." xml:space="preserve">
     <value>Full access to create, edit, reorder, track, and manage your boards.</value>
   </data>
@@ -191,6 +194,9 @@
   </data>
   <data name="goal" xml:space="preserve">
     <value>goal</value>
+  </data>
+  <data name="Granted permission" xml:space="preserve">
+    <value>Granted permission</value>
   </data>
   <data name="Habitinator AI Access" xml:space="preserve">
     <value>Habitinator AI Access</value>
@@ -249,6 +255,9 @@
   <data name="Nothing due today." xml:space="preserve">
     <value>Nothing due today.</value>
   </data>
+  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
+    <value>One change has not synced. Logging out removes it from this device.</value>
+  </data>
   <data name="Optional alert when timer reaches this length. Empty = no alert." xml:space="preserve">
     <value>Optional alert when timer reaches this length. Empty = no alert.</value>
   </data>
@@ -263,6 +272,9 @@
   </data>
   <data name="Read habits, dailies, todos, streaks, and board summaries." xml:space="preserve">
     <value>Read habits, dailies, todos, streaks, and board summaries.</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Read only</value>
   </data>
   <data name="Reference:" xml:space="preserve">
     <value>Reference:</value>
@@ -314,6 +326,9 @@
   </data>
   <data name="Something went wrong" xml:space="preserve">
     <value>Something went wrong</value>
+  </data>
+  <data name="Switch account" xml:space="preserve">
+    <value>Switch account</value>
   </data>
   <data name="tags" xml:space="preserve">
     <value>tags</value>
@@ -408,11 +423,17 @@
   <data name="tracking" xml:space="preserve">
     <value>tracking</value>
   </data>
+  <data name="Tracking only" xml:space="preserve">
+    <value>Tracking only</value>
+  </data>
   <data name="Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59." xml:space="preserve">
     <value>Try 25, 25m, 1:15, or 90s. Empty = no alert. Max 23:59:59.</value>
   </data>
   <data name="Unassigned" xml:space="preserve">
     <value>Unassigned</value>
+  </data>
+  <data name="Unsynced changes" xml:space="preserve">
+    <value>Unsynced changes</value>
   </data>
   <data name="Update available but no {0} was found in the release." xml:space="preserve">
     <value>Update available but no {0} was found in the release.</value>
@@ -431,12 +452,6 @@
   </data>
   <data name="You're offline." xml:space="preserve">
     <value>You're offline.</value>
-  </data>
-  <data name="One change has not synced. Logging out removes it from this device." xml:space="preserve">
-    <value>One change has not synced. Logging out removes it from this device.</value>
-  </data>
-  <data name="Unsynced changes" xml:space="preserve">
-    <value>Unsynced changes</value>
   </data>
   <data name="{0} changes have not synced. Logging out removes them from this device." xml:space="preserve">
     <value>{0} changes have not synced. Logging out removes them from this device.</value>

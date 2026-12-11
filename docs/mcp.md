@@ -14,7 +14,9 @@ Without authentication, the server returns 401 with a `WWW-Authenticate` header 
 
 ### Set up a zero-key OAuth 2.1 client
 
-Claude Desktop, Cursor, and VS Code:
+For Gemini web chat at `gemini.google.com`, open **Settings**, **Connected apps**, and **Add custom app**. Paste `https://habitinator.app/mcp`. Sign in to approve access.
+
+Antigravity at `~/.gemini/config/mcp_config.json`, Claude Desktop, Cursor, and VS Code:
 
 ```json
 {

@@ -16,13 +16,25 @@ public static class McpTokenScopes
             return Full;
         }
 
-        var clean = scope.Trim().ToLowerInvariant();
-        return clean switch
+        var parts = scope.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in parts)
         {
-            "readonly" or "read_only" or "read" => ReadOnly,
-            "trackingonly" or "tracking_only" or "tracking" => TrackingOnly,
-            _ => Full,
-        };
+            switch (part.Trim().ToLowerInvariant())
+            {
+                case "readonly":
+                case "read_only":
+                case "read":
+                    return ReadOnly;
+                case "trackingonly":
+                case "tracking_only":
+                case "tracking":
+                    return TrackingOnly;
+                case "full":
+                    return Full;
+            }
+        }
+
+        return Full;
     }
 
     public static string DisplayName(string? scope) => Normalize(scope) switch

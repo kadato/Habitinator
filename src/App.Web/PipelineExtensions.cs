@@ -32,17 +32,21 @@ internal static class PipelineExtensions
 
         if (!app.Environment.IsEnvironment(AppEnvironment.Testing))
         {
-            // API clients and calendar apps need true status codes. A missing row returns 404,
-            // not a re-executed page. Re-executing /api 404s as the /not-found page turns them
-            // into 405s. A revoked feed token must stay a 404 too.
+            // API clients, calendar apps, and SignalR need true status codes. A missing row
+            // returns 404, not a re-executed page. Re-executing /api 404s as the /not-found
+            // page turns them into 405s. A revoked feed token must stay a 404 too. A hub
+            // negotiate challenge re-executed as POST /not-found also came back as a 404.
+            // SignalR then blamed a proxy instead of reporting the failed sign-in.
             app.UseWhen(
                 static ctx => !ctx.Request.Path.StartsWithSegments("/api")
-                              && !ctx.Request.Path.StartsWithSegments("/calendar"),
+                              && !ctx.Request.Path.StartsWithSegments("/calendar")
+                              && !ctx.Request.Path.StartsWithSegments("/hubs"),
                 static a => a.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
             app.UseHttpsRedirection();
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseCors();
         app.UseMiddleware<DiscoveryLinkHeadersMiddleware>();
         app.UseMiddleware<StaticCacheHeadersMiddleware>();
         app.UseMiddleware<SameOriginCsrfMiddleware>();
@@ -89,11 +93,13 @@ internal static class PipelineExtensions
         app.MapGet("/.well-known/change-password", () => Results.Redirect("/settings", permanent: false));
         app.MapGet("/.well-known/mcp/server-card.json", (HttpContext http, IOptions<SitePublicOptions> site) =>
             Results.Json(McpServerCard.Build(http, site)))
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
         app.MapGet("/.well-known/api-catalog", () =>
             Results.Content(ApiCatalogDocument.Json, "application/linkset+json"))
+            .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");

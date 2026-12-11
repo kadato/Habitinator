@@ -409,6 +409,79 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
         summary.IsError.GetValueOrDefault().Should().BeFalse();
     }
 
+    [Fact]
+    public async Task McpAndOAuthMetadata_AllowCrossOriginPreflightForOnlineClients()
+    {
+        var client = factory.CreateClient();
+        foreach (var path in new[] { "/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server", "/oauth/token" })
+        {
+            using var preflight = new HttpRequestMessage(HttpMethod.Options, path);
+            preflight.Headers.Add("Origin", "https://gemini.google.com");
+            preflight.Headers.Add("Access-Control-Request-Method", path == "/mcp" || path == "/oauth/token" ? "POST" : "GET");
+            preflight.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,mcp-protocol-version");
+
+            var response = await client.SendAsync(preflight);
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            response.Headers.TryGetValues("Access-Control-Allow-Origin", out var origins).Should().BeTrue();
+            origins.Should().Contain("https://gemini.google.com");
+        }
+    }
+
+    [Fact]
+    public async Task AuthorizationCodeFlow_PreservesExistingRedirectQueryParams_AndBasicAuthClientId()
+    {
+        var client = CreateNoRedirectClient();
+        var (email, password) = await RegisterUserAsync(client);
+
+        await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = email,
+            ["Password"] = password
+        }));
+
+        var verifier = "gemini-online-pkce-verifier-1234567890-abcdef";
+        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        const string redirectUri = "https://gemini.google.com/oauth/callback?flow=mcp";
+        const string clientId = "google-gemini";
+        const string state = "state_123";
+
+        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["action"] = "approve",
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = "openid full",
+            ["state"] = state,
+            ["code_challenge"] = challenge
+        }));
+        authRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var location = authRes.Headers.Location!.ToString();
+        location.Should().StartWith("https://gemini.google.com/oauth/callback?flow=mcp&code=");
+        var query = QueryHelpers.ParseQuery(authRes.Headers.Location.Query);
+        query["flow"].ToString().Should().Be("mcp");
+        var code = query["code"].ToString();
+        code.Should().NotBeNullOrWhiteSpace();
+
+        using var tokenReq = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = redirectUri,
+                ["code_verifier"] = verifier
+            })
+        };
+        var basicCreds = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:unused-secret"));
+        tokenReq.Headers.Authorization = new AuthenticationHeaderValue("Basic", basicCreds);
+
+        var tokenRes = await client.SendAsync(tokenReq);
+        tokenRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var tokenPayload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
+        tokenPayload!.AccessToken.Should().NotBeNullOrWhiteSpace();
+    }
+
     private static async Task<(string Email, string Password)> RegisterUserAsync(HttpClient client)
     {
         var suffix = Guid.NewGuid().ToString("N");

@@ -14,6 +14,11 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvi
             connectSrc += " https://raw.githubusercontent.com";
         }
 
+        var isOAuthAuthorize = context.Request.Path.StartsWithSegments("/oauth/authorize", StringComparison.OrdinalIgnoreCase);
+        var formAction = isOAuthAuthorize
+            ? "form-action 'self' https: http: cursor: claude: vscode:"
+            : "form-action 'self'";
+
         headers.XContentTypeOptions = "nosniff";
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         headers["Permissions-Policy"] =
@@ -23,7 +28,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvi
         headers.ContentSecurityPolicy =
             "default-src 'self'; " +
             "base-uri 'self'; " +
-            "form-action 'self'; " +
+            $"{formAction}; " +
             "frame-ancestors 'none'; " +
             "img-src 'self' data: blob:; " +
             "font-src 'self' data: https://fonts.gstatic.com; " +

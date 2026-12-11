@@ -80,7 +80,8 @@ internal sealed class BoardItemEditor(
             {
                 await boardData.ArchiveItemAsync(item.Section, item.Id);
             }
-            else if (action == EditDialogAction.Delete)
+            else if (action == EditDialogAction.Delete
+                     && await ConfirmDeleteAsync(dialogs, item.Title))
             {
                 await boardData.DeleteItemAsync(item.Section, item.Id);
             }
@@ -129,6 +130,23 @@ internal sealed class BoardItemEditor(
         EditTodoDialogResult t => t.Action,
         _ => null
     };
+
+    /// <summary>
+    ///     The one delete guardrail, shared by the card menu and the editor paths.
+    ///     Bulk deletes already confirm. A single delete now confirms the same way,
+    ///     names the item, and tells the user about the undo that follows.
+    /// </summary>
+    internal static async Task<bool> ConfirmDeleteAsync(IDialogService dialogs, string? title)
+    {
+        var name = string.IsNullOrWhiteSpace(title) ? Loc.Board["this item"] : title.Trim();
+        var confirmed = await dialogs.ShowMessageBoxAsync(
+            Loc.Board["Delete {0}?", name],
+            Loc.Board["This permanently removes the item. You can undo it right after."],
+            Loc.Board["Delete"],
+            null,
+            Loc.Board["Cancel"]);
+        return confirmed == true;
+    }
 
     private Task HandleResultAsync(BoardItem item, EditDialogAction action) =>
         action switch

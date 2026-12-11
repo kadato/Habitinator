@@ -12,7 +12,7 @@
                     <DialogCloseButton OnClose="Close" />
                 </div>
                 <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@Loc.Dialogs["Conflicts"]</MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Newest kept."]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["The newest version stays. Compare versions before you restore one."]</MudText>
             </div>
             <div class="hab-modal__body">
                 @if (Conflicts.Count == 0)
@@ -29,6 +29,18 @@
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@DateFormatService.Format(conflict.OccurredAtUtc.LocalDateTime)</MudText>
                             <MudText Typo="Typo.caption">@OutcomeText(conflict.Outcome)</MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@FieldsText(conflict.ChangedFields)</MudText>
+                            @if (conflict.WinningItem?.Item is { } kept && conflict.LosingItem?.Item is { } removed
+                                 && (!string.Equals(kept.Title, removed.Title, StringComparison.Ordinal)
+                                     || !string.Equals(kept.Notes, removed.Notes, StringComparison.Ordinal)))
+                            {
+                                <MudText Typo="Typo.caption">@Loc.Dialogs["Kept version: {0}", kept.Title]</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Removed version: {0}", removed.Title]</MudText>
+                                @if (!string.IsNullOrWhiteSpace(removed.Notes)
+                                     && !string.Equals(kept.Notes, removed.Notes, StringComparison.Ordinal))
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Removed notes: {0}", Snippet(removed.Notes)]</MudText>
+                                }
+                            }
                             @if (conflict.LosingItem is not null && conflict.ConflictId != Guid.Empty)
                             {
                                 <MudButton Variant="Variant.Outlined"
@@ -77,7 +89,7 @@
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex.Message);
-            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version."], Severity.Error);
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't restore that version. {0}", ex.Message], Severity.Error);
         }
     }
 
@@ -87,6 +99,12 @@
         BoardSyncConflictOutcome.KeptServer => Loc.Dialogs["Kept server"],
         _ => Loc.Dialogs["Same on both sides"]
     };
+
+    private static string Snippet(string? text)
+    {
+        var trimmed = text?.Trim() ?? string.Empty;
+        return trimmed.Length <= 80 ? trimmed : trimmed[..80] + "…";
+    }
 
     private static string FieldsText(string changedFields) =>
         string.IsNullOrWhiteSpace(changedFields) ? Loc.Dialogs["No field differences"] : Loc.Dialogs["Changed: {0}", changedFields];

@@ -228,6 +228,9 @@
   <data name="Couldn't restore that version." xml:space="preserve">
     <value>Couldn't restore that version.</value>
   </data>
+  <data name="Couldn't restore that version. {0}" xml:space="preserve">
+    <value>Couldn't restore that version. {0}</value>
+  </data>
   <data name="Couldn't retry the change." xml:space="preserve">
     <value>Couldn't retry the change.</value>
   </data>
@@ -552,6 +555,9 @@
   <data name="Kept this device" xml:space="preserve">
     <value>Kept this device</value>
   </data>
+  <data name="Kept version: {0}" xml:space="preserve">
+    <value>Kept version: {0}</value>
+  </data>
   <data name="Keyboard shortcuts and quick add" xml:space="preserve">
     <value>Keyboard shortcuts and quick add</value>
   </data>
@@ -668,9 +674,6 @@
   </data>
   <data name="New:" xml:space="preserve">
     <value>New:</value>
-  </data>
-  <data name="Newest kept." xml:space="preserve">
-    <value>Newest kept.</value>
   </data>
   <data name="Next day" xml:space="preserve">
     <value>Next day</value>
@@ -842,6 +845,12 @@
   </data>
   <data name="Removed &quot;{0}&quot; from {1}." xml:space="preserve">
     <value>Removed "{0}" from {1}.</value>
+  </data>
+  <data name="Removed notes: {0}" xml:space="preserve">
+    <value>Removed notes: {0}</value>
+  </data>
+  <data name="Removed version: {0}" xml:space="preserve">
+    <value>Removed version: {0}</value>
   </data>
   <data name="Rename" xml:space="preserve">
     <value>Rename</value>
@@ -1100,6 +1109,9 @@
   </data>
   <data name="The card shows progress toward {0} logs {1}." xml:space="preserve">
     <value>The card shows progress toward {0} logs {1}.</value>
+  </data>
+  <data name="The newest version stays. Compare versions before you restore one." xml:space="preserve">
+    <value>The newest version stays. Compare versions before you restore one.</value>
   </data>
   <data name="The selected to-dos become due on {0}." xml:space="preserve">
     <value>The selected to-dos become due on {0}.</value>

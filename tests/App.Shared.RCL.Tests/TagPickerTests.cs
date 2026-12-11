@@ -105,4 +105,56 @@ public sealed class TagPickerTests : IAsyncDisposable
 
         cut.Find("[role='alert']").TextContent.Should().Contain(BoardTagUtil.MaxTagsLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    [Fact]
+    public async Task Removing_A_Chip_Notifies_The_Parent_And_Clears_When_The_Last_One_Goes()
+    {
+        var changedValues = new List<string>();
+        var cut = _ctx.Render<TagPicker>(parameters => parameters
+            .Add(p => p.Tags, "alpha,home")
+            .Add(p => p.Habits, Array.Empty<BoardItem>())
+            .Add(p => p.Dailies, Array.Empty<BoardItem>())
+            .Add(p => p.Todos, Array.Empty<BoardItem>())
+            .Add(p => p.TagsChanged, EventCallback.Factory.Create<string>(this, value => changedValues.Add(value))));
+
+        cut.FindAll(".habit-tag-chip__text").Select(e => e.TextContent.Trim()).Should().Equal("alpha", "home");
+
+        await cut.FindAll(".habit-tag-chip__remove")[0].ClickAsync();
+        changedValues.Should().Equal("home");
+
+        // The parent feeds the new value back, like @bind-Tags in the edit dialogs.
+        cut.Render(parameters => parameters.Add(p => p.Tags, "home"));
+        cut.FindAll(".habit-tag-chip__text").Select(e => e.TextContent.Trim()).Should().Equal("home");
+
+        await cut.Find(".habit-tag-chip__remove").ClickAsync();
+        changedValues.Should().Equal("home", string.Empty);
+
+        cut.Render(parameters => parameters.Add(p => p.Tags, string.Empty));
+        cut.FindAll(".habit-tag-chip").Should().BeEmpty();
+        cut.Find(".habit-tag-picker__placeholder").TextContent.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task EditDialogTags_Shows_The_Actual_Tags_And_Forwards_Removals()
+    {
+        var changedValues = new List<string>();
+        var cut = _ctx.Render<EditDialogTags>(parameters => parameters
+            .Add(p => p.Tags, "alpha,home")
+            .Add(p => p.Open, true)
+            .Add(p => p.TagsChanged, EventCallback.Factory.Create<string>(this, value => changedValues.Add(value))));
+
+        cut.FindAll(".habit-tag-chip__text").Select(e => e.TextContent.Trim()).Should().Equal("alpha", "home");
+
+        await cut.FindAll(".habit-tag-chip__remove")[0].ClickAsync();
+        changedValues.Should().Equal("home");
+
+        cut.Render(parameters => parameters.Add(p => p.Tags, "home"));
+        cut.FindAll(".habit-tag-chip__text").Select(e => e.TextContent.Trim()).Should().Equal("home");
+
+        await cut.Find(".habit-tag-chip__remove").ClickAsync();
+        changedValues.Should().Equal("home", string.Empty);
+
+        cut.Render(parameters => parameters.Add(p => p.Tags, string.Empty));
+        cut.FindAll(".habit-tag-chip").Should().BeEmpty();
+    }
 }

@@ -11,7 +11,7 @@
     @if (_open)
     {
         <div class="hab-advanced__body">
-            <TagPicker Tags="Tags" TagsChanged="OnTagsChangedAsync" TriggerId="@TriggerId" @ref="_tagPicker" />
+            <TagPicker Tags="@Tags" TagsChanged="OnTagsChangedAsync" TriggerId="@TriggerId" @ref="_tagPicker" />
         </div>
     }
 </div>

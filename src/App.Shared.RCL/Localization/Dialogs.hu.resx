@@ -228,6 +228,9 @@
   <data name="Couldn't restore that version." xml:space="preserve">
     <value>Nem sikerült visszaállítani azt a verziót.</value>
   </data>
+  <data name="Couldn't restore that version. {0}" xml:space="preserve">
+    <value>Nem sikerült visszaállítani azt a verziót. {0}</value>
+  </data>
   <data name="Couldn't retry the change." xml:space="preserve">
     <value>Nem sikerült újrapróbálni a módosítást.</value>
   </data>
@@ -552,6 +555,9 @@
   <data name="Kept this device" xml:space="preserve">
     <value>Megtartva: eszköz</value>
   </data>
+  <data name="Kept version: {0}" xml:space="preserve">
+    <value>Megmaradt verzió: {0}</value>
+  </data>
   <data name="Keyboard shortcuts and quick add" xml:space="preserve">
     <value>Gyorsbillentyűk és gyors hozzáadás</value>
   </data>
@@ -668,9 +674,6 @@
   </data>
   <data name="New:" xml:space="preserve">
     <value>Új:</value>
-  </data>
-  <data name="Newest kept." xml:space="preserve">
-    <value>A legújabb verzió maradt meg.</value>
   </data>
   <data name="Next day" xml:space="preserve">
     <value>Következő nap</value>
@@ -842,6 +845,12 @@
   </data>
   <data name="Removed &quot;{0}&quot; from {1}." xml:space="preserve">
     <value>Eltávolítva: „{0}”. Érintett elemek: {1}.</value>
+  </data>
+  <data name="Removed notes: {0}" xml:space="preserve">
+    <value>Eltávolított jegyzetek: {0}</value>
+  </data>
+  <data name="Removed version: {0}" xml:space="preserve">
+    <value>Eltávolított verzió: {0}</value>
   </data>
   <data name="Rename" xml:space="preserve">
     <value>Átnevezés</value>
@@ -1100,6 +1109,9 @@
   </data>
   <data name="The card shows progress toward {0} logs {1}." xml:space="preserve">
     <value>A kártya a haladást mutatja: {0} bejegyzés {1}.</value>
+  </data>
+  <data name="The newest version stays. Compare versions before you restore one." xml:space="preserve">
+    <value>A legújabb maradt meg. Hasonlítsa össze a verziókat, mielőtt visszaállít egyet.</value>
   </data>
   <data name="The selected to-dos become due on {0}." xml:space="preserve">
     <value>A kijelölt teendők ekkor válnak esedékessé: {0}.</value>

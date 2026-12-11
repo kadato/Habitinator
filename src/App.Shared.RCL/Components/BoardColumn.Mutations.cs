@@ -365,8 +365,15 @@ public partial class BoardColumn
 
     private Task DeleteItemAsync(BoardItem item) => DeleteAsync(item.Id, item.Title);
 
-    private Task DeleteAsync(Guid id, string? title = null) =>
-        ApplyDeletionAsync(id, () => BoardData.DeleteItemAsync(Section, id), title);
+    private async Task DeleteAsync(Guid id, string? title = null)
+    {
+        if (!await BoardItemEditor.ConfirmDeleteAsync(DialogService, title))
+        {
+            return;
+        }
+
+        await ApplyDeletionAsync(id, () => BoardData.DeleteItemAsync(Section, id), title);
+    }
 
     private async Task DeleteAllDoneTodosAsync()
     {

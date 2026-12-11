@@ -107,6 +107,29 @@ public sealed class StaleIdentityTests(PostgresWebAppFactory factory)
         status.Email.Should().Be(freshEmail);
     }
 
+    [Fact]
+    public async Task HubNegotiate_WithoutCredentials_ReturnsUnauthorized()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/hubs/board/negotiate?negotiateVersion=1");
+        var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.Location.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task BoardRead_WithoutCredentials_ReturnsUnauthorizedWithoutLoginRedirect()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/api/board");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.Location.Should().BeNull();
+    }
+
     private static async Task<string> RegisterAsync(HttpClient client)
     {
         var email = $"stale-{Guid.NewGuid():N}@integration.test";

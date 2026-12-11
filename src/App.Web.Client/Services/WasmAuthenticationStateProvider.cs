@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 
 using App.Shared.RCL.Models;
@@ -144,9 +145,32 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
                 NotifyAuthenticationStateChanged(Task.FromResult(_cache));
             }
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // A 401 here means the server rejected the session cookie. The cookie expired,
+            // or the account row is gone. It does not mean a network failure. Keeping the
+            // local identity would loop a 401 on every sync call until the page reloads.
+            await ExpireSessionAsync();
+        }
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "Background auth status check failed. Keeping the local identity.");
+        }
+    }
+
+    /// <summary>
+    ///     Drops the cached identity after an API call comes back 401. Local board and
+    ///     settings data stays keyed by email and returns after the next sign-in.
+    ///     Mirrors the MAUI session handler.
+    /// </summary>
+    public async Task ExpireSessionAsync()
+    {
+        var wasAuthenticated = _cache?.User.Identity?.IsAuthenticated == true;
+        _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
+        await ClearCachedEmailAsync();
+        if (wasAuthenticated)
+        {
+            NotifyAuthenticationStateChanged(Task.FromResult(_cache));
         }
     }
 

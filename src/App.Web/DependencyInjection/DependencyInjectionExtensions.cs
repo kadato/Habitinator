@@ -370,5 +370,32 @@ public static class DependencyInjectionExtensions
         options.Cookie.SecurePolicy = environment.IsDevelopment() || environment.IsEnvironment(AppEnvironment.Testing)
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
+        // The default /Account/Login route does not exist in this app. Browser
+        // navigations go to the real sign-in page.
+        options.LoginPath = "/auth/login";
+        options.Events = new CookieAuthenticationEvents
+        {
+            // Fetch and SignalR callers cannot use a login redirect. Following it lands
+            // on an HTML page and hides the auth failure. Answer with the status instead.
+            // JwtBearer challenges the same endpoints and adds WWW-Authenticate.
+            OnRedirectToLogin = static context =>
+                RedirectOrStatusAsync(context, StatusCodes.Status401Unauthorized),
+            OnRedirectToAccessDenied = static context =>
+                RedirectOrStatusAsync(context, StatusCodes.Status403Forbidden),
+        };
+    }
+
+    private static Task RedirectOrStatusAsync(
+        Microsoft.AspNetCore.Authentication.RedirectContext<CookieAuthenticationOptions> context, int statusCode)
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/api") || path.StartsWithSegments("/hubs"))
+        {
+            context.Response.StatusCode = statusCode;
+            return Task.CompletedTask;
+        }
+
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
     }
 }

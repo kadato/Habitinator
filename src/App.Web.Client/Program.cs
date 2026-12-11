@@ -37,7 +37,11 @@ builder.Services.AddScoped<IBoardSyncLeaseProvider, WasmBoardSyncLeaseProvider>(
 
 // Register authentication state providers
 builder.Services.AddAuthorizationCore();
-builder.Services.AddScoped<AuthenticationStateProvider, WasmAuthenticationStateProvider>();
+// Registered under the concrete type too so the API handler can expire the session
+// on a 401 against the same instance the UI observes.
+builder.Services.AddScoped<WasmAuthenticationStateProvider>();
+builder.Services.AddScoped<AuthenticationStateProvider>(
+    sp => sp.GetRequiredService<WasmAuthenticationStateProvider>());
 builder.Services.AddCascadingAuthenticationState();
 
 // Shared client services. WebAssembly scopes live for the app lifetime.

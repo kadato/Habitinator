@@ -175,7 +175,30 @@ public partial class UserPreferencesSection
         _displayNameError = null;
     }
 
-    private void OnDateFormatChanged(string value)
+    // Users pick a date format by example. They do not type a raw pattern string.
+    private static readonly string[] DateFormatPresets =
+    [
+        "yyyy/MM/dd",
+        "dd MMM yyyy",
+        "MMM dd, yyyy",
+        "dd.MM.yyyy",
+        "MM/dd/yyyy",
+        "yyyy-MM-dd",
+    ];
+
+    private static string FormatDateExample(string pattern)
+    {
+        try
+        {
+            return DateTime.Now.ToString(pattern, CultureInfo.CurrentCulture);
+        }
+        catch (FormatException)
+        {
+            return pattern;
+        }
+    }
+
+    private async Task OnDateFormatChanged(string value)
     {
         if (Model is null)
         {
@@ -183,6 +206,9 @@ public partial class UserPreferencesSection
         }
         Model.DateFormat = value;
         UpdateDatePreview();
+        // The select saves at once. The old text field saved on blur.
+        // AutoSaveAsync re-validates, so an invalid pattern still blocks the save.
+        await AutoSaveAsync();
     }
 
 

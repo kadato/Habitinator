@@ -72,16 +72,18 @@
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Date and time"]</MudText>
-                <MudTextField T="string"
-                              Label="@Loc.Settings["Date format"]"
-                              Variant="Variant.Outlined"
-                              dense="true"
-                              Value="Model.DateFormat"
-                              ValueChanged="OnDateFormatChanged"
-                              Immediate="true"
-                              Error="@(_dateFormatError is not null)"
-                              ErrorText="@_dateFormatError"
-                              OnBlur="AutoSaveAsync"/>
+                <MudSelect T="string" Label="@Loc.Settings["Date format"]" Variant="Variant.Outlined" dense="true"
+                           Value="Model.DateFormat" ValueChanged="OnDateFormatChanged"
+                           Error="@(_dateFormatError is not null)" ErrorText="@_dateFormatError">
+                    @foreach (var pattern in DateFormatPresets)
+                    {
+                        <MudSelectItem Value="@pattern">@FormatDateExample(pattern)</MudSelectItem>
+                    }
+                    @if (!DateFormatPresets.Contains(Model.DateFormat))
+                    {
+                        <MudSelectItem Value="@Model.DateFormat">@Loc.Settings["Custom: {0}", Model.DateFormat]</MudSelectItem>
+                    }
+                </MudSelect>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
                     @Loc.Settings["Preview: {0}", _datePreview]
                 </MudText>

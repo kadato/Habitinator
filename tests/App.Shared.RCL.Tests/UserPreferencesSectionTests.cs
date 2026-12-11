@@ -81,14 +81,14 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
 
         // Assert
         var textFields = cut.FindComponents<MudTextField<string>>();
-        textFields.Should().HaveCountGreaterThanOrEqualTo(2);
-        textFields[0].Instance.Value.Should().Be("Jane Doe");
-        textFields[1].Instance.Value.Should().Be("yyyy-MM-dd");
+        textFields.Should().Contain(f => f.Instance.Value == "Jane Doe");
+        var dateFormatSelect = cut.FindComponents<MudSelect<string>>()[0];
+        dateFormatSelect.Instance.Value.Should().Be("yyyy-MM-dd");
 
         var timePicker = cut.FindComponent<MudTimePicker>();
         timePicker.Instance.Time.Should().Be(TimeSpan.FromHours(5));
 
-        var tzSelect = cut.FindComponent<MudSelect<string>>();
+        var tzSelect = cut.FindComponents<MudSelect<string>>()[1];
         tzSelect.Instance.Value.Should().Be("America/New_York");
 
         // Theme is now a 2-state toggle, MudSwitch plus MudButton, not a MudSelect
@@ -123,7 +123,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AutoSaves_DateFormat_OnBlur()
+    public async Task AutoSaves_DateFormat_OnSelect()
     {
         // Arrange
         var prefs = new UserPreferences
@@ -134,11 +134,10 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Act - change date format and blur
+        // Change the date format in the select. The select saves on selection.
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("dd/MM/yyyy"));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.DateFormat == "dd/MM/yyyy"));
@@ -175,7 +174,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var tzSelect = cut.FindComponent<MudSelect<string>>();
+        var tzSelect = cut.FindComponents<MudSelect<string>>()[1];
 
         // Act - change timezone
         await cut.InvokeAsync(() => tzSelect.Instance.ValueChanged.InvokeAsync("Europe/London"));
@@ -274,11 +273,10 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // Act - set invalid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("%"));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
@@ -298,7 +296,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
 
         // Act
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
@@ -319,7 +317,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // Act - change to a new valid format dynamically, before blur
         var newFormat = "dd/MM/yyyy";
@@ -348,7 +346,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [InlineData("yyyy/MM/dd HH:mm")]
     [InlineData("yyyy")]
     [InlineData("MM-dd")]
-    public async Task Allows_Saving_Typical_ValidFormats_OnBlur(string validFormat)
+    public async Task Allows_Saving_Typical_ValidFormats_OnSelect(string validFormat)
     {
         // Arrange
         var prefs = new UserPreferences
@@ -358,11 +356,10 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // Act - change to the valid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync(validFormat));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         // Assert
         dateFormatField.Instance.Error.Should().BeFalse();
@@ -374,7 +371,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [InlineData("z")] // Invalid single-character format specifier
     [InlineData("yyyy-MM-dd %")] // Trailing percent sign without a format specifier
     [InlineData("yyyy-MM-dd \\")] // Trailing escape character without a character to escape
-    public async Task Blocks_Saving_And_DisplaysError_For_Typical_InvalidFormats_OnBlur(string invalidFormat)
+    public async Task Blocks_Saving_And_DisplaysError_For_Typical_InvalidFormats_OnSelect(string invalidFormat)
     {
         // Arrange
         var prefs = new UserPreferences
@@ -384,11 +381,10 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // Act - change to the invalid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync(invalidFormat));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
@@ -407,18 +403,16 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
         var cut = _ctx.Render<UserPreferencesSection>();
-        var dateFormatField = cut.FindComponents<MudTextField<string>>()[1];
+        var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
         // 1. Set invalid format and blur. Expect error and no save
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("%"));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         dateFormatField.Instance.Error.Should().BeTrue();
         await _preferencesService.DidNotReceiveWithAnyArgs().SaveAsync(null!);
 
         // 2. Set valid format and blur. Expect error cleared and save called
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("dd/MM/yyyy"));
-        await cut.InvokeAsync(() => dateFormatField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
         dateFormatField.Instance.Error.Should().BeFalse();
         dateFormatField.Instance.ErrorText.Should().BeNull();

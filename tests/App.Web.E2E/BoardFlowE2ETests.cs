@@ -29,13 +29,11 @@ public sealed partial class BoardFlowE2ETests
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 45_000 });
         await Assertions.Expect(toggle).ToHaveAttributeAsync("aria-pressed", "false");
 
-        var todayProgress = page.Locator(".board-today-strip [role='progressbar'][aria-label^='Dailies today:']");
-        var before = ParseDailiesToday(await todayProgress.GetAttributeAsync("aria-label"));
-        var expectedLabel = $"Dailies today: {before.Done + 1} of {before.Total} done";
-
         await toggle.ClickAsync(new LocatorClickOptions { Timeout = 15_000 });
-        await Assertions.Expect(todayProgress)
-            .ToHaveAttributeAsync("aria-label", expectedLabel, new LocatorAssertionsToHaveAttributeOptions { Timeout = 10_000 });
+
+        // The Dailies column opens on Due now, so a completed daily leaves the list.
+        await Assertions.Expect(toggle)
+            .ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = 10_000 });
 
         var deadline = DateTime.UtcNow.AddSeconds(45);
         while (DateTime.UtcNow < deadline && !await IsDailyCompleteAsync(page, "Workout"))
@@ -47,8 +45,12 @@ public sealed partial class BoardFlowE2ETests
             .Should().BeTrue("the completed daily must reach the server");
 
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await Assertions.Expect(page.Locator(".board-today-strip [role='progressbar'][aria-label^='Dailies today:']"))
-            .ToHaveAttributeAsync("aria-label", expectedLabel,
+
+        // Show every daily again so the completed one is back in view.
+        await page.Locator("button[aria-label='All dailies']:visible").First
+            .ClickAsync(new LocatorClickOptions { Timeout = 45_000 });
+        await Assertions.Expect(page.Locator("button[aria-label='Toggle complete for Workout']:visible").First)
+            .ToHaveAttributeAsync("aria-pressed", "true",
                 new LocatorAssertionsToHaveAttributeOptions { Timeout = 45_000 });
     }
 
@@ -116,18 +118,6 @@ public sealed partial class BoardFlowE2ETests
 
         await Assertions.Expect(title)
             .ToBeFocusedAsync(new LocatorAssertionsToBeFocusedOptions { Timeout = 5_000 });
-    }
-
-    private static (int Done, int Total) ParseDailiesToday(string? label)
-    {
-        var match = System.Text.RegularExpressions.Regex.Match(
-            label ?? string.Empty,
-            @"Dailies today: (\d+) of (\d+) done",
-            System.Text.RegularExpressions.RegexOptions.CultureInvariant,
-            TimeSpan.FromMilliseconds(250));
-        match.Success.Should().BeTrue("the today strip must show the daily progress, got '{0}'", label);
-        return (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture),
-            int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static async Task<bool> IsDailyCompleteAsync(IPage page, string title)

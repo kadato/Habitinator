@@ -168,6 +168,9 @@
   <data name="Added {0}: '{1}'{2}{3}." xml:space="preserve">
     <value>Added {0}: '{1}'{2}{3}.</value>
   </data>
+  <data name="AI" xml:space="preserve">
+    <value>AI</value>
+  </data>
   <data name="AI assistant" xml:space="preserve">
     <value>AI assistant</value>
   </data>
@@ -342,6 +345,9 @@
   <data name="Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close." xml:space="preserve">
     <value>Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close.</value>
   </data>
+  <data name="Commands" xml:space="preserve">
+    <value>Commands</value>
+  </data>
   <data name="Commands and search results" xml:space="preserve">
     <value>Commands and search results</value>
   </data>
@@ -507,9 +513,6 @@
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>Dailies and to-dos due over the next 7 days</value>
   </data>
-  <data name="Dailies today: {0} of {1} done" xml:space="preserve">
-    <value>Dailies today: {0} of {1} done</value>
-  </data>
   <data name="Daily" xml:space="preserve">
     <value>Daily</value>
   </data>
@@ -587,6 +590,9 @@
   </data>
   <data name="Delete {0} {1}?" xml:space="preserve">
     <value>Delete {0} {1}?</value>
+  </data>
+  <data name="Delete {0}?" xml:space="preserve">
+    <value>Delete {0}?</value>
   </data>
   <data name="Deleted {0} completed {1}." xml:space="preserve">
     <value>Deleted {0} completed {1}.</value>
@@ -1332,9 +1338,6 @@
   <data name="Run stopwatch with no time alert" xml:space="preserve">
     <value>Run stopwatch with no time alert</value>
   </data>
-  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
-    <value>Saved on this device. Waiting to sync.</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Scheduled</value>
   </data>
@@ -1713,6 +1716,12 @@
   <data name="Theme set to {0}." xml:space="preserve">
     <value>Theme set to {0}.</value>
   </data>
+  <data name="this item" xml:space="preserve">
+    <value>this item</value>
+  </data>
+  <data name="This permanently removes the item. You can undo it right after." xml:space="preserve">
+    <value>This permanently removes the item. You can undo it right after.</value>
+  </data>
   <data name="This removes {0} {1} from the board. You can undo this." xml:space="preserve">
     <value>This removes {0} {1} from the board. You can undo this.</value>
   </data>
@@ -1751,9 +1760,6 @@
   </data>
   <data name="To-dos" xml:space="preserve">
     <value>To-dos</value>
-  </data>
-  <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
-    <value>To-dos due today: {0} of {1} done</value>
   </data>
   <data name="Toggle complete for {0}" xml:space="preserve">
     <value>Toggle complete for {0}</value>

@@ -5,7 +5,7 @@
     <MudCardHeader Class="pb-1">
         <CardHeaderContent>
             <div class="board-column-header-row">
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="board-title-stack">
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="board-title-stack">
                     <span class="board-count-badge">@VisibleItems().Count<span class="hab-visually-hidden">@Loc.Board[" items"]</span></span>
                     <h2 class="board-title mud-typography mud-typography-subtitle1">@GetTitle()</h2>
                     <MudMenu Icon="@Icons.Material.Outlined.Info"
@@ -307,7 +307,6 @@
                        CanReorder="IsItemDraggable()"
                        Today="@BoardToday()"
                        OverdueSince="@GetDailyOverdueSince(item)"
-                       IsPending="@(PendingItemIds?.Contains(item.Id) == true)"
                        SelectionMode="SelectionMode"
                        IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"
                        IsFocusTarget="@(TimerService.IsRunning && TimerService.BoardItemId == item.Id)"

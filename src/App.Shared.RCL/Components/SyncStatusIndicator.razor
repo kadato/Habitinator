@@ -19,6 +19,10 @@
 {
     <button type="button" class="sync-icon-btn @stateClass" title="@tooltip" aria-label="@Loc.Board["{0}. Show sync details.", label]" @onclick="ShowDetailsAsync">
         <MudIcon Icon="@icon" Class="sync-icon" aria-hidden="true" />
+        @if (ShowLabel)
+        {
+            <span class="sync-icon-btn__label">@label</span>
+        }
     </button>
 }
 else
@@ -36,6 +40,9 @@ else
 
 @code {
     [Parameter] public bool IconOnly { get; set; }
+
+    /// <summary>Shows the state text beside the icon on wide screens. CSS hides it below 1280px.</summary>
+    [Parameter] public bool ShowLabel { get; set; }
 
     /// <summary>Drops horizontal padding so the row lines up with the host card text. Keep off inside the profile menu.</summary>
     [Parameter] public bool Flush { get; set; }

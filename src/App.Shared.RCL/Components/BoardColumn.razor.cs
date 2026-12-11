@@ -40,9 +40,6 @@ public partial class BoardColumn : IAsyncDisposable
 
     [Parameter] public IReadOnlySet<Guid>? SelectedIds { get; set; }
 
-    /// <summary>Items whose outbox operation has not reached the server yet.</summary>
-    [Parameter] public IReadOnlySet<Guid>? PendingItemIds { get; set; }
-
     [Parameter] public EventCallback<BoardItem> OnToggleSelection { get; set; }
 
     /// <summary>

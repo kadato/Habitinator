@@ -23,7 +23,6 @@ public partial class MainBoard : IAsyncDisposable
     private int _boardLoadVersion;
     private int _boardListsVersion;
     private Task _initialDataReady = Task.CompletedTask;
-    private HashSet<Guid> _pendingItemIds = [];
     private string? _loadError;
     private PersistingComponentStateSubscription _subscription;
 
@@ -194,7 +193,6 @@ public partial class MainBoard : IAsyncDisposable
             SafeInitializeAsync(() => DateFormatService.InitializeAsync()),
             SafeInitializeAsync(LoadShortcutsPreferenceAsync));
 
-        var wasAlreadyLoaded = _initialLoadComplete;
         if (!_initialLoadComplete)
         {
             try
@@ -229,18 +227,13 @@ public partial class MainBoard : IAsyncDisposable
             // Best effort. Board renders with defaults.
         }
 
-        // LoadInitialBoardAsync already refreshed pending markers via LoadBoardAsync.
-        // When starting from a cached or prerendered snapshot, read pending outbox entries
-        // once. Overlay the local mirror onto a fresh server prerender only when unsent
-        // local writes exist. Otherwise a stale mirror from an earlier day could replace
-        // fresh server rows or make yesterday's dailies look missed.
+        // LoadInitialBoardAsync already read the local mirror when the board was
+        // not loaded yet. When starting from a prerendered snapshot, overlay the
+        // local mirror only when unsent local writes exist. Otherwise a stale
+        // mirror from an earlier day could replace fresh server rows or make
+        // yesterday's dailies look missed.
         var changed = false;
-        if (wasAlreadyLoaded && await RefreshPendingMarkersAsync())
-        {
-            changed = true;
-        }
-
-        if (_loadedFromPrerender && _pendingItemIds.Count > 0 && await ApplyLocalMirrorAsync())
+        if (_loadedFromPrerender && await HasPendingOutboxAsync() && await ApplyLocalMirrorAsync())
         {
             changed = true;
         }
@@ -582,28 +575,19 @@ public partial class MainBoard : IAsyncDisposable
         RecomputeFilters();
         PruneSelection();
         ApplyDefaultMobileSection();
-        await RefreshPendingMarkersAsync();
     }
 
-    /// <summary>Rebuilds the set of cards whose outbox operation has not drained yet.</summary>
-    private async Task<bool> RefreshPendingMarkersAsync()
+    /// <summary>True when the outbox still holds writes the server has not seen.</summary>
+    private async Task<bool> HasPendingOutboxAsync()
     {
         try
         {
             var pending = await BoardDataService.GetPendingOutboxAsync();
-            var next = BoardOutboxReferencedIds.CollectFromPayloads(
-                pending.Select(p => (p.Kind, p.PayloadJson)));
-            if (_pendingItemIds.SetEquals(next))
-            {
-                return false;
-            }
-
-            _pendingItemIds = next;
-            return true;
+            return pending.Count > 0;
         }
         catch
         {
-            // Keep the last known markers. A failed read must not clear warnings.
+            // Keep the prerendered rows. The sync loop retries the local read.
             return false;
         }
     }

@@ -18,7 +18,6 @@ public partial class MainBoard
     private DateTimeOffset _lastLocalMutationTime = DateTimeOffset.MinValue;
     private bool _dayChangeRefreshInFlight;
     private (bool IsOffline, bool IsPaused, bool IsSyncingForBanner, string? ProblemMessage)? _lastSyncStatusKey;
-    private int _lastPendingCount = -1;
     private bool _remoteRefreshInFlight;
     private DateTimeOffset _lastRemoteRefreshUtc = DateTimeOffset.MinValue;
 
@@ -35,21 +34,12 @@ public partial class MainBoard
             showActionBanner && BoardSync.IsSyncing,
             BoardSync.SyncProblemMessage);
         var bannerChanged = key != _lastSyncStatusKey;
-        var pendingChanged = _lastPendingCount != BoardSync.PendingCount;
-        if (!bannerChanged && !pendingChanged)
+        if (!bannerChanged)
         {
             return;
         }
         _lastSyncStatusKey = key;
-        _lastPendingCount = BoardSync.PendingCount;
-        _ = InvokeAsync(async () =>
-        {
-            var markersChanged = pendingChanged && await RefreshPendingMarkersAsync();
-            if (bannerChanged || markersChanged)
-            {
-                StateHasChanged();
-            }
-        });
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnUserDayChanged(object? sender, EventArgs e)

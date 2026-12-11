@@ -168,6 +168,9 @@
   <data name="Added {0}: '{1}'{2}{3}." xml:space="preserve">
     <value>{0} hozzáadva: „{1}”{2}{3}.</value>
   </data>
+  <data name="AI" xml:space="preserve">
+    <value>AI</value>
+  </data>
   <data name="AI assistant" xml:space="preserve">
     <value>MI-asszisztens</value>
   </data>
@@ -342,6 +345,9 @@
   <data name="Command palette. Press Up and Down to move. Press Enter to select. Press Right to open sub-actions. Press Escape to clear the search, go back, or close." xml:space="preserve">
     <value>Parancspaletta. Mozgatás: Fel és Le. Kiválasztás: Enter. Alparancsok: Jobbra. Keresés törlése, visszalépés vagy bezárás: Escape.</value>
   </data>
+  <data name="Commands" xml:space="preserve">
+    <value>Parancsok</value>
+  </data>
   <data name="Commands and search results" xml:space="preserve">
     <value>Parancsok és keresési találatok</value>
   </data>
@@ -507,9 +513,6 @@
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>A következő 7 napban esedékes napi teendők és teendők</value>
   </data>
-  <data name="Dailies today: {0} of {1} done" xml:space="preserve">
-    <value>Napi teendők ma: {0} / {1} kész</value>
-  </data>
   <data name="Daily" xml:space="preserve">
     <value>Napi teendő</value>
   </data>
@@ -587,6 +590,9 @@
   </data>
   <data name="Delete {0} {1}?" xml:space="preserve">
     <value>{0} {1} törlése?</value>
+  </data>
+  <data name="Delete {0}?" xml:space="preserve">
+    <value>Törli ezt: {0}?</value>
   </data>
   <data name="Deleted {0} completed {1}." xml:space="preserve">
     <value>{0} kész {1} törölve.</value>
@@ -1332,9 +1338,6 @@
   <data name="Run stopwatch with no time alert" xml:space="preserve">
     <value>Stopper indítása időriasztás nélkül</value>
   </data>
-  <data name="Saved on this device. Waiting to sync." xml:space="preserve">
-    <value>Ezen az eszközön mentve. Szinkronizálásra vár.</value>
-  </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Ütemezett</value>
   </data>
@@ -1713,6 +1716,12 @@
   <data name="Theme set to {0}." xml:space="preserve">
     <value>Téma beállítva: {0}.</value>
   </data>
+  <data name="this item" xml:space="preserve">
+    <value>ezt az elemet</value>
+  </data>
+  <data name="This permanently removes the item. You can undo it right after." xml:space="preserve">
+    <value>Ez véglegesen törli az elemet. Közvetlenül utána visszavonhatja.</value>
+  </data>
   <data name="This removes {0} {1} from the board. You can undo this." xml:space="preserve">
     <value>Ezzel eltávolítod a tábláról: {0} {1}. Ez visszavonható.</value>
   </data>
@@ -1751,9 +1760,6 @@
   </data>
   <data name="To-dos" xml:space="preserve">
     <value>Teendők</value>
-  </data>
-  <data name="To-dos due today: {0} of {1} done" xml:space="preserve">
-    <value>Mai esedékes teendők: {0} / {1} kész</value>
   </data>
   <data name="Toggle complete for {0}" xml:space="preserve">
     <value>{0} kész állapotának átváltása</value>

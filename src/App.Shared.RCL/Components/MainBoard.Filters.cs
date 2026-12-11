@@ -203,32 +203,10 @@ public partial class MainBoard
     // every daily and to-do, and the overdue getter ran the rollover math for
     // each daily. Count them once when the rows or filters change.
     private int _todayDailyScheduled;
-    private int _todayDailyDone;
     private int _todayTodoTotal;
-    private int _todayTodoDone;
     private int _todayOverdueCount;
 
-    private int TodayDailyScheduled => _todayDailyScheduled;
-
-    private int TodayDailyDone => _todayDailyDone;
-
-    private int TodayTodoTotal => _todayTodoTotal;
-
-    private int TodayTodoDone => _todayTodoDone;
-
     private int TodayOverdueCount => _todayOverdueCount;
-
-    private int TodayDailyPct =>
-        TodayDailyScheduled == 0 ? 100 : (int)Math.Round(100.0 * TodayDailyDone / TodayDailyScheduled);
-
-    private int TodayTodoPct =>
-        TodayTodoTotal == 0 ? 100 : (int)Math.Round(100.0 * TodayTodoDone / TodayTodoTotal);
-
-    private string TodayDailyScale =>
-        (TodayDailyPct / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-
-    private string TodayTodoScale =>
-        (TodayTodoPct / 100.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
     private bool HasTodayWork => _todayDailyScheduled > 0 || _todayTodoTotal > 0 || _todayOverdueCount > 0;
 
@@ -287,10 +265,7 @@ public partial class MainBoard
         _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
         _todayDailyScheduled = Dailies.Count(d =>
             DailySchedule.IsScheduledOrPostponedOn(d, today) && !DailySchedule.IsSkippedOn(d, today));
-        _todayDailyDone = Dailies.Count(d =>
-            DailySchedule.IsScheduledOrPostponedOn(d, today) && DailySchedule.IsCompleteForDate(d, today));
         _todayTodoTotal = Todos.Count(t => t.TodoDueDate == today);
-        _todayTodoDone = Todos.Count(t => t.TodoDueDate == today && t.IsCompleted);
         _todayOverdueCount =
             Dailies.Count(d => !d.IsCompleted && DailyRollover.GetOldestMiss(d, today, TimeZoneService) is not null)
             + Todos.Count(t => !t.IsCompleted && t.TodoDueDate is { } due && due < today);

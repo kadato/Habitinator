@@ -33,9 +33,6 @@ public partial class BoardItemCard
     /// <summary>True while a habit log or toggle is saving. Shows the pending state. Blocks double-tap.</summary>
     [Parameter] public bool IsBusy { get; set; }
 
-    /// <summary>Saved locally and waiting for the outbox to drain.</summary>
-    [Parameter] public bool IsPending { get; set; }
-
     /// <summary>Oldest missed scheduled day. Set for dailies with past misses in the catch-up window.</summary>
     [Parameter] public DateOnly? OverdueSince { get; set; }
 
@@ -97,12 +94,10 @@ public partial class BoardItemCard
                || _lastRenderedSelectionMode != SelectionMode
                || _lastRenderedIsSelected != IsSelected
                || _lastRenderedIsBusy != IsBusy
-               || _lastRenderedIsPending != IsPending
                || _lastRenderedMenuLoaded != _menuLoaded;
     }
 
     private bool? _lastRenderedIsBusy;
-    private bool? _lastRenderedIsPending;
     private bool? _lastRenderedSelectionMode;
     private bool? _lastRenderedIsSelected;
     private bool? _lastRenderedMenuLoaded;
@@ -121,7 +116,6 @@ public partial class BoardItemCard
         _lastRenderedSelectionMode = SelectionMode;
         _lastRenderedIsSelected = IsSelected;
         _lastRenderedIsBusy = IsBusy;
-        _lastRenderedIsPending = IsPending;
         _lastRenderedMenuLoaded = _menuLoaded;
     }
 

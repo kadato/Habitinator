@@ -70,30 +70,6 @@ public sealed class BoardItemCardActionTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Pending_marker_is_shown_only_while_the_outbox_has_the_item()
-    {
-        var item = new TodoItem { Id = Guid.NewGuid(), Title = "Buy milk" };
-
-        var pending = Render(item, BoardSection.Todo, isPending: true);
-        pending.FindAll(".board-pending-chip").Should().ContainSingle();
-
-        var synced = Render(item, BoardSection.Todo, isPending: false);
-        synced.FindAll(".board-pending-chip").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Pending_marker_updates_when_IsPending_toggles_on_existing_card()
-    {
-        var item = new TodoItem { Id = Guid.NewGuid(), Title = "Buy milk" };
-
-        var cut = Render(item, BoardSection.Todo, isPending: true);
-        cut.FindAll(".board-pending-chip").Should().ContainSingle();
-
-        cut.Render(parameters => parameters.Add(p => p.IsPending, false));
-        cut.FindAll(".board-pending-chip").Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task Card_menu_items_mount_lazily_when_opened()
     {
         var popovers = _ctx.Render<MudBlazor.MudPopoverProvider>();
@@ -107,10 +83,9 @@ public sealed class BoardItemCardActionTests : IAsyncDisposable
             popovers.FindAll(".mud-menu-item").Should().NotBeEmpty(), TimeSpan.FromSeconds(5));
     }
 
-    private IRenderedComponent<BoardItemCard> Render(BoardItem item, BoardSection section, bool isPending = false) =>
+    private IRenderedComponent<BoardItemCard> Render(BoardItem item, BoardSection section) =>
         _ctx.Render<BoardItemCard>(parameters => parameters
             .Add(p => p.Item, item)
             .Add(p => p.Section, section)
-            .Add(p => p.IsPending, isPending)
             .Add(p => p.OnAction, EventCallback.Factory.Create<BoardItemAction>(this, _actions.Add)));
 }

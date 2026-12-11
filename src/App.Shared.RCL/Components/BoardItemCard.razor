@@ -97,15 +97,6 @@
                     <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" aria-hidden="true" />
                 </span>
             }
-            @if (IsPending)
-            {
-                <span class="board-pending-chip"
-                      role="status"
-                      title="@Loc.Board["Saved on this device. Waiting to sync."]"
-                      aria-label="@Loc.Board["Saved on this device. Waiting to sync."]">
-                    <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Small" aria-hidden="true" />
-                </span>
-            }
             @if (Section == BoardSection.Daily && DailyStreak > 0)
             {
                 <div class="board-streak board-streak--active">
@@ -374,14 +365,14 @@
                                 }
                             </span>
                         }
-                        else if (TrackPlus)
+                        else if (TrackPlus && HabitCounter > 0)
                         {
                             <span class="board-habit-badge board-habit-badge--plus">
                                 <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                 @HabitCounter
                             </span>
                         }
-                        @if (TrackMinus)
+                        @if (TrackMinus && HabitNegativeCounter > 0)
                         {
                             <span class="board-habit-badge board-habit-badge--minus">
                                 <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="me-1"><line x1="5" y1="12" x2="19" y2="12"></line></svg>

@@ -222,4 +222,10 @@
   <data name="{0}, every {1} weeks" xml:space="preserve">
     <value>{0}, {1} hetente</value>
   </data>
+  <data name="Commands" xml:space="preserve">
+    <value>Parancsok</value>
+  </data>
+  <data name="AI" xml:space="preserve">
+    <value>AI</value>
+  </data>
 </root>

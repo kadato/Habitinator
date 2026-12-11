@@ -29,19 +29,27 @@
                     <GlobalTimerChip />
                     <GitHubRepoLink />
                     <span class="d-inline-flex align-center sync-indicator-wrap">
-                        <SyncStatusIndicator IconOnly="true" />
+                        <SyncStatusIndicator IconOnly="true" ShowLabel="true" />
                     </span>
-                    <MudIconButton Icon="@Icons.Material.Filled.Keyboard"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
-                                   title="@Loc.Common["Open command palette (Ctrl+K)"]"
-                                   OnClick="() => PaletteService.Toggle()" />
-                    <MudIconButton Icon="@Icons.Material.Filled.SmartToy"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   aria-label="@Loc.Common["AI assistant"]"
-                                   OnClick="() => UiSessionState.ToggleAiDrawer()" />
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Class="text-transform-none app-header-action-btn"
+                               StartIcon="@Icons.Material.Filled.Keyboard"
+                               aria-label="@Loc.Common["Command palette (Ctrl+K)"]"
+                               title="@Loc.Common["Open command palette (Ctrl+K)"]"
+                               OnClick="() => PaletteService.Toggle()">
+                        <span class="app-header-action-btn__label">@Loc.Common["Commands"]</span>
+                    </MudButton>
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Class="text-transform-none app-header-action-btn"
+                               StartIcon="@Icons.Material.Filled.SmartToy"
+                               aria-label="@Loc.Common["AI assistant"]"
+                               OnClick="() => UiSessionState.ToggleAiDrawer()">
+                        <span class="app-header-action-btn__label">@Loc.Common["AI"]</span>
+                    </MudButton>
                     @RightExtraContent
                 </div>
             </div>

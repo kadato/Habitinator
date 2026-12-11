@@ -4,6 +4,23 @@
 <MudPaper Class="pa-4 mb-3 empty-board-onboarding" Elevation="0" Outlined="true">
     <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-3">@Loc.Board["Start your board"]</MudText>
 
+    @* One primary action first. Templates and the demo are secondary choices below it. *@
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mb-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnStartFromGoalAsync">
+            @Loc.Board["Start from a goal"]
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OnLoadDemoAsync" Disabled="@_isLoadingDemo">
+            @( _isLoadingDemo ? Loc.Board["Loading demo…"] : Loc.Board["Load demo data"] )
+        </MudButton>
+        @if (_isLoadingDemo)
+        {
+            <span class="hab-visually-hidden" role="status">@Loc.Board["Loading demo data…"]</span>
+        }
+        <MudButton Variant="Variant.Text" Color="Color.Secondary" OnClick="OnStartBlankAsync">
+            @Loc.Board["Start blank"]
+        </MudButton>
+    </MudStack>
+
     <div class="empty-board-onboarding__templates" role="group" aria-label="@Loc.Board["Starter templates"]">
         @foreach (var template in BoardStarterTemplates.All)
         {
@@ -22,22 +39,6 @@
             </button>
         }
     </div>
-
-    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mt-3 mb-3">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnStartFromGoalAsync">
-            @Loc.Board["Start from a goal"]
-        </MudButton>
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OnLoadDemoAsync" Disabled="@_isLoadingDemo">
-            @( _isLoadingDemo ? Loc.Board["Loading demo…"] : Loc.Board["Load demo data"] )
-        </MudButton>
-        @if (_isLoadingDemo)
-        {
-            <span class="hab-visually-hidden" role="status">@Loc.Board["Loading demo data…"]</span>
-        }
-        <MudButton Variant="Variant.Text" Color="Color.Secondary" OnClick="OnStartBlankAsync">
-            @Loc.Board["Start blank"]
-        </MudButton>
-    </MudStack>
 </MudPaper>
 
 @code {

@@ -110,61 +110,10 @@
 
     @if (_initialLoadComplete && _loadError is null)
     {
-        <MudPaper Class="board-today-strip" Elevation="0" Outlined="true">
-            <div class="board-today-strip__row">
-                @if (HasTodayWork)
-                {
-                    @if (TodayDailyScheduled > 0)
-                    {
-                        <div class="board-today-block">
-                            <span class="board-today-block__label">@Loc.Board["Dailies"]</span>
-                            <span class="board-today-block__value">@TodayDailyDone / @TodayDailyScheduled</span>
-                            <span class="board-today-track" role="progressbar" aria-label="@Loc.Board["Dailies today: {0} of {1} done", TodayDailyDone, TodayDailyScheduled]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayDailyPct">
-                                <span class="board-today-track__fill" style="transform: scaleX(@TodayDailyScale)"></span>
-                            </span>
-                        </div>
-                    }
-                    @if (TodayTodoTotal > 0)
-                    {
-                        <div class="board-today-block">
-                            <span class="board-today-block__label">@Loc.Board["To-dos"]</span>
-                            <span class="board-today-block__value">@TodayTodoDone / @TodayTodoTotal</span>
-                            <span class="board-today-track board-today-track--todo" role="progressbar" aria-label="@Loc.Board["To-dos due today: {0} of {1} done", TodayTodoDone, TodayTodoTotal]" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@TodayTodoPct">
-                                <span class="board-today-track__fill" style="transform: scaleX(@TodayTodoScale)"></span>
-                            </span>
-                        </div>
-                    }
-                    @if (TodayOverdueCount > 0)
-                    {
-                        <button type="button" class="board-today-overdue" @onclick="() => SetQuickFilter(BoardQuickFilter.Overdue)" aria-label="@(TodayOverdueCount == 1 ? Loc.Board["Show {0} overdue item", TodayOverdueCount] : Loc.Board["Show {0} overdue items", TodayOverdueCount])">
-                            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" aria-hidden="true" />
-                            <span>@Loc.Board["{0} overdue", TodayOverdueCount]</span>
-                        </button>
-                    }
-                }
-                else
-                {
-                    <span class="board-today-clear">
-                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
-                        <span>@Loc.Board["No dailies or to-dos today"]</span>
-                    </span>
-                }
-                <div class="board-quick-filters" role="group" aria-label="@Loc.Board["Quick filters"]">
-                    @foreach (var filter in QuickFilterOptions)
-                    {
-                        <button type="button"
-                                @key="filter"
-                                class="@GetQuickFilterClass(filter)"
-                                aria-pressed="@((filter == QuickFilter).ToString().ToLowerInvariant())"
-                                title="@GetQuickFilterTitle(filter)"
-                                @onclick="() => SetQuickFilter(filter)">
-                            @GetQuickFilterLabel(filter)
-                        </button>
-                    }
-                </div>
-            </div>
-        </MudPaper>
-
+        @* One toolbar: the search row first, then the today strip. Below wide
+           screens the strips stack in this order. At wide widths CSS lays them
+           out as one row, so the quick filters share the search row. *@
+        <div class="board-toolbar">
         <MudPaper Class="px-3 py-2 board-stat-strip" Outlined="false" Elevation="0">
             @if (_selectionMode)
             {
@@ -331,7 +280,7 @@
                             title="@Loc.Board["Open archive"]"
                             @onclick="OpenArchivedItemsDialogAsync">
                         <MudIcon Icon="@Icons.Material.Filled.Archive" Class="board-trigger-icon" aria-hidden="true" />
-                        <span class="board-trigger-label app-show-desktop-only">@Loc.Board["Archive"]</span>
+                        <span class="board-trigger-label">@Loc.Board["Archive"]</span>
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-select-trigger"
@@ -347,6 +296,7 @@
                             title="@Loc.Board["Open command palette (Ctrl+K)"]"
                             @onclick="() => CommandPalette.Toggle()">
                         <MudIcon Icon="@Icons.Material.Filled.Keyboard" Class="board-trigger-icon" aria-hidden="true" />
+                        <span class="board-bar-extra__label">@Loc.Board["Commands"]</span>
                     </button>
                     <button type="button"
                             class="board-trigger-btn board-bar-extra board-bar-extra--ai"
@@ -354,6 +304,7 @@
                             title="@Loc.Board["Open AI assistant"]"
                             @onclick="() => UiSessionState.ToggleAiDrawer()">
                         <MudIcon Icon="@Icons.Material.Filled.SmartToy" Class="board-trigger-icon" aria-hidden="true" />
+                        <span class="board-bar-extra__label">@Loc.Board["AI"]</span>
                     </button>
                     @if (_shortcutsEnabled)
                     {
@@ -369,6 +320,46 @@
             </div>
             }
         </MudPaper>
+
+        <MudPaper Class="board-today-strip" Elevation="0" Outlined="true">
+            <div class="board-today-strip__row">
+                @if (HasTodayWork)
+                {
+                    @* Web phones hide the top bar, so the board strip carries the sync state there. *@
+                    <span class="board-sync-pill-wrap">
+                        <SyncStatusIndicator IconOnly="true" />
+                    </span>
+                    @if (TodayOverdueCount > 0)
+                    {
+                        <button type="button" class="board-today-overdue" @onclick="() => SetQuickFilter(BoardQuickFilter.Overdue)" aria-label="@(TodayOverdueCount == 1 ? Loc.Board["Show {0} overdue item", TodayOverdueCount] : Loc.Board["Show {0} overdue items", TodayOverdueCount])">
+                            <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Size="Size.Small" aria-hidden="true" />
+                            <span>@Loc.Board["{0} overdue", TodayOverdueCount]</span>
+                        </button>
+                    }
+                }
+                else
+                {
+                    <span class="board-today-clear">
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" aria-hidden="true" />
+                        <span>@Loc.Board["No dailies or to-dos today"]</span>
+                    </span>
+                }
+                <div class="board-quick-filters" role="group" aria-label="@Loc.Board["Quick filters"]">
+                    @foreach (var filter in QuickFilterOptions)
+                    {
+                        <button type="button"
+                                @key="filter"
+                                class="@GetQuickFilterClass(filter)"
+                                aria-pressed="@((filter == QuickFilter).ToString().ToLowerInvariant())"
+                                title="@GetQuickFilterTitle(filter)"
+                                @onclick="() => SetQuickFilter(filter)">
+                            @GetQuickFilterLabel(filter)
+                        </button>
+                    }
+                </div>
+            </div>
+        </MudPaper>
+        </div>
     }
     else if (_isLoading && !_initialLoadComplete)
     {
@@ -470,7 +461,6 @@
                                          OnClearBoardFilter="ClearBoardFilters"
                                          SelectionMode="_selectionMode"
                                          SelectedIds="_selectedIds"
-                                         PendingItemIds="_pendingItemIds"
                                          OnToggleSelection="ToggleSelection"
                                          OnChanged="OnBoardChanged"
                                          IsActive="isActive"/>
@@ -537,7 +527,6 @@
                                          OnClearBoardFilter="ClearBoardFilters"
                                              SelectionMode="_selectionMode"
                                              SelectedIds="_selectedIds"
-                                             PendingItemIds="_pendingItemIds"
                                              OnToggleSelection="ToggleSelection"
                                              OnChanged="OnBoardChanged"/>
                             </MudItem>

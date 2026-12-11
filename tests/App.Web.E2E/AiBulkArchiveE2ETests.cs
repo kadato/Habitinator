@@ -122,7 +122,7 @@ public sealed class AiBulkArchiveE2ETests
     {
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
         await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
-        await Assertions.Expect(page.Locator(".sync-state--ok"))
+        await Assertions.Expect(page.Locator(".app-top-bar .sync-state--ok"))
             .ToBeAttachedAsync(new LocatorAssertionsToBeAttachedOptions { Timeout = 60_000 });
     }
 

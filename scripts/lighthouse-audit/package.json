@@ -11,7 +11,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "lighthouse": "^13.7.0",
-    "playwright": "^1.65.2"
+    "lighthouse": "^13.8.0",
+    "playwright": "^1.66.0"
   }
 }

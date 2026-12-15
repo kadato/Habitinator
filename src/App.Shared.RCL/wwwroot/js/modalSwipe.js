@@ -59,11 +59,15 @@ globalThis.HabitinatorModalSwipe = {
             var slowDrag = dy > 70 && dy > Math.abs(dx) * 1.2;
             var fastFlick = dt < 350 && dy > 30 && dy > Math.abs(dx) * 2;
             if (allowDismissDown && (slowDrag || fastFlick)) {
-                dotNetRef.invokeMethodAsync(downMethod);
+                try {
+                    Promise.resolve(dotNetRef.invokeMethodAsync(downMethod)).catch(function () {});
+                } catch (err) { /* ignore disposed refs */ }
                 return;
             }
             if (allowHorizontal && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                dotNetRef.invokeMethodAsync(horizontalMethod, dx < 0 ? 1 : -1);
+                try {
+                    Promise.resolve(dotNetRef.invokeMethodAsync(horizontalMethod, dx < 0 ? 1 : -1)).catch(function () {});
+                } catch (err) { /* ignore disposed refs */ }
             }
         };
 

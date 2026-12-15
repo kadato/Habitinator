@@ -44,7 +44,9 @@ globalThis.HabitinatorBoardSwipe = {
             var dy = touch.clientY - startY;
             if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
             if (dotNetRef) {
-                dotNetRef.invokeMethodAsync(methodName || "OnSwipeSectionAsync", dx < 0 ? 1 : -1);
+                try {
+                    Promise.resolve(dotNetRef.invokeMethodAsync(methodName || "OnSwipeSectionAsync", dx < 0 ? 1 : -1)).catch(function () {});
+                } catch (err) { /* ignore disposed refs during navigation */ }
             }
         };
 

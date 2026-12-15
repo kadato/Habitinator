@@ -627,7 +627,7 @@ globalThis.habBoardStore = (function () {
       hiddenHandler = function () {
         if (document.visibilityState === "hidden") {
           try {
-            dotNetRef.invokeMethodAsync("OnHidden");
+            Promise.resolve(dotNetRef.invokeMethodAsync("OnHidden")).catch(function () {});
           } catch {
             // Flush is best effort. The next save retries it.
           }

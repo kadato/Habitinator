@@ -65,7 +65,9 @@ globalThis.HabitinatorSortable = {
 
                 const currentDotNetRef = instance.dotNetRef;
                 if (currentDotNetRef) {
-                    currentDotNetRef.invokeMethodAsync('OnJsReorderAsync', oldIndex, newIndex);
+                    try {
+                        Promise.resolve(currentDotNetRef.invokeMethodAsync('OnJsReorderAsync', oldIndex, newIndex)).catch(() => {});
+                    } catch { /* ignore disposed refs during navigation */ }
                 }
             }
         });

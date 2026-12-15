@@ -54,7 +54,7 @@ globalThis.HabitinatorCommandPalette = (function () {
       // Allow toggle from anywhere except when user is selecting text with Ctrl+K in an editor that handles it.
       e.preventDefault();
       try {
-        if (globalRef) globalRef.invokeMethodAsync('ToggleFromJs');
+        if (globalRef) Promise.resolve(globalRef.invokeMethodAsync('ToggleFromJs')).catch(() => {});
       } catch (err) { /* ignore */ }
     }
   }

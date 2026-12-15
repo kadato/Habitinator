@@ -125,9 +125,9 @@ globalThis.HabitinatorMobileBack = (function () {
             }, 800);
             try {
                 if (dotNetRef) {
-                    dotNetRef.invokeMethodAsync('OnHistoryBackAsync');
+                    Promise.resolve(dotNetRef.invokeMethodAsync('OnHistoryBackAsync')).catch(function () {});
                 }
-            } catch (e) { /* .NET closes the top overlay; close failures keep the page */ }
+            } catch (e) { /* .NET closes the top overlay. Close failures keep the page. */ }
         }
         // depth 0 means a real navigation. Blazor's router handles it.
     }

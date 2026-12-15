@@ -82,7 +82,21 @@
     <MudMainContent Class="app-shell-main">
         <main id="main-content">
             <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pt-2 pb-6 px-4 px-sm-6 board-main-container">
-                @Body
+                <ErrorBoundary @ref="_errorBoundary">
+                    <ChildContent>
+                        @Body
+                    </ChildContent>
+                    <ErrorContent>
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-4">
+                            <div class="d-flex align-center gap-3 flex-wrap">
+                                <MudText Typo="Typo.body1">@Loc.Common["An unhandled error has occurred."]</MudText>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="." Target="_self" data-enhance-nav="false">
+                                    @Loc.Common["Reload"]
+                                </MudButton>
+                            </div>
+                        </MudAlert>
+                    </ErrorContent>
+                </ErrorBoundary>
             </MudContainer>
         </main>
     </MudMainContent>
@@ -199,12 +213,19 @@
     [CascadingParameter(Name = "IsDarkMode")]
     private bool CascadedIsDarkMode { get; set; } = true;
 
+    private ErrorBoundary? _errorBoundary;
     private int _warmUpStarted;
 
     protected override void OnInitialized()
     {
         base.OnInitialized();
         SessionProvider.Changed += OnSessionChanged;
+        Nav.LocationChanged += OnMainLayoutLocationChanged;
+    }
+
+    private void OnMainLayoutLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _errorBoundary?.Recover();
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)
@@ -354,6 +375,7 @@
         if (disposing)
         {
             SessionProvider.Changed -= OnSessionChanged;
+            Nav.LocationChanged -= OnMainLayoutLocationChanged;
         }
 
         base.Dispose(disposing);

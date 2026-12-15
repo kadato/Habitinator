@@ -170,66 +170,87 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     [JSInvokable]
     public async Task OnShortcutAction(string action)
     {
-        switch (action)
+        try
         {
-            case "create-habit":
-                await CommandPalette.CreateItemAsync(BoardSection.Habit);
-                break;
-            case "create-daily":
-                await CommandPalette.CreateItemAsync(BoardSection.Daily);
-                break;
-            case "create-todo":
-                await CommandPalette.CreateItemAsync(BoardSection.Todo);
-                break;
-            case "nav-board":
-                Nav.NavigateTo("/");
-                break;
-            case "nav-upcoming":
-                Nav.NavigateTo("/upcoming");
-                break;
-            case "nav-stats":
-                Nav.NavigateTo("/stats");
-                break;
-            case "nav-settings":
-                Nav.NavigateTo("/settings");
-                break;
-            case "toggle-timer":
-                if (TimerService.IsRunning)
-                {
-                    TimerService.Pause();
-                }
-                else
-                {
-                    TimerService.Start();
-                }
-                break;
-            case "undo":
-                if (UndoService.CanUndo)
-                {
-                    await UndoService.UndoAsync();
-                }
-                break;
-            case "help":
-                await CommandPalette.ShowHelpAsync();
-                break;
+            switch (action)
+            {
+                case "create-habit":
+                    await CommandPalette.CreateItemAsync(BoardSection.Habit);
+                    break;
+                case "create-daily":
+                    await CommandPalette.CreateItemAsync(BoardSection.Daily);
+                    break;
+                case "create-todo":
+                    await CommandPalette.CreateItemAsync(BoardSection.Todo);
+                    break;
+                case "nav-board":
+                    Nav.NavigateTo("/");
+                    break;
+                case "nav-upcoming":
+                    Nav.NavigateTo("/upcoming");
+                    break;
+                case "nav-stats":
+                    Nav.NavigateTo("/stats");
+                    break;
+                case "nav-settings":
+                    Nav.NavigateTo("/settings");
+                    break;
+                case "toggle-timer":
+                    if (TimerService.IsRunning)
+                    {
+                        TimerService.Pause();
+                    }
+                    else
+                    {
+                        TimerService.Start();
+                    }
+                    break;
+                case "undo":
+                    if (UndoService.CanUndo)
+                    {
+                        await UndoService.UndoAsync();
+                    }
+                    break;
+                case "help":
+                    await CommandPalette.ShowHelpAsync();
+                    break;
+            }
+        }
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
+        {
+            // Ignore shortcut failures during navigation or disposal.
         }
     }
 
     [JSInvokable]
     public async Task OnCtrlZPressed()
     {
-        if (UndoService.CanUndo)
+        try
         {
-            await UndoService.UndoAsync();
+            if (UndoService.CanUndo)
+            {
+                await UndoService.UndoAsync();
+            }
+        }
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
+        {
+            // Ignore shortcut failures during navigation or disposal.
         }
     }
 
     [JSInvokable]
     public async Task OnRedoPressed()
     {
-        if (UndoService.CanRedo)
+        try
         {
-            await UndoService.RedoAsync();
+            if (UndoService.CanRedo)
+            {
+                await UndoService.RedoAsync();
+            }
+        }
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
+        {
+            // Ignore shortcut failures during navigation or disposal.
         }
     }
 
@@ -262,12 +283,19 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
 
     protected async Task LoadPreferencesAsync()
     {
-        Preferences = await PreferencesService.GetFastAsync();
-        DateFormatService.ApplyFromPreferences(Preferences);
-        await ResolveThemeAsync();
-        if (_globalScriptsInitialized)
+        try
         {
-            await SyncKeyboardShortcutsEnabledAsync();
+            Preferences = await PreferencesService.GetFastAsync();
+            DateFormatService.ApplyFromPreferences(Preferences);
+            await ResolveThemeAsync();
+            if (_globalScriptsInitialized)
+            {
+                await SyncKeyboardShortcutsEnabledAsync();
+            }
+        }
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex) || ex is HttpRequestException)
+        {
+            // Keep existing theme and preferences if storage or network fails.
         }
     }
 

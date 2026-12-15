@@ -38,12 +38,19 @@
     {
         _ = InvokeAsync(async () =>
         {
-            bool isRunning = TimerService.IsRunning;
-            await UpdateTitleIfStateChangedAsync(isRunning);
-
-            if (isRunning && TimerService.TryConsumeFocusDurationReached())
+            try
             {
-                HandleFocusDurationReached(CancellationToken.None);
+                bool isRunning = TimerService.IsRunning;
+                await UpdateTitleIfStateChangedAsync(isRunning);
+
+                if (isRunning && TimerService.TryConsumeFocusDurationReached())
+                {
+                    HandleFocusDurationReached(CancellationToken.None);
+                }
+            }
+            catch
+            {
+                // Best-effort title and focus alert updates.
             }
         });
     }

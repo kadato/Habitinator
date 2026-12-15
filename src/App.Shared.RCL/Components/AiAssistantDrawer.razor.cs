@@ -78,9 +78,16 @@ public partial class AiAssistantDrawer
         _threadsStorageKey = AiChatStorage.StorageKey(Session.Email);
         if (_contentMounted)
         {
-            await UserDay.InitializeAsync();
-            await LoadPreferencesAsync();
-            await LoadThreadsAsync();
+            try
+            {
+                await UserDay.InitializeAsync();
+                await LoadPreferencesAsync();
+                await LoadThreadsAsync();
+            }
+            catch
+            {
+                // Best-effort initial hydration. Opening or refreshing retries.
+            }
         }
     }
 

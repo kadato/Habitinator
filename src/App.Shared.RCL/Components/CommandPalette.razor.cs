@@ -46,7 +46,14 @@ public partial class CommandPalette : IDisposable
         }
 
         _dotNetRef ??= DotNetObjectReference.Create(this);
-        _globalShortcutRegistered = await CommandPaletteJs.TryInitGlobalAsync(JS, _dotNetRef, _disposeCts.Token);
+        try
+        {
+            _globalShortcutRegistered = await CommandPaletteJs.TryInitGlobalAsync(JS, _dotNetRef, _disposeCts.Token);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Component was disposed while initializing shortcuts.
+        }
     }
 
     [JSInvokable("ToggleFromJs")]

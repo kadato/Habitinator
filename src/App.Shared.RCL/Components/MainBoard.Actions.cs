@@ -17,10 +17,17 @@ public partial class MainBoard
     {
         _ = InvokeAsync(async () =>
         {
-            _lastLocalMutationTime = DateTimeOffset.UtcNow;
-            await LoadBoardAsync();
-            await RefreshStreaksAsync();
-            StateHasChanged();
+            try
+            {
+                _lastLocalMutationTime = DateTimeOffset.UtcNow;
+                await LoadBoardAsync();
+                await RefreshStreaksAsync();
+                StateHasChanged();
+            }
+            catch
+            {
+                // Keep current board state if background reload after undo or redo fails or the component disposes.
+            }
         });
     }
 

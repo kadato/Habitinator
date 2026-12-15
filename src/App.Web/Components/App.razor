@@ -359,24 +359,53 @@ else
     globalThis.habitinatorPwa = (function () {
         let deferredPrompt = null;
         let updateWaiting = null;
+        const supportsWebInstall = typeof Navigator !== 'undefined' && typeof Navigator.prototype.install === 'function';
+        function isStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+        async function promptLegacyInstall() {
+            if (!deferredPrompt) return false;
+            // The beforeinstallprompt event is single-use. Discard it before awaiting.
+            const promptEvent = deferredPrompt;
+            deferredPrompt = null;
+            try {
+                await promptEvent.prompt();
+                const choice = await promptEvent.userChoice;
+                return choice.outcome === 'accepted';
+            } catch (err) {
+                return false;
+            }
+        }
         window.addEventListener('beforeinstallprompt', function (e) {
             e.preventDefault();
             deferredPrompt = e;
-            window.dispatchEvent(new CustomEvent('habitinator-pwa-installable'));
+            // Prefer navigator.install() when both mechanisms are available.
+            if (!supportsWebInstall) {
+                window.dispatchEvent(new CustomEvent('habitinator-pwa-installable'));
+            }
         });
         window.addEventListener('appinstalled', function () {
             deferredPrompt = null;
             window.dispatchEvent(new CustomEvent('habitinator-pwa-installed'));
         });
         return {
-            canInstall: function () { return !!deferredPrompt; },
+            canInstall: function () {
+                if (isStandalone()) return false;
+                return supportsWebInstall || !!deferredPrompt;
+            },
             install: function () {
-                if (!deferredPrompt) return Promise.resolve(false);
-                deferredPrompt.prompt();
-                return deferredPrompt.userChoice.then(function (choice) {
-                    deferredPrompt = null;
-                    return choice.outcome === 'accepted';
-                }).catch(function () { return false; });
+                if (supportsWebInstall) {
+                    // Call synchronously inside the user gesture to preserve transient activation.
+                    return navigator.install().then(function () {
+                        deferredPrompt = null;
+                        return true;
+                    }).catch(function (err) {
+                        if (err && err.name === 'AbortError') return false;
+                        console.error(err);
+                        return promptLegacyInstall();
+                    });
+                }
+                return promptLegacyInstall();
             },
             skipWaitingUpdate: function () {
                 if (updateWaiting) {

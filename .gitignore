@@ -63,3 +63,6 @@ undefined:/
 # Python bytecode from repo scripts
 __pycache__/
 *.pyc
+
+# MWG local config
+.mwgrc

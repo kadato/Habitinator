@@ -929,7 +929,7 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
             return;
         }
 
-        CancellationTokenSource cts;
+        CancellationToken token;
         lock (_scheduleGate)
         {
             if (_disposed)
@@ -938,11 +938,12 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
             }
 
             CancelPendingPersistLocked();
-            cts = new CancellationTokenSource();
+            var cts = new CancellationTokenSource();
             _pendingPersist = cts;
+            token = cts.Token;
         }
 
-        _ = PersistAfterDelayAsync(DebounceDelay, cts.Token);
+        _ = PersistAfterDelayAsync(DebounceDelay, token);
     }
 
     private void ScheduleImmediatePersist()
@@ -973,19 +974,25 @@ public sealed class IndexedDbBoardLocalStore : IBoardLocalStore, IBoardLocalStor
         }
 
         TimeSpan delay;
-        CancellationTokenSource cts;
+        CancellationToken token;
         lock (_scheduleGate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _nextRetryDelay = _nextRetryDelay <= TimeSpan.Zero
                 ? RetryDelay
                 : TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, _nextRetryDelay.Ticks * 2));
             delay = _nextRetryDelay;
             CancelPendingPersistLocked();
-            cts = new CancellationTokenSource();
+            var cts = new CancellationTokenSource();
             _pendingPersist = cts;
+            token = cts.Token;
         }
 
-        _ = PersistAfterDelayAsync(delay, cts.Token);
+        _ = PersistAfterDelayAsync(delay, token);
     }
 
     private async Task PersistOrRetryAsync()

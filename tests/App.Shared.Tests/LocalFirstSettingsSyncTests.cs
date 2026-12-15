@@ -220,6 +220,24 @@ public sealed class LocalFirstSettingsSyncTests
     }
 
     [Fact]
+    public async Task Waiting_Read_Notifies_Listeners_When_It_Applies_The_Server_Copy()
+    {
+        var store = new MemoryLocalSettingsStore();
+        var server = UserPreferences.CreateDefault();
+        server.Theme = AppTheme.Dark;
+        var handler = new SettingsHandler<UserPreferences>(server);
+        using var service = CreatePreferencesService(store, handler);
+
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Changed += (_, _) => changed.TrySetResult();
+
+        // A caller that already returned the defaults waits for Changed.
+        (await service.GetAsync()).Theme.Should().Be(AppTheme.Dark);
+
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Background_Refresh_Notifies_Listeners_When_It_Applies_A_Server_Change()
     {
         var store = new MemoryLocalSettingsStore();

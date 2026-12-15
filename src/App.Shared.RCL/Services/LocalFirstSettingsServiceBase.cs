@@ -162,6 +162,15 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             {
                 await _store.WriteLocalAsync(key, remote.Value, cancellationToken);
                 ApplyRemoteSettings(remote);
+                // A GetFastAsync caller that already returned the defaults
+                // waits on Changed. The background refresh discards the
+                // remote copy once the local store holds the remote copy.
+                // This notification is the only one the caller gets.
+                if (_serialize(remote.Value) != _serialize(localSettings))
+                {
+                    Changed?.Invoke(this, EventArgs.Empty);
+                }
+
                 return remote.Value;
             }
 

@@ -76,12 +76,12 @@ public sealed partial class BoardFlowE2ETests
 
         var chip = page.Locator(".global-timer-chip:visible");
         await Assertions.Expect(chip).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 15_000 });
-        var before = await chip.Locator(".global-timer-chip__time").InnerTextAsync();
+        var timerText = chip.Locator(".global-timer-chip__time");
+        var before = await timerText.InnerTextAsync();
 
-        await Task.Delay(2_000);
-
-        var after = await chip.Locator(".global-timer-chip__time").InnerTextAsync();
-        after.Should().NotBe(before, "the timer must keep counting while the user is on another page");
+        await Assertions.Expect(timerText).Not.ToHaveTextAsync(
+            before,
+            new LocatorAssertionsToHaveTextOptions { Timeout = 15_000 });
 
         await chip.ClickAsync();
         await page.WaitForURLAsync(RootUrlRegex(),

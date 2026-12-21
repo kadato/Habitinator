@@ -132,6 +132,15 @@ public sealed partial class ServiceWorkerOfflineE2ETests
             new BrowserTypeLaunchOptions { Headless = true });
         var context = await browser.NewContextAsync();
         var page = await context.NewPageAsync();
+        var browserErrors = new List<string>();
+        page.Console += (_, msg) =>
+        {
+            if (msg.Type == "error")
+            {
+                browserErrors.Add($"console.error: {msg.Text}");
+            }
+        };
+        page.PageError += (_, error) => browserErrors.Add($"pageerror: {error}");
         await WebE2E.SignInAsGuestAsync(page);
 
         await RequireServiceWorkerAsync(page);
@@ -147,6 +156,7 @@ public sealed partial class ServiceWorkerOfflineE2ETests
         await WaitForFrameworkCacheAsync(page);
         await WaitForFeatureCacheAsync(page);
 
+        browserErrors.Clear();
         await context.SetOfflineAsync(true);
         await page.GotoAsync($"{WebE2E.BaseUrl}/stats", new PageGotoOptions
         {
@@ -154,8 +164,17 @@ public sealed partial class ServiceWorkerOfflineE2ETests
             Timeout = 60_000
         });
 
-        await Assertions.Expect(page.Locator(".stats-panel")).ToBeVisibleAsync(
-            new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+        try
+        {
+            await Assertions.Expect(page.Locator(".stats-panel")).ToBeVisibleAsync(
+                new LocatorAssertionsToBeVisibleOptions { Timeout = 60_000 });
+        }
+        catch (PlaywrightException ex) when (browserErrors.Count > 0)
+        {
+            throw new PlaywrightException(
+                $"{ex.Message}{Environment.NewLine}Browser errors captured during offline /stats navigation:{Environment.NewLine}{string.Join(Environment.NewLine, browserErrors)}",
+                ex);
+        }
     }
 
     private static async Task RequireServiceWorkerAsync(IPage page)

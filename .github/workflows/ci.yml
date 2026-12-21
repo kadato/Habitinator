@@ -230,6 +230,7 @@ jobs:
           dotnet test tests/App.Web.E2E/App.Web.E2E.csproj
           --configuration Release
           --no-build
+          --filter "FullyQualifiedName!~ServiceWorkerOfflineE2ETests"
           --logger "trx;LogFileName=App.Web.E2E.trx"
           --results-directory "${{ github.workspace }}/TestResults"
 

@@ -201,6 +201,22 @@ flowchart LR
 
 ## Deployment
 
+### Self-hosting with Docker
+
+Start Habitinator and PostgreSQL with [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml):
+
+```bash
+git clone https://github.com/kadato/Habitinator.git && cd Habitinator
+printf 'POSTGRES_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
+docker compose up -d --build
+```
+
+After the containers become healthy, open `http://localhost:8080`. The stack stores database files in the `postgres_data` volume and Data Protection keys in the `dataprotection_keys` volume.
+
+If you host behind an HTTPS reverse proxy, add `HABITINATOR_PUBLIC_URL=https://habits.example.com` to `.env` so JWT issuers, password reset links, and MCP metadata match your public origin. To change the host port, set `HABITINATOR_PORT` in `.env`. To turn on password reset email, uncomment the `Smtp__*` entries in `docker-compose.yml`.
+
+To connect the Windows or Android app to your self-hosted server, expand **Custom server** on the sign-in screen and enter your server URL. Select **Test connection**, then select **Save**. If you are already signed in, open **Settings**, select the **Account** tab, and update **Server URL**.
+
 ### Password reset email
 
 The web app can send password reset email over SMTP. Set these repository variables and secrets before running the **Deploy web app to Azure** workflow:

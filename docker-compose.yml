@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-habitinatordb}
+      POSTGRES_USER: ${POSTGRES_USER:-habitinator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${HABITINATOR_PORT:-8080}:8080"
+    volumes:
+      - dataprotection_keys:/data/dataprotection-keys
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-habitinatordb};Username=${POSTGRES_USER:-habitinator};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      Postgres__EnableCrossInstanceNotifications: "false"
+      DataProtection__KeysPath: /data/dataprotection-keys
+      Jwt__Issuer: ${HABITINATOR_PUBLIC_URL:-http://localhost:8080}
+      Jwt__Audience: habitinator-clients
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY to at least 32 characters}
+      Site__PublicBaseUrl: ${HABITINATOR_PUBLIC_URL:-http://localhost:8080}
+      DemoUser__Email: ${DEMO_USER_EMAIL:-guest@habitinator.local}
+      DemoUser__Password: ${DEMO_USER_PASSWORD:-DemoGuest123!}
+      # Optional SMTP settings for password reset email.
+      # Smtp__Host: ${SMTP_HOST:-}
+      # Smtp__Port: ${SMTP_PORT:-587}
+      # Smtp__Username: ${SMTP_USERNAME:-}
+      # Smtp__Password: ${SMTP_PASSWORD:-}
+      # Smtp__From: ${SMTP_FROM:-no-reply@habitinator.local}
+
+volumes:
+  postgres_data:
+  dataprotection_keys:

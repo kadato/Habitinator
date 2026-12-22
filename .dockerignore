@@ -1,0 +1,61 @@
+# Version control and CI
+.git/
+.github/
+.githooks/
+.gitignore
+.gitattributes
+
+# Build outputs
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+_tmp_apphost/
+
+# IDE and local tooling
+.vs/
+.vscode/
+.cursor/
+.idea/
+.agents/
+.azure/
+.impeccable/
+.playwright-mcp/
+.ruff_cache/
+.sonar/
+.scannerwork/
+.sonarqube/
+.sonar_token
+.mwgrc
+skills-lock.json
+node_modules/
+__pycache__/
+*.pyc
+*.user
+*.suo
+*.lscache
+
+# Local environment files and secrets
+.env
+.env.*
+
+# Reports and OS metadata
+report-*.json
+report-*.html
+*lighthouse.*/
+.DS_Store
+Thumbs.db
+
+# Non-web projects, tests, docs, and infra not needed for the web image
+docs/
+docs/automation/screenshots/
+infra/
+scripts/
+tests/
+tools/
+src/App.LocalBoard.Sqlite/
+src/App.MAUI/
+src/AppHost/
+README.md
+LICENSE
+docker-compose.yml

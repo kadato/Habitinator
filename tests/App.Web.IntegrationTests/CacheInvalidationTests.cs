@@ -122,7 +122,8 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         await listener.StartAsync(CancellationToken.None);
         try
         {
-            var publisher = factory.Services.GetRequiredService<ICacheInvalidationPublisher>();
+            var publisher = new PostgresCacheInvalidationPublisher(
+                factory.Services.GetRequiredService<NpgsqlDataSource>());
             var userId = Guid.NewGuid();
             var deadline = DateTime.UtcNow.AddSeconds(15);
             while (DateTime.UtcNow < deadline && !invalidator.Received(userId))

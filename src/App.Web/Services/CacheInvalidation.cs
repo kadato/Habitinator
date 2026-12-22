@@ -18,7 +18,8 @@ public interface IBoardCacheInvalidator
 public sealed class BoardCacheInvalidator(
     MemoryCacheStore<CachedBoardSnapshot> snapshotCache,
     ActivityStatisticsCache statsCache,
-    MemoryCacheStore<CachedStreakMap> streakCache) : IBoardCacheInvalidator
+    MemoryCacheStore<CachedStreakMap> streakCache,
+    CalendarFeedCache? calendarFeedCache = null) : IBoardCacheInvalidator
 {
     public void Invalidate(Guid userId)
     {
@@ -30,7 +31,16 @@ public sealed class BoardCacheInvalidator(
     {
         snapshotCache.Invalidate(userId);
         streakCache.Invalidate(userId);
+        calendarFeedCache?.InvalidateUser(userId);
     }
+}
+
+/// <summary>Single-instance publisher that sends no PostgreSQL NOTIFY messages.</summary>
+public sealed class NoOpCacheInvalidationPublisher : ICacheInvalidationPublisher
+{
+    public Task PublishAsync(Guid userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task PublishBoardOnlyAsync(Guid userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 /// <summary>Notifies every web instance that a user's caches are stale.</summary>

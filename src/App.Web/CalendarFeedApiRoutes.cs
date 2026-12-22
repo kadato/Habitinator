@@ -37,8 +37,21 @@ internal static class CalendarFeedApiRoutes
 
         app.MapGet("/calendar/{token}.ics",
                 async (string token, HttpRequest request, ICalendarFeedService feeds,
-                    BoardPersistenceService boards, CancellationToken cancellationToken) =>
+                    BoardPersistenceService boards, CalendarFeedCache feedCache, CancellationToken cancellationToken) =>
                 {
+                    if (!CalendarFeedService.IsValidTokenFormat(token))
+                    {
+                        return Results.NotFound();
+                    }
+
+                    var tokenHash = CalendarFeedService.HashToken(token);
+                    if (feedCache.TryGetCurrent(tokenHash, out var cached) && cached is not null)
+                    {
+                        request.HttpContext.Response.Headers.CacheControl = "private, max-age=300";
+                        request.HttpContext.Response.Headers["X-Robots-Tag"] = "noindex";
+                        return Results.Text(cached.CalendarIcs, "text/calendar; charset=utf-8");
+                    }
+
                     var userId = await feeds.ResolveUserIdAsync(token, cancellationToken);
                     if (userId is null)
                     {
@@ -46,8 +59,9 @@ internal static class CalendarFeedApiRoutes
                     }
 
                     var snapshot = await boards.GetSnapshotAsync(userId.Value, cancellationToken);
-                    var today = await boards.TodayAsync(userId.Value, cancellationToken);
+                    var (today, dayStart, timeZoneOverrideId) = await boards.TodayAndDayStartFullAsync(userId.Value, cancellationToken);
                     var calendar = CalendarExport.Build(snapshot, today);
+                    feedCache.Set(tokenHash, new CachedCalendarFeed(userId.Value, calendar, today, timeZoneOverrideId, dayStart));
 
                     request.HttpContext.Response.Headers.CacheControl = "private, max-age=300";
                     request.HttpContext.Response.Headers["X-Robots-Tag"] = "noindex";

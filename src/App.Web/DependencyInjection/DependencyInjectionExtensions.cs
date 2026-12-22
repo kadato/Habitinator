@@ -83,6 +83,10 @@ public static class DependencyInjectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<PostgresOptions>()
+            .BindConfiguration(PostgresOptions.SectionName)
+            .ValidateOnStart();
+
         services.AddOptions<AiQuotaOptions>()
             .BindConfiguration(AiQuotaOptions.SectionName)
             .Validate(options => options.SharedKeyDailyRequests > 0
@@ -124,7 +128,10 @@ public static class DependencyInjectionExtensions
         return services;
     }
 
-    public static IServiceCollection AddApplicationServices(this IServiceCollection services, IWebHostEnvironment environment)
+    public static IServiceCollection AddApplicationServices(
+        this IServiceCollection services,
+        IWebHostEnvironment environment,
+        IConfiguration? configuration = null)
     {
         services.AddSingleton<JwtTokenService>();
         services.AddSingleton<IOAuthService, OAuthService>();
@@ -151,13 +158,27 @@ public static class DependencyInjectionExtensions
             sp.GetRequiredService<IMemoryCache>(),
             "streak_map_",
             TimeSpan.FromMinutes(5)));
+        var enableCrossInstance = configuration?.GetValue<bool>(
+            $"{PostgresOptions.SectionName}:{nameof(PostgresOptions.EnableCrossInstanceNotifications)}") ?? false;
+
+        services.AddSingleton<CalendarFeedCache>();
         services.AddSingleton<ActivityStatisticsCache>();
         services.AddSingleton<IBoardCacheInvalidator, BoardCacheInvalidator>();
-        services.AddSingleton<ICacheInvalidationPublisher, PostgresCacheInvalidationPublisher>();
         services.AddSingleton<WebInstanceId>();
-        services.AddSingleton<IBoardFanoutPublisher, PostgresBoardFanoutPublisher>();
+        if (enableCrossInstance)
+        {
+            services.AddSingleton<ICacheInvalidationPublisher, PostgresCacheInvalidationPublisher>();
+            services.AddSingleton<IBoardFanoutPublisher, PostgresBoardFanoutPublisher>();
+        }
+        else
+        {
+            services.AddSingleton<ICacheInvalidationPublisher, NoOpCacheInvalidationPublisher>();
+            services.AddSingleton<IBoardFanoutPublisher, NoOpBoardFanoutPublisher>();
+        }
+
         services.AddSingleton<IBoardHubFanout, BoardHubFanout>();
         services.AddSingleton<IBoardChangeNotifier, BoardChangeNotifier>();
+        services.AddSingleton<DemoGuestCloneActivityTracker>();
         services.AddScoped<DailyStreakCalculationService>();
         services.AddScoped<BoardPersistenceService>();
         services.AddScoped<BoardSyncDeltaService>();
@@ -167,7 +188,11 @@ public static class DependencyInjectionExtensions
 
         if (!environment.IsEnvironment(AppEnvironment.Testing))
         {
-            services.AddHostedService<CacheInvalidationListener>();
+            if (enableCrossInstance)
+            {
+                services.AddHostedService<CacheInvalidationListener>();
+            }
+
             services.AddHostedService<DemoDataInitializationHostedService>();
             services.AddHostedService<DemoGuestCloneCleanupHostedService>();
         }

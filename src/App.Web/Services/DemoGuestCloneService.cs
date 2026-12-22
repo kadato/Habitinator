@@ -20,7 +20,8 @@ public sealed class DemoGuestCloneService(
     IServiceProvider services,
     IOptions<DemoUserOptions> demoOptions,
     IOptions<DemoGuestCloneOptions> cloneOptions,
-    ILogger<DemoGuestCloneService> logger)
+    ILogger<DemoGuestCloneService> logger,
+    DemoGuestCloneActivityTracker? activityTracker = null)
 {
     private const int EmailAttempts = 5;
     private const int CleanupBatchSize = 500;
@@ -74,6 +75,7 @@ public sealed class DemoGuestCloneService(
             throw;
         }
 
+        activityTracker?.MarkCloneCreated();
         logger.LogInformation("Created demo guest copy {UserId}.", clone.Id);
         return clone;
     }
@@ -117,6 +119,13 @@ public sealed class DemoGuestCloneService(
     /// <summary>Deletes copies past their lifetime. Returns the number of removed accounts.</summary>
     public async Task<int> CleanupExpiredAsync(CancellationToken cancellationToken = default)
     {
+        var (removed, _) = await CleanupExpiredWithRemainingAsync(cancellationToken);
+        return removed;
+    }
+
+    /// <summary>Deletes expired copies and reports how many active demo copies remain.</summary>
+    public async Task<(int Removed, int Remaining)> CleanupExpiredWithRemainingAsync(CancellationToken cancellationToken = default)
+    {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var cutoff = DateTimeOffset.UtcNow.AddMinutes(-cloneOptions.Value.LifetimeMinutes);
         var ids = await db.DemoGuestClones.AsNoTracking()
@@ -126,7 +135,9 @@ public sealed class DemoGuestCloneService(
             .Take(CleanupBatchSize)
             .ToListAsync(cancellationToken);
 
-        return await DeleteUsersAsync(db, ids, cancellationToken);
+        var removed = await DeleteUsersAsync(db, ids, cancellationToken);
+        var remaining = await db.DemoGuestClones.AsNoTracking().CountAsync(cancellationToken);
+        return (removed, remaining);
     }
 
     private async Task MakeRoomAsync(CancellationToken cancellationToken)

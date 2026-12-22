@@ -54,7 +54,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Builder.RequestLocalizationOptio
 builder.Services.AddWebOptions(builder.Configuration, builder.Environment);
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddWebAuthenticationAndAuthorization(builder.Configuration, builder.Environment);
-builder.Services.AddApplicationServices(builder.Environment);
+builder.Services.AddApplicationServices(builder.Environment, builder.Configuration);
 builder.Services.AddHabitinatorMcp();
 builder.Services.AddCors(options =>
 {

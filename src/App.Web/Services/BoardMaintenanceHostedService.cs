@@ -20,7 +20,7 @@ public sealed class BoardMaintenanceOptions
     public TimeSpan TombstoneRetention { get; set; } = TimeSpan.FromDays(90);
 
     [Range(typeof(TimeSpan), "00:00:30", "30.00:00:00")]
-    public TimeSpan Interval { get; set; } = TimeSpan.FromHours(6);
+    public TimeSpan Interval { get; set; } = TimeSpan.FromHours(24);
 }
 
 /// <summary>Periodic purge of idempotency records and compacted tombstones.</summary>

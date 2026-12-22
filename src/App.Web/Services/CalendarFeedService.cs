@@ -27,7 +27,9 @@ public interface ICalendarFeedService
     Task<Guid?> ResolveUserIdAsync(string token, CancellationToken cancellationToken = default);
 }
 
-public sealed class CalendarFeedService(IDbContextFactory<ApplicationDbContext> dbFactory) : ICalendarFeedService
+public sealed class CalendarFeedService(
+    IDbContextFactory<ApplicationDbContext> dbFactory,
+    CalendarFeedCache? feedCache = null) : ICalendarFeedService
 {
     private static readonly TimeSpan LastUsedWriteInterval = TimeSpan.FromHours(1);
 
@@ -58,6 +60,7 @@ public sealed class CalendarFeedService(IDbContextFactory<ApplicationDbContext> 
         row.LastUsedAtUtc = null;
         row.RevokedAtUtc = null;
         await db.SaveChangesAsync(cancellationToken);
+        feedCache?.InvalidateUser(userId);
 
         return new CalendarFeedToken(token, new CalendarFeedStatus(true, now, null));
     }
@@ -73,13 +76,13 @@ public sealed class CalendarFeedService(IDbContextFactory<ApplicationDbContext> 
 
         row.RevokedAtUtc = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        feedCache?.InvalidateUser(userId);
         return true;
     }
 
     public async Task<Guid?> ResolveUserIdAsync(string token, CancellationToken cancellationToken = default)
     {
-        // Base64url tokens are 43 characters. Reject anything far outside that shape before hashing.
-        if (string.IsNullOrWhiteSpace(token) || token.Length is < 32 or > 128)
+        if (!IsValidTokenFormat(token))
         {
             return null;
         }
@@ -114,6 +117,9 @@ public sealed class CalendarFeedService(IDbContextFactory<ApplicationDbContext> 
             .Replace('+', '-')
             .Replace('/', '_');
 
-    private static string HashToken(string token) =>
+    internal static bool IsValidTokenFormat(string? token) =>
+        !string.IsNullOrWhiteSpace(token) && token.Length is >= 32 and <= 128;
+
+    internal static string HashToken(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }

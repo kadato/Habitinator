@@ -36,7 +36,7 @@ public sealed partial class BoardPersistenceService(
         CancellationToken cancellationToken = default) =>
         UserDayContext.LoadAsync(dbContext, userId, timeZone, cancellationToken);
 
-    private Task<(DateOnly Today, TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId)> TodayAndDayStartFullAsync(
+    internal Task<(DateOnly Today, TimeSpan? DayStartLocalTime, string? TimeZoneOverrideId)> TodayAndDayStartFullAsync(
         Guid userId,
         CancellationToken cancellationToken = default) =>
         UserDayContext.LoadFullAsync(dbContext, userId, timeZone, cancellationToken);

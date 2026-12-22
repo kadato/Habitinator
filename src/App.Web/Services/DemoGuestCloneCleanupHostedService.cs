@@ -2,11 +2,12 @@ using Microsoft.Extensions.Options;
 
 namespace App.Web.Services;
 
-/// <summary>Removes expired per-visitor demo boards in the background.</summary>
+/// <summary>Removes expired per-visitor demo boards in the background without waking the database when no clones exist.</summary>
 public sealed class DemoGuestCloneCleanupHostedService(
     IServiceScopeFactory scopes,
     IHostApplicationLifetime lifetime,
     IOptions<DemoGuestCloneOptions> options,
+    DemoGuestCloneActivityTracker activityTracker,
     ILogger<DemoGuestCloneCleanupHostedService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -20,9 +21,10 @@ public sealed class DemoGuestCloneCleanupHostedService(
             await started.Task.WaitAsync(stoppingToken);
 
             var interval = TimeSpan.FromMinutes(Math.Max(1, options.Value.CleanupIntervalMinutes));
-            using var timer = new PeriodicTimer(interval);
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            while (!stoppingToken.IsCancellationRequested)
             {
+                await activityTracker.WaitForActivityAsync(stoppingToken);
+                await Task.Delay(interval, stoppingToken);
                 await CleanupOnceAsync(stoppingToken);
             }
         }
@@ -38,7 +40,8 @@ public sealed class DemoGuestCloneCleanupHostedService(
         {
             using var scope = scopes.CreateScope();
             var clones = scope.ServiceProvider.GetRequiredService<DemoGuestCloneService>();
-            await clones.CleanupExpiredAsync(cancellationToken);
+            var (_, remaining) = await clones.CleanupExpiredWithRemainingAsync(cancellationToken);
+            activityTracker.MarkIdleIfNoClonesRemaining(remaining);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

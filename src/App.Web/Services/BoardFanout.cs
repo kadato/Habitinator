@@ -27,6 +27,12 @@ public interface IBoardFanoutPublisher
     Task PublishAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Single-instance fanout publisher that sends no PostgreSQL NOTIFY messages.</summary>
+public sealed class NoOpBoardFanoutPublisher : IBoardFanoutPublisher
+{
+    public Task PublishAsync(Guid userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
 public sealed class PostgresBoardFanoutPublisher(NpgsqlDataSource dataSource, WebInstanceId instanceId)
     : IBoardFanoutPublisher
 {

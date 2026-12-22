@@ -520,6 +520,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         return (res.StatusCode, body, returnedVersion);
     }
 
+    private const int RemoteFetchTimeoutSeconds = 10;
+
     private async Task<RemoteSettings<TSettings>?> FetchRemoteAsync(CancellationToken cancellationToken)
     {
         if (!_sessionProvider.IsLoggedIn)
@@ -527,13 +529,16 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return null;
         }
 
-        using var res = await Client.GetAsync(_apiEndpoint, cancellationToken);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(RemoteFetchTimeoutSeconds));
+
+        using var res = await Client.GetAsync(_apiEndpoint, cts.Token);
         if (!res.IsSuccessStatusCode)
         {
             return null;
         }
 
-        var value = await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cancellationToken);
+        var value = await res.Content.ReadFromJsonAsync(_jsonTypeInfo, cts.Token);
         return value is null
             ? null
             : new RemoteSettings<TSettings>(value, ReadVersionFromResponse(res.Headers.ETag?.Tag));

@@ -49,7 +49,8 @@
 
             try {
                 const isLighthouse = document.documentElement.getAttribute('data-lighthouse') === 'true';
-                const email = document.documentElement.getAttribute('data-user-email') || '';
+                const isLocalOnly = localStorage.getItem('habitinator.auth.local_only_v1') === '1';
+                const email = document.documentElement.getAttribute('data-user-email') || (isLocalOnly ? 'local@habitinator.local' : '');
                 let isDark = false;
                 let hasTheme = false;
 
@@ -422,6 +423,16 @@ else
     // and every server call still needs the cookie.
     globalThis.habitinatorAuthIdentity = (function () {
         const key = 'habitinator.auth.user_v1';
+        const localOnlyKey = 'habitinator.auth.local_only_v1';
+        const localOnlyCookie = 'habitinator_local_only';
+        function writeLocalOnlyCookie(enabled) {
+            const secureSuffix = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+            if (enabled) {
+                document.cookie = localOnlyCookie + '=1; path=/; max-age=31536000; SameSite=Lax' + secureSuffix;
+            } else {
+                document.cookie = localOnlyCookie + '=; path=/; max-age=0; SameSite=Lax' + secureSuffix;
+            }
+        }
         return {
             get: function () {
                 try { return localStorage.getItem(key) || ''; } catch (err) { return ''; }
@@ -430,11 +441,40 @@ else
                 try { if (email) localStorage.setItem(key, email); } catch (err) {}
             },
             clear: function () {
-                try { localStorage.removeItem(key); } catch (err) {}
+                try {
+                    localStorage.removeItem(key);
+                    localStorage.removeItem(localOnlyKey);
+                    writeLocalOnlyCookie(false);
+                } catch (err) {}
+            },
+            isLocalOnly: function () {
+                try { return localStorage.getItem(localOnlyKey) === '1'; } catch (err) { return false; }
+            },
+            setLocalOnly: function (enabled) {
+                try {
+                    if (enabled) {
+                        localStorage.setItem(localOnlyKey, '1');
+                        localStorage.removeItem(key);
+                        writeLocalOnlyCookie(true);
+                    } else {
+                        localStorage.removeItem(localOnlyKey);
+                        writeLocalOnlyCookie(false);
+                    }
+                } catch (err) {}
             },
             isOnline: function () { return navigator.onLine !== false; }
         };
     })();
+    document.addEventListener('click', function (e) {
+        if (window.habitinatorWasmLoaded) return;
+        var btn = e.target && e.target.closest ? e.target.closest('[data-enter-local-only]') : null;
+        if (!btn) return;
+        e.preventDefault();
+        if (globalThis.habitinatorAuthIdentity) {
+            globalThis.habitinatorAuthIdentity.setLocalOnly(true);
+        }
+        window.location.assign('/');
+    });
     if ('serviceWorker' in navigator) {
         if ('@(RegisterPublishedServiceWorker ? "true" : "false")' === 'true') {
             var registerSw = function () {
@@ -585,6 +625,10 @@ else
     private bool IsOfflineShell =>
         HttpContext?.Request.Query.ContainsKey("offlineShell") == true;
 
+    private bool IsLocalOnlyCookie =>
+        HttpContext?.Request.Cookies.TryGetValue("habitinator_local_only", out var value) == true
+        && string.Equals(value, "1", StringComparison.Ordinal);
+
     private bool IsAuthPageRoute
     {
         get
@@ -624,7 +668,7 @@ else
 
         // The service worker caches this shell for offline reloads. It must stay
         // interactive so the client can restore the local identity and board.
-        if (IsOfflineShell)
+        if (IsOfflineShell || IsLocalOnlyCookie)
         {
             return InteractiveWebAssembly;
         }

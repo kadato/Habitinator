@@ -85,8 +85,17 @@ public static class ClientServiceRegistration
         Add(lifetime, typeof(IActivityEventStore), typeof(LocalActivityEventStore));
         Add(lifetime, typeof(OfflineActivityStatisticsProvider), typeof(OfflineActivityStatisticsProvider));
         Add(lifetime, typeof(RemoteActivityStatisticsReader), typeof(RemoteActivityStatisticsReader));
-        Add(lifetime, typeof(IActivityStatisticsReader), typeof(PauseAwareActivityStatisticsReader));
+        services.Add(new ServiceDescriptor(
+            typeof(IActivityStatisticsReader),
+            sp => new PauseAwareActivityStatisticsReader(
+                sp.GetRequiredService<RemoteActivityStatisticsReader>(),
+                sp.GetRequiredService<OfflineActivityStatisticsProvider>(),
+                sp.GetService<ILocalSettingsStore>(),
+                sp.GetService<IBoardSyncStatus>(),
+                sp.GetService<ICurrentUserKeyProvider>()),
+            lifetime));
         Add(lifetime, typeof(IAccountActionsService), typeof(RemoteAccountActionsService));
+        Add(lifetime, typeof(LocalUserDataImportService), typeof(LocalUserDataImportService));
         Add(lifetime, typeof(IUserDataExportService), typeof(RemoteUserDataExportService));
         Add(lifetime, typeof(IUserDataImportService), typeof(RemoteUserDataImportService));
         Add(lifetime, typeof(ICalendarFeedClientService), typeof(RemoteCalendarFeedService));

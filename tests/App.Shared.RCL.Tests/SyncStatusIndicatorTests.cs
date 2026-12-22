@@ -123,6 +123,25 @@ public sealed class SyncStatusIndicatorTests : IAsyncDisposable
         await _notifier.DidNotReceive().NotifyAsync(Arg.Any<string>(), Arg.Any<Severity>());
     }
 
+    [Fact]
+    public void LocalOnly_ShowsLocalOnlyLabel_And_HidesRetryEvenWhenOffline()
+    {
+        var session = Substitute.For<IClientSessionProvider>();
+        session.IsLoggedIn.Returns(true);
+        session.IsLocalOnly.Returns(true);
+        session.Email.Returns(LocalOnlyMode.Email);
+        _ctx.Services.AddSingleton(session);
+        _boardSync.IsOffline = true;
+        _boardSync.SyncProblemMessage = "Offline";
+
+        var row = _ctx.Render<SyncStatusIndicator>(p => p.Add(x => x.IconOnly, false));
+        var icon = _ctx.Render<SyncStatusIndicator>(p => p.Add(x => x.IconOnly, true));
+
+        row.Markup.Should().Contain("Local only");
+        row.FindAll(".sync-row__retry").Should().BeEmpty();
+        icon.Find(".sync-icon-btn").GetAttribute("title").Should().Be("Saved on this device only.");
+    }
+
     private sealed class TestBoardSyncStatus : IBoardSyncStatus
     {
         public bool IsOffline { get; set; }

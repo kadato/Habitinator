@@ -540,6 +540,9 @@
   <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
     <value>Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup.</value>
   </data>
+  <data name="Local-only mode" xml:space="preserve">
+    <value>Local-only mode</value>
+  </data>
   <data name="Long" xml:space="preserve">
     <value>Long</value>
   </data>
@@ -699,6 +702,12 @@
   <data name="Read only" xml:space="preserve">
     <value>Read only</value>
   </data>
+  <data name="Reset local data" xml:space="preserve">
+    <value>Reset local data</value>
+  </data>
+  <data name="Reset local data?" xml:space="preserve">
+    <value>Reset local data?</value>
+  </data>
   <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
     <value>Restore is queued. It runs when you reconnect.</value>
   </data>
@@ -783,6 +792,9 @@
   <data name="Sign in for settings." xml:space="preserve">
     <value>Sign in for settings.</value>
   </data>
+  <data name="Sign in to sync" xml:space="preserve">
+    <value>Sign in to sync</value>
+  </data>
   <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;" xml:space="preserve">
     <value>Signed in as &lt;strong&gt;{0}&lt;/strong&gt;</value>
   </data>
@@ -836,6 +848,9 @@
   </data>
   <data name="Theme" xml:space="preserve">
     <value>Theme</value>
+  </data>
+  <data name="This removes all habits, dailies, to-dos, and activity stored on this device. Export a backup first if you want to keep a copy." xml:space="preserve">
+    <value>This removes all habits, dailies, to-dos, and activity stored on this device. Export a backup first if you want to keep a copy.</value>
   </data>
   <data name="Timer" xml:space="preserve">
     <value>Timer</value>
@@ -893,6 +908,9 @@
   </data>
   <data name="You stay signed in." xml:space="preserve">
     <value>You stay signed in.</value>
+  </data>
+  <data name="Your board and history stay on this device. Nothing is sent to a server." xml:space="preserve">
+    <value>Your board and history stay on this device. Nothing is sent to a server.</value>
   </data>
   <data name="Your data export" xml:space="preserve">
     <value>Your data export</value>

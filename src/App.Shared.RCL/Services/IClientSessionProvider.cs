@@ -3,6 +3,7 @@ namespace App.Shared.RCL.Services;
 public interface IClientSessionProvider
 {
     bool IsLoggedIn { get; }
+    bool IsLocalOnly => false;
     string? Email { get; }
     event EventHandler? Changed;
 

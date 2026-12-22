@@ -3,12 +3,13 @@
 @inject IUserNotifier Notifier
 @inject IDialogService DialogService
 @inject IBoardSyncStatus BoardSync
+@inject IServiceProvider Services
 
 <MudDialog Class="hab-modal-dialog"
            ContentClass="hab-modal-content">
     <DialogContent>
         <div class="hab-modal hab-modal--neutral" data-dialog-label="Import data" aria-label="@Loc.Dialogs["Import data"]" role="group">
-            @if (BoardSync.IsOffline)
+            @if (!IsLocalOnly && BoardSync.IsOffline)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mx-3 mt-2" role="status">@Loc.Dialogs["Offline. Restores on reconnect."]</MudAlert>
             }
@@ -81,6 +82,8 @@
 
 @code {
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
+
+    private bool IsLocalOnly => (Services.GetService(typeof(IClientSessionProvider)) as IClientSessionProvider)?.IsLocalOnly == true;
 
     private string _json = string.Empty;
     private string? _error;

@@ -10,7 +10,9 @@ public sealed class RemoteUserDataImportService(
     IHttpClientFactory http,
     IBoardLocalStoreLifecycle localLifecycle,
     IBoardSyncRequestor syncRequestor,
-    ILocalSettingsStore? localStore = null) : IUserDataImportService
+    ILocalSettingsStore? localStore = null,
+    IClientSessionProvider? session = null,
+    LocalUserDataImportService? localImport = null) : IUserDataImportService
 {
     private const string PendingImportKey = "habitinator_import_pending_v1";
 
@@ -18,6 +20,17 @@ public sealed class RemoteUserDataImportService(
 
     public async Task<UserDataImportResult> ImportAsync(string json, CancellationToken cancellationToken = default)
     {
+        if (session?.IsLocalOnly == true)
+        {
+            if (localImport is null)
+            {
+                throw new InvalidOperationException(Loc.System["The export file failed validation."]);
+            }
+
+            ClearPendingImport();
+            return await localImport.ImportAsync(json, cancellationToken);
+        }
+
         try
         {
             using var res = await Client.PostAsync(

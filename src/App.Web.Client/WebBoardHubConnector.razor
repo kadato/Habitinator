@@ -3,6 +3,7 @@
 @inject IInitialBoardLoadGate InitialBoardLoad
 @inject BoardSyncStatus SyncStatus
 @inject BoardSyncPausePreference PausePreference
+@inject IClientSessionProvider SessionProvider
 @using Microsoft.JSInterop
 @using global::App.Shared.RCL.Services
 @using global::App.Shared.RCL.Services.Board.Local
@@ -18,7 +19,8 @@
     private bool ShouldRunHub =>
         _isVisible
         && InitialBoardLoad.IsComplete
-        && PausePreference.AllowsLiveHub;
+        && PausePreference.AllowsLiveHub
+        && !SessionProvider.IsLocalOnly;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -26,6 +28,7 @@
         {
             PausePreference.ModeChanged += OnSyncModeChanged;
             RefreshBridge.VisibilityChanged += OnVisibilityChanged;
+            SessionProvider.Changed += OnSessionChanged;
             await StartVisibilityAsync();
             if (InitialBoardLoad.IsComplete)
             {
@@ -52,6 +55,11 @@
     private void OnVisibilityChanged(object? sender, bool visible)
     {
         _isVisible = visible;
+        _ = InvokeAsync(ReconcileHubAsync);
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e)
+    {
         _ = InvokeAsync(ReconcileHubAsync);
     }
 
@@ -161,6 +169,7 @@
         InitialBoardLoad.Completed -= OnInitialBoardLoadCompleted;
         PausePreference.ModeChanged -= OnSyncModeChanged;
         RefreshBridge.VisibilityChanged -= OnVisibilityChanged;
+        SessionProvider.Changed -= OnSessionChanged;
         await StopVisibilityAsync();
         await StopHubAsync();
 

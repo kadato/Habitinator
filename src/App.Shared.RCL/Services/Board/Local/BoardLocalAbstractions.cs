@@ -2,6 +2,8 @@ namespace App.Shared.RCL.Services.Board.Local;
 
 public interface ICurrentUserKeyProvider
 {
+    bool IsLocalOnly => false;
+
     Task<string?> GetUserKeyAsync(CancellationToken cancellationToken = default);
 
     Task<bool> HasAuthAsync(CancellationToken cancellationToken = default);

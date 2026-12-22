@@ -1,5 +1,6 @@
 @page "/settings"
 @using App.Shared.RCL.Services.Board.Local
+@using global::App.Web.Client.Services
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject BoardUiSessionState UiSessionState
@@ -9,6 +10,8 @@
 @inject IActivityStatisticsReader StatsReader
 @inject IActivityEventStore ActivityEvents
 @inject IUserActivityLogService ActivityLog
+@inject IClientSessionProvider Session
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageMeta Title="@PageTitles.Page(Loc.Common["Settings"])"
           Description="@Loc.Settings["App settings."]"
@@ -40,15 +43,40 @@
                 }
                 else if (_settingsIndex == SettingsSections.Account)
                 {
-                    <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-                        <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Session"]</MudText>
-                            <SyncStatusIndicator IconOnly="false" Flush />
-                            <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="align-self-end" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">
-                                @Loc.Common["Log out"]
-                            </MudButton>
-                        </MudStack>
-                    </MudPaper>
+                    @if (Session.IsLocalOnly)
+                    {
+                        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+                            <MudStack Spacing="2">
+                                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Local-only mode"]</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    @Loc.Settings["Your board and history stay on this device. Nothing is sent to a server."]
+                                </MudText>
+                                <SyncStatusIndicator IconOnly="false" Flush />
+                                <div class="d-flex justify-end gap-2 flex-wrap">
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline" OnClick="ResetLocalDataAsync">
+                                        @Loc.Settings["Reset local data"]
+                                    </MudButton>
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Login" OnClick="SignInToSyncAsync">
+                                        @Loc.Settings["Sign in to sync"]
+                                    </MudButton>
+                                </div>
+                            </MudStack>
+                        </MudPaper>
+                    }
+                    else
+                    {
+                        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+                            <MudStack Spacing="2">
+                                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Session"]</MudText>
+                                <SyncStatusIndicator IconOnly="false" Flush />
+                                <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="align-self-end" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">
+                                    @Loc.Common["Log out"]
+                                </MudButton>
+                            </MudStack>
+                        </MudPaper>
+
+                        <SyncPauseSection />
+                    }
 
                     <LocalDataStatus />
                     <AccountActionsSection ShowTitle="false" OnAccountDeleted="HandleAccountDeleted"/>
@@ -89,17 +117,44 @@
             return;
         }
 
-        await ClearLocalBoardAsync();
+        await ClearLocalBoardAsync(clearIdentity: true);
         await JS.InvokeVoidAsync("habitinatorSubmitForm", "globalLogoutForm");
+    }
+
+    private async Task SignInToSyncAsync()
+    {
+        if (AuthStateProvider is WasmAuthenticationStateProvider wasmAuth)
+        {
+            await wasmAuth.ExitLocalOnlyModeAsync();
+        }
+
+        Nav.NavigateTo("/auth/login", forceLoad: true);
+    }
+
+    private async Task ResetLocalDataAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            Loc.Settings["Reset local data?"],
+            Loc.Settings["This removes all habits, dailies, to-dos, and activity stored on this device. Export a backup first if you want to keep a copy."],
+            Loc.Settings["Reset local data"],
+            null,
+            Loc.Settings["Cancel"]);
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await ClearLocalBoardAsync(clearIdentity: false);
+        Nav.NavigateTo("/", forceLoad: false);
     }
 
     private async Task HandleAccountDeleted()
     {
-        await ClearLocalBoardAsync();
+        await ClearLocalBoardAsync(clearIdentity: true);
         Nav.NavigateTo("/?accountDeleted=1", forceLoad: true);
     }
 
-    private async Task ClearLocalBoardAsync()
+    private async Task ClearLocalBoardAsync(bool clearIdentity)
     {
         // Clear activity while the session still names the user. The keys are
         // user-scoped, so this removes only this account's data.
@@ -130,13 +185,16 @@
             // The next stats read rebuilds its cache.
         }
 
-        try
+        if (clearIdentity)
         {
-            await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");
-        }
-        catch
-        {
-            // Never block logout on a local identity wipe failure.
+            try
+            {
+                await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");
+            }
+            catch
+            {
+                // Never block logout on a local identity wipe failure.
+            }
         }
 
         try

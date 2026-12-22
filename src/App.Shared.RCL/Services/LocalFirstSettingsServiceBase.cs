@@ -124,7 +124,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
         var (localSettings, rawLocal) = ReadLocalCached(key);
         var hasLocal = rawLocal is not null;
 
-        if (!_sessionProvider.IsLoggedIn || IsPaused())
+        if (!_sessionProvider.IsLoggedIn || _sessionProvider.IsLocalOnly || IsPaused())
         {
             return localSettings;
         }
@@ -204,7 +204,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             var previousLocal = _store.GetLocal(key);
             await _store.WriteLocalAsync(key, settings, cancellationToken);
 
-            if (_sessionProvider.IsLoggedIn)
+            if (_sessionProvider.IsLoggedIn && !_sessionProvider.IsLocalOnly)
             {
                 // Write the change to local storage before returning so a crash
                 // cannot lose it. The server write runs in the background.
@@ -222,7 +222,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
         Changed?.Invoke(this, EventArgs.Empty);
 
-        if (_sessionProvider.IsLoggedIn && !IsPaused())
+        if (_sessionProvider.IsLoggedIn && !_sessionProvider.IsLocalOnly && !IsPaused())
         {
             _ = FlushPendingInBackgroundAsync();
         }
@@ -299,7 +299,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     public async Task FlushPendingAsync(CancellationToken cancellationToken = default)
     {
-        if (!_sessionProvider.IsLoggedIn)
+        if (!_sessionProvider.IsLoggedIn || _sessionProvider.IsLocalOnly)
         {
             return;
         }

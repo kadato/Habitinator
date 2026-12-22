@@ -364,4 +364,21 @@ public sealed class AccountActionsSectionTests : IAsyncDisposable
         await _dialogProvider.WaitForStateAsync(() => _dialogProvider.Markup.Contains("Load or paste a backup"), TimeSpan.FromSeconds(5));
         _dialogProvider.Markup.Should().Contain("Restore replaces everything");
     }
+
+    [Fact]
+    public void LocalOnly_HidesPasswordAndDeleteCards_KeepsExportCalendarAndImport()
+    {
+        var session = _ctx.Services.GetRequiredService<IClientSessionProvider>();
+        session.IsLocalOnly.Returns(true);
+        session.IsLoggedIn.Returns(true);
+        session.Email.Returns(LocalOnlyMode.Email);
+
+        var cut = _ctx.Render<AccountActionsSection>();
+
+        cut.Markup.Should().NotContain("Change password");
+        cut.Markup.Should().NotContain("Delete account");
+        cut.Markup.Should().Contain("Export data");
+        cut.Markup.Should().Contain("Download calendar");
+        cut.Markup.Should().Contain("Import data");
+    }
 }

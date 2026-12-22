@@ -119,6 +119,11 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
     private async Task PostBestEffortAsync(ActivityLogRequest req)
     {
+        if (_users?.IsLocalOnly == true)
+        {
+            return;
+        }
+
         if (_localStore is null)
         {
             // No durable queue on this platform. Send in the background so the
@@ -253,7 +258,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
 
     private async Task FlushPendingCoreAsync(CancellationToken cancellationToken)
     {
-        if (_localStore == null)
+        if (_localStore == null || _users?.IsLocalOnly == true)
         {
             return;
         }

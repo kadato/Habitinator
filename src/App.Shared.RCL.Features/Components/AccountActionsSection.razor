@@ -17,13 +17,13 @@
 @inject IServiceProvider Services
 
 <MudStack Spacing="3">
-    @if (BoardSync.IsOffline)
+    @if (!Session.IsLocalOnly && BoardSync.IsOffline)
     {
         <MudAlert Severity="Severity.Warning" Dense="true" role="status">
             @Loc.Settings["Offline. Showing the last synced data."]
         </MudAlert>
     }
-    @if (ImportService is RemoteUserDataImportService pendingImport && pendingImport.HasPendingImport())
+    @if (!Session.IsLocalOnly && ImportService is RemoteUserDataImportService pendingImport && pendingImport.HasPendingImport())
     {
         <MudAlert Severity="Severity.Info" Dense="true" role="status">
             @Loc.Settings["Restore is queued. It runs when you reconnect."]
@@ -38,33 +38,36 @@
         <MudText Typo="Typo.h5" HtmlTag="h2">@Loc.Settings["Account actions"]</MudText>
     }
 
-    <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Change password"]</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                @Loc.Settings["You stay signed in."]
-            </MudText>
-            <MudTextField T="string" Label="@Loc.Settings["Current password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
-                          autocomplete="current-password"
-                          Value="_currentPassword" ValueChanged="v => _currentPassword = v"
-                          Error="_currentPasswordError is not null" ErrorText="@_currentPasswordError" />
-            <MudTextField T="string" Label="@Loc.Settings["New password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
-                          autocomplete="new-password"
-                          Value="_newPassword" ValueChanged="v => _newPassword = v"
-                          Error="_newPasswordError is not null" ErrorText="@_newPasswordError" />
-            <MudTextField T="string" Label="@Loc.Settings["Confirm new password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
-                          autocomplete="new-password"
-                          Value="_confirmPassword" ValueChanged="v => _confirmPassword = v"
-                          Error="_confirmPasswordError is not null" ErrorText="@_confirmPasswordError" />
-            @if (_passwordFormError is not null)
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_passwordFormError</MudText>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="align-self-end" Disabled="_savingPassword" OnClick="ChangePasswordAsync">
-                @Loc.Settings["Change password"]
-            </MudButton>
-        </MudStack>
-    </MudPaper>
+    @if (!Session.IsLocalOnly)
+    {
+        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Change password"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
+                    @Loc.Settings["You stay signed in."]
+                </MudText>
+                <MudTextField T="string" Label="@Loc.Settings["Current password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                              autocomplete="current-password"
+                              Value="_currentPassword" ValueChanged="v => _currentPassword = v"
+                              Error="_currentPasswordError is not null" ErrorText="@_currentPasswordError" />
+                <MudTextField T="string" Label="@Loc.Settings["New password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                              autocomplete="new-password"
+                              Value="_newPassword" ValueChanged="v => _newPassword = v"
+                              Error="_newPasswordError is not null" ErrorText="@_newPasswordError" />
+                <MudTextField T="string" Label="@Loc.Settings["Confirm new password"]" InputType="InputType.Password" Variant="Variant.Outlined" dense="true"
+                              autocomplete="new-password"
+                              Value="_confirmPassword" ValueChanged="v => _confirmPassword = v"
+                              Error="_confirmPasswordError is not null" ErrorText="@_confirmPasswordError" />
+                @if (_passwordFormError is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_passwordFormError</MudText>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="align-self-end" Disabled="_savingPassword" OnClick="ChangePasswordAsync">
+                    @Loc.Settings["Change password"]
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    }
 
     <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
         <MudStack Spacing="2">
@@ -110,49 +113,52 @@
         </MudStack>
     </MudPaper>
 
-    <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-        <MudStack Spacing="2">
-            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Delete account"]</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
-                @Loc.Settings["Delete account and all data. Cannot be undone."]
-            </MudText>
-            @if (!_confirmingDelete)
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="align-self-end" Disabled="_deleting" OnClick="StartDeleteAccount">
-                    @Loc.Settings["Delete account"]
-                </MudButton>
-            }
-            else
-            {
-                <div class="pa-3 rounded border" role="group" aria-label="@Loc.Settings["Confirm account deletion"]">
-                    <MudText Typo="Typo.body2" Class="mb-3">
-                        @Loc.Settings["Enter your password to confirm."]
-                    </MudText>
-                    <MudTextField T="string"
-                                  Label="@Loc.Settings["Current password"]"
-                                  Variant="Variant.Outlined"
-                                  dense="true"
-                                  InputType="InputType.Password"
-                                  Value="_deletePassword"
-                                  ValueChanged="OnDeletePasswordChanged"
-                                  Error="@(_deleteError is not null)"
-                                  ErrorText="@_deleteError"
-                                  Disabled="_deleting" />
-                    <div class="d-flex align-center justify-end gap-2 mt-3">
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Error"
-                                   Disabled="_deleting"
-                                   OnClick="DeleteAccountAsync">
-                            @Loc.Settings["Delete account"]
-                        </MudButton>
-                        <MudButton Variant="Variant.Text" Disabled="_deleting" OnClick="CancelDeleteAccount">
-                            @Loc.Settings["Cancel"]
-                        </MudButton>
+    @if (!Session.IsLocalOnly)
+    {
+        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Delete account"]</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3 d-block">
+                    @Loc.Settings["Delete account and all data. Cannot be undone."]
+                </MudText>
+                @if (!_confirmingDelete)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="align-self-end" Disabled="_deleting" OnClick="StartDeleteAccount">
+                        @Loc.Settings["Delete account"]
+                    </MudButton>
+                }
+                else
+                {
+                    <div class="pa-3 rounded border" role="group" aria-label="@Loc.Settings["Confirm account deletion"]">
+                        <MudText Typo="Typo.body2" Class="mb-3">
+                            @Loc.Settings["Enter your password to confirm."]
+                        </MudText>
+                        <MudTextField T="string"
+                                      Label="@Loc.Settings["Current password"]"
+                                      Variant="Variant.Outlined"
+                                      dense="true"
+                                      InputType="InputType.Password"
+                                      Value="_deletePassword"
+                                      ValueChanged="OnDeletePasswordChanged"
+                                      Error="@(_deleteError is not null)"
+                                      ErrorText="@_deleteError"
+                                      Disabled="_deleting" />
+                        <div class="d-flex align-center justify-end gap-2 mt-3">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Error"
+                                       Disabled="_deleting"
+                                       OnClick="DeleteAccountAsync">
+                                @Loc.Settings["Delete account"]
+                            </MudButton>
+                            <MudButton Variant="Variant.Text" Disabled="_deleting" OnClick="CancelDeleteAccount">
+                                @Loc.Settings["Cancel"]
+                            </MudButton>
+                        </div>
                     </div>
-                </div>
-            }
-        </MudStack>
-    </MudPaper>
+                }
+            </MudStack>
+        </MudPaper>
+    }
 </MudStack>
 
 @code {

@@ -216,6 +216,9 @@
   <data name="Use at least 8 characters. Avoid obvious passwords." xml:space="preserve">
     <value>Használj legalább 8 karaktert. Kerüld a kézenfekvő jelszavakat.</value>
   </data>
+  <data name="Use locally without an account" xml:space="preserve">
+    <value>Használat helyben fiók nélkül</value>
+  </data>
   <data name="Welcome to Habitinator" xml:space="preserve">
     <value>Üdv a Habitinatorban</value>
   </data>

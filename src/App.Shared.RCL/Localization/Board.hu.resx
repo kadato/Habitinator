@@ -840,6 +840,9 @@
   <data name="Loading demo…" xml:space="preserve">
     <value>Demó betöltése…</value>
   </data>
+  <data name="Local only" xml:space="preserve">
+    <value>Csak helyben</value>
+  </data>
   <data name="Log negative" xml:space="preserve">
     <value>Negatív naplózása</value>
   </data>
@@ -1337,6 +1340,9 @@
   </data>
   <data name="Run stopwatch with no time alert" xml:space="preserve">
     <value>Stopper indítása időriasztás nélkül</value>
+  </data>
+  <data name="Saved on this device only." xml:space="preserve">
+    <value>Csak ezen az eszközön mentve.</value>
   </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Ütemezett</value>

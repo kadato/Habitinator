@@ -840,6 +840,9 @@
   <data name="Loading demo…" xml:space="preserve">
     <value>Loading demo…</value>
   </data>
+  <data name="Local only" xml:space="preserve">
+    <value>Local only</value>
+  </data>
   <data name="Log negative" xml:space="preserve">
     <value>Log negative</value>
   </data>
@@ -1337,6 +1340,9 @@
   </data>
   <data name="Run stopwatch with no time alert" xml:space="preserve">
     <value>Run stopwatch with no time alert</value>
+  </data>
+  <data name="Saved on this device only." xml:space="preserve">
+    <value>Saved on this device only.</value>
   </data>
   <data name="Scheduled" xml:space="preserve">
     <value>Scheduled</value>

@@ -540,6 +540,9 @@
   <data name="Local storage is {0}% full. The browser may clear saved changes. Free space or export a backup." xml:space="preserve">
     <value>A helyi tárhely {0}%-ban megtelt. A böngésző törölheti a mentett változásokat. Szabadíts fel helyet, vagy exportálj biztonsági mentést.</value>
   </data>
+  <data name="Local-only mode" xml:space="preserve">
+    <value>Csak helyi mód</value>
+  </data>
   <data name="Long" xml:space="preserve">
     <value>Hosszú</value>
   </data>
@@ -699,6 +702,12 @@
   <data name="Read only" xml:space="preserve">
     <value>Csak olvasható</value>
   </data>
+  <data name="Reset local data" xml:space="preserve">
+    <value>Helyi adatok törlése</value>
+  </data>
+  <data name="Reset local data?" xml:space="preserve">
+    <value>Törlöd a helyi adatokat?</value>
+  </data>
   <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
     <value>A visszaállítás be van ütemezve. Újracsatlakozáskor fut le.</value>
   </data>
@@ -783,6 +792,9 @@
   <data name="Sign in for settings." xml:space="preserve">
     <value>Jelentkezz be a beállításokhoz.</value>
   </data>
+  <data name="Sign in to sync" xml:space="preserve">
+    <value>Bejelentkezés a szinkronizáláshoz</value>
+  </data>
   <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;" xml:space="preserve">
     <value>Bejelentkezve: &lt;strong&gt;{0}&lt;/strong&gt;</value>
   </data>
@@ -836,6 +848,9 @@
   </data>
   <data name="Theme" xml:space="preserve">
     <value>Téma</value>
+  </data>
+  <data name="This removes all habits, dailies, to-dos, and activity stored on this device. Export a backup first if you want to keep a copy." xml:space="preserve">
+    <value>Ez törli az ezen az eszközön tárolt összes szokást, napi feladatot, teendőt és előzményt. Exportálj biztonsági mentést, ha meg szeretnél tartani egy másolatot.</value>
   </data>
   <data name="Timer" xml:space="preserve">
     <value>Időzítő</value>
@@ -893,6 +908,9 @@
   </data>
   <data name="You stay signed in." xml:space="preserve">
     <value>Bejelentkezve maradsz.</value>
+  </data>
+  <data name="Your board and history stay on this device. Nothing is sent to a server." xml:space="preserve">
+    <value>A táblád és az előzményeid ezen az eszközön maradnak. Semmi nem kerül szerverre.</value>
   </data>
   <data name="Your data export" xml:space="preserve">
     <value>Adatexportod</value>

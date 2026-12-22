@@ -20,6 +20,8 @@ public sealed class ClientSessionProvider : IClientSessionProvider, IDisposable
 
     public bool IsLoggedIn => _lastState?.User.Identity?.IsAuthenticated == true;
 
+    public bool IsLocalOnly => LocalOnlyMode.IsLocalOnlyEmail(Email);
+
     public string? Email
     {
         get

@@ -5,6 +5,8 @@ namespace App.Web.Client.Services;
 
 public sealed class WasmCurrentUserKeyProvider(IClientSessionProvider session) : ICurrentUserKeyProvider
 {
+    public bool IsLocalOnly => session.IsLocalOnly;
+
     public Task<string?> GetUserKeyAsync(CancellationToken cancellationToken = default)
     {
         var email = session.Email;
@@ -18,6 +20,6 @@ public sealed class WasmCurrentUserKeyProvider(IClientSessionProvider session) :
 
     public Task<bool> HasAuthAsync(CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(session.IsLoggedIn);
+        return Task.FromResult(!session.IsLocalOnly && session.IsLoggedIn);
     }
 }

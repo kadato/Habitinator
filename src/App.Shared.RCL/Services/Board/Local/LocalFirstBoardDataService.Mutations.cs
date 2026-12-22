@@ -1146,6 +1146,11 @@ public sealed partial class LocalFirstBoardDataService
 
             await EnsureUserScopeAsync(userKey, cancellationToken);
             var result = await action(store, userKey);
+            if (users.IsLocalOnly)
+            {
+                await store.ClearOutboxForUserAsync(userKey, cancellationToken);
+            }
+
             _cache.UpdateAfterMutation(result);
             return result;
         }
@@ -1182,7 +1187,10 @@ public sealed partial class LocalFirstBoardDataService
         }
         finally
         {
-            RequestSyncSoon();
+            if (!users.IsLocalOnly)
+            {
+                RequestSyncSoon();
+            }
         }
     }
 

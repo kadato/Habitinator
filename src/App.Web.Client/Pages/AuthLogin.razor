@@ -1,7 +1,9 @@
 @page "/auth/login"
 @layout GuestLayout
 @using Microsoft.AspNetCore.WebUtilities
+@using global::App.Web.Client.Services
 @inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageMeta Title="@PageTitles.Page(Loc.Common["Sign in"])"
           Description="@Loc.Auth["Sign in to Habitinator."]"
@@ -50,6 +52,17 @@
             </MudButton>
             <p class="guest-login-status" role="status" hidden>@Loc.Auth["Preparing your demo board… this can take a few seconds."]</p>
         </form>
+
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Default"
+                   FullWidth="true"
+                   Size="Size.Large"
+                   Class="mt-2"
+                   Disabled="@_localBusy"
+                   data-enter-local-only="1"
+                   OnClick="ContinueLocallyAsync">
+            @Loc.Auth["Use locally without an account"]
+        </MudButton>
     </ChildContent>
     <Footer>
         <span>@Loc.Auth["New here?"]</span>
@@ -65,11 +78,34 @@
 
     private string? _message;
     private bool _hasError;
+    private bool _localBusy;
 
     protected override void OnInitialized()
     {
         _message = AuthQueryMessages.Resolve(Navigation);
         _hasError = HasErrorQuery(Navigation);
+    }
+
+    private async Task ContinueLocallyAsync()
+    {
+        if (_localBusy)
+        {
+            return;
+        }
+
+        _localBusy = true;
+        try
+        {
+            if (AuthStateProvider is WasmAuthenticationStateProvider wasmAuth)
+            {
+                await wasmAuth.EnterLocalOnlyModeAsync();
+                Navigation.NavigateTo("/");
+            }
+        }
+        finally
+        {
+            _localBusy = false;
+        }
     }
 
     private static bool HasErrorQuery(NavigationManager navigation)

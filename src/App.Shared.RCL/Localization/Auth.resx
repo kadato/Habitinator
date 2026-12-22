@@ -216,6 +216,9 @@
   <data name="Use at least 8 characters. Avoid obvious passwords." xml:space="preserve">
     <value>Use at least 8 characters. Avoid obvious passwords.</value>
   </data>
+  <data name="Use locally without an account" xml:space="preserve">
+    <value>Use locally without an account</value>
+  </data>
   <data name="Welcome to Habitinator" xml:space="preserve">
     <value>Welcome to Habitinator</value>
   </data>

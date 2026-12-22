@@ -53,8 +53,16 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         var status = TakePersistedStatus();
         if (status is { IsAuthenticated: true, Email: not null })
         {
+            await SetLocalOnlyFlagAsync(false);
             await WriteCachedEmailAsync(status.Email);
             _cache = CreateAuthenticationState(status);
+            return _cache;
+        }
+
+        // 1b. Local-only mode stays on this device with no auth API calls.
+        if (await ReadLocalOnlyFlagAsync())
+        {
+            _cache = CreateLocalOnlyAuthenticationState();
             return _cache;
         }
 
@@ -174,6 +182,20 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         }
     }
 
+    public async Task EnterLocalOnlyModeAsync()
+    {
+        await SetLocalOnlyFlagAsync(true);
+        _cache = CreateLocalOnlyAuthenticationState();
+        NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+    }
+
+    public async Task ExitLocalOnlyModeAsync()
+    {
+        await SetLocalOnlyFlagAsync(false);
+        _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
+        NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+    }
+
     private async Task<string?> ReadCachedEmailAsync()
     {
         try
@@ -228,6 +250,40 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         }
     }
 
+    private async Task<bool> ReadLocalOnlyFlagAsync()
+    {
+        try
+        {
+            return _js is IJSInProcessRuntime sync
+                ? sync.Invoke<bool>("habitinatorAuthIdentity.isLocalOnly")
+                : await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isLocalOnly");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Local-only state could not be read.");
+            return false;
+        }
+    }
+
+    private async Task SetLocalOnlyFlagAsync(bool enabled)
+    {
+        try
+        {
+            if (_js is IJSInProcessRuntime sync)
+            {
+                sync.InvokeVoid("habitinatorAuthIdentity.setLocalOnly", enabled);
+            }
+            else
+            {
+                await _js.InvokeVoidAsync("habitinatorAuthIdentity.setLocalOnly", enabled);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Local-only state could not be saved.");
+        }
+    }
+
     private async Task<bool> IsOnlineAsync()
     {
         try
@@ -241,6 +297,18 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             _logger.LogDebug(ex, "Online state could not be read. The app tries the server.");
             return true;
         }
+    }
+
+    private static AuthenticationState CreateLocalOnlyAuthenticationState()
+    {
+        var identity = new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.Name, LocalOnlyMode.Email),
+            new Claim(ClaimTypes.Email, LocalOnlyMode.Email),
+            new Claim(LocalOnlyMode.ClaimType, "true")
+        ], "local");
+
+        return new AuthenticationState(new ClaimsPrincipal(identity));
     }
 
     private static AuthenticationState CreateAuthenticationState(AuthStatusDto status)

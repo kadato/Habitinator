@@ -17,6 +17,9 @@
 .sync-state--idle {
     color: var(--mud-palette-text-disabled);
 }
+.sync-state--local {
+    color: var(--mud-palette-text-secondary);
+}
 
 /* App bar status button. The size, round shape, and icon size match the
    MudIconButton neighbours so the row reads as one cluster. */

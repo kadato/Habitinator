@@ -1,4 +1,7 @@
 @page "/"
+@using global::App.Web.Client.Services
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
 
 <AuthorizeView>
     <Authorized>
@@ -14,6 +17,17 @@
                   CanonicalPath="/"
                   OgImagePath="/og-image.png"
                   Robots="@SeoDefaults.IndexRobots"/>
-        <HomeLanding/>
+        <HomeLanding OnContinueLocally="ContinueLocallyAsync"/>
     </NotAuthorized>
 </AuthorizeView>
+
+@code {
+    private async Task ContinueLocallyAsync()
+    {
+        if (AuthStateProvider is WasmAuthenticationStateProvider wasmAuth)
+        {
+            await wasmAuth.EnterLocalOnlyModeAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+}

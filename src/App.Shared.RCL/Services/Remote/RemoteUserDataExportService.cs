@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 
+using Microsoft.Extensions.DependencyInjection;
+
 namespace App.Shared.RCL.Services.Remote;
 
 public sealed class RemoteUserDataExportService : IUserDataExportService
@@ -10,17 +12,32 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
 
     private readonly IHttpClientFactory _http;
     private readonly ILocalSettingsStore? _localStore;
+    private readonly IClientSessionProvider? _session;
+    private readonly IServiceProvider? _services;
 
-    public RemoteUserDataExportService(IHttpClientFactory http, ILocalSettingsStore? localStore = null)
+    public RemoteUserDataExportService(
+        IHttpClientFactory http,
+        ILocalSettingsStore? localStore = null,
+        IClientSessionProvider? session = null,
+        IServiceProvider? services = null)
     {
         _http = http;
         _localStore = localStore;
+        _session = session;
+        _services = services;
     }
 
     private HttpClient Client => _http.CreateClient("api");
 
     public async Task<UserDataExportDto> ExportAsync(CancellationToken cancellationToken = default)
     {
+        if (_session?.IsLocalOnly == true)
+        {
+            var local = await ExportLocallyAsync(cancellationToken);
+            SaveLastExport(local);
+            return local;
+        }
+
         using var res = await Client.GetAsync("api/account/export", cancellationToken);
         if (res.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -69,6 +86,30 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
             // Corrupt cache reads as a miss. Next export overwrites it.
             return false;
         }
+    }
+
+    private async Task<UserDataExportDto> ExportLocallyAsync(CancellationToken cancellationToken)
+    {
+        if (_services is null)
+        {
+            throw new InvalidOperationException(Loc.Settings["The export could not be loaded."]);
+        }
+
+        try
+        {
+            if (_services.GetService<LocalUserDataExportService>() is { } direct)
+            {
+                return await direct.ExportAsync(cancellationToken);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Singleton hosts such as MAUI resolve scoped LocalUserDataExportService inside a scope.
+        }
+
+        await using var scope = _services.CreateAsyncScope();
+        var scoped = scope.ServiceProvider.GetRequiredService<LocalUserDataExportService>();
+        return await scoped.ExportAsync(cancellationToken);
     }
 
     private void SaveLastExport(UserDataExportDto dto)

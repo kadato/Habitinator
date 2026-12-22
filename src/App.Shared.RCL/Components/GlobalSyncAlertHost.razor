@@ -1,11 +1,13 @@
 @inject IBoardSyncStatus BoardSync
 @inject IUserNotifier UserNotifier
 @inject INotificationSettingsService SettingsService
+@inject IServiceProvider Services
 @implements IDisposable
 
 @code {
     // Sync health lives in `SyncStatusIndicator`, a cloud icon plus text with `role=status`.
     // Toasts stay minimal: "You're offline" and "Couldn't sync". Merges resolve silently.
+    private IClientSessionProvider? _session;
     private NotificationSettings? _settings;
     private bool _wasOffline;
     private string? _lastProblem;
@@ -13,6 +15,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _session = Services.GetService(typeof(IClientSessionProvider)) as IClientSessionProvider;
         if (BoardSync is NoOpBoardSyncStatus)
         {
             return;
@@ -56,6 +59,7 @@
             await LoadSettingsAsync();
         }
 
+        var isLocalOnly = _session?.IsLocalOnly == true;
         var isOffline = BoardSync.IsOffline;
         var isPaused = BoardSync.IsPaused;
         var problem = BoardSync.SyncProblemMessage;
@@ -68,11 +72,11 @@
             {
                 await UserNotifier.NotifyAsync(storageProblem, Severity.Error);
             }
-            else if (alertsEnabled && isOffline && !_wasOffline && !isPaused)
+            else if (alertsEnabled && !isLocalOnly && isOffline && !_wasOffline && !isPaused)
             {
                 await UserNotifier.NotifyAsync(Loc.Board["You're offline"], Severity.Warning);
             }
-            else if (alertsEnabled && !isOffline && !isPaused && !string.IsNullOrEmpty(problem) && !string.Equals(problem, _lastProblem, StringComparison.Ordinal))
+            else if (alertsEnabled && !isLocalOnly && !isOffline && !isPaused && !string.IsNullOrEmpty(problem) && !string.Equals(problem, _lastProblem, StringComparison.Ordinal))
             {
                 await UserNotifier.NotifyAsync(Loc.Board["Couldn't sync"], Severity.Error);
             }

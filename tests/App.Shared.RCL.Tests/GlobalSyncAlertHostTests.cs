@@ -175,6 +175,26 @@ public sealed class GlobalSyncAlertHostTests : IAsyncDisposable
         await _notifier.DidNotReceive().NotifyAsync(Arg.Any<string>(), Arg.Any<Severity>());
     }
 
+    [Fact]
+    public async Task LocalOnly_SuppressesOfflineAndSyncProblemAlerts()
+    {
+        var session = Substitute.For<IClientSessionProvider>();
+        session.IsLoggedIn.Returns(true);
+        session.IsLocalOnly.Returns(true);
+        _ctx.Services.AddSingleton(session);
+        _settingsService.Settings = new NotificationSettings { SyncFailureAlertsEnabled = true };
+        var cut = _ctx.Render<GlobalSyncAlertHost>();
+
+        _boardSync.IsOffline = true;
+        await cut.InvokeAsync(_boardSync.RaiseChanged);
+
+        _boardSync.IsOffline = false;
+        _boardSync.SyncProblemMessage = "boom";
+        await cut.InvokeAsync(_boardSync.RaiseChanged);
+
+        await _notifier.DidNotReceive().NotifyAsync(Arg.Any<string>(), Arg.Any<Severity>());
+    }
+
     private sealed class TestBoardSyncStatus : IBoardSyncStatus
     {
         public bool IsOffline { get; set; }

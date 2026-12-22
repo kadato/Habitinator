@@ -172,6 +172,8 @@ public sealed partial class LocalFirstBoardDataService(
         await store.FlushAsync(cancellationToken);
     }
 
+    public void InvalidateCache() => _cache.Invalidate();
+
     public bool TryGetCachedSnapshot(out BoardSnapshot? snapshot) =>
         _cache.TryGetForDay(userDay.Today, out snapshot);
 
@@ -226,7 +228,7 @@ public sealed partial class LocalFirstBoardDataService(
     // GetSnapshotAsync stays local-only so first paint never waits on network.
     private async Task<BoardSnapshot?> TryFetchAndReplaceIfEmptyAsync(string userKey, CancellationToken cancellationToken)
     {
-        if (syncStatus.IsPaused)
+        if (users.IsLocalOnly || syncStatus.IsPaused)
         {
             return null;
         }
@@ -358,7 +360,7 @@ public sealed partial class LocalFirstBoardDataService(
         // not wait on a round trip for numbers it already has.
         var local = BuildLocalStreakMap(items);
 
-        if (!syncStatus.IsPaused && !syncStatus.IsOffline)
+        if (!users.IsLocalOnly && !syncStatus.IsPaused && !syncStatus.IsOffline)
         {
             RequestStreakRefresh(userKey);
         }

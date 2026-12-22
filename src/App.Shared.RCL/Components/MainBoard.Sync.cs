@@ -23,6 +23,11 @@ public partial class MainBoard
 
     private void OnBoardSyncStatusChanged(object? sender, EventArgs e)
     {
+        if (ClientSession.IsLocalOnly)
+        {
+            return;
+        }
+
         // MainBoard only renders IsSyncing on the Paused and Problem banner buttons,
         // so ignore IsSyncing flips when neither banner is visible. This avoids
         // 3-4 full-board renders per tap.
@@ -150,7 +155,7 @@ public partial class MainBoard
     /// </summary>
     private async Task WaitForInitialSyncAsync()
     {
-        if (BoardSync.IsPaused || BoardSync.IsOffline || BoardSync.LastSyncedUtc is not null)
+        if (ClientSession.IsLocalOnly || BoardSync.IsPaused || BoardSync.IsOffline || BoardSync.LastSyncedUtc is not null)
         {
             return;
         }
@@ -298,7 +303,7 @@ public partial class MainBoard
     /// </summary>
     private async Task SyncAfterRetroAsync()
     {
-        if (BoardSync.IsPaused)
+        if (ClientSession.IsLocalOnly || BoardSync.IsPaused)
         {
             return;
         }

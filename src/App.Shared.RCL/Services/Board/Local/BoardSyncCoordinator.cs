@@ -194,6 +194,11 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         bool bypassPause = false,
         bool allowWhileHidden = false)
     {
+        if (_users.IsLocalOnly)
+        {
+            return;
+        }
+
         // Skip the fallback poll while the tab is hidden or the app is backgrounded.
         // A hidden client stops polling so Neon can suspend. A client that becomes
         // visible syncs immediately. Background sync passes allowWhileHidden so the
@@ -512,17 +517,20 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
             // Pull once right after the first board load so remote changes and the
             // sync status show up without waiting for the first timer tick.
-            try
+            if (!_users.IsLocalOnly)
             {
-                await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogTrace(ex, "Initial board sync failed.");
+                try
+                {
+                    await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogTrace(ex, "Initial board sync failed.");
+                }
             }
 
             while (!cancellationToken.IsCancellationRequested)
@@ -639,7 +647,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private TimeSpan NextSyncDelay()
     {
         TimeSpan baseDelay;
-        if (_pausePreference.IsPaused)
+        if (_users.IsLocalOnly || _pausePreference.IsPaused)
         {
             return Timeout.InfiniteTimeSpan;
         }

@@ -69,6 +69,18 @@
                        data-enhance-nav="false">
                 @Loc.Auth["Create an account"]
             </MudButton>
+            @if (OnContinueLocally.HasDelegate)
+            {
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Default"
+                           FullWidth="true"
+                           Size="Size.Large"
+                           Disabled="@_localBusy"
+                           data-enter-local-only="1"
+                           OnClick="ContinueLocallyAsync">
+                    @Loc.Auth["Use locally without an account"]
+                </MudButton>
+            }
         </div>
     </ChildContent>
 </AuthPageShell>
@@ -79,7 +91,10 @@
 
     [Parameter] public EventCallback OnContinueAsDemoGuest { get; set; }
 
+    [Parameter] public EventCallback OnContinueLocally { get; set; }
+
     private bool _guestBusy;
+    private bool _localBusy;
     private bool _showDeletedMessage;
 
     protected override void OnInitialized()
@@ -102,6 +117,20 @@
         finally
         {
             _guestBusy = false;
+        }
+    }
+
+    private async Task ContinueLocallyAsync()
+    {
+        if (!OnContinueLocally.HasDelegate) return;
+        _localBusy = true;
+        try
+        {
+            await OnContinueLocally.InvokeAsync();
+        }
+        finally
+        {
+            _localBusy = false;
         }
     }
 }

@@ -47,11 +47,18 @@ else
     /// <summary>Drops horizontal padding so the row lines up with the host card text. Keep off inside the profile menu.</summary>
     [Parameter] public bool Flush { get; set; }
 
-    private enum SyncState { Offline, Paused, Error, Syncing, Synced, Idle }
+    private enum SyncState { LocalOnly, Offline, Paused, Error, Syncing, Synced, Idle }
+
+    private IClientSessionProvider? _session;
 
     protected override void OnInitialized()
     {
+        _session = Services.GetService(typeof(IClientSessionProvider)) as IClientSessionProvider;
         BoardSync.Changed += OnBoardSyncChanged;
+        if (_session is not null)
+        {
+            _session.Changed += OnBoardSyncChanged;
+        }
     }
 
     private void OnBoardSyncChanged(object? sender, EventArgs e)
@@ -73,10 +80,18 @@ else
         }
 
         BoardSync.Changed -= OnBoardSyncChanged;
+        if (_session is not null)
+        {
+            _session.Changed -= OnBoardSyncChanged;
+        }
     }
 
     private async Task ShowDetailsAsync()
     {
+        if (_session?.IsLocalOnly == true)
+        {
+            return;
+        }
         try
         {
             if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
@@ -120,6 +135,11 @@ else
 
     private SyncState GetState()
     {
+        if (_session?.IsLocalOnly == true)
+        {
+            return !string.IsNullOrEmpty(BoardSync.LocalStoreProblem) ? SyncState.Error : SyncState.LocalOnly;
+        }
+
         if (BoardSync.IsPaused) return SyncState.Paused;
         if (BoardSync.IsOffline) return SyncState.Offline;
         if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem)) return SyncState.Error;
@@ -131,6 +151,7 @@ else
 
     private static string GetStateClass(SyncState state) => state switch
     {
+        SyncState.LocalOnly => "sync-state--local",
         SyncState.Paused => "sync-state--paused",
         SyncState.Offline => "sync-state--offline",
         SyncState.Error => "sync-state--error",
@@ -141,6 +162,7 @@ else
 
     private static string GetStateIcon(SyncState state) => state switch
     {
+        SyncState.LocalOnly => Icons.Material.Filled.Devices,
         SyncState.Paused => Icons.Material.Filled.PauseCircle,
         SyncState.Offline => Icons.Material.Filled.CloudOff,
         SyncState.Error => Icons.Material.Filled.SyncProblem,
@@ -151,6 +173,10 @@ else
 
     private string GetSyncStatusTooltip()
     {
+        if (_session?.IsLocalOnly == true)
+            return !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
+                ? BoardSync.LocalStoreProblem
+                : Loc.Board["Saved on this device only."];
         if (BoardSync.IsPaused)
             return Loc.Board["Auto-sync is off."];
         if (BoardSync.IsOffline)
@@ -166,6 +192,10 @@ else
 
     private string GetSyncStatusText()
     {
+        if (_session?.IsLocalOnly == true)
+            return !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
+                ? Loc.Board["Not saved"]
+                : Loc.Board["Local only"];
         if (BoardSync.IsPaused)
             return Loc.Board["Paused"];
         if (BoardSync.IsOffline)

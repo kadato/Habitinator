@@ -19,7 +19,9 @@ else
 }
 else if (Session.IsReady)
 {
-    <HomeLanding UseCookieGuestLogin="false" OnContinueAsDemoGuest="ContinueAsDemoGuestAsync"/>
+    <HomeLanding UseCookieGuestLogin="false"
+                 OnContinueAsDemoGuest="ContinueAsDemoGuestAsync"
+                 OnContinueLocally="ContinueLocallyAsync"/>
 }
 
 @code {
@@ -64,5 +66,11 @@ else if (Session.IsReady)
         // This re-renders this component and switches from HomeLanding to MainBoard.
         // No NavigateTo("/") needed - we are already on "/" and the router would not
         // re-create the page component anyway, leaving the board invisible.
+    }
+
+    private async Task ContinueLocallyAsync()
+    {
+        await Session.EnterLocalOnlyModeAsync();
+        Nav.NavigateTo("/");
     }
 }

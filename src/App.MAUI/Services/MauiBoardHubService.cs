@@ -21,7 +21,7 @@ public sealed partial class MauiBoardHubService(
 
     public async Task EnsureConnectedAsync(CancellationToken cancellationToken = default)
     {
-        if (pausePreference.IsPaused)
+        if (!pausePreference.AllowsLiveHub)
         {
             return;
         }

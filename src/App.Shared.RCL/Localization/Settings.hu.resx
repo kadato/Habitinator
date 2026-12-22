@@ -135,11 +135,23 @@
   <data name="Change password" xml:space="preserve">
     <value>Jelszó módosítása</value>
   </data>
+  <data name="Change server" xml:space="preserve">
+    <value>Szerver módosítása</value>
+  </data>
+  <data name="Change server?" xml:space="preserve">
+    <value>Módosítod a szervert?</value>
+  </data>
   <data name="Changes are saved in this browser." xml:space="preserve">
     <value>A módosítások ebben a böngészőben vannak elmentve.</value>
   </data>
   <data name="Changes save as you edit." xml:space="preserve">
     <value>A módosítások szerkesztés közben mentődnek.</value>
+  </data>
+  <data name="Changing the server signs you out and removes {0} unsynced local changes from this device." xml:space="preserve">
+    <value>A szerver módosítása kijelentkeztet, és eltávolít {0} nem szinkronizált helyi változást erről az eszközről.</value>
+  </data>
+  <data name="Changing the server signs you out of your current account on this device." xml:space="preserve">
+    <value>A szerver módosítása kijelentkeztet a jelenlegi fiókodból ezen az eszközön.</value>
   </data>
   <data name="Check for updates" xml:space="preserve">
     <value>Frissítések keresése</value>
@@ -179,6 +191,12 @@
   </data>
   <data name="Connect Gemini web chat, Antigravity, Claude, Cursor, VS Code, OpenCode, or scripts to your board." xml:space="preserve">
     <value>Kapcsolj Gemini webes csevegést, Antigravity, Claude, Cursor, VS Code, OpenCode klienst vagy szkripteket a tábládhoz.</value>
+  </data>
+  <data name="Connect to a self-hosted Habitinator server." xml:space="preserve">
+    <value>Csatlakozz egy saját üzemeltetésű Habitinator szerverhez.</value>
+  </data>
+  <data name="Connection timed out." xml:space="preserve">
+    <value>A kapcsolat időtúllépés miatt megszakadt.</value>
   </data>
   <data name="Copy append command" xml:space="preserve">
     <value>Hozzáfűzési parancs másolása</value>
@@ -279,6 +297,9 @@
   <data name="Cursor or VS Code config copied." xml:space="preserve">
     <value>A Cursor vagy VS Code konfigurációja kimásolva.</value>
   </data>
+  <data name="Custom server" xml:space="preserve">
+    <value>Egyéni szerver</value>
+  </data>
   <data name="Custom: {0}" xml:space="preserve">
     <value>Egyéni: {0}</value>
   </data>
@@ -324,6 +345,9 @@
   <data name="Default" xml:space="preserve">
     <value>Alapértelmezett</value>
   </data>
+  <data name="Default: {0}" xml:space="preserve">
+    <value>Alapértelmezett: {0}</value>
+  </data>
   <data name="Delete account" xml:space="preserve">
     <value>Fiók törlése</value>
   </data>
@@ -368,6 +392,9 @@
   </data>
   <data name="Enter a new password." xml:space="preserve">
     <value>Add meg az új jelszót.</value>
+  </data>
+  <data name="Enter a valid http:// or https:// URL." xml:space="preserve">
+    <value>Adj meg egy érvényes http:// vagy https:// címet.</value>
   </data>
   <data name="Enter your current password." xml:space="preserve">
     <value>Add meg a jelenlegi jelszavadat.</value>
@@ -708,6 +735,9 @@
   <data name="Reset local data?" xml:space="preserve">
     <value>Törlöd a helyi adatokat?</value>
   </data>
+  <data name="Reset to default" xml:space="preserve">
+    <value>Alapértelmezett visszaállítása</value>
+  </data>
   <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
     <value>A visszaállítás be van ütemezve. Újracsatlakozáskor fut le.</value>
   </data>
@@ -753,6 +783,9 @@
   <data name="Saturday" xml:space="preserve">
     <value>szombat</value>
   </data>
+  <data name="Save" xml:space="preserve">
+    <value>Mentés</value>
+  </data>
   <data name="Save the token as an environment variable:" xml:space="preserve">
     <value>Mentsd a tokent környezeti változóként:</value>
   </data>
@@ -761,6 +794,24 @@
   </data>
   <data name="Scope" xml:space="preserve">
     <value>Hatókör</value>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>Szerver</value>
+  </data>
+  <data name="Server is reachable." xml:space="preserve">
+    <value>A szerver elérhető.</value>
+  </data>
+  <data name="Server reset to default." xml:space="preserve">
+    <value>A szerver visszaállítva az alapértelmezettre.</value>
+  </data>
+  <data name="Server returned HTTP {0}." xml:space="preserve">
+    <value>A szerver HTTP {0} választ adott.</value>
+  </data>
+  <data name="Server URL" xml:space="preserve">
+    <value>Szerver URL</value>
+  </data>
+  <data name="Server URL saved." xml:space="preserve">
+    <value>Szerver URL mentve.</value>
   </data>
   <data name="Session" xml:space="preserve">
     <value>Munkamenet</value>

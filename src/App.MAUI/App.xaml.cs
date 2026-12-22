@@ -39,7 +39,8 @@ public partial class App : Application
         var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("App");
         try
         {
-            if (sp.GetService(typeof(BoardSyncCoordinator)) is BoardSyncCoordinator sync)
+            if (sp.GetService(typeof(IApiSession)) is not IApiSession { IsLocalOnly: true }
+                && sp.GetService(typeof(BoardSyncCoordinator)) is BoardSyncCoordinator sync)
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 await sync.RunPullAndDrainAsync(notifyOnProgress: false, cts.Token);
@@ -56,6 +57,17 @@ public partial class App : Application
         finally
         {
             SetSyncActive(false);
+            if (sp.GetService(typeof(MauiBoardHubService)) is MauiBoardHubService hub)
+            {
+                try
+                {
+                    await hub.DisconnectAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger?.LogDebug(ex, "Disconnecting SignalR before backgrounding failed.");
+                }
+            }
         }
     }
 
@@ -115,6 +127,11 @@ public partial class App : Application
     private static void RequestHubAndSync()
     {
         if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        {
+            return;
+        }
+
+        if (sp.GetService(typeof(IApiSession)) is IApiSession { IsLocalOnly: true })
         {
             return;
         }

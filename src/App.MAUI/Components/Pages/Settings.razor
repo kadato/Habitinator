@@ -33,20 +33,48 @@
     }
     else if (_settingsIndex == SettingsSections.Account)
     {
-        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
-            <MudStack Spacing="2">
-                <MudText Typo="Typo.subtitle1" Class="mb-1">@Loc.Settings["Session"]</MudText>
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
-                    @Loc.Settings["Signed in as <strong>{0}</strong>", Session.Email]
-                </MudText>
-                <SyncStatusIndicator IconOnly="false" Flush />
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="mt-2 align-self-end" OnClick="LogoutAsync">
-                    @Loc.Common["Log out"]
-                </MudButton>
-            </MudStack>
-        </MudPaper>
+        @if (Session.IsLocalOnly)
+        {
+            <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+                <MudStack Spacing="2">
+                    <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Local-only mode"]</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
+                        @Loc.Settings["Your board and history stay on this device. Nothing is sent to a server."]
+                    </MudText>
+                    <SyncStatusIndicator IconOnly="false" Flush />
+                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-2 justify-end">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SignInToSyncAsync">
+                            @Loc.Settings["Sign in to sync"]
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ResetLocalDataAsync">
+                            @Loc.Settings["Reset local data"]
+                        </MudButton>
+                    </MudStack>
+                </MudStack>
+            </MudPaper>
 
-        <SyncPauseSection />
+            <MauiServerUrlSection />
+        }
+        else
+        {
+            <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+                <MudStack Spacing="2">
+                    <MudText Typo="Typo.subtitle1" Class="mb-1">@Loc.Settings["Session"]</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1 d-block">
+                        @Loc.Settings["Signed in as <strong>{0}</strong>", Session.Email]
+                    </MudText>
+                    <SyncStatusIndicator IconOnly="false" Flush />
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="mt-2 align-self-end" OnClick="LogoutAsync">
+                        @Loc.Common["Log out"]
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+
+            <SyncPauseSection />
+
+            <MauiServerUrlSection ConfirmBeforeChangeAsync="ConfirmBeforeServerChangeAsync"
+                                  OnServerChanged="HandleServerChangedAsync" />
+        }
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
@@ -134,6 +162,74 @@
         }
 
         await SignOutAsync();
+    }
+
+    private async Task SignInToSyncAsync()
+    {
+        await Session.ExitLocalOnlyModeAsync();
+        Nav.NavigateTo("/auth/login");
+    }
+
+    private async Task ResetLocalDataAsync()
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            Loc.Settings["Reset local data?"],
+            Loc.Settings["This removes all habits, dailies, to-dos, and activity stored on this device. Export a backup first if you want to keep a copy."],
+            Loc.Settings["Reset local data"],
+            null,
+            Loc.Settings["Cancel"]);
+
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        await SignOutAsync();
+    }
+
+    private async Task<bool> ConfirmBeforeServerChangeAsync()
+    {
+        if (!Session.IsLoggedIn || Session.IsLocalOnly)
+        {
+            return true;
+        }
+
+        var pending = 0;
+        try
+        {
+            pending = await BoardData.GetPendingOutboxCountAsync();
+        }
+        catch
+        {
+            // Never block switching servers on a failed outbox count.
+        }
+
+        var message = pending > 0
+            ? Loc.Settings["Changing the server signs you out and removes {0} unsynced local changes from this device.", pending]
+            : Loc.Settings["Changing the server signs you out of your current account on this device."];
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            Loc.Settings["Change server?"],
+            message,
+            Loc.Settings["Change server"],
+            null,
+            Loc.Settings["Cancel"]);
+
+        if (confirmed != true)
+        {
+            return false;
+        }
+
+        await ClearAiChatAsync();
+        return true;
+    }
+
+    private async Task HandleServerChangedAsync()
+    {
+        if (Session.IsLoggedIn && !Session.IsLocalOnly)
+        {
+            await Session.ClearSessionAsync();
+        }
     }
 
     private Task HandleAccountDeletedAsync() => SignOutAsync();

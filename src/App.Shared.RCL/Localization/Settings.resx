@@ -135,11 +135,23 @@
   <data name="Change password" xml:space="preserve">
     <value>Change password</value>
   </data>
+  <data name="Change server" xml:space="preserve">
+    <value>Change server</value>
+  </data>
+  <data name="Change server?" xml:space="preserve">
+    <value>Change server?</value>
+  </data>
   <data name="Changes are saved in this browser." xml:space="preserve">
     <value>Changes are saved in this browser.</value>
   </data>
   <data name="Changes save as you edit." xml:space="preserve">
     <value>Changes save as you edit.</value>
+  </data>
+  <data name="Changing the server signs you out and removes {0} unsynced local changes from this device." xml:space="preserve">
+    <value>Changing the server signs you out and removes {0} unsynced local changes from this device.</value>
+  </data>
+  <data name="Changing the server signs you out of your current account on this device." xml:space="preserve">
+    <value>Changing the server signs you out of your current account on this device.</value>
   </data>
   <data name="Check for updates" xml:space="preserve">
     <value>Check for updates</value>
@@ -179,6 +191,12 @@
   </data>
   <data name="Connect Gemini web chat, Antigravity, Claude, Cursor, VS Code, OpenCode, or scripts to your board." xml:space="preserve">
     <value>Connect Gemini web chat, Antigravity, Claude, Cursor, VS Code, OpenCode, or scripts to your board.</value>
+  </data>
+  <data name="Connect to a self-hosted Habitinator server." xml:space="preserve">
+    <value>Connect to a self-hosted Habitinator server.</value>
+  </data>
+  <data name="Connection timed out." xml:space="preserve">
+    <value>Connection timed out.</value>
   </data>
   <data name="Copy append command" xml:space="preserve">
     <value>Copy append command</value>
@@ -279,6 +297,9 @@
   <data name="Cursor or VS Code config copied." xml:space="preserve">
     <value>Cursor or VS Code config copied.</value>
   </data>
+  <data name="Custom server" xml:space="preserve">
+    <value>Custom server</value>
+  </data>
   <data name="Custom: {0}" xml:space="preserve">
     <value>Custom: {0}</value>
   </data>
@@ -324,6 +345,9 @@
   <data name="Default" xml:space="preserve">
     <value>Default</value>
   </data>
+  <data name="Default: {0}" xml:space="preserve">
+    <value>Default: {0}</value>
+  </data>
   <data name="Delete account" xml:space="preserve">
     <value>Delete account</value>
   </data>
@@ -368,6 +392,9 @@
   </data>
   <data name="Enter a new password." xml:space="preserve">
     <value>Enter a new password.</value>
+  </data>
+  <data name="Enter a valid http:// or https:// URL." xml:space="preserve">
+    <value>Enter a valid http:// or https:// URL.</value>
   </data>
   <data name="Enter your current password." xml:space="preserve">
     <value>Enter your current password.</value>
@@ -708,6 +735,9 @@
   <data name="Reset local data?" xml:space="preserve">
     <value>Reset local data?</value>
   </data>
+  <data name="Reset to default" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
   <data name="Restore is queued. It runs when you reconnect." xml:space="preserve">
     <value>Restore is queued. It runs when you reconnect.</value>
   </data>
@@ -753,6 +783,9 @@
   <data name="Saturday" xml:space="preserve">
     <value>Saturday</value>
   </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
   <data name="Save the token as an environment variable:" xml:space="preserve">
     <value>Save the token as an environment variable:</value>
   </data>
@@ -761,6 +794,24 @@
   </data>
   <data name="Scope" xml:space="preserve">
     <value>Scope</value>
+  </data>
+  <data name="Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Server is reachable." xml:space="preserve">
+    <value>Server is reachable.</value>
+  </data>
+  <data name="Server reset to default." xml:space="preserve">
+    <value>Server reset to default.</value>
+  </data>
+  <data name="Server returned HTTP {0}." xml:space="preserve">
+    <value>Server returned HTTP {0}.</value>
+  </data>
+  <data name="Server URL" xml:space="preserve">
+    <value>Server URL</value>
+  </data>
+  <data name="Server URL saved." xml:space="preserve">
+    <value>Server URL saved.</value>
   </data>
   <data name="Session" xml:space="preserve">
     <value>Session</value>

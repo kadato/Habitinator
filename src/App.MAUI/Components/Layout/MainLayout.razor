@@ -202,12 +202,12 @@
     {
         try
         {
-            if (Session.IsLoggedIn)
+            if (Session.IsLoggedIn && !Session.IsLocalOnly)
             {
                 // Let the board sync run before the stats warmup. The warmup is
                 // only useful when the user opens Statistics.
                 await Task.Delay(TimeSpan.FromSeconds(2));
-                if (!Session.IsLoggedIn)
+                if (!Session.IsLoggedIn || Session.IsLocalOnly)
                 {
                     return;
                 }

@@ -1,0 +1,277 @@
+@inject MauiApiEndpointOptions ApiEndpoint
+@inject IHttpClientFactory HttpClientFactory
+@implements IDisposable
+
+@if (Collapsible)
+{
+    <div class="mt-3">
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Secondary"
+                   Size="Size.Small"
+                   FullWidth="true"
+                   EndIcon="@(_expanded ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                   OnClick="ToggleExpanded">
+            @Loc.Settings["Custom server"]
+        </MudButton>
+
+        @if (_expanded)
+        {
+            <MudPaper Class="pa-3 mt-1" Elevation="0" Outlined="true">
+                @RenderForm()
+            </MudPaper>
+        }
+    </div>
+}
+else
+{
+    <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Server"]</MudText>
+            @RenderForm()
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public bool Collapsible { get; set; }
+
+    [Parameter] public Func<Task<bool>>? ConfirmBeforeChangeAsync { get; set; }
+
+    [Parameter] public EventCallback OnServerChanged { get; set; }
+
+    private string _urlInput = string.Empty;
+    private bool _expanded;
+    private bool _busy;
+    private bool _testing;
+    private string? _statusMessage;
+    private Severity _statusSeverity = Severity.Info;
+
+    private string DefaultDisplayUrl => TrimTrailingSlash(ApiEndpoint.DefaultBaseUrlWithTrailingSlash);
+
+    protected override void OnInitialized()
+    {
+        _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
+        _expanded = !Collapsible || ApiEndpoint.IsCustomUrl;
+        ApiEndpoint.Changed += OnEndpointChanged;
+    }
+
+    private RenderFragment RenderForm() => __builder =>
+    {
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @Loc.Settings["Connect to a self-hosted Habitinator server."]
+            </MudText>
+            <MudTextField T="string"
+                          Value="@_urlInput"
+                          ValueChanged="OnUrlInputChanged"
+                          Immediate="true"
+                          Label="@Loc.Settings["Server URL"]"
+                          Placeholder="@DefaultDisplayUrl"
+                          HelperText="@Loc.Settings["Default: {0}", DefaultDisplayUrl]"
+                          InputType="InputType.Url"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Disabled="@_busy" />
+
+            @if (!string.IsNullOrWhiteSpace(_statusMessage))
+            {
+                <MudAlert Severity="@_statusSeverity" Dense="true" Variant="Variant.Outlined">
+                    @_statusMessage
+                </MudAlert>
+            }
+
+            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" AlignItems="AlignItems.Center">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_urlInput) || IsInputSameAsCurrent())"
+                           OnClick="SaveAsync">
+                    @Loc.Settings["Save"]
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(_urlInput))"
+                           OnClick="TestConnectionAsync">
+                    @(_testing ? Loc.Settings["Testing…"] : Loc.Settings["Test connection"])
+                </MudButton>
+                @if (ApiEndpoint.IsCustomUrl)
+                {
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Secondary"
+                               Size="Size.Small"
+                               Disabled="@_busy"
+                               OnClick="ResetToDefaultAsync">
+                        @Loc.Settings["Reset to default"]
+                    </MudButton>
+                }
+            </MudStack>
+        </MudStack>
+    };
+
+    private void ToggleExpanded() => _expanded = !_expanded;
+
+    private void OnUrlInputChanged(string value)
+    {
+        _urlInput = value;
+        _statusMessage = null;
+    }
+
+    private bool IsInputSameAsCurrent()
+    {
+        return MauiApiEndpointOptions.TryNormalizeUrl(_urlInput, out var normalized, out _)
+            && string.Equals(normalized, ApiEndpoint.BaseUrlWithTrailingSlash, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!MauiApiEndpointOptions.TryNormalizeUrl(_urlInput, out var normalized, out var validationError)
+            || normalized is null)
+        {
+            _statusMessage = validationError;
+            _statusSeverity = Severity.Error;
+            return;
+        }
+
+        if (string.Equals(normalized, ApiEndpoint.BaseUrlWithTrailingSlash, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            if (ConfirmBeforeChangeAsync is not null && !await ConfirmBeforeChangeAsync())
+            {
+                return;
+            }
+
+            if (!ApiEndpoint.TrySetCustomUrl(normalized, out var setError))
+            {
+                _statusMessage = setError;
+                _statusSeverity = Severity.Error;
+                return;
+            }
+
+            _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
+            _statusMessage = ApiEndpoint.IsCustomUrl
+                ? Loc.Settings["Server URL saved."]
+                : Loc.Settings["Server reset to default."];
+            _statusSeverity = Severity.Success;
+
+            if (OnServerChanged.HasDelegate)
+            {
+                await OnServerChanged.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task TestConnectionAsync()
+    {
+        if (!MauiApiEndpointOptions.TryNormalizeUrl(_urlInput, out var normalized, out var validationError)
+            || normalized is null)
+        {
+            _statusMessage = validationError;
+            _statusSeverity = Severity.Error;
+            return;
+        }
+
+        _busy = true;
+        _testing = true;
+        _statusMessage = null;
+        try
+        {
+            var client = HttpClientFactory.CreateClient();
+            var healthUri = new Uri(new Uri(normalized, UriKind.Absolute), "health");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var response = await client.GetAsync(healthUri, cts.Token);
+            if (response.IsSuccessStatusCode)
+            {
+                _statusMessage = Loc.Settings["Server is reachable."];
+                _statusSeverity = Severity.Success;
+            }
+            else
+            {
+                _statusMessage = Loc.Settings["Server returned HTTP {0}.", (int)response.StatusCode];
+                _statusSeverity = Severity.Error;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _statusMessage = Loc.Settings["Connection timed out."];
+            _statusSeverity = Severity.Error;
+        }
+        catch (HttpRequestException)
+        {
+            _statusMessage = Loc.System["Couldn't reach the server."];
+            _statusSeverity = Severity.Error;
+        }
+        finally
+        {
+            _testing = false;
+            _busy = false;
+        }
+    }
+
+    private async Task ResetToDefaultAsync()
+    {
+        if (!ApiEndpoint.IsCustomUrl)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            if (ConfirmBeforeChangeAsync is not null && !await ConfirmBeforeChangeAsync())
+            {
+                return;
+            }
+
+            ApiEndpoint.ResetToDefault();
+            _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
+            _statusMessage = Loc.Settings["Server reset to default."];
+            _statusSeverity = Severity.Success;
+
+            if (OnServerChanged.HasDelegate)
+            {
+                await OnServerChanged.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void OnEndpointChanged(object? sender, EventArgs e)
+    {
+        _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
+        if (ApiEndpoint.IsCustomUrl)
+        {
+            _expanded = true;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string TrimTrailingSlash(string url) => url.TrimEnd('/');
+
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            ApiEndpoint.Changed -= OnEndpointChanged;
+        }
+    }
+}

@@ -67,9 +67,10 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddHabitinatorMudServices();
         var apiBase = MauiAppSettings.ResolveApiBaseUrl(builder.Configuration).TrimEnd('/') + "/";
-        builder.Services.AddSingleton(_ => new MauiApiEndpointOptions(apiBase));
         builder.Services.AddSingleton<IAuthTokenStore, AuthTokenStore>();
         builder.Services.AddSingleton<ILocalSettingsStore, MauiLocalSettingsStore>();
+        builder.Services.AddSingleton(sp =>
+            new MauiApiEndpointOptions(apiBase, sp.GetRequiredService<ILocalSettingsStore>()));
         builder.Services.AddSingleton<IClientSessionProvider>(sp => sp.GetRequiredService<IApiSession>());
         var localBoardDbPath = Path.Combine(FileSystem.AppDataDirectory, "habitinator-board-local.db");
         builder.Services.AddDbContextFactory<LocalBoardDbContext>(o =>
@@ -98,10 +99,15 @@ public static class MauiProgram
         builder.Services.AddSingleton<MauiBoardHubService>();
         builder.Services.AddSingleton<MauiDailyReminderService>();
         builder.Services.AddSingleton<MauiTodayDailiesWidgetService>();
+        builder.Services.AddTransient<DynamicBaseAddressHandler>();
         builder.Services.AddTransient<AuthMessageHandler>();
         builder.Services.AddTransient<ClearSessionOnUnauthorizedHandler>();
-        builder.Services.AddHttpClient("apiAuth", c => c.BaseAddress = new Uri(apiBase));
-        builder.Services.AddHttpClient("api", c => c.BaseAddress = new Uri(apiBase))
+        builder.Services.AddHttpClient("apiAuth", (sp, c) =>
+                c.BaseAddress = new Uri(sp.GetRequiredService<MauiApiEndpointOptions>().BaseUrlWithTrailingSlash))
+            .AddHttpMessageHandler<DynamicBaseAddressHandler>();
+        builder.Services.AddHttpClient("api", (sp, c) =>
+                c.BaseAddress = new Uri(sp.GetRequiredService<MauiApiEndpointOptions>().BaseUrlWithTrailingSlash))
+            .AddHttpMessageHandler<DynamicBaseAddressHandler>()
             .AddHttpMessageHandler<AuthMessageHandler>()
             .AddHttpMessageHandler<ClearSessionOnUnauthorizedHandler>()
             .AddStandardResilienceHandler(static options =>

@@ -16,7 +16,7 @@ public sealed partial class ClearSessionOnUnauthorizedHandler : DelegatingHandle
         CancellationToken cancellationToken)
     {
         var res = await base.SendAsync(request, cancellationToken);
-        if (res.StatusCode == HttpStatusCode.Unauthorized && _session.IsLoggedIn)
+        if (res.StatusCode == HttpStatusCode.Unauthorized && _session.IsLoggedIn && !_session.IsLocalOnly)
         {
             await _session.ClearAuthOnlyAsync(null, cancellationToken);
         }

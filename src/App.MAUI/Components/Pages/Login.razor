@@ -74,6 +74,18 @@
         {
             <p class="guest-login-status" role="status">@Loc.Auth["Preparing your demo board… this can take a few seconds."]</p>
         }
+
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Primary"
+                   FullWidth="true"
+                   Size="Size.Large"
+                   Class="mt-2"
+                   Disabled="_busy"
+                   OnClick="ContinueLocallyAsync">
+            @Loc.Auth["Use locally without an account"]
+        </MudButton>
+
+        <MauiServerUrlSection Collapsible="true" />
     </ChildContent>
     <Footer>
         <span>@Loc.Auth["New here?"]</span>
@@ -179,6 +191,20 @@
         {
             _busy = false;
             _guestBusy = false;
+        }
+    }
+
+    private async Task ContinueLocallyAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Session.EnterLocalOnlyModeAsync();
+            Nav.NavigateTo("/");
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

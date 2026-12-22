@@ -41,6 +41,8 @@
     <PackageVersion Include="Microsoft.Extensions.Identity.Stores" Version="$(DotNetVersion)" />
     <!-- Direct reference in App.Web overrides the vulnerable transitive 10.0.2 from IdentityModel.Tokens (GHSA-jhxf-6qff-p2jg). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(DotNetVersion)" />
+    <!-- Direct references in App.Web and AppHost override vulnerable transitive YamlDotNet 16.3.0 / 18.1.0 (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(DotNetVersion)" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="$(DotNetVersion)" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />

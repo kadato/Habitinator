@@ -7,21 +7,44 @@
 
 <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
     <MudStack Spacing="2">
-        <MudText Typo="Typo.subtitle1" Class="mb-1">@Loc.Settings["Sync"]</MudText>
-        <MudSwitch T="bool"
-                   Label="@Loc.Settings["Pause automatic sync"]"
-                   Color="Color.Primary"
-                   Value="_paused"
-                   ValueChanged="OnPausedChanged" />
-        @if (_paused)
+        <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Sync"]</MudText>
+        <MudRadioGroup T="BoardSyncMode"
+                       Value="_mode"
+                       ValueChanged="OnModeChanged">
+            <MudStack Spacing="1">
+                <MudRadio Value="BoardSyncMode.Automatic" Color="Color.Primary" Dense="true">
+                    @Loc.Settings["Automatic"]
+                </MudRadio>
+                <MudRadio Value="BoardSyncMode.OnDemand" Color="Color.Primary" Dense="true">
+                    @Loc.Settings["On edits and open"]
+                </MudRadio>
+                <MudRadio Value="BoardSyncMode.Paused" Color="Color.Primary" Dense="true">
+                    @Loc.Settings["Pause automatic sync"]
+                </MudRadio>
+            </MudStack>
+        </MudRadioGroup>
+        @if (_mode == BoardSyncMode.OnDemand)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @Loc.Settings["Syncs after changes and when you open the app. No background polling."]
+                @if (BoardSync.PendingCount > 0)
+                {
+                    <span> @Loc.Settings["{0} waiting.", BoardSync.PendingCount]</span>
+                }
+            </MudText>
+        }
+        else if (_mode == BoardSyncMode.Paused)
         {
             <MudText Typo="Typo.caption" Color="Color.Warning">
                 @Loc.Settings["Auto-sync off. Changes stay here until Sync now."]
                 @if (BoardSync.PendingCount > 0)
                 {
-                    <span>@Loc.Settings["{0} waiting.", BoardSync.PendingCount]</span>
+                    <span> @Loc.Settings["{0} waiting.", BoardSync.PendingCount]</span>
                 }
             </MudText>
+        }
+        @if (_mode != BoardSyncMode.Automatic || BoardSync.PendingCount > 0)
+        {
             <div>
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
@@ -36,13 +59,13 @@
 </MudPaper>
 
 @code {
-    private bool _paused;
+    private BoardSyncMode _mode;
 
     protected override void OnInitialized()
     {
-        _paused = PausePreference.IsPaused;
+        _mode = PausePreference.Mode;
         BoardSync.Changed += OnBoardSyncChanged;
-        PausePreference.PausedChanged += OnPreferenceChanged;
+        PausePreference.ModeChanged += OnPreferenceModeChanged;
     }
 
     private void OnBoardSyncChanged(object? sender, EventArgs e)
@@ -50,17 +73,17 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private void OnPreferenceChanged(object? sender, bool paused)
+    private void OnPreferenceModeChanged(object? sender, BoardSyncMode mode)
     {
-        _paused = paused;
+        _mode = mode;
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private async Task OnPausedChanged(bool paused)
+    private async Task OnModeChanged(BoardSyncMode mode)
     {
-        _paused = paused;
-        PausePreference.SetPaused(paused);
-        if (!paused)
+        _mode = mode;
+        PausePreference.SetMode(mode);
+        if (mode != BoardSyncMode.Paused)
         {
             await SyncNowAsync();
         }
@@ -91,7 +114,7 @@
         if (disposing)
         {
             BoardSync.Changed -= OnBoardSyncChanged;
-            PausePreference.PausedChanged -= OnPreferenceChanged;
+            PausePreference.ModeChanged -= OnPreferenceModeChanged;
         }
     }
 }

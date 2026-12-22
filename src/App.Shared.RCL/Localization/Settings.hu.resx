@@ -90,6 +90,9 @@
   <data name="Auto-sync off. Changes stay here until Sync now." xml:space="preserve">
     <value>Az automatikus szinkronizálás ki van kapcsolva. A módosítások itt maradnak, amíg rá nem nyomsz a Szinkronizálás most gombra.</value>
   </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatikus</value>
+  </data>
   <data name="Basic" xml:space="preserve">
     <value>Alap</value>
   </data>
@@ -612,6 +615,9 @@
   <data name="Offline. Showing the last synced data." xml:space="preserve">
     <value>Offline. Az utoljára szinkronizált adatok láthatók.</value>
   </data>
+  <data name="On edits and open" xml:space="preserve">
+    <value>Módosításkor és megnyitáskor</value>
+  </data>
   <data name="Only when dailies are still open." xml:space="preserve">
     <value>Csak ha a napi teendők még nyitva vannak.</value>
   </data>
@@ -803,6 +809,9 @@
   </data>
   <data name="Synced." xml:space="preserve">
     <value>Szinkronizálva.</value>
+  </data>
+  <data name="Syncs after changes and when you open the app. No background polling." xml:space="preserve">
+    <value>Módosítások után és az alkalmazás megnyitásakor szinkronizál. Háttérben nem kérdez le.</value>
   </data>
   <data name="Terminal or curl" xml:space="preserve">
     <value>Terminál vagy curl</value>

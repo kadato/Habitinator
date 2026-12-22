@@ -1227,7 +1227,7 @@ public sealed partial class LocalFirstBoardDataService
     {
         try
         {
-            services.GetService<IBoardSyncRequestor>()?.RequestSync();
+            services.GetService<IBoardSyncRequestor>()?.RequestDebouncedSync();
         }
         catch (Exception ex)
         {

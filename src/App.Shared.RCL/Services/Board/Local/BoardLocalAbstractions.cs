@@ -18,6 +18,12 @@ public interface IBoardSyncRequestor
     void RequestSync(bool notifyOnProgress = true);
 
     /// <summary>
+    ///     Queues a sync that coalesces rapid local edits in <see cref="BoardSyncMode.OnDemand" /> mode
+    ///     so a burst of edits wakes the server once instead of on every tap.
+    /// </summary>
+    void RequestDebouncedSync(bool notifyOnProgress = true) => RequestSync(notifyOnProgress);
+
+    /// <summary>
     ///     Drains and pulls even while the tab or window is hidden. The service worker's
     ///     background sync calls this after connectivity returns. It still respects the
     ///     pause preference and the offline check.

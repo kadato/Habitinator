@@ -90,6 +90,9 @@
   <data name="Auto-sync off. Changes stay here until Sync now." xml:space="preserve">
     <value>Auto-sync off. Changes stay here until Sync now.</value>
   </data>
+  <data name="Automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
   <data name="Basic" xml:space="preserve">
     <value>Basic</value>
   </data>
@@ -612,6 +615,9 @@
   <data name="Offline. Showing the last synced data." xml:space="preserve">
     <value>Offline. Showing the last synced data.</value>
   </data>
+  <data name="On edits and open" xml:space="preserve">
+    <value>On edits and open</value>
+  </data>
   <data name="Only when dailies are still open." xml:space="preserve">
     <value>Only when dailies are still open.</value>
   </data>
@@ -803,6 +809,9 @@
   </data>
   <data name="Synced." xml:space="preserve">
     <value>Synced.</value>
+  </data>
+  <data name="Syncs after changes and when you open the app. No background polling." xml:space="preserve">
+    <value>Syncs after changes and when you open the app. No background polling.</value>
   </data>
   <data name="Terminal or curl" xml:space="preserve">
     <value>Terminal or curl</value>

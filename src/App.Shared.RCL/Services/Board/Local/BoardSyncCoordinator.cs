@@ -15,8 +15,9 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
     private static readonly TimeSpan ActiveSyncInterval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RetrySyncInterval = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan IdleSyncInterval = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan BackgroundSyncInterval = TimeSpan.FromMinutes(15);
+    internal static readonly TimeSpan IdleSyncInterval = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan BackgroundSyncInterval = TimeSpan.FromMinutes(30);
+    internal static readonly TimeSpan DefaultOnDemandEditDebounce = TimeSpan.FromSeconds(3);
 
     public static string PausedProblemMessage => Loc.System["Auto-sync is off."];
 
@@ -30,6 +31,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private readonly IServiceProvider _services;
     private readonly Func<bool> _isOfflineProbe;
     private readonly IBoardSyncLeaseProvider? _leaseProvider;
+    private readonly TimeSpan _onDemandEditDebounce;
     private readonly SemaphoreSlim _run = new(1, 1);
     private readonly CancellationTokenSource _appStopping = new();
     private readonly Channel<SyncRequest> _syncChannel = Channel.CreateBounded<SyncRequest>(new BoundedChannelOptions(1)
@@ -40,7 +42,11 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private int _started;
     private bool _disposed;
 
-    private readonly record struct SyncRequest(bool NotifyOnProgress, bool AllowWhileHidden);
+    private readonly record struct SyncRequest(
+        bool NotifyOnProgress,
+        bool AllowWhileHidden,
+        bool Debounce = false,
+        bool ReevaluateScheduleOnly = false);
 
     public BoardSyncCoordinator(
         LocalFirstBoardDataService board,
@@ -52,7 +58,8 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         ILogger<BoardSyncCoordinator> logger,
         IServiceProvider services,
         Func<bool>? isOfflineProbe = null,
-        IBoardSyncLeaseProvider? leaseProvider = null)
+        IBoardSyncLeaseProvider? leaseProvider = null,
+        TimeSpan? onDemandEditDebounce = null)
     {
         _board = board;
         _users = users;
@@ -64,6 +71,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         _services = services;
         _isOfflineProbe = isOfflineProbe ?? (() => false);
         _leaseProvider = leaseProvider;
+        _onDemandEditDebounce = onDemandEditDebounce ?? DefaultOnDemandEditDebounce;
+        _pausePreference.ModeChanged += OnSyncModeChanged;
+    }
+
+    private void OnSyncModeChanged(object? sender, BoardSyncMode mode)
+    {
+        _syncChannel.Writer.TryWrite(new SyncRequest(
+            NotifyOnProgress: false,
+            AllowWhileHidden: false,
+            Debounce: false,
+            ReevaluateScheduleOnly: true));
     }
 
     /// <summary>
@@ -101,6 +119,11 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     public void RequestSync(bool notifyOnProgress = true)
     {
         _syncChannel.Writer.TryWrite(new SyncRequest(notifyOnProgress, AllowWhileHidden: false));
+    }
+
+    public void RequestDebouncedSync(bool notifyOnProgress = true)
+    {
+        _syncChannel.Writer.TryWrite(new SyncRequest(notifyOnProgress, AllowWhileHidden: false, Debounce: true));
     }
 
     public void RequestBackgroundSync()
@@ -506,17 +529,49 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             {
                 var notifyOnProgress = true;
                 var allowWhileHidden = false;
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
-                var delayTask = Task.Delay(NextSyncDelay(), cts.Token);
-                var completed = await Task.WhenAny(channelTask, delayTask);
-                await cts.CancelAsync();
+                var shouldDebounce = false;
+                var reevaluateOnly = false;
+                var nextDelay = NextSyncDelay();
 
-                if (completed == channelTask)
+                if (nextDelay == Timeout.InfiniteTimeSpan)
                 {
-                    var request = await channelTask;
+                    var request = await _syncChannel.Reader.ReadAsync(cancellationToken);
                     notifyOnProgress = request.NotifyOnProgress;
                     allowWhileHidden = request.AllowWhileHidden;
+                    shouldDebounce = request.Debounce;
+                    reevaluateOnly = request.ReevaluateScheduleOnly;
+                }
+                else
+                {
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
+                    var delayTask = Task.Delay(nextDelay, cts.Token);
+                    var completed = await Task.WhenAny(channelTask, delayTask);
+                    await cts.CancelAsync();
+
+                    if (completed == channelTask)
+                    {
+                        var request = await channelTask;
+                        notifyOnProgress = request.NotifyOnProgress;
+                        allowWhileHidden = request.AllowWhileHidden;
+                        shouldDebounce = request.Debounce;
+                        reevaluateOnly = request.ReevaluateScheduleOnly;
+                    }
+                }
+
+                if (reevaluateOnly)
+                {
+                    continue;
+                }
+
+                if (shouldDebounce
+                    && _pausePreference.Mode == BoardSyncMode.OnDemand
+                    && _onDemandEditDebounce > TimeSpan.Zero)
+                {
+                    (notifyOnProgress, allowWhileHidden) = await CoalesceDebouncedRequestsAsync(
+                        notifyOnProgress,
+                        allowWhileHidden,
+                        cancellationToken);
                 }
 
                 try
@@ -539,17 +594,54 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
     }
 
+    private async Task<(bool NotifyOnProgress, bool AllowWhileHidden)> CoalesceDebouncedRequestsAsync(
+        bool notifyOnProgress,
+        bool allowWhileHidden,
+        CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var nextRequestTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
+            var debounceTask = Task.Delay(_onDemandEditDebounce, cts.Token);
+            var winner = await Task.WhenAny(nextRequestTask, debounceTask);
+            await cts.CancelAsync();
+
+            if (winner != nextRequestTask)
+            {
+                break;
+            }
+
+            var next = await nextRequestTask;
+            if (next.ReevaluateScheduleOnly)
+            {
+                break;
+            }
+
+            notifyOnProgress |= next.NotifyOnProgress;
+            allowWhileHidden |= next.AllowWhileHidden;
+            if (!next.Debounce)
+            {
+                break;
+            }
+        }
+
+        return (notifyOnProgress, allowWhileHidden);
+    }
+
+    internal TimeSpan ComputeNextSyncDelay() => NextSyncDelay();
+
     /// <summary>
     ///     Picks the next poll gap. Work that is queued retries quickly. An idle client
     ///     polls slowly so a background tab does not keep the server awake for nothing.
-    ///     The jitter spreads devices out so a server restart does not cause a burst of requests.
+    ///     In <see cref="BoardSyncMode.OnDemand" /> mode, the coordinator disables idle polling.
     /// </summary>
     private TimeSpan NextSyncDelay()
     {
         TimeSpan baseDelay;
         if (_pausePreference.IsPaused)
         {
-            baseDelay = IdleSyncInterval;
+            return Timeout.InfiniteTimeSpan;
         }
         else if (_status.IsOffline)
         {
@@ -561,11 +653,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
         else if (!_isActive)
         {
-            baseDelay = BackgroundSyncInterval;
+            return _pausePreference.Mode == BoardSyncMode.OnDemand
+                ? Timeout.InfiniteTimeSpan
+                : BackgroundSyncInterval;
         }
         else if (_status.PendingCount > 0)
         {
             baseDelay = ActiveSyncInterval;
+        }
+        else if (_pausePreference.Mode == BoardSyncMode.OnDemand)
+        {
+            return Timeout.InfiniteTimeSpan;
         }
         else
         {
@@ -600,6 +698,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
 
         _disposed = true;
+        _pausePreference.ModeChanged -= OnSyncModeChanged;
         _appStopping.Cancel();
         _appStopping.Dispose();
         _run.Dispose();

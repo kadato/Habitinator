@@ -13,16 +13,23 @@
     private DotNetObjectReference<BoardRemoteNotifyBridge>? _dotNetRef;
     private bool _hubStarted;
     private bool _visibilityStarted;
+    private bool _isVisible = true;
+
+    private bool ShouldRunHub =>
+        _isVisible
+        && InitialBoardLoad.IsComplete
+        && PausePreference.AllowsLiveHub;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            PausePreference.PausedChanged += OnPauseChanged;
+            PausePreference.ModeChanged += OnSyncModeChanged;
+            RefreshBridge.VisibilityChanged += OnVisibilityChanged;
             await StartVisibilityAsync();
             if (InitialBoardLoad.IsComplete)
             {
-                await StartHubAsync();
+                await ReconcileHubAsync();
             }
             else
             {
@@ -34,23 +41,22 @@
     private void OnInitialBoardLoadCompleted(object? sender, EventArgs e)
     {
         InitialBoardLoad.Completed -= OnInitialBoardLoadCompleted;
-        _ = InvokeAsync(StartHubAsync);
+        _ = InvokeAsync(ReconcileHubAsync);
     }
 
-    private void OnPauseChanged(object? sender, bool paused)
+    private void OnSyncModeChanged(object? sender, BoardSyncMode mode)
     {
-        _ = InvokeAsync(async () =>
-        {
-            if (paused)
-            {
-                await StopHubAsync();
-            }
-            else
-            {
-                await StartHubAsync();
-            }
-        });
+        _ = InvokeAsync(ReconcileHubAsync);
     }
+
+    private void OnVisibilityChanged(object? sender, bool visible)
+    {
+        _isVisible = visible;
+        _ = InvokeAsync(ReconcileHubAsync);
+    }
+
+    private Task ReconcileHubAsync() =>
+        ShouldRunHub ? StartHubAsync() : StopHubAsync();
 
     private async Task StartVisibilityAsync()
     {
@@ -88,7 +94,7 @@
 
     private async Task StartHubAsync()
     {
-        if (_hubStarted || SyncStatus.IsPaused)
+        if (_hubStarted || !ShouldRunHub || SyncStatus.IsPaused)
         {
             return;
         }
@@ -153,7 +159,8 @@
     public async ValueTask DisposeAsync()
     {
         InitialBoardLoad.Completed -= OnInitialBoardLoadCompleted;
-        PausePreference.PausedChanged -= OnPauseChanged;
+        PausePreference.ModeChanged -= OnSyncModeChanged;
+        RefreshBridge.VisibilityChanged -= OnVisibilityChanged;
         await StopVisibilityAsync();
         await StopHubAsync();
 

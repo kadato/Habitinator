@@ -11,6 +11,9 @@ namespace App.Shared.RCL.Services;
 /// </summary>
 public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, IServiceProvider services)
 {
+    /// <summary>Raised when the tab or WebView changes visibility. Passes <c>true</c> when visible and <c>false</c> when hidden.</summary>
+    public event EventHandler<bool>? VisibilityChanged;
+
     [JSInvokable]
     public Task OnBoardChanged()
     {
@@ -20,6 +23,15 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
     [JSInvokable]
     public async Task OnBecameVisible()
     {
+        try
+        {
+            VisibilityChanged?.Invoke(this, true);
+        }
+        catch
+        {
+            // Best effort. Refresh below still runs.
+        }
+
         try
         {
             var requestor = services.GetService<IBoardSyncRequestor>();
@@ -44,6 +56,15 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
     [JSInvokable]
     public void OnBecameHidden()
     {
+        try
+        {
+            VisibilityChanged?.Invoke(this, false);
+        }
+        catch
+        {
+            // Best effort.
+        }
+
         try
         {
             services.GetService<IBoardSyncRequestor>()?.SetActive(false);

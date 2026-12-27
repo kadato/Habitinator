@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using FluentAssertions;
 
 using Microsoft.Playwright;
@@ -192,16 +194,9 @@ internal static class WebE2E
         // an empty database also seeds the template. Wait for the sync to settle before a
         // test opens a menu that a re-render can replace. The sync icon is hidden on phones,
         // so the wait must accept an attached but invisible node.
-        try
-        {
-            await page.WaitForSelectorAsync(
-                ".sync-state--ok",
-                new PageWaitForSelectorOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
-        }
-        catch (TimeoutException)
-        {
-            // A test that starts offline or paused does not reach the synced state.
-        }
+        await page.WaitForSelectorAsync(
+            ".sync-state--ok",
+            new PageWaitForSelectorOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 });
 
         var dialog = page.Locator(".mud-dialog-container .mud-dialog").First;
         try
@@ -222,5 +217,21 @@ internal static class WebE2E
         {
             // No prompt, or a test opens its own dialog next.
         }
+    }
+
+    public static async Task<int> ReadHabitCounterAsync(IPage page, string title)
+    {
+        var response = await page.Context.APIRequest.GetAsync($"{BaseUrl}/api/board");
+        response.Ok.Should().BeTrue();
+        using var document = JsonDocument.Parse(await response.BodyAsync());
+        foreach (var habit in document.RootElement.GetProperty("habits").EnumerateArray())
+        {
+            if (habit.GetProperty("title").GetString() == title)
+            {
+                return habit.GetProperty("counter").GetInt32();
+            }
+        }
+
+        return -1;
     }
 }

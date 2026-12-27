@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 
+using App.Shared.RCL.Models;
+
 using FluentAssertions;
 
 using Microsoft.Playwright;
@@ -122,7 +124,7 @@ public sealed class TodoRepeatE2ETests
                 }
 
                 if (todo.TryGetProperty("todoRepeat", out var repeat)
-                    && repeat.GetInt32() == (int)RepeatKind.Weekly
+                    && repeat.GetInt32() == (int)TodoRepeatType.Weekly
                     && todo.TryGetProperty("todoRepeatInterval", out var interval)
                     && interval.GetInt32() == 2)
                 {
@@ -134,14 +136,5 @@ public sealed class TodoRepeatE2ETests
         }
 
         throw new InvalidOperationException($"To-do '{title}' did not store the weekly every-2-weeks repeat rule.");
-    }
-
-    private enum RepeatKind
-    {
-        None,
-        Daily,
-        Weekly,
-        Monthly,
-        Yearly
     }
 }

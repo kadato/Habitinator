@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using FluentAssertions;
 
 using Microsoft.Playwright;
@@ -25,7 +23,7 @@ public sealed class OfflineE2ETests
         var title = (await logButton.GetAttributeAsync("aria-label"))!
             .Replace("Log positive for ", string.Empty, StringComparison.Ordinal);
 
-        var before = await ReadHabitCounterAsync(page, title);
+        var before = await WebE2E.ReadHabitCounterAsync(page, title);
         before.Should().BeGreaterThanOrEqualTo(0, "the demo habit '{0}' must exist", title);
         await WebE2E.WaitForLocalMirrorAsync(page);
 
@@ -43,7 +41,7 @@ public sealed class OfflineE2ETests
             await Task.Delay(500);
             try
             {
-                after = await ReadHabitCounterAsync(page, title);
+                after = await WebE2E.ReadHabitCounterAsync(page, title);
             }
             catch (PlaywrightException)
             {
@@ -52,21 +50,5 @@ public sealed class OfflineE2ETests
         }
 
         after.Should().Be(before + 1, "the queued offline log for '{0}' must reach the server", title);
-    }
-
-    private static async Task<int> ReadHabitCounterAsync(IPage page, string title)
-    {
-        var response = await page.Context.APIRequest.GetAsync($"{WebE2E.BaseUrl}/api/board");
-        response.Ok.Should().BeTrue();
-        using var document = JsonDocument.Parse(await response.BodyAsync());
-        foreach (var habit in document.RootElement.GetProperty("habits").EnumerateArray())
-        {
-            if (habit.GetProperty("title").GetString() == title)
-            {
-                return habit.GetProperty("counter").GetInt32();
-            }
-        }
-
-        return -1;
     }
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using FluentAssertions;
@@ -66,7 +65,7 @@ public sealed partial class ServiceWorkerOfflineE2ETests
         var title = (await logButton.GetAttributeAsync("aria-label"))!
             .Replace("Log positive for ", string.Empty, StringComparison.Ordinal);
 
-        var before = await ReadHabitCounterAsync(page, title);
+        var before = await WebE2E.ReadHabitCounterAsync(page, title);
         before.Should().BeGreaterThanOrEqualTo(0, "the demo habit '{0}' must exist", title);
         await WebE2E.WaitForLocalMirrorAsync(page);
 
@@ -107,7 +106,7 @@ public sealed partial class ServiceWorkerOfflineE2ETests
             await Task.Delay(500);
             try
             {
-                after = await ReadHabitCounterAsync(page, title);
+                after = await WebE2E.ReadHabitCounterAsync(page, title);
             }
             catch (PlaywrightException)
             {
@@ -213,7 +212,6 @@ public sealed partial class ServiceWorkerOfflineE2ETests
         await page.WaitForFunctionAsync(
             """
             async () => {
-              if (!('caches' in globalThis)) return true;
               const shell = await caches.match('/');
               const boot = await caches.match('/_content/App.Shared.RCL/js/boardLocalStore.js');
               return !!shell && !!boot;
@@ -228,7 +226,6 @@ public sealed partial class ServiceWorkerOfflineE2ETests
         await page.WaitForFunctionAsync(
             """
             async () => {
-              if (!('caches' in globalThis)) return true;
               for (const name of await caches.keys()) {
                 const cache = await caches.open(name);
                 const urls = (await cache.keys()).map(request => new URL(request.url).pathname);
@@ -249,7 +246,6 @@ public sealed partial class ServiceWorkerOfflineE2ETests
         await page.WaitForFunctionAsync(
             """
             async () => {
-              if (!('caches' in globalThis)) return true;
               const meta = document.querySelector('meta[name="habitinator-lazy-assets"]');
               const urls = (meta ? meta.content : '/_framework/App.Shared.RCL.Features.wasm')
                 .split(/\s+/)
@@ -265,22 +261,6 @@ public sealed partial class ServiceWorkerOfflineE2ETests
             """,
             null,
             new PageWaitForFunctionOptions { Timeout = 30_000 });
-    }
-
-    private static async Task<int> ReadHabitCounterAsync(IPage page, string title)
-    {
-        var response = await page.Context.APIRequest.GetAsync($"{WebE2E.BaseUrl}/api/board");
-        response.Ok.Should().BeTrue();
-        using var document = JsonDocument.Parse(await response.BodyAsync());
-        foreach (var habit in document.RootElement.GetProperty("habits").EnumerateArray())
-        {
-            if (habit.GetProperty("title").GetString() == title)
-            {
-                return habit.GetProperty("counter").GetInt32();
-            }
-        }
-
-        return -1;
     }
 
     private static async Task<int> ReadVisibleHabitCounterAsync(IPage page, string title)

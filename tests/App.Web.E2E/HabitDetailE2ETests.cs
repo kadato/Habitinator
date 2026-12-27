@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using FluentAssertions;
 
 using Microsoft.Playwright;
@@ -45,8 +47,9 @@ public sealed class HabitDetailE2ETests
         streak.Should().Contain("Current streak").And.Contain("Goals met");
         await Assertions.Expect(dialog.Locator(".hab-heatmap-grid-container"))
             .ToBeVisibleAsync();
+        var currentYear = DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture);
         await Assertions.Expect(
-                dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "2026", Exact = true }))
+                dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = currentYear, Exact = true }))
             .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 10_000 });
 
         await page.Keyboard.PressAsync("Escape");

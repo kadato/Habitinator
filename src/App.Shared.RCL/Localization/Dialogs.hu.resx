@@ -204,6 +204,9 @@
   <data name="Couldn't delete the tag." xml:space="preserve">
     <value>A címkét nem sikerült törölni.</value>
   </data>
+  <data name="Couldn't discard the change." xml:space="preserve">
+    <value>Nem sikerült elvetni a módosítást.</value>
+  </data>
   <data name="Couldn't load" xml:space="preserve">
     <value>Nem sikerült betölteni</value>
   </data>
@@ -1202,9 +1205,6 @@
   </data>
   <data name="Update failed" xml:space="preserve">
     <value>A frissítés nem sikerült</value>
-  </data>
-  <data name="Update failed." xml:space="preserve">
-    <value>A frissítés nem sikerült.</value>
   </data>
   <data name="Update Now" xml:space="preserve">
     <value>Frissítés most</value>

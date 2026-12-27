@@ -204,6 +204,9 @@
   <data name="Couldn't delete the tag." xml:space="preserve">
     <value>Couldn't delete the tag.</value>
   </data>
+  <data name="Couldn't discard the change." xml:space="preserve">
+    <value>Couldn't discard the change.</value>
+  </data>
   <data name="Couldn't load" xml:space="preserve">
     <value>Couldn't load</value>
   </data>
@@ -1202,9 +1205,6 @@
   </data>
   <data name="Update failed" xml:space="preserve">
     <value>Update failed</value>
-  </data>
-  <data name="Update failed." xml:space="preserve">
-    <value>Update failed.</value>
   </data>
   <data name="Update Now" xml:space="preserve">
     <value>Update Now</value>

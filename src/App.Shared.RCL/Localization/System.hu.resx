@@ -285,6 +285,9 @@
   <data name="Registration was rejected. Check the email and password, then try again." xml:space="preserve">
     <value>A regisztrációt elutasították. Ellenőrizd az e-mail-címet és a jelszót, majd próbáld újra.</value>
   </data>
+  <data name="repeat schedule" xml:space="preserve">
+    <value>ismétlési ütemezés</value>
+  </data>
   <data name="Request failed: {0}" xml:space="preserve">
     <value>A kérés sikertelen: {0}</value>
   </data>

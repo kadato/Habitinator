@@ -849,9 +849,6 @@
   <data name="Log negative for {0}" xml:space="preserve">
     <value>Log negative for {0}</value>
   </data>
-  <data name="Log negative for {0}, saving" xml:space="preserve">
-    <value>Log negative for {0}, saving</value>
-  </data>
   <data name="Log positive" xml:space="preserve">
     <value>Log positive</value>
   </data>
@@ -860,9 +857,6 @@
   </data>
   <data name="Log positive for {0}" xml:space="preserve">
     <value>Log positive for {0}</value>
-  </data>
-  <data name="Log positive for {0}, saving" xml:space="preserve">
-    <value>Log positive for {0}, saving</value>
   </data>
   <data name="Log setback count" xml:space="preserve">
     <value>Log setback count</value>
@@ -968,9 +962,6 @@
   </data>
   <data name="New habit" xml:space="preserve">
     <value>New habit</value>
-  </data>
-  <data name="New Item" xml:space="preserve">
-    <value>New Item</value>
   </data>
   <data name="New to-do" xml:space="preserve">
     <value>New to-do</value>

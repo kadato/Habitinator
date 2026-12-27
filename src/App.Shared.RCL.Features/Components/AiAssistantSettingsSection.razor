@@ -254,7 +254,7 @@
                         <span class="ai-tool-cap-pill">
                             <MudIcon Icon="@tool.Icon" Size="Size.Small" Color="@tool.Color" />
                             <code class="ai-tool-cap-pill__code">@tool.Code</code>
-                            <span class="ai-tool-cap-pill__desc">@Loc.Ai[tool.DescriptionKey]</span>
+                            <span class="ai-tool-cap-pill__desc">@tool.Description</span>
                         </span>
                     }
                 </div>
@@ -718,30 +718,30 @@
             Icons.Material.Filled.Assessment)
     ];
 
-    private sealed record ToolCapability(string Icon, string Code, string DescriptionKey, Color Color);
+    private sealed record ToolCapability(string Icon, string Code, string Description, Color Color);
 
-    private static readonly IReadOnlyList<ToolCapability> ToolCapabilities =
+    private static IReadOnlyList<ToolCapability> ToolCapabilities =>
     [
-        new(Icons.Material.Filled.Dashboard, "get_board_summary", "Today", Color.Primary),
-        new(Icons.Material.Filled.Visibility, "get_snapshot", "Inspect", Color.Primary),
-        new(Icons.Material.Filled.Archive, "get_archived", "Archived", Color.Primary),
-        new(Icons.Material.Filled.AddCircle, "create_item", "Habit, Daily, To-do", Color.Success),
-        new(Icons.Material.Filled.CheckCircle, "toggle_item", "Done", Color.Info),
-        new(Icons.Material.Filled.PlusOne, "habit_plus, habit_minus", "Streaks", Color.Secondary),
-        new(Icons.Material.Filled.Timer, "get_timer_summary", "Focus timer", Color.Warning),
-        new(Icons.Material.Filled.Assessment, "get_activity_overview", "History", Color.Primary),
-        new(Icons.Material.Filled.History, "list_activity_events", "Event log", Color.Primary),
-        new(Icons.Material.Filled.EditCalendar, "log_past_activity", "Backfill", Color.Info),
-        new(Icons.Material.Filled.PlaylistAdd, "create_items", "Batch create", Color.Success),
-        new(Icons.Material.Filled.DriveFileRenameOutline, "rename_item", "Rename", Color.Primary),
-        new(Icons.Material.Filled.Event, "set_due_date", "Due date and repeat", Color.Info),
-        new(Icons.Material.Filled.Archive, "archive_item, unarchive_item", "Archive", Color.Secondary),
-        new(Icons.Material.Filled.Archive, "bulk_archive, bulk_unarchive", "Bulk archive", Color.Secondary),
-        new(Icons.Material.Filled.DoneAll, "batch_toggle_items", "Batch done", Color.Info),
-        new(Icons.Material.Filled.SwapVert, "reorder_item", "Reorder", Color.Primary),
-        new(Icons.Material.Filled.DriveFileRenameOutline, "rename_tag", "Rename tag", Color.Primary),
-        new(Icons.Material.Filled.Sell, "update_tags", "Tags", Color.Primary),
-        new(Icons.Material.Filled.Notes, "append_notes", "Notes", Color.Secondary),
-        new(Icons.Material.Filled.CalendarMonth, "set_daily_weekdays", "Schedule", Color.Info)
+        new(Icons.Material.Filled.Dashboard, "get_board_summary", Loc.Ai["Today"], Color.Primary),
+        new(Icons.Material.Filled.Visibility, "get_snapshot", Loc.Ai["Inspect"], Color.Primary),
+        new(Icons.Material.Filled.Archive, "get_archived", Loc.Ai["Archived"], Color.Primary),
+        new(Icons.Material.Filled.AddCircle, "create_item", Loc.Ai["Habit, Daily, To-do"], Color.Success),
+        new(Icons.Material.Filled.CheckCircle, "toggle_item", Loc.Ai["Done"], Color.Info),
+        new(Icons.Material.Filled.PlusOne, "habit_plus, habit_minus", Loc.Ai["Streaks"], Color.Secondary),
+        new(Icons.Material.Filled.Timer, "get_timer_summary", Loc.Ai["Focus timer"], Color.Warning),
+        new(Icons.Material.Filled.Assessment, "get_activity_overview", Loc.Ai["History"], Color.Primary),
+        new(Icons.Material.Filled.History, "list_activity_events", Loc.Ai["Event log"], Color.Primary),
+        new(Icons.Material.Filled.EditCalendar, "log_past_activity", Loc.Ai["Backfill"], Color.Info),
+        new(Icons.Material.Filled.PlaylistAdd, "create_items", Loc.Ai["Batch create"], Color.Success),
+        new(Icons.Material.Filled.DriveFileRenameOutline, "rename_item", Loc.Ai["Rename"], Color.Primary),
+        new(Icons.Material.Filled.Event, "set_due_date", Loc.Ai["Due date and repeat"], Color.Info),
+        new(Icons.Material.Filled.Archive, "archive_item, unarchive_item", Loc.Ai["Archive"], Color.Secondary),
+        new(Icons.Material.Filled.Archive, "bulk_archive, bulk_unarchive", Loc.Ai["Bulk archive"], Color.Secondary),
+        new(Icons.Material.Filled.DoneAll, "batch_toggle_items", Loc.Ai["Batch done"], Color.Info),
+        new(Icons.Material.Filled.SwapVert, "reorder_item", Loc.Ai["Reorder"], Color.Primary),
+        new(Icons.Material.Filled.DriveFileRenameOutline, "rename_tag", Loc.Ai["Rename tag"], Color.Primary),
+        new(Icons.Material.Filled.Sell, "update_tags", Loc.Ai["Tags"], Color.Primary),
+        new(Icons.Material.Filled.Notes, "append_notes", Loc.Ai["Notes"], Color.Secondary),
+        new(Icons.Material.Filled.CalendarMonth, "set_daily_weekdays", Loc.Ai["Schedule"], Color.Info)
     ];
 }

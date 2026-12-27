@@ -849,9 +849,6 @@
   <data name="Log negative for {0}" xml:space="preserve">
     <value>Negatív naplózása: {0}</value>
   </data>
-  <data name="Log negative for {0}, saving" xml:space="preserve">
-    <value>Negatív naplózása: {0}, mentés</value>
-  </data>
   <data name="Log positive" xml:space="preserve">
     <value>Pozitív naplózása</value>
   </data>
@@ -860,9 +857,6 @@
   </data>
   <data name="Log positive for {0}" xml:space="preserve">
     <value>Pozitív naplózása: {0}</value>
-  </data>
-  <data name="Log positive for {0}, saving" xml:space="preserve">
-    <value>Pozitív naplózása: {0}, mentés</value>
   </data>
   <data name="Log setback count" xml:space="preserve">
     <value>Visszaesés naplózása</value>
@@ -968,9 +962,6 @@
   </data>
   <data name="New habit" xml:space="preserve">
     <value>Új szokás</value>
-  </data>
-  <data name="New Item" xml:space="preserve">
-    <value>Új elem</value>
   </data>
   <data name="New to-do" xml:space="preserve">
     <value>Új teendő</value>

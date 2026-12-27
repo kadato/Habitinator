@@ -285,6 +285,9 @@
   <data name="Registration was rejected. Check the email and password, then try again." xml:space="preserve">
     <value>Registration was rejected. Check the email and password, then try again.</value>
   </data>
+  <data name="repeat schedule" xml:space="preserve">
+    <value>repeat schedule</value>
+  </data>
   <data name="Request failed: {0}" xml:space="preserve">
     <value>Request failed: {0}</value>
   </data>

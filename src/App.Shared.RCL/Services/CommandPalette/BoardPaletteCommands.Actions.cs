@@ -83,10 +83,10 @@ internal sealed partial class BoardPaletteCommands
         await TryNotifyAsync(
             () => CompleteTodosAsync(
                 Loc.Board["No completed to-dos to delete."],
-                "Delete {0} done to-dos",
+                count => Loc.Board["Delete {0} done to-dos", count],
                 todo => _boardData.DeleteItemAsync(BoardSection.Todo, todo.Id),
-                "Removed {0} of {1} {2}. Some could not be deleted.",
-                "Deleted {0} completed {1}."),
+                (done, total, word) => Loc.Board["Removed {0} of {1} {2}. Some could not be deleted.", done, total, word],
+                (done, word) => Loc.Board["Deleted {0} completed {1}.", done, word]),
             Loc.Board["Couldn't delete to-dos."]);
     }
 
@@ -96,19 +96,19 @@ internal sealed partial class BoardPaletteCommands
         await TryNotifyAsync(
             () => CompleteTodosAsync(
                 Loc.Board["No completed to-dos to archive."],
-                "Archive {0} done to-dos",
+                count => Loc.Board["Archive {0} done to-dos", count],
                 async todo => await _boardData.ArchiveItemAsync(BoardSection.Todo, todo.Id) is not null,
-                "Archived {0} of {1} {2}. Some could not be archived.",
-                "Archived {0} completed {1}."),
+                (done, total, word) => Loc.Board["Archived {0} of {1} {2}. Some could not be archived.", done, total, word],
+                (done, word) => Loc.Board["Archived {0} completed {1}.", done, word]),
             Loc.Board["Couldn't archive."]);
     }
 
     private async Task CompleteTodosAsync(
         string emptyMessage,
-        string batchKey,
+        Func<int, string> batchMessage,
         Func<TodoItem, Task<bool>> process,
-        string partialKey,
-        string successKey)
+        Func<int, int, string, string> partialMessage,
+        Func<int, string, string> successMessage)
     {
         var completed = await GetCompletedTodosAsync(emptyMessage);
         if (completed is null)
@@ -117,7 +117,7 @@ internal sealed partial class BoardPaletteCommands
         }
 
         var done = 0;
-        using (_undo.BeginBatch(Loc.Board[batchKey, completed.Count]))
+        using (_undo.BeginBatch(batchMessage(completed.Count)))
         {
             foreach (var todo in completed)
             {
@@ -132,12 +132,12 @@ internal sealed partial class BoardPaletteCommands
         if (done < completed.Count)
         {
             var itemWord = completed.Count == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-            await _notifier.NotifyAsync(Loc.Board[partialKey, done, completed.Count, itemWord], Severity.Warning);
+            await _notifier.NotifyAsync(partialMessage(done, completed.Count, itemWord), Severity.Warning);
             return;
         }
 
         var completedWord = done == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-        await _notifier.NotifyAsync(Loc.Board[successKey, done, completedWord], Severity.Success);
+        await _notifier.NotifyAsync(successMessage(done, completedWord), Severity.Success);
     }
 
     /// <summary>Returns the completed to-dos and notifies the user when there are none.</summary>

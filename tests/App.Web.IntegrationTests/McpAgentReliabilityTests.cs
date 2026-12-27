@@ -34,16 +34,6 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
         Converters = { new JsonStringEnumConverter() },
     };
 
-    private sealed record BatchCreateItemResult(
-        int Index,
-        bool Ok,
-        Guid? Id,
-        BoardItem? Item,
-        string? Field,
-        string? Error,
-        string? Message,
-        bool DryRun);
-
     private sealed record DueDigestEntry(Guid Id, string Title, DateOnly? DueDate, BoardSection Section);
 
     private sealed record DueDigest(
@@ -132,7 +122,7 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
         var json = TestJson;
         var stamp = Guid.NewGuid().ToString("N")[..8];
 
-        var results = JsonSerializer.Deserialize<BatchCreateItemResult[]>(
+        var results = JsonSerializer.Deserialize<BoardTools.BatchCreateItemResult[]>(
             await CallTextAsync(mcp, "batch_create_items", new Dictionary<string, object?>
             {
                 ["items"] = new object[]
@@ -176,11 +166,11 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
             ["idempotencyKey"] = key,
         };
 
-        var first = JsonSerializer.Deserialize<BatchCreateItemResult[]>(
+        var first = JsonSerializer.Deserialize<BoardTools.BatchCreateItemResult[]>(
             await CallTextAsync(mcp, "batch_create_items", BatchArgs()), json)!;
         first.All(r => r.Ok).Should().BeTrue();
 
-        var second = JsonSerializer.Deserialize<BatchCreateItemResult[]>(
+        var second = JsonSerializer.Deserialize<BoardTools.BatchCreateItemResult[]>(
             await CallTextAsync(mcp, "batch_create_items", BatchArgs()), json)!;
         second.Select(r => r.Id).Should().BeEquivalentTo(first.Select(r => r.Id));
 
@@ -320,7 +310,7 @@ public sealed partial class McpAgentReliabilityTests(PostgresWebAppFactory facto
 
         var before = await SnapshotCountAsync(mcp);
 
-        var results = JsonSerializer.Deserialize<BatchCreateItemResult[]>(
+        var results = JsonSerializer.Deserialize<BoardTools.BatchCreateItemResult[]>(
             await CallTextAsync(mcp, "batch_create_items", new Dictionary<string, object?>
             {
                 ["items"] = new object[]

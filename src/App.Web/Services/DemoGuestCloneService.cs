@@ -127,14 +127,7 @@ public sealed class DemoGuestCloneService(
     public async Task<(int Removed, int Remaining)> CleanupExpiredWithRemainingAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-cloneOptions.Value.LifetimeMinutes);
-        var ids = await db.DemoGuestClones.AsNoTracking()
-            .Where(c => c.CreatedAtUtc < cutoff)
-            .OrderBy(c => c.CreatedAtUtc)
-            .Select(c => c.UserId)
-            .Take(CleanupBatchSize)
-            .ToListAsync(cancellationToken);
-
+        var ids = await GetExpiredCloneIdsAsync(db, cancellationToken);
         var removed = await DeleteUsersAsync(db, ids, cancellationToken);
         var remaining = await db.DemoGuestClones.AsNoTracking().CountAsync(cancellationToken);
         return (removed, remaining);
@@ -152,13 +145,7 @@ public sealed class DemoGuestCloneService(
             return;
         }
 
-        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-cloneOptions.Value.LifetimeMinutes);
-        var expired = await db.DemoGuestClones.AsNoTracking()
-            .Where(c => c.CreatedAtUtc < cutoff)
-            .OrderBy(c => c.CreatedAtUtc)
-            .Select(c => c.UserId)
-            .Take(CleanupBatchSize)
-            .ToListAsync(cancellationToken);
+        var expired = await GetExpiredCloneIdsAsync(db, cancellationToken);
         if (expired.Count > 0)
         {
             var deleted = await DeleteUsersAsync(db, expired, cancellationToken);
@@ -175,6 +162,19 @@ public sealed class DemoGuestCloneService(
             .Take(active - max + 1)
             .ToListAsync(cancellationToken);
         await DeleteUsersAsync(db, oldest, cancellationToken);
+    }
+
+    private Task<List<Guid>> GetExpiredCloneIdsAsync(
+        ApplicationDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-cloneOptions.Value.LifetimeMinutes);
+        return db.DemoGuestClones.AsNoTracking()
+            .Where(c => c.CreatedAtUtc < cutoff)
+            .OrderBy(c => c.CreatedAtUtc)
+            .Select(c => c.UserId)
+            .Take(CleanupBatchSize)
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<int> DeleteUsersAsync(

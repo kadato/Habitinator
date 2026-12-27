@@ -1,5 +1,3 @@
-using System.Collections.Frozen;
-
 using App.Shared.RCL;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
@@ -80,18 +78,8 @@ public sealed partial class BoardPersistenceService
     {
         var (today, dayStart, tzOverride) = await TodayAndDayStartFullAsync(userId, cancellationToken);
         await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var query = LiveBoardItems(readDb, userId)
-            .AsNoTracking()
-            .OrderBy(x => x.SortOrder)
-            .ThenBy(x => x.CreatedAtUtc)
-            .ThenBy(x => x.Id);
-        var take = limit is { } requested ? Math.Clamp(requested, 1, SnapshotMaxLimit) : SnapshotMaxLimit;
-        var items = await query.Take(take + 1).ToListAsync(cancellationToken);
-        var truncated = items.Count > take;
-        if (truncated)
-        {
-            items.RemoveAt(items.Count - 1);
-        }
+        var query = OrderSnapshot(LiveBoardItems(readDb, userId).AsNoTracking());
+        var (items, truncated) = await TakeSnapshotPageAsync(query, limit, cancellationToken);
 
         var dailies = items.Where(x => x.Section == BoardSection.Daily).ToList();
         var dailyStreaks = await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, readDb, cancellationToken);
@@ -133,12 +121,24 @@ public sealed partial class BoardPersistenceService
     public async Task<BoardSnapshot> GetArchivedSnapshotAsync(Guid userId, int? limit, CancellationToken cancellationToken = default)
     {
         await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var query = readDb.BoardItems
-            .AsNoTracking()
-            .Where(x => x.UserId == userId && x.DeletedAtUtc == null && x.IsArchived)
-            .OrderBy(x => x.SortOrder)
+        var query = OrderSnapshot(
+            readDb.BoardItems.AsNoTracking()
+                .Where(x => x.UserId == userId && x.DeletedAtUtc == null && x.IsArchived));
+        var (items, truncated) = await TakeSnapshotPageAsync(query, limit, cancellationToken);
+        var today = await TodayAsync(userId, cancellationToken);
+        return BuildSnapshot(items, today, EmptyDailyStreaks, truncated);
+    }
+
+    private static IQueryable<BoardItemEntity> OrderSnapshot(IQueryable<BoardItemEntity> query) =>
+        query.OrderBy(x => x.SortOrder)
             .ThenBy(x => x.CreatedAtUtc)
             .ThenBy(x => x.Id);
+
+    private static async Task<(List<BoardItemEntity> Items, bool Truncated)> TakeSnapshotPageAsync(
+        IQueryable<BoardItemEntity> query,
+        int? limit,
+        CancellationToken cancellationToken)
+    {
         var take = limit is { } requested ? Math.Clamp(requested, 1, SnapshotMaxLimit) : SnapshotMaxLimit;
         var items = await query.Take(take + 1).ToListAsync(cancellationToken);
         var truncated = items.Count > take;
@@ -147,8 +147,7 @@ public sealed partial class BoardPersistenceService
             items.RemoveAt(items.Count - 1);
         }
 
-        var today = await TodayAsync(userId, cancellationToken);
-        return BuildSnapshot(items, today, EmptyDailyStreaks, truncated);
+        return (items, truncated);
     }
 
     private static BoardSnapshot BuildSnapshot(
@@ -232,13 +231,19 @@ public sealed partial class BoardPersistenceService
             var wanted = EscapeLikePattern(tag.Trim());
             var exact = wanted;
             var prefix = wanted + ",%";
+            var prefixSpaced = wanted + ", %";
             var middle = "%," + wanted + ",%";
+            var middleSpaced = "%, " + wanted + ",%";
             var suffix = "%," + wanted;
+            var suffixSpaced = "%, " + wanted;
             filtered = filtered.Where(x => x.Tags != null && (
                 EF.Functions.ILike(x.Tags, exact) ||
                 EF.Functions.ILike(x.Tags, prefix) ||
+                EF.Functions.ILike(x.Tags, prefixSpaced) ||
                 EF.Functions.ILike(x.Tags, middle) ||
-                EF.Functions.ILike(x.Tags, suffix)));
+                EF.Functions.ILike(x.Tags, middleSpaced) ||
+                EF.Functions.ILike(x.Tags, suffix) ||
+                EF.Functions.ILike(x.Tags, suffixSpaced)));
         }
 
         var entities = await filtered

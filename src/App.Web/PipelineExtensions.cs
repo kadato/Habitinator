@@ -91,8 +91,8 @@ internal static class PipelineExtensions
         });
 
         app.MapGet("/.well-known/change-password", () => Results.Redirect("/settings", permanent: false));
-        app.MapGet("/.well-known/mcp/server-card.json", (HttpContext http, IOptions<SitePublicOptions> site) =>
-            Results.Json(McpServerCard.Build(http, site)))
+        app.MapGet("/.well-known/mcp/server-card.json", (IOptions<SitePublicOptions> site) =>
+            Results.Json(McpServerCard.Build(site)))
             .RequireCors("McpPublic")
             .AllowAnonymous()
             .DisableAntiforgery()

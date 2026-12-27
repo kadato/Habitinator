@@ -17,14 +17,6 @@ public sealed class BoardSyncDeltaService(
     public const int SyncDefaultPageSize = 1000;
     public const int SyncMaxPageSize = 5000;
 
-    public async Task<BoardSyncDelta> GetSyncDeltaAsync(
-        Guid userId,
-        DateTimeOffset cursorExclusive,
-        CancellationToken cancellationToken = default)
-    {
-        return await GetSyncDeltaAsync(userId, cursorExclusive.ToString("O"), null, cancellationToken);
-    }
-
     /// <summary>
     /// Paged incremental changes. <paramref name="cursorRaw"/> is either a legacy ISO-8601
     /// watermark or a <c>watermark|id</c> composite returned for a truncated page.
@@ -43,8 +35,8 @@ public sealed class BoardSyncDeltaService(
         using var activity = AppTelemetry.Activity.StartActivity("board.sync_delta");
         await using var readDb = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var newer = await FetchNewerRowsAsync(readDb, userId, cursorTs, limit, cancellationToken);
-        var boundary = cursorId.HasValue
-            ? await FetchBoundaryRowsAsync(readDb, userId, cursorTs, cursorId, limit, cancellationToken)
+        var boundary = cursorId is { } lastId
+            ? await FetchBoundaryRowsAsync(readDb, userId, cursorTs, lastId, limit, cancellationToken)
             : [];
         var (changed, truncated) = BuildChangedPage(newer, boundary, limit);
 
@@ -91,26 +83,20 @@ public sealed class BoardSyncDeltaService(
         ApplicationDbContext readDb,
         Guid userId,
         DateTimeOffset cursorTs,
-        Guid? cursorId,
+        Guid lastId,
         int limit,
         CancellationToken cancellationToken)
     {
-        if (cursorId is not { } lastId)
-        {
-            return [];
-        }
-
         // Same-watermark rows share one timestamp, usually from a bulk rebalance.
         // Filter by Id in SQL and cap the scan, so rows that share one timestamp
         // still come back in pages.
-        var take = Math.Clamp(limit + 1, 1, SyncMaxPageSize + 1);
         return await readDb.BoardItems
             .AsNoTracking()
             .Where(x => x.UserId == userId
                         && (x.DeletedAtUtc ?? x.UpdatedAtUtc) == cursorTs
                         && x.Id.CompareTo(lastId) > 0)
             .OrderBy(x => x.Id)
-            .Take(take)
+            .Take(limit + 1)
             .ToListAsync(cancellationToken);
     }
 

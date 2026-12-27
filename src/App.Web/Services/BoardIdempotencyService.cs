@@ -249,19 +249,13 @@ public sealed class BoardIdempotencyService(
             await Task.Delay(delayMs, cancellationToken);
             delayMs = Math.Min(delayMs * 2, MaxWaitMilliseconds);
 
-            var row = await db.BoardRequestIdempotencies.AsNoTracking()
-                .FirstOrDefaultAsync(
-                    x => x.UserId == userId && x.IdempotencyKey == idempotencyKey,
-                    cancellationToken);
+            var row = await FindExistingRowAsync(userId, idempotencyKey, cancellationToken);
             if (row is null)
             {
                 return;
             }
 
-            if (!string.Equals(row.RequestFingerprintHex, fingerprintHex, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new BoardIdempotencyFingerprintMismatchException();
-            }
+            EnsureFingerprintMatches(row.RequestFingerprintHex, fingerprintHex);
 
             if (row.ResponseStatusCode != PendingResponseCode)
             {

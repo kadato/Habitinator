@@ -152,63 +152,65 @@ internal static class McpRegistration
         McpRequestHandler<GetPromptRequestParams, GetPromptResult> next) =>
         (ctx, ct) => HandleGetPromptAsync(next, ctx, ct);
 
-    private static async ValueTask<GetPromptResult> HandleGetPromptAsync(
+    private static ValueTask<GetPromptResult> HandleGetPromptAsync(
         McpRequestHandler<GetPromptRequestParams, GetPromptResult> next,
         RequestContext<GetPromptRequestParams> ctx,
-        CancellationToken ct)
-    {
-        var logger = GetLogger(ctx.Server.Services);
-        var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
-        using var activity = AppTelemetry.Activity.StartActivity("mcp.prompt");
-        activity?.SetTag("mcp.prompt", ctx.Params.Name);
-        activity?.SetTag("user.id", userId);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        try
-        {
-            return await next(ctx, ct);
-        }
-        catch (Exception ex)
-        {
-            logger?.LogError(ex, "MCP prompt {Prompt} failed", ctx.Params.Name);
-            throw;
-        }
-        finally
-        {
-            sw.Stop();
-            logger?.LogInformation("MCP prompt {Prompt} user {User} took {Ms}ms",
-                ctx.Params.Name, userId, sw.ElapsedMilliseconds);
-        }
-    }
+        CancellationToken ct) =>
+        HandleWithTelemetryAsync<GetPromptRequestParams, GetPromptResult>(
+            ctx,
+            "mcp.prompt",
+            "mcp.prompt",
+            ctx.Params.Name,
+            "prompt",
+            token => next(ctx, token),
+            ct);
 
     private static McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> ReadResourceFilter(
         McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> next) =>
         (ctx, ct) => HandleReadResourceAsync(next, ctx, ct);
 
-    private static async ValueTask<ReadResourceResult> HandleReadResourceAsync(
+    private static ValueTask<ReadResourceResult> HandleReadResourceAsync(
         McpRequestHandler<ReadResourceRequestParams, ReadResourceResult> next,
         RequestContext<ReadResourceRequestParams> ctx,
+        CancellationToken ct) =>
+        HandleWithTelemetryAsync<ReadResourceRequestParams, ReadResourceResult>(
+            ctx,
+            "mcp.resource",
+            "mcp.uri",
+            ctx.Params.Uri,
+            "resource",
+            token => next(ctx, token),
+            ct);
+
+    private static async ValueTask<TResult> HandleWithTelemetryAsync<TRequest, TResult>(
+        RequestContext<TRequest> ctx,
+        string activityName,
+        string activityTag,
+        string? activityTagValue,
+        string kind,
+        Func<CancellationToken, ValueTask<TResult>> invoke,
         CancellationToken ct)
     {
         var logger = GetLogger(ctx.Server.Services);
         var userId = AuthenticatedUserId.TryGet(ctx.User)?.ToString() ?? "anon";
-        using var activity = AppTelemetry.Activity.StartActivity("mcp.resource");
-        activity?.SetTag("mcp.uri", ctx.Params.Uri);
+        using var activity = AppTelemetry.Activity.StartActivity(activityName);
+        activity?.SetTag(activityTag, activityTagValue);
         activity?.SetTag("user.id", userId);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            return await next(ctx, ct);
+            return await invoke(ct);
         }
         catch (Exception ex)
         {
-            logger?.LogError(ex, "MCP resource {Uri} failed", ctx.Params.Uri);
+            logger?.LogError(ex, "MCP {Kind} {Item} failed", kind, activityTagValue);
             throw;
         }
         finally
         {
             sw.Stop();
-            logger?.LogInformation("MCP resource {Uri} user {User} took {Ms}ms",
-                ctx.Params.Uri, userId, sw.ElapsedMilliseconds);
+            logger?.LogInformation("MCP {Kind} {Item} user {User} took {Ms}ms",
+                kind, activityTagValue, userId, sw.ElapsedMilliseconds);
         }
     }
 #pragma warning restore S2139
@@ -334,8 +336,27 @@ internal static class McpRegistration
         return boards is null ? [] : await boards.GetDistinctTagsAsync(userId.Value, ct);
     }
 
-    private static async Task<IReadOnlyList<string>> GetHabitIdsAsync(
-        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct)
+    private static Task<IReadOnlyList<string>> GetHabitIdsAsync(
+        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct) =>
+        GetCompletionItemIdsAsync(ctx, partial, App.Shared.RCL.Models.BoardSection.Habit, ct);
+
+    private static Task<IReadOnlyList<string>> GetItemIdsAsync(
+        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct) =>
+        GetCompletionItemIdsAsync(ctx, partial, null, ct);
+
+    private static Task<IReadOnlyList<string>> GetTodoIdsAsync(
+        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct) =>
+        GetCompletionItemIdsAsync(ctx, partial, App.Shared.RCL.Models.BoardSection.Todo, ct);
+
+    private static Task<IReadOnlyList<string>> GetDailyIdsAsync(
+        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct) =>
+        GetCompletionItemIdsAsync(ctx, partial, App.Shared.RCL.Models.BoardSection.Daily, ct);
+
+    private static async Task<IReadOnlyList<string>> GetCompletionItemIdsAsync(
+        RequestContext<CompleteRequestParams> ctx,
+        string partial,
+        App.Shared.RCL.Models.BoardSection? section,
+        CancellationToken ct)
     {
         var userId = AuthenticatedUserId.TryGet(ctx.User);
         if (!userId.HasValue || ctx.Services is null)
@@ -349,83 +370,11 @@ internal static class McpRegistration
             return [];
         }
 
-        var habits = await boards.SearchItemsAsync(userId.Value, null, null, App.Shared.RCL.Models.BoardSection.Habit, 50, false, ct);
-        return habits
-            .Where(h => h.Id.ToString("D").StartsWith(partial, StringComparison.OrdinalIgnoreCase)
-                || h.Title.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-            .Select(h => h.Id.ToString("D"))
-            .Take(20)
-            .ToList();
-    }
-
-    private static async Task<IReadOnlyList<string>> GetItemIdsAsync(
-        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct)
-    {
-        var userId = AuthenticatedUserId.TryGet(ctx.User);
-        if (!userId.HasValue || ctx.Services is null)
-        {
-            return [];
-        }
-
-        var boards = (BoardPersistenceService?)ctx.Services.GetService(typeof(BoardPersistenceService));
-        if (boards is null)
-        {
-            return [];
-        }
-
-        var items = await boards.SearchItemsAsync(userId.Value, null, null, null, 50, false, ct);
+        var items = await boards.SearchItemsAsync(userId.Value, null, null, section, 50, false, ct);
         return items
             .Where(i => i.Id.ToString("D").StartsWith(partial, StringComparison.OrdinalIgnoreCase)
                 || i.Title.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
             .Select(i => i.Id.ToString("D"))
-            .Take(20)
-            .ToList();
-    }
-
-    private static async Task<IReadOnlyList<string>> GetTodoIdsAsync(
-        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct)
-    {
-        var userId = AuthenticatedUserId.TryGet(ctx.User);
-        if (!userId.HasValue || ctx.Services is null)
-        {
-            return [];
-        }
-
-        var boards = (BoardPersistenceService?)ctx.Services.GetService(typeof(BoardPersistenceService));
-        if (boards is null)
-        {
-            return [];
-        }
-
-        var todos = await boards.SearchItemsAsync(userId.Value, null, null, App.Shared.RCL.Models.BoardSection.Todo, 50, false, ct);
-        return todos
-            .Where(t => t.Id.ToString("D").StartsWith(partial, StringComparison.OrdinalIgnoreCase)
-                || t.Title.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-            .Select(t => t.Id.ToString("D"))
-            .Take(20)
-            .ToList();
-    }
-
-    private static async Task<IReadOnlyList<string>> GetDailyIdsAsync(
-        RequestContext<CompleteRequestParams> ctx, string partial, CancellationToken ct)
-    {
-        var userId = AuthenticatedUserId.TryGet(ctx.User);
-        if (!userId.HasValue || ctx.Services is null)
-        {
-            return [];
-        }
-
-        var boards = (BoardPersistenceService?)ctx.Services.GetService(typeof(BoardPersistenceService));
-        if (boards is null)
-        {
-            return [];
-        }
-
-        var dailies = await boards.SearchItemsAsync(userId.Value, null, null, App.Shared.RCL.Models.BoardSection.Daily, 50, false, ct);
-        return dailies
-            .Where(d => d.Id.ToString("D").StartsWith(partial, StringComparison.OrdinalIgnoreCase)
-                || d.Title.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
-            .Select(d => d.Id.ToString("D"))
             .Take(20)
             .ToList();
     }

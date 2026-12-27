@@ -118,10 +118,13 @@ public sealed class PostgresWebAppFactory : WebApplicationFactory<Program>, IAsy
                 await connection.CloseAsync();
                 return;
             }
-            catch (NpgsqlException ex) when (attempt < maxAttempts)
+            catch (NpgsqlException ex)
             {
                 lastError = ex;
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+                if (attempt < maxAttempts)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+                }
             }
         }
 

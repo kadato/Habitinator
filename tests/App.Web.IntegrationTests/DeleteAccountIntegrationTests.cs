@@ -75,7 +75,6 @@ public sealed class DeleteAccountIntegrationTests(PostgresWebAppFactory factory)
 
         var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
         loginData.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(loginData);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
         return (client, email, password);
     }

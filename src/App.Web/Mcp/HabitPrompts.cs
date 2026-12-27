@@ -19,6 +19,27 @@ public sealed class HabitPrompts(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    private static void CheckTag(string? tag)
+    {
+        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
+        {
+            throw new McpFieldException("tag",
+                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
+        }
+    }
+
+    private static IEnumerable<T> FilterByTag<T>(IEnumerable<T> items, string? tag, Func<T, string?> tags)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return items;
+        }
+
+        var wanted = tag.Trim();
+        return items.Where(item => BoardTagUtil.ParseTags(tags(item))
+            .Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
+    }
+
     [McpServerPrompt(Name = "plan_day", Title = "Plan day"), Description("Plans today from dailies, todos, and today detail. Asks for a short ordered plan.")]
     public async Task<IEnumerable<ChatMessage>> PlanDay(
         [Description("Date as yyyy-MM-dd. Null means today.")] string? date = null,
@@ -26,11 +47,7 @@ public sealed class HabitPrompts(
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
-        {
-            throw new McpFieldException("tag",
-                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
-        }
+        CheckTag(tag);
 
         var snapshot = await boards.GetSnapshotAsync(userId, 200, cancellationToken);
         var today = await boards.TodayAsync(userId, cancellationToken);
@@ -39,16 +56,8 @@ public sealed class HabitPrompts(
         var detail = await stats.GetActivityDayDetailAsync(userId, day, tag, cancellationToken);
 
         const int maxRows = 30;
-        IEnumerable<DailyItem> dailiesSource = snapshot.Dailies;
-        IEnumerable<TodoItem> todosSource = snapshot.Todos;
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            var wanted = tag.Trim();
-            dailiesSource = dailiesSource.Where(d => BoardTagUtil.ParseTags(d.Tags)
-                .Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
-            todosSource = todosSource.Where(t => BoardTagUtil.ParseTags(t.Tags)
-                .Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
-        }
+        var dailiesSource = FilterByTag(snapshot.Dailies, tag, d => d.Tags);
+        var todosSource = FilterByTag(snapshot.Todos, tag, t => t.Tags);
 
         var dailies = dailiesSource.Take(maxRows).Select(d => $"- {d.Title} (streak {d.Counter})").ToList();
         var todos = todosSource.Take(maxRows).Select(t => $"- {t.Title}").ToList();
@@ -71,11 +80,7 @@ public sealed class HabitPrompts(
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
-        {
-            throw new McpFieldException("tag",
-                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
-        }
+        CheckTag(tag);
 
         var overview = await stats.GetOverviewAsync(userId, period, tag, cancellationToken);
         return [
@@ -119,11 +124,7 @@ public sealed class HabitPrompts(
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
-        {
-            throw new McpFieldException("tag",
-                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
-        }
+        CheckTag(tag);
 
         var snapshot = await boards.GetSnapshotAsync(userId, 200, cancellationToken);
         var today = await boards.TodayAsync(userId, cancellationToken);
@@ -133,17 +134,9 @@ public sealed class HabitPrompts(
         var yesterdayDetail = await stats.GetActivityDayDetailAsync(userId, yesterday, tag, cancellationToken);
         var yesterdayCompleted = yesterdayDetail.Events.Count(e => e.EventType is ActivityEventType.DailyComplete or ActivityEventType.TodoComplete);
 
-        IEnumerable<HabitItem> habits = snapshot.Habits;
-        IEnumerable<DailyItem> dailies = snapshot.Dailies;
-        IEnumerable<TodoItem> todos = snapshot.Todos;
-
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            var wanted = tag.Trim();
-            habits = habits.Where(h => BoardTagUtil.ParseTags(h.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
-            dailies = dailies.Where(d => BoardTagUtil.ParseTags(d.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
-            todos = todos.Where(t => BoardTagUtil.ParseTags(t.Tags).Any(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)));
-        }
+        var habits = FilterByTag(snapshot.Habits, tag, h => h.Tags);
+        var dailies = FilterByTag(snapshot.Dailies, tag, d => d.Tags);
+        var todos = FilterByTag(snapshot.Todos, tag, t => t.Tags);
 
         var pendingDailies = dailies.Where(d => !d.IsCompleted).Select(d => $"- {d.Title} (streak {d.Counter})");
         var activeTodos = todos.Where(t => !t.IsCompleted).Select(t => $"- {t.Title}{(t.TodoDueDate.HasValue ? $" [Due: {t.TodoDueDate.Value:yyyy-MM-dd}]" : "")}");
@@ -189,20 +182,11 @@ public sealed class HabitPrompts(
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
-        {
-            throw new McpFieldException("tag",
-                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
-        }
+        CheckTag(tag);
 
         var snapshot = await boards.GetSnapshotAsync(userId, 200, cancellationToken);
         var today = await boards.TodayAsync(userId, cancellationToken);
-        var todos = snapshot.Todos.AsEnumerable();
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            var wanted = tag.Trim();
-            todos = todos.Where(t => BoardTagUtil.ParseTags(t.Tags).Any(x => string.Equals(x, wanted, StringComparison.OrdinalIgnoreCase)));
-        }
+        var todos = FilterByTag(snapshot.Todos, tag, t => t.Tags);
 
         var activeTodos = todos.Where(t => !t.IsCompleted).ToList();
         var completedTodos = todos.Where(t => t.IsCompleted).ToList();
@@ -285,11 +269,7 @@ public sealed class HabitPrompts(
         CancellationToken cancellationToken = default)
     {
         var userId = McpUser.RequireId(http);
-        if (tag is not null && tag.Length > McpInput.MaxTagsLength)
-        {
-            throw new McpFieldException("tag",
-                $"expected {McpInput.MaxTagsLength} chars or fewer, got {tag.Length} chars.");
-        }
+        CheckTag(tag);
 
         var overview = await stats.GetOverviewAsync(userId, period, tag, cancellationToken);
         var snapshot = await boards.GetSnapshotAsync(userId, 200, cancellationToken);

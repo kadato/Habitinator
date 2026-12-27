@@ -345,13 +345,7 @@ internal static class AuthApiRoutes
             ? await httpContext.Request.ReadFormAsync(httpContext.RequestAborted)
             : null;
         var returnUrl = ExtractReturnUrl(httpContext.Request, form);
-
-        if (!string.IsNullOrWhiteSpace(returnUrl) && (returnUrl.StartsWith('/') || returnUrl.StartsWith("~/", StringComparison.Ordinal)))
-        {
-            return Results.LocalRedirect(returnUrl);
-        }
-
-        return Results.LocalRedirect("/");
+        return Results.LocalRedirect(ResolveLocalReturnUrl(returnUrl));
     }
 
     private static async Task<IResult> CookieLoginAsync(
@@ -388,12 +382,27 @@ internal static class AuthApiRoutes
             return Results.LocalRedirect(BuildLoginErrorRedirect(returnUrl));
         }
 
-        if (!string.IsNullOrWhiteSpace(returnUrl) && (returnUrl.StartsWith('/') || returnUrl.StartsWith("~/", StringComparison.Ordinal)))
+        return Results.LocalRedirect(ResolveLocalReturnUrl(returnUrl));
+    }
+
+    private static string ResolveLocalReturnUrl(string? returnUrl)
+    {
+        if (string.IsNullOrWhiteSpace(returnUrl))
         {
-            return Results.LocalRedirect(returnUrl);
+            return "/";
         }
 
-        return Results.LocalRedirect("/");
+        if (returnUrl.StartsWith("~/", StringComparison.Ordinal))
+        {
+            return returnUrl.Length > 2 && returnUrl[2] is '/' or '\\'
+                ? "/"
+                : returnUrl;
+        }
+
+        return returnUrl.StartsWith('/')
+            && (returnUrl.Length == 1 || returnUrl[1] is not ('/' or '\\'))
+            ? returnUrl
+            : "/";
     }
 
     private static string? ExtractReturnUrl(HttpRequest request, IFormCollection? form)
@@ -545,6 +554,8 @@ internal static class AuthApiRoutes
         JwtTokenService jwt,
         ApplicationDbContext db,
         HttpContext httpContext,
+        IOptions<SitePublicOptions> site,
+        IWebHostEnvironment environment,
         CreateMcpTokenRequest? request,
         CancellationToken cancellationToken)
     {
@@ -573,7 +584,7 @@ internal static class AuthApiRoutes
 
         var token = jwt.CreateToken(appUser, lifetime, row.Id, scope);
         var expiresAtUtc = DateTime.UtcNow.Add(lifetime);
-        var baseUrl = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
+        var baseUrl = OAuthApiRoutes.ResolveBaseUrl(httpContext, site.Value, environment);
         var endpoint = $"{baseUrl}/mcp";
 
         return Results.Ok(new CreateMcpTokenResponse(

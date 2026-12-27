@@ -44,20 +44,6 @@ public sealed class CalendarFeedCache(IMemoryCache cache)
         }
     }
 
-    public bool TryGet(string tokenHash, DateOnly expectedToday, out CachedCalendarFeed? entry)
-    {
-        if (cache.TryGetValue(KeyPrefix + tokenHash, out CachedCalendarFeed? found)
-            && found is not null
-            && found.LocalToday == expectedToday)
-        {
-            entry = found;
-            return true;
-        }
-
-        entry = null;
-        return false;
-    }
-
     public bool TryGetCurrent(string tokenHash, out CachedCalendarFeed? entry)
     {
         if (cache.TryGetValue(KeyPrefix + tokenHash, out CachedCalendarFeed? found)

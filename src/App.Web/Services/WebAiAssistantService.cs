@@ -18,8 +18,7 @@ internal sealed class WebAiAssistantService(
         AiModelsRequest request,
         CancellationToken cancellationToken = default)
     {
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        var userId = AuthenticatedUserId.TryGet(state.User);
+        var userId = await GetAuthenticatedUserIdAsync();
         if (userId is null)
         {
             return new AiModelsResponse
@@ -33,9 +32,8 @@ internal sealed class WebAiAssistantService(
 
         if (string.IsNullOrWhiteSpace(request.ApiKey))
         {
-            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-            var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value, cancellationToken);
-            request.ApiKey = apiKeyProtector.Unprotect(row?.UserPreferences?.Ai?.ApiKey);
+            var saved = await LoadSavedAiPreferencesAsync(userId.Value, cancellationToken);
+            request.ApiKey = apiKeyProtector.Unprotect(saved?.ApiKey);
         }
 
         return await service.GetModelsAsync(request, userId, cancellationToken);
@@ -45,18 +43,16 @@ internal sealed class WebAiAssistantService(
         AiTestConnectionRequest request,
         CancellationToken cancellationToken = default)
     {
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        var userId = AuthenticatedUserId.TryGet(state.User);
+        var userId = await GetAuthenticatedUserIdAsync();
         if (userId is null)
         {
             return await service.TestConnectionAsync(request, cancellationToken: cancellationToken);
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value, cancellationToken);
-        if (string.IsNullOrWhiteSpace(request.ApiKey) && row is not null)
+        if (string.IsNullOrWhiteSpace(request.ApiKey))
         {
-            request.ApiKey = apiKeyProtector.Unprotect(row.UserPreferences?.Ai?.ApiKey);
+            var saved = await LoadSavedAiPreferencesAsync(userId.Value, cancellationToken);
+            request.ApiKey = apiKeyProtector.Unprotect(saved?.ApiKey);
         }
 
         return await service.TestConnectionAsync(request, userId.Value, cancellationToken);
@@ -66,8 +62,7 @@ internal sealed class WebAiAssistantService(
         AiChatRequest request,
         CancellationToken cancellationToken = default)
     {
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        var userId = AuthenticatedUserId.TryGet(state.User);
+        var userId = await GetAuthenticatedUserIdAsync();
         if (userId is null)
         {
             return new AiChatResponse
@@ -77,9 +72,8 @@ internal sealed class WebAiAssistantService(
             };
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value, cancellationToken);
-        var preferences = AiPreferencesPrivacy.UnprotectForProvider(row?.UserPreferences?.Ai, apiKeyProtector);
+        var preferences = AiPreferencesPrivacy.UnprotectForProvider(
+            await LoadSavedAiPreferencesAsync(userId.Value, cancellationToken), apiKeyProtector);
         return await service.ChatAsync(userId.Value, preferences, request, cancellationToken);
     }
 
@@ -87,8 +81,7 @@ internal sealed class WebAiAssistantService(
         AiBulkArchiveConfirmRequest request,
         CancellationToken cancellationToken = default)
     {
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        var userId = AuthenticatedUserId.TryGet(state.User);
+        var userId = await GetAuthenticatedUserIdAsync();
         if (userId is null)
         {
             return new AiBulkArchiveConfirmResponse
@@ -105,8 +98,7 @@ internal sealed class WebAiAssistantService(
         AiChatRequest request,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
-        var userId = AuthenticatedUserId.TryGet(state.User);
+        var userId = await GetAuthenticatedUserIdAsync();
         if (userId is null)
         {
             yield return new AiChatStreamEvent
@@ -117,13 +109,25 @@ internal sealed class WebAiAssistantService(
             yield break;
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value, cancellationToken);
-        var preferences = AiPreferencesPrivacy.UnprotectForProvider(row?.UserPreferences?.Ai, apiKeyProtector);
+        var preferences = AiPreferencesPrivacy.UnprotectForProvider(
+            await LoadSavedAiPreferencesAsync(userId.Value, cancellationToken), apiKeyProtector);
 
         await foreach (var evt in service.StreamChatAsync(userId.Value, preferences, request, cancellationToken))
         {
             yield return evt;
         }
+    }
+
+    private async Task<Guid?> GetAuthenticatedUserIdAsync()
+    {
+        var state = await authenticationStateProvider.GetAuthenticationStateAsync();
+        return AuthenticatedUserId.TryGet(state.User);
+    }
+
+    private async Task<AiPreferences?> LoadSavedAiPreferencesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        return row?.UserPreferences?.Ai;
     }
 }

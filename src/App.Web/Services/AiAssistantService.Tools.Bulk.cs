@@ -376,11 +376,8 @@ public sealed partial class AiAssistantService
         return true;
     }
 
-    private static string SummarizeTitles(IReadOnlyList<BoardItem> items, int max = 10)
-    {
-        var titles = string.Join(", ", items.Take(max).Select(item => $"'{item.Title}'"));
-        return items.Count > max ? $"{titles} and {items.Count - max} more" : titles;
-    }
+    private static string SummarizeTitles(IReadOnlyList<BoardItem> items, int max = 10) =>
+        SummarizeTitles(items.Select(item => item.Title).ToList(), max);
 
     private static string SummarizeTitles(List<string> titles, int max = 10)
     {

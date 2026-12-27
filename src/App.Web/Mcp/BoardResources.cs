@@ -362,14 +362,16 @@ public sealed class BoardResources(
             sb.AppendLine("### Overdue Todos");
             foreach (var t in overdueTodos.Take(10))
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd})");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"- [!] {t.Title} (due: {t.TodoDueDate!.Value:yyyy-MM-dd}{TodoRepeatSuffix(t)})");
             }
         }
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Habits:** {snapshot.Habits.Count} tracked");
         foreach (var h in snapshot.Habits.Take(5))
         {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{(h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty)}");
+            var schedule = HabitSchedule.HasSchedule(h.HabitWeekdays) ? $", due {HabitSchedule.Label(h.HabitWeekdays)}" : string.Empty;
+            var goal = h.TargetCount is > 0 ? $" (goal {h.TargetCount}/{HabitGoal.PeriodUnit(h.ResetPeriod)})" : string.Empty;
+            sb.AppendLine(CultureInfo.InvariantCulture, $"- {h.Title}: +{h.Counter} / -{h.NegativeCounter}{goal}{schedule}");
         }
 
         return new TextResourceContents
@@ -450,5 +452,18 @@ public sealed class BoardResources(
             MimeType = MarkdownMimeType,
             Text = sb.ToString(),
         };
+    }
+
+    private static string TodoRepeatSuffix(TodoItem todo)
+    {
+        if (todo.TodoRepeat == TodoRepeatType.None || todo.TodoDueDate is null)
+        {
+            return string.Empty;
+        }
+
+        var label = TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant();
+        return todo.TodoRepeatEndDate is { } end
+            ? $", repeats {label} until {end:yyyy-MM-dd}"
+            : $", repeats {label}";
     }
 }

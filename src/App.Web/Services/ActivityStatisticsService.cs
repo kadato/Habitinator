@@ -48,6 +48,36 @@ public sealed class ActivityStatisticsService(
         CancellationToken cancellationToken) =>
         UserDayContext.LoadAsync(db, userId, timeZone, cancellationToken);
 
+    private async Task<TResult> GetOrLoadCachedAsync<TResult>(
+        Guid userId,
+        string? periodKey,
+        string? tag,
+        Func<ActivityStatisticsCache.UserCache, ActivityStatisticsCache.BoundedCache<(string? Period, string? Tag, DateOnly Today), TResult>> getStore,
+        Func<ApplicationDbContext, ActivityStatisticsCache.UserCache, (string? Period, string? Tag, DateOnly Today), DateOnly, TimeSpan?, CancellationToken, Task<TResult>> load,
+        CancellationToken cancellationToken)
+    {
+        var userCache = cache.GetOrCreate(userId);
+        var normalizedPeriod = NormalizePeriodKey(periodKey);
+        var store = getStore(userCache);
+        if (TryGetCachedToday(userCache, out var cachedToday, out _)
+            && store.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
+        {
+            return cached;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
+        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
+        if (store.TryGetValue(cacheKey, out var cachedAfterLoad))
+        {
+            return cachedAfterLoad;
+        }
+
+        var result = await load(db, userCache, cacheKey, utcToday, dayStart, cancellationToken);
+        store.Set(cacheKey, result);
+        return result;
+    }
+
     /// <summary>
     ///     Returns a stable version of the user's activity log. Clients compare it before
     ///     clearing cached statistics, so a flush that adds nothing new keeps the cache.
@@ -119,90 +149,75 @@ public sealed class ActivityStatisticsService(
         return result;
     }
 
-    public async Task<ActivityOverviewDto> GetOverviewAsync(
+    public Task<ActivityOverviewDto> GetOverviewAsync(
         Guid userId,
         string? periodKey,
         string? tag,
-        CancellationToken cancellationToken = default)
-    {
-        var userCache = cache.GetOrCreate(userId);
-        var normalizedPeriod = NormalizePeriodKey(periodKey);
-        if (TryGetCachedToday(userCache, out var cachedToday, out _)
-            && userCache.Overview.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
-        {
-            return cached;
-        }
+        CancellationToken cancellationToken = default) =>
+        GetOrLoadCachedAsync(
+            userId,
+            periodKey,
+            tag,
+            userCache => userCache.Overview,
+            async (db, userCache, cacheKey, utcToday, dayStart, ct) =>
+            {
+                var periodOptions = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, ct);
+                (var key, var rangeStart, var rangeEnd) =
+                    ActivityStatisticsCalculator.ResolveActivityPeriod(periodKey, utcToday, periodOptions);
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
-        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
-        if (userCache.Overview.TryGetValue(cacheKey, out var cachedAfterLoad))
-        {
-            return cachedAfterLoad;
-        }
+                var fromUtc = rangeStart.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var toUtc = rangeEnd.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
-        var periodOptions = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, cancellationToken);
-        (var key, var rangeStart, var rangeEnd) =
-            ActivityStatisticsCalculator.ResolveActivityPeriod(periodKey, utcToday, periodOptions);
+                var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, ct);
 
-        var fromUtc = rangeStart.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = rangeEnd.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
+                    .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
+                    .ToListAsync(ct);
 
-        var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, cancellationToken);
+                var itemQ = db.BoardItems.AsNoTracking()
+                    .Where(b => b.UserId == userId && b.DeletedAtUtc == null &&
+                                (b.Section == BoardSection.Daily || b.Section == BoardSection.Habit));
+                if (allowedIds is not null)
+                {
+                    itemQ = itemQ.Where(b => allowedIds.Contains(b.Id));
+                }
 
-        var eventRows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
-            .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
-            .ToListAsync(cancellationToken);
+                var allItems = await itemQ
+                    .OrderBy(b => b.Title)
+                    .Select(b => new BoardItemRef(b.Id, b.Section, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
+                    .ToListAsync(ct);
 
-        var itemQ = db.BoardItems.AsNoTracking()
-            .Where(b => b.UserId == userId && b.DeletedAtUtc == null &&
-                        (b.Section == BoardSection.Daily || b.Section == BoardSection.Habit));
-        if (allowedIds is not null)
-        {
-            itemQ = itemQ.Where(b => allowedIds.Contains(b.Id));
-        }
+                var builtDashboard = ActivityStatisticsCalculator.BuildDashboard(
+                    eventRows, key, rangeStart, rangeEnd, utcToday, timeZone, dayStart);
+                var dashboardResult = builtDashboard with { AvailableTags = availableTags };
 
-        var allItems = await itemQ
-            .OrderBy(b => b.Title)
-            .Select(b => new BoardItemRef(b.Id, b.Section, b.Title, b.DailyStartDate, b.CreatedAtUtc, b.DailyRepeatType, b.DailyRepeatInterval, b.DailyWeekdays, b.DailyLastCompletedOn, b.TargetCount, b.HabitWeekdays, b.ResetPeriod))
-            .ToListAsync(cancellationToken);
+                var contributionsContext = new ContributionsRangeContext(
+                    key,
+                    periodOptions,
+                    rangeStart,
+                    rangeEnd,
+                    utcToday,
+                    timeZone,
+                    dayStart);
 
-        var builtDashboard = ActivityStatisticsCalculator.BuildDashboard(
-            eventRows, key, rangeStart, rangeEnd, utcToday, timeZone, dayStart);
-        var dashboardResult = builtDashboard with { AvailableTags = availableTags };
+                var dailyResult = ActivityStatisticsCalculator.BuildDailyContributions(
+                    eventRows,
+                    BuildDailyItemStats(allItems),
+                    contributionsContext);
 
-        var dailyResult = ActivityStatisticsCalculator.BuildDailyContributions(
-            eventRows,
-            BuildDailyItemStats(allItems),
-            new ContributionsRangeContext(
-                key,
-                periodOptions,
-                rangeStart,
-                rangeEnd,
-                utcToday,
-                timeZone,
-                dayStart));
+                var habitResult = ActivityStatisticsCalculator.BuildHabitContributions(
+                    eventRows,
+                    BuildHabitItemStats(allItems),
+                    contributionsContext);
 
-        var habitResult = ActivityStatisticsCalculator.BuildHabitContributions(
-            eventRows,
-            BuildHabitItemStats(allItems),
-            new ContributionsRangeContext(
-                key,
-                periodOptions,
-                rangeStart,
-                rangeEnd,
-                utcToday,
-                timeZone,
-                dayStart));
+                var overview = new ActivityOverviewDto(dashboardResult, dailyResult, habitResult);
+                userCache.Dashboard.Set(cacheKey, dashboardResult);
+                userCache.DailyContributions.Set(cacheKey, dailyResult);
+                userCache.HabitContributions.Set(cacheKey, habitResult);
 
-        var overview = new ActivityOverviewDto(dashboardResult, dailyResult, habitResult);
-        userCache.Overview.Set(cacheKey, overview);
-        userCache.Dashboard.Set(cacheKey, dashboardResult);
-        userCache.DailyContributions.Set(cacheKey, dailyResult);
-        userCache.HabitContributions.Set(cacheKey, habitResult);
-
-        return overview;
-    }
+                return overview;
+            },
+            cancellationToken);
 
     private static async Task<(IReadOnlyList<string> AvailableTags, HashSet<Guid>? AllowedIds)> LoadTagFilterAsync(
         ApplicationDbContext db,
@@ -245,151 +260,99 @@ public sealed class ActivityStatisticsService(
                 HabitSchedule.Normalize(b.HabitWeekdays)))];
     }
 
-    public async Task<ActivityDashboardDto> GetDashboardAsync(
+    public Task<ActivityDashboardDto> GetDashboardAsync(
         Guid userId,
         string? periodKey,
         string? tag,
-        CancellationToken cancellationToken = default)
-    {
-        var userCache = cache.GetOrCreate(userId);
-        var normalizedPeriod = NormalizePeriodKey(periodKey);
-        if (TryGetCachedToday(userCache, out var cachedToday, out _)
-            && userCache.Dashboard.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
-        {
-            return cached;
-        }
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
-        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
-        if (userCache.Dashboard.TryGetValue(cacheKey, out var cachedAfterLoad))
-        {
-            return cachedAfterLoad;
-        }
-
-        var options = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, cancellationToken);
-        (var key, var start, var end) = ActivityStatisticsCalculator.ResolveActivityPeriod(periodKey, utcToday, options);
-
-        // One day of margin on each side keeps boundary events for any timezone offset.
-        var fromUtc = start.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = end.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-
-        var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, cancellationToken);
-
-        var rows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
-            .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
-            .ToListAsync(cancellationToken);
-
-        var built = ActivityStatisticsCalculator.BuildDashboard(rows, key, start, end, utcToday, timeZone, dayStart);
-        var result = built with { AvailableTags = availableTags };
-        userCache.Dashboard.Set(cacheKey, result);
-        return result;
-    }
-
-    public async Task<DailyContributionsViewDto> GetDailyContributionsAsync(
-        Guid userId,
-        string? periodKey,
-        string? tag,
-        CancellationToken cancellationToken = default)
-    {
-        var userCache = cache.GetOrCreate(userId);
-        var normalizedPeriod = NormalizePeriodKey(periodKey);
-        if (TryGetCachedToday(userCache, out var cachedToday, out _)
-            && userCache.DailyContributions.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
-        {
-            return cached;
-        }
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
-        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
-        if (userCache.DailyContributions.TryGetValue(cacheKey, out var cachedAfterLoad))
-        {
-            return cachedAfterLoad;
-        }
-
-        var ctx = await LoadContributionsQueryAsync(
-            db,
+        CancellationToken cancellationToken = default) =>
+        GetOrLoadCachedAsync(
             userId,
-            new ContributionsQueryOptions(BoardSection.Daily, periodKey, tag, utcToday, dayStart),
+            periodKey,
+            tag,
+            userCache => userCache.Dashboard,
+            async (db, _, _, utcToday, dayStart, ct) =>
+            {
+                var options = await BuildDailyPeriodOptionsAsync(db, userId, utcToday, dayStart, ct);
+                (var key, var start, var end) = ActivityStatisticsCalculator.ResolveActivityPeriod(periodKey, utcToday, options);
+
+                // One day of margin on each side keeps boundary events for any timezone offset.
+                var fromUtc = start.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var toUtc = end.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+                var (availableTags, allowedIds) = await LoadTagFilterAsync(db, userId, tag, ct);
+
+                var rows = await EventsInRange(db, userId, fromUtc, toUtc, allowedIds)
+                    .Select(e => new UserActivityEventRecord(e.OccurredAtUtc, e.EventType, e.BoardItemId, e.DurationSeconds, e.CustomLabel))
+                    .ToListAsync(ct);
+
+                var built = ActivityStatisticsCalculator.BuildDashboard(rows, key, start, end, utcToday, timeZone, dayStart);
+                return built with { AvailableTags = availableTags };
+            },
             cancellationToken);
 
-        List<DailyItemStatsDto> dailyItemRows = [.. ctx.ItemRows.Select(b => new DailyItemStatsDto(
-            b.Id,
-            b.Title,
-            b.DailyStartDate != null ? DateOnly.FromDateTime(b.DailyStartDate.Value) : null,
-            DateOnly.FromDateTime(timeZone.ConvertToLocal(b.CreatedAtUtc).DateTime),
-            Enum.IsDefined((DailyRepeatType)b.DailyRepeatType) ? (DailyRepeatType)b.DailyRepeatType : DailyRepeatType.Daily,
-            b.DailyRepeatInterval < 1 ? 1 : Math.Min(999, b.DailyRepeatInterval),
-            DailyWeekdays.Normalize(b.DailyWeekdays),
-            b.DailyLastCompletedOn != null ? DateOnly.FromDateTime(b.DailyLastCompletedOn.Value) : null
-        ))];
-
-        var result = ActivityStatisticsCalculator.BuildDailyContributions(
-            ctx.EventRows,
-            dailyItemRows,
-            new ContributionsRangeContext(
-                ctx.Key,
-                ctx.Options,
-                ctx.RangeStart,
-                ctx.RangeEnd,
-                ctx.UtcToday,
-                timeZone,
-                dayStart));
-
-        userCache.DailyContributions.Set(cacheKey, result);
-        return result;
-    }
-
-    public async Task<HabitContributionsViewDto> GetHabitContributionsAsync(
+    public Task<DailyContributionsViewDto> GetDailyContributionsAsync(
         Guid userId,
         string? periodKey,
         string? tag,
-        CancellationToken cancellationToken = default)
-    {
-        var userCache = cache.GetOrCreate(userId);
-        var normalizedPeriod = NormalizePeriodKey(periodKey);
-        if (TryGetCachedToday(userCache, out var cachedToday, out _)
-            && userCache.HabitContributions.TryGetValue((normalizedPeriod, tag, cachedToday), out var cached))
-        {
-            return cached;
-        }
-
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var (utcToday, dayStart) = await LoadAndCacheDayAsync(db, userCache, userId, cancellationToken);
-        (string?, string?, DateOnly) cacheKey = (normalizedPeriod, tag, utcToday);
-        if (userCache.HabitContributions.TryGetValue(cacheKey, out var cachedAfterLoad))
-        {
-            return cachedAfterLoad;
-        }
-
-        var ctx = await LoadContributionsQueryAsync(
-            db,
+        CancellationToken cancellationToken = default) =>
+        GetOrLoadCachedAsync(
             userId,
-            new ContributionsQueryOptions(BoardSection.Habit, periodKey, tag, utcToday, dayStart),
+            periodKey,
+            tag,
+            userCache => userCache.DailyContributions,
+            async (db, _, _, utcToday, dayStart, ct) =>
+            {
+                var ctx = await LoadContributionsQueryAsync(
+                    db,
+                    userId,
+                    new ContributionsQueryOptions(BoardSection.Daily, periodKey, tag, utcToday, dayStart),
+                    ct);
+
+                return ActivityStatisticsCalculator.BuildDailyContributions(
+                    ctx.EventRows,
+                    BuildDailyItemStats(ctx.ItemRows),
+                    new ContributionsRangeContext(
+                        ctx.Key,
+                        ctx.Options,
+                        ctx.RangeStart,
+                        ctx.RangeEnd,
+                        ctx.UtcToday,
+                        timeZone,
+                        dayStart));
+            },
             cancellationToken);
 
-        var result = ActivityStatisticsCalculator.BuildHabitContributions(
-            ctx.EventRows,
-            [.. ctx.ItemRows.Select(b => new HabitItemStatsDto(
-                b.Id,
-                b.Title,
-                DateOnly.FromDateTime(timeZone.ConvertToLocal(b.CreatedAtUtc).DateTime),
-                b.TargetCount,
-                Enum.IsDefined((HabitResetPeriod)b.ResetPeriod) ? (HabitResetPeriod)b.ResetPeriod : HabitResetPeriod.Daily,
-                HabitSchedule.Normalize(b.HabitWeekdays)))],
-            new ContributionsRangeContext(
-                ctx.Key,
-                ctx.Options,
-                ctx.RangeStart,
-                ctx.RangeEnd,
-                ctx.UtcToday,
-                timeZone,
-                dayStart));
+    public Task<HabitContributionsViewDto> GetHabitContributionsAsync(
+        Guid userId,
+        string? periodKey,
+        string? tag,
+        CancellationToken cancellationToken = default) =>
+        GetOrLoadCachedAsync(
+            userId,
+            periodKey,
+            tag,
+            userCache => userCache.HabitContributions,
+            async (db, _, _, utcToday, dayStart, ct) =>
+            {
+                var ctx = await LoadContributionsQueryAsync(
+                    db,
+                    userId,
+                    new ContributionsQueryOptions(BoardSection.Habit, periodKey, tag, utcToday, dayStart),
+                    ct);
 
-        userCache.HabitContributions.Set(cacheKey, result);
-        return result;
-    }
+                return ActivityStatisticsCalculator.BuildHabitContributions(
+                    ctx.EventRows,
+                    BuildHabitItemStats(ctx.ItemRows),
+                    new ContributionsRangeContext(
+                        ctx.Key,
+                        ctx.Options,
+                        ctx.RangeStart,
+                        ctx.RangeEnd,
+                        ctx.UtcToday,
+                        timeZone,
+                        dayStart));
+            },
+            cancellationToken);
 
     private static IQueryable<UserActivityEventEntity> EventsInRange(
         ApplicationDbContext db,

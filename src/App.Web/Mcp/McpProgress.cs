@@ -37,10 +37,14 @@ internal static class McpProgress
                 serializerOptions: null,
                 cancellationToken: cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
 #pragma warning disable S2486, S108 // Progress is best effort. Stateless clients may not listen.
         catch (Exception)
         {
-            _ = message;
+            // Stateless clients may not listen for progress notifications.
         }
 #pragma warning restore S2486, S108
     }

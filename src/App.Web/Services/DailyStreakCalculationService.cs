@@ -31,33 +31,23 @@ public sealed class DailyStreakCalculationService(IUserTimeZoneService timeZone)
         var notAfterPrevDays = args.Today.AddDays(-1);
         var days = DailyStreakBackfill.GetLastNScheduledCompletionDays(
             args.Start, args.Repeat, args.Interval, args.Streak, notAfterPrevDays, args.Weekdays);
-        if (days.Count == 0)
-        {
-            if (args.WasCompleteForToday)
-            {
-                entity.DailyLastCompletedOn = args.Today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-                entity.IsCompleted = true;
-            }
-            else
-            {
-                entity.DailyLastCompletedOn = null;
-                entity.IsCompleted = false;
-            }
 
-            return;
-        }
-
-        var newest = days[0];
         if (args.WasCompleteForToday)
         {
             entity.DailyLastCompletedOn = args.Today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             entity.IsCompleted = true;
+            return;
         }
-        else
+
+        if (days.Count == 0)
         {
-            entity.DailyLastCompletedOn = newest.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            entity.DailyLastCompletedOn = null;
             entity.IsCompleted = false;
+            return;
         }
+
+        entity.DailyLastCompletedOn = days[0].ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        entity.IsCompleted = false;
     }
 
     public async Task ReconcileDailyStreakBackfillAsync(
@@ -276,12 +266,6 @@ public sealed class DailyStreakCalculationService(IUserTimeZoneService timeZone)
     {
         start = entity.DailyStartDate is { } d0 ? DateOnly.FromDateTime(d0) : null;
         (repeat, interval, weekdays) = ResolveScheduleWithWeekdays(entity);
-    }
-
-    public static (DailyRepeatType repeat, int interval) ResolveSchedule(BoardItemEntity entity)
-    {
-        var (repeat, interval, _) = ResolveScheduleWithWeekdays(entity);
-        return (repeat, interval);
     }
 
     public static (DailyRepeatType repeat, int interval, int weekdays) ResolveScheduleWithWeekdays(BoardItemEntity entity)

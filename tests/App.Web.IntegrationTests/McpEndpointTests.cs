@@ -63,26 +63,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task Mcp_ListsToolsPromptsAndResources_AndCallsSnapshot()
     {
-        var client = factory.CreateClient();
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"mcp-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-
-        var register = await client.PostAsJsonAsync(
-            "/api/auth/register", new RegisterRequest(email, password));
-        register.EnsureSuccessStatusCode();
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(client.BaseAddress!, "/mcp"), },
-            client,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var mcp = await McpClient.CreateAsync(transport);
+        await using var mcp = await CreateLoggedInMcpClientAsync();
 
         var tools = await mcp.ListToolsAsync();
         var names = tools.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
@@ -244,11 +225,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
     public async Task Mcp_FullCoverage_TodoNotesChecklistReorderTagsSettings()
     {
         var mcp = await CreateLoggedInMcpClientAsync();
-        var json = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
+        var json = TestJson;
 
         // New tools are advertised.
         var names = (await mcp.ListToolsAsync()).Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
@@ -571,14 +548,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         tokenData.ExpiresAtUtc.Should().BeAfter(DateTime.UtcNow.AddDays(50));
 
         // Use the newly minted MCP token with McpClient
-        var mcpClient = factory.CreateClient();
-        mcpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenData.Token);
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(mcpClient.BaseAddress!, "/mcp"), },
-            mcpClient,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var mcp = await McpClient.CreateAsync(transport);
+        await using var mcp = await CreateMcpClientAsync(tokenData.Token);
 
         var snapshot = await mcp.CallToolAsync("get_snapshot");
         snapshot.IsError.Should().Be(null);
@@ -1047,14 +1017,7 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var readOnlyToken = (await readOnlyRes.Content.ReadFromJsonAsync<CreateMcpTokenResponse>())!;
         readOnlyToken.Scope.Should().Be(McpTokenScopes.ReadOnly);
 
-        var readOnlyMcp = factory.CreateClient();
-        readOnlyMcp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", readOnlyToken.Token);
-        var readTransport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(readOnlyMcp.BaseAddress!, "/mcp"), },
-            readOnlyMcp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var readClient = await McpClient.CreateAsync(readTransport);
+        await using var readClient = await CreateMcpClientAsync(readOnlyToken.Token);
 
         // Can read snapshot
         var snap = await readClient.CallToolAsync("get_snapshot");
@@ -1073,24 +1036,10 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var trackingToken = (await trackingRes.Content.ReadFromJsonAsync<CreateMcpTokenResponse>())!;
         trackingToken.Scope.Should().Be(McpTokenScopes.TrackingOnly);
 
-        var trackingMcp = factory.CreateClient();
-        trackingMcp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", trackingToken.Token);
-        var trackTransport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(trackingMcp.BaseAddress!, "/mcp"), },
-            trackingMcp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var trackClient = await McpClient.CreateAsync(trackTransport);
+        await using var trackClient = await CreateMcpClientAsync(trackingToken.Token);
 
         // First create item using initial account token via direct API or full client
-        var fullMcp = factory.CreateClient();
-        fullMcp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", initialToken);
-        var fullTransport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(fullMcp.BaseAddress!, "/mcp"), },
-            fullMcp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var fullClient = await McpClient.CreateAsync(fullTransport);
+        await using var fullClient = await CreateMcpClientAsync(initialToken);
         await CallTextAsync(fullClient, "create_item", new() { ["section"] = "Daily", ["title"] = "Tracking Daily" });
 
         // Tracking client can toggle item
@@ -1168,6 +1117,18 @@ public sealed class McpEndpointTests(PostgresWebAppFactory factory)
         var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
+        return await CreateMcpClientAsync(client);
+    }
+
+    private async Task<McpClient> CreateMcpClientAsync(string token)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await CreateMcpClientAsync(client);
+    }
+
+    private static async Task<McpClient> CreateMcpClientAsync(HttpClient client)
+    {
         var transport = new HttpClientTransport(
             new HttpClientTransportOptions { Endpoint = new Uri(client.BaseAddress!, "/mcp"), },
             client,

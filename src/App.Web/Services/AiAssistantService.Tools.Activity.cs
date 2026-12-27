@@ -90,10 +90,14 @@ public sealed partial class AiAssistantService
             return;
         }
 
-        var limit = root.TryGetProperty("limit", out var limitProp) && limitProp.TryGetInt32(out var requestedLimit)
+        var limit = root.TryGetProperty("limit", out var limitProp)
+            && limitProp.ValueKind == JsonValueKind.Number
+            && limitProp.TryGetInt32(out var requestedLimit)
             ? Math.Clamp(requestedLimit, 1, 200)
             : 50;
-        var offset = root.TryGetProperty("offset", out var offsetProp) && offsetProp.TryGetInt32(out var requestedOffset)
+        var offset = root.TryGetProperty("offset", out var offsetProp)
+            && offsetProp.ValueKind == JsonValueKind.Number
+            && offsetProp.TryGetInt32(out var requestedOffset)
             ? Math.Max(0, requestedOffset)
             : 0;
         var events = await stats.GetActivityEventsAsync(

@@ -47,7 +47,7 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
             Title = title is null ? current.Title : McpInput.CleanTitle(title),
             Notes = notes ?? current.Notes,
             Tags = canonicalTags ?? current.Tags,
-            ChecklistJson = checklistJson is null ? current.ChecklistJson : McpInput.NormalizedChecklist(EmptyToNull(checklistJson)),
+            ChecklistJson = checklistJson is null ? current.ChecklistJson : McpInput.NormalizedChecklist(checklistJson),
             DueDate = due,
             Repeat = repeatRule,
             RepeatInterval = repeatInterval ?? current.TodoRepeatInterval,
@@ -102,6 +102,4 @@ public sealed class TodoTools(BoardPersistenceService boards, IHttpContextAccess
 
         return end;
     }
-
-    private static string? EmptyToNull(string? value) => value is not null && value.Length == 0 ? null : value;
 }

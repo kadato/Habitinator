@@ -18,24 +18,27 @@ namespace App.Web.IntegrationTests;
 [Collection(nameof(IntegrationCollection))]
 public sealed class SettingsConflictIntegrationTests(PostgresWebAppFactory factory)
 {
+    private const string PreferencesPath = "/api/settings/preferences";
+    private const string NotificationsPath = "/api/settings/notifications";
+
     [Fact]
     public async Task Stale_Preferences_Put_Returns_The_Current_Document_And_Retry_Succeeds()
     {
         var (client, token) = await RegisterAsync();
 
-        var first = await GetPreferencesAsync(client, token);
+        var first = await GetSettingsAsync<UserPreferences>(client, token, PreferencesPath);
         first.Version.Should().NotBeNullOrEmpty();
 
         var staleVersion = first.Version;
         var other = UserPreferences.CreateDefault();
         other.DateFormat = "yyyy-MM-dd";
-        var otherSaved = await PutPreferencesAsync(client, token, other, staleVersion);
+        var otherSaved = await PutSettingsAsync(client, token, PreferencesPath, other, staleVersion);
 
         // The first device still holds the old version. The server rejects it.
         var local = UserPreferences.CreateDefault();
         local.Theme = AppTheme.Dark;
         local.DateFormat = "dd.MM.yyyy";
-        using var conflictRequest = BuildPreferencesRequest(local, staleVersion);
+        using var conflictRequest = BuildSettingsRequest(PreferencesPath, local, staleVersion);
         conflictRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var conflict = await client.SendAsync(conflictRequest);
         conflict.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -50,10 +53,10 @@ public sealed class SettingsConflictIntegrationTests(PostgresWebAppFactory facto
         // Both the server-only date format change and the local-only theme change survive the merge.
         server.Theme = local.Theme;
         server.DateFormat = local.DateFormat;
-        var retried = await PutPreferencesAsync(client, token, server, otherSaved.Version);
+        var retried = await PutSettingsAsync(client, token, PreferencesPath, server, otherSaved.Version);
         retried.Version.Should().NotBe(otherSaved.Version);
 
-        var final = await GetPreferencesAsync(client, token);
+        var final = await GetSettingsAsync<UserPreferences>(client, token, PreferencesPath);
         final.Value.Theme.Should().Be(AppTheme.Dark);
         final.Value.DateFormat.Should().Be("dd.MM.yyyy");
         final.Version.Should().Be(retried.Version);
@@ -63,15 +66,15 @@ public sealed class SettingsConflictIntegrationTests(PostgresWebAppFactory facto
     public async Task Stale_Notification_Put_Returns_The_Current_Document()
     {
         var (client, token) = await RegisterAsync();
-        var first = await GetNotificationsAsync(client, token);
+        var first = await GetSettingsAsync<NotificationSettings>(client, token, NotificationsPath);
 
         var other = NotificationSettings.CreateDefault();
         other.QuietHoursEnabled = true;
-        var otherSaved = await PutNotificationsAsync(client, token, other, first.Version);
+        var otherSaved = await PutSettingsAsync(client, token, NotificationsPath, other, first.Version);
 
         var local = NotificationSettings.CreateDefault();
         local.ShowSuccessToasts = false;
-        using var conflictRequest = BuildNotificationsRequest(local, first.Version);
+        using var conflictRequest = BuildSettingsRequest(NotificationsPath, local, first.Version);
         conflictRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var conflict = await client.SendAsync(conflictRequest);
         conflict.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -83,10 +86,10 @@ public sealed class SettingsConflictIntegrationTests(PostgresWebAppFactory facto
         server.QuietHoursEnabled.Should().BeTrue();
         server.ShowSuccessToasts = local.ShowSuccessToasts;
         server.QuietHoursEndUtc = TimeSpan.FromHours(7);
-        var retried = await PutNotificationsAsync(client, token, server, otherSaved.Version);
+        var retried = await PutSettingsAsync(client, token, NotificationsPath, server, otherSaved.Version);
         retried.Version.Should().NotBe(otherSaved.Version);
 
-        var final = await GetNotificationsAsync(client, token);
+        var final = await GetSettingsAsync<NotificationSettings>(client, token, NotificationsPath);
         final.Value.QuietHoursEnabled.Should().BeTrue();
         final.Value.ShowSuccessToasts.Should().BeFalse();
         final.Value.QuietHoursEndUtc.Should().Be(TimeSpan.FromHours(7));
@@ -99,79 +102,49 @@ public sealed class SettingsConflictIntegrationTests(PostgresWebAppFactory facto
         var preferences = UserPreferences.CreateDefault();
         preferences.DateFormat = "yyyy.MM.dd";
 
-        var saved = await PutPreferencesAsync(client, token, preferences, version: null);
+        var saved = await PutSettingsAsync(client, token, PreferencesPath, preferences, version: null);
 
         saved.Version.Should().NotBeNullOrEmpty();
-        (await GetPreferencesAsync(client, token)).Value.DateFormat.Should().Be("yyyy.MM.dd");
+        (await GetSettingsAsync<UserPreferences>(client, token, PreferencesPath)).Value.DateFormat.Should().Be("yyyy.MM.dd");
     }
 
-    private static async Task<(UserPreferences Value, string Version)> GetPreferencesAsync(HttpClient client, string token)
+    private static async Task<(T Value, string Version)> GetSettingsAsync<T>(
+        HttpClient client,
+        string token,
+        string path)
+        where T : class
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/settings/preferences");
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
-        var value = await response.Content.ReadFromJsonAsync<UserPreferences>(JsonDefaults.Api)
-            ?? throw new InvalidOperationException("Empty preferences response.");
+        var value = await response.Content.ReadFromJsonAsync<T>(JsonDefaults.Api)
+            ?? throw new InvalidOperationException($"Empty {typeof(T).Name} response.");
         var etag = response.Headers.ETag ?? throw new InvalidOperationException("Missing ETag.");
         return (value, etag.Tag.Trim('"'));
     }
 
-    private static async Task<(NotificationSettings Value, string Version)> GetNotificationsAsync(HttpClient client, string token)
+    private static async Task<(T Value, string Version)> PutSettingsAsync<T>(
+        HttpClient client,
+        string token,
+        string path,
+        T value,
+        string? version)
+        where T : class
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/settings/notifications");
+        using var request = BuildSettingsRequest(path, value, version);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
-        var value = await response.Content.ReadFromJsonAsync<NotificationSettings>(JsonDefaults.Api)
-            ?? throw new InvalidOperationException("Empty notification settings response.");
-        var etag = response.Headers.ETag ?? throw new InvalidOperationException("Missing ETag.");
-        return (value, etag.Tag.Trim('"'));
-    }
-
-    private static async Task<(UserPreferences Value, string Version)> PutPreferencesAsync(
-        HttpClient client, string token, UserPreferences value, string? version)
-    {
-        using var request = BuildPreferencesRequest(value, version);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        var saved = await response.Content.ReadFromJsonAsync<UserPreferences>(JsonDefaults.Api)
-            ?? throw new InvalidOperationException("Empty preferences response.");
+        var saved = await response.Content.ReadFromJsonAsync<T>(JsonDefaults.Api)
+            ?? throw new InvalidOperationException($"Empty {typeof(T).Name} response.");
         var etag = response.Headers.ETag ?? throw new InvalidOperationException("Missing ETag.");
         return (saved, etag.Tag.Trim('"'));
     }
 
-    private static async Task<(NotificationSettings Value, string Version)> PutNotificationsAsync(
-        HttpClient client, string token, NotificationSettings value, string? version)
+    private static HttpRequestMessage BuildSettingsRequest<T>(string path, T value, string? version)
     {
-        using var request = BuildNotificationsRequest(value, version);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        using var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        var saved = await response.Content.ReadFromJsonAsync<NotificationSettings>(JsonDefaults.Api)
-            ?? throw new InvalidOperationException("Empty notification settings response.");
-        var etag = response.Headers.ETag ?? throw new InvalidOperationException("Missing ETag.");
-        return (saved, etag.Tag.Trim('"'));
-    }
-
-    private static HttpRequestMessage BuildPreferencesRequest(UserPreferences value, string? version)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/preferences")
-        {
-            Content = JsonContent.Create(value, options: JsonDefaults.Api)
-        };
-        if (!string.IsNullOrEmpty(version))
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", "\"" + version + "\"");
-        }
-
-        return request;
-    }
-
-    private static HttpRequestMessage BuildNotificationsRequest(NotificationSettings value, string? version)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/notifications")
+        var request = new HttpRequestMessage(HttpMethod.Put, path)
         {
             Content = JsonContent.Create(value, options: JsonDefaults.Api)
         };

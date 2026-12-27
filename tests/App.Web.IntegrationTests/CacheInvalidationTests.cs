@@ -46,7 +46,7 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         var invalidator = Substitute.For<IBoardCacheInvalidator>();
         var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
         var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
-        var hubFanout = CreateHubFanout();
+        var hubFanout = Substitute.For<IBoardHubFanout>();
         var notifier = new BoardChangeNotifier(
             invalidator,
             cachePublisher,
@@ -89,7 +89,7 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         var invalidator = Substitute.For<IBoardCacheInvalidator>();
         var cachePublisher = Substitute.For<ICacheInvalidationPublisher>();
         var fanoutPublisher = Substitute.For<IBoardFanoutPublisher>();
-        var hubFanout = CreateHubFanout();
+        var hubFanout = Substitute.For<IBoardHubFanout>();
         var notifier = new BoardChangeNotifier(
             invalidator,
             cachePublisher,
@@ -300,13 +300,6 @@ public sealed class CacheInvalidationTests(PostgresWebAppFactory factory)
         calls.Should().Be(1, "concurrent cache misses must share one factory invocation");
         results.Should().AllSatisfy(r => r.Value.Should().Be("stale-value"));
         store.TryGet(key, out _).Should().BeFalse("an invalidated in-flight load must not repopulate the cache");
-    }
-
-    private static IBoardHubFanout CreateHubFanout()
-    {
-        var hubFanout = Substitute.For<IBoardHubFanout>();
-        hubFanout.SendBoardChangedAsync(Arg.Any<Guid>()).Returns(Task.CompletedTask);
-        return hubFanout;
     }
 
     private sealed class RecordingInvalidator : IBoardCacheInvalidator

@@ -28,12 +28,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Habit");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest("Water"), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
+        var created = await CreateItemAsync(client, token, BoardSection.Habit, "Water");
 
         var idem = Guid.NewGuid().ToString();
         using var inc1 = IncrementRequest(token, created.Id, idem);
@@ -78,12 +73,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Habit");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest("Pushups"), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
+        var created = await CreateItemAsync(client, token, BoardSection.Habit, "Pushups");
 
         var idem = Guid.NewGuid().ToString();
         var responses = await Task.WhenAll(
@@ -118,12 +108,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Todo");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest("Temp"), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
+        var created = await CreateItemAsync(client, token, BoardSection.Todo, "Temp");
         var cursor0 = created.ServerUpdatedAtUtc!.Value.ToString("O");
 
         using var del = new HttpRequestMessage(HttpMethod.Delete, $"/api/board/Todo/{created.Id}");
@@ -152,12 +137,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest("Morning"), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
+        var created = await CreateItemAsync(client, token, BoardSection.Daily, "Morning");
 
         var stale = created.ServerUpdatedAtUtc!.Value.AddMinutes(-5);
 
@@ -176,7 +156,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
-        var current = await CreateDailyAsync(client, token, "Water 0");
+        var current = await CreateItemAsync(client, token, BoardSection.Daily, "Water 0");
 
         for (var i = 1; i <= 5; i++)
         {
@@ -206,7 +186,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
-        var daily = await CreateDailyAsync(client, token, "Morning routine");
+        var daily = await CreateItemAsync(client, token, BoardSection.Daily, "Morning routine");
         const string checklist = "[{\"text\":\"Warm up\",\"isDone\":true}]";
 
         using var update = new HttpRequestMessage(HttpMethod.Put, $"/api/board/dailies/{daily.Id}");
@@ -229,35 +209,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        // 1. Create three todos
-        var t1 = await CreateTodoAsync(client, token, "Todo 1");
-        var t2 = await CreateTodoAsync(client, token, "Todo 2");
-        await CreateTodoAsync(client, token, "Todo 3");
-
-        // 2. Fetch the snapshot to see initial sort orders
-        var snapshot = await GetSnapshotAsync(client, token);
-        var todo1 = snapshot.Todos.First(x => x.Id == t1.Id);
-
-        // 3. Update the second item's sort order to be extremely close to the first item's, a 1e-12 difference
-        var targetSortOrder = todo1.SortOrder - 1e-12;
-        using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/board/todos/{t2.Id}");
-        put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        put.Content = JsonContent.Create(new TodoUpdateRequest("Todo 2", null, null, null, null, targetSortOrder), options: s_json);
-        var putRes = await client.SendAsync(put);
-        putRes.EnsureSuccessStatusCode();
-
-        // 4. Fetch the snapshot again
-        var updatedSnapshot = await GetSnapshotAsync(client, token);
-
-        // 5. Verify they are rebalanced to sequential values, e.g. 1.0, 2.0, 3.0
-        var sortedTodos = updatedSnapshot.Todos.OrderBy(x => x.SortOrder).ToList();
-        sortedTodos.Count.Should().BeGreaterThanOrEqualTo(3);
-
-        // Check that the gap between all consecutive elements in the list is exactly 1.0. This indicates sequential rebalancing.
-        for (var i = 0; i < sortedTodos.Count - 1; i++)
-        {
-            (sortedTodos[i + 1].SortOrder - sortedTodos[i].SortOrder).Should().BeApproximately(1.0, 0.0001);
-        }
+        await AssertReorderRebalancesAsync(client, token, BoardSection.Todo);
     }
 
     [Fact]
@@ -266,29 +218,46 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        var d1 = await CreateDailyAsync(client, token, "Daily 1");
-        var d2 = await CreateDailyAsync(client, token, "Daily 2");
-        await CreateDailyAsync(client, token, "Daily 3");
+        await AssertReorderRebalancesAsync(client, token, BoardSection.Daily);
+    }
+
+    private static async Task AssertReorderRebalancesAsync(HttpClient client, string token, BoardSection section)
+    {
+        var first = await CreateItemAsync(client, token, section, $"{section} 1");
+        var second = await CreateItemAsync(client, token, section, $"{section} 2");
+        await CreateItemAsync(client, token, section, $"{section} 3");
 
         var snapshot = await GetSnapshotAsync(client, token);
-        var daily1 = snapshot.Dailies.First(x => x.Id == d1.Id);
+        IReadOnlyList<BoardItem> items = section == BoardSection.Todo ? snapshot.Todos : snapshot.Dailies;
+        var firstItem = items.First(x => x.Id == first.Id);
+        var targetSortOrder = firstItem.SortOrder - 1e-12;
 
-        var targetSortOrder = daily1.SortOrder - 1e-12;
-        using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/board/dailies/{d2.Id}");
+        using var put = new HttpRequestMessage(
+            HttpMethod.Put,
+            section == BoardSection.Todo
+                ? $"/api/board/todos/{second.Id}"
+                : $"/api/board/dailies/{second.Id}")
+        {
+            Content = section == BoardSection.Todo
+                ? JsonContent.Create(new TodoUpdateRequest($"{section} 2", null, null, null, null, targetSortOrder), options: s_json)
+                : JsonContent.Create(
+                    new DailyUpdateRequest($"{section} 2", null, null, null, DailyRepeatType.Daily, 1, null, 0, targetSortOrder),
+                    options: s_json)
+        };
         put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        put.Content = JsonContent.Create(
-            new DailyUpdateRequest("Daily 2", null, null, null, DailyRepeatType.Daily, 1, null, 0, targetSortOrder),
-            options: s_json);
         var putRes = await client.SendAsync(put);
         var body = await putRes.Content.ReadAsStringAsync();
         putRes.IsSuccessStatusCode.Should().BeTrue($"reorder returned {(int)putRes.StatusCode}: {body}");
 
         var updatedSnapshot = await GetSnapshotAsync(client, token);
-        var sortedDailies = updatedSnapshot.Dailies.OrderBy(x => x.SortOrder).ToList();
-        sortedDailies.Count.Should().BeGreaterThanOrEqualTo(3);
-        for (var i = 0; i < sortedDailies.Count - 1; i++)
+        IReadOnlyList<BoardItem> updatedItems = section == BoardSection.Todo ? updatedSnapshot.Todos : updatedSnapshot.Dailies;
+        var sorted = updatedItems
+            .OrderBy(x => x.SortOrder)
+            .ToList();
+        sorted.Count.Should().BeGreaterThanOrEqualTo(3);
+        for (var i = 0; i < sorted.Count - 1; i++)
         {
-            (sortedDailies[i + 1].SortOrder - sortedDailies[i].SortOrder).Should().BeApproximately(1.0, 0.0001);
+            (sorted[i + 1].SortOrder - sorted[i].SortOrder).Should().BeApproximately(1.0, 0.0001);
         }
     }
 
@@ -298,12 +267,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
 
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Habit");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest("Water"), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        var created = (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
+        var created = await CreateItemAsync(client, token, BoardSection.Habit, "Water");
 
         using var inc = IncrementRequest(token, created.Id, new string('k', 129));
         var res = await client.SendAsync(inc);
@@ -319,8 +283,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var (_, email) = await RegisterAndLoginAsync(client);
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var lookup = await dbFactory.CreateDbContextAsync();
-        var userId = await lookup.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var idem = scope.ServiceProvider.GetRequiredService<BoardIdempotencyService>();
@@ -353,8 +316,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var (_, email) = await RegisterAndLoginAsync(client);
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var lookup = await dbFactory.CreateDbContextAsync();
-        var userId = await lookup.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var idem = scope.ServiceProvider.GetRequiredService<BoardIdempotencyService>();
@@ -384,9 +346,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (_, email) = await RegisterAndLoginAsync(client);
 
-        var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var lookup = await dbFactory.CreateDbContextAsync();
-        var userId = await lookup.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var idem = scope.ServiceProvider.GetRequiredService<BoardIdempotencyService>();
@@ -415,11 +375,11 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, email) = await RegisterAndLoginAsync(client);
-        var daily = await CreateDailyAsync(client, token, "Tracked");
+        var daily = await CreateItemAsync(client, token, BoardSection.Daily, "Tracked");
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
         await using var otherWriter = await dbFactory.CreateDbContextAsync();
-        var userId = await otherWriter.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var scopedDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -448,11 +408,11 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, email) = await RegisterAndLoginAsync(client);
-        var daily = await CreateDailyAsync(client, token, "Tracked");
+        var daily = await CreateItemAsync(client, token, BoardSection.Daily, "Tracked");
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
         await using var otherWriter = await dbFactory.CreateDbContextAsync();
-        var userId = await otherWriter.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var scopedDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -495,11 +455,11 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, email) = await RegisterAndLoginAsync(client);
-        var daily = await CreateDailyAsync(client, token, "Tracked");
+        var daily = await CreateItemAsync(client, token, BoardSection.Daily, "Tracked");
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
         await using var otherWriter = await dbFactory.CreateDbContextAsync();
-        var userId = await otherWriter.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var scopedDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -540,8 +500,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var (_, email) = await RegisterAndLoginAsync(client);
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var lookup = await dbFactory.CreateDbContextAsync();
-        var userId = await lookup.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         var key = Guid.NewGuid().ToString();
         var fingerprint = BoardIdempotencyService.ComputeFingerprintHex("POST", "/p", "{}");
@@ -586,8 +545,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var (_, email) = await RegisterAndLoginAsync(client);
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var lookup = await dbFactory.CreateDbContextAsync();
-        var userId = await lookup.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
+        var userId = await GetUserIdAsync(email);
 
         using var scope = factory.Services.CreateScope();
         var idem = scope.ServiceProvider.GetRequiredService<BoardIdempotencyService>();
@@ -611,7 +569,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var (token, _) = await RegisterAndLoginAsync(client);
-        var created = await CreateTodoAsync(client, token, "Concurrent");
+        var created = await CreateItemAsync(client, token, BoardSection.Todo, "Concurrent");
 
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
         await using var db1 = await dbFactory.CreateDbContextAsync();
@@ -708,7 +666,7 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         var failures = new List<string>();
         foreach (var (name, request) in cases)
         {
-            var daily = await CreateDailyAsync(client, token, $"Edge {name} {Guid.NewGuid():N}");
+            var daily = await CreateItemAsync(client, token, BoardSection.Daily, $"Edge {name} {Guid.NewGuid():N}");
             using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/board/dailies/{daily.Id}");
             put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             put.Content = JsonContent.Create(request, options: s_json);
@@ -757,19 +715,9 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         delta!.ProtocolVersion.Should().Be(BoardProtocolVersion.Current);
     }
 
-    private static async Task<BoardItem> CreateDailyAsync(HttpClient client, string token, string title)
+    private static async Task<BoardItem> CreateItemAsync(HttpClient client, string token, BoardSection section, string title)
     {
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        createReq.Content = JsonContent.Create(new ItemTitleRequest(title), options: s_json);
-        var createRes = await client.SendAsync(createReq);
-        createRes.EnsureSuccessStatusCode();
-        return (await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json))!;
-    }
-
-    private static async Task<BoardItem> CreateTodoAsync(HttpClient client, string token, string title)
-    {
-        using var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/board/Todo");
+        using var createReq = new HttpRequestMessage(HttpMethod.Post, $"/api/board/{section}");
         createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         createReq.Content = JsonContent.Create(new ItemTitleRequest(title), options: s_json);
         var createRes = await client.SendAsync(createReq);
@@ -792,6 +740,13 @@ public sealed class BoardSyncIntegrationTests(PostgresWebAppFactory factory)
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         req.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
         return req;
+    }
+
+    private async Task<Guid> GetUserIdAsync(string email)
+    {
+        var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
     }
 
     private static async Task<(string Token, string Email)> RegisterAndLoginAsync(HttpClient client)

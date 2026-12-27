@@ -138,21 +138,11 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AuthorizationCodeFlow_WithPkce_IssuesTokenAndCanCallMcp()
     {
-        var client = CreateNoRedirectClient();
-        var (email, password) = await RegisterUserAsync(client);
-
-        // Sign in with cookie
-        var loginForm = new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password
-        };
-        var loginRes = await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(loginForm));
-        loginRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var client = await CreateSignedInClientAsync();
 
         // Prepare PKCE
         var verifier = "test-pkce-verifier-string-12345-very-long-and-secure-random-token";
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var challenge = CreateCodeChallenge(verifier);
         const string redirectUri = "http://127.0.0.1:54321/callback";
         const string clientId = "claude-desktop";
         const string state = "random_state_xyz";
@@ -166,101 +156,33 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
         consentHtml.Should().Contain("name=\"scope\"");
 
         // POST consent approve
-        var authPostForm = new Dictionary<string, string>
-        {
-            ["action"] = "approve",
-            ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
-            ["scope"] = "full",
-            ["state"] = state,
-            ["code_challenge"] = challenge
-        };
-        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(authPostForm));
-        authRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
-
-        var redirectLocation = authRes.Headers.Location;
-        redirectLocation.Should().NotBeNull();
-        redirectLocation.ToString().Should().StartWith(redirectUri);
-
-        var query = QueryHelpers.ParseQuery(redirectLocation.Query);
-        query.Should().ContainKey("code");
-        query["state"].ToString().Should().Be(state);
-        var code = query["code"].ToString();
+        var (code, location) = await ApproveAuthorizationAsync(client, clientId, redirectUri, verifier, state: state);
+        QueryHelpers.ParseQuery(location.Query)["state"].ToString().Should().Be(state);
 
         // Token exchange
-        var tokenForm = new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["client_id"] = clientId,
-            ["code_verifier"] = verifier
-        };
-        var tokenRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(tokenForm));
-        tokenRes.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var tokenPayload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
-        tokenPayload.Should().NotBeNull();
+        var tokenPayload = await ExchangeCodeAsync(client, code, redirectUri, clientId, verifier);
         tokenPayload.AccessToken.Should().NotBeNullOrWhiteSpace();
         tokenPayload.RefreshToken.Should().NotBeNullOrWhiteSpace();
         tokenPayload.TokenType.Should().Be("Bearer");
         tokenPayload.Scope.Should().Be("full");
 
         // Call MCP using the OAuth access token
-        var mcpClientHttp = factory.CreateClient();
-        mcpClientHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenPayload.AccessToken);
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(mcpClientHttp.BaseAddress!, "/mcp") },
-            mcpClientHttp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var mcp = await McpClient.CreateAsync(transport);
-
-        var summary = await mcp.CallToolAsync("get_board_summary", new Dictionary<string, object?>());
-        summary.IsError.GetValueOrDefault().Should().BeFalse();
+        await using var mcp = await CreateMcpClientAsync(tokenPayload.AccessToken);
+        await AssertBoardSummaryAsync(mcp);
     }
 
     [Fact]
     public async Task AuthorizationCodeFlow_PkceVerifierMismatch_Fails()
     {
-        var client = CreateNoRedirectClient();
-        var (email, password) = await RegisterUserAsync(client);
-
-        var loginForm = new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password
-        };
-        await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(loginForm));
-
-        var verifier = "correct-verifier-string-1234567890-abcdef";
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        var client = await CreateSignedInClientAsync();
+        const string verifier = "correct-verifier-string-1234567890-abcdef";
         const string redirectUri = "http://127.0.0.1:54321/callback";
         const string clientId = "cursor";
 
-        var authPostForm = new Dictionary<string, string>
-        {
-            ["action"] = "approve",
-            ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
-            ["scope"] = "full",
-            ["code_challenge"] = challenge
-        };
-        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(authPostForm));
-        authRes.Headers.Location.Should().NotBeNull();
-        var query = QueryHelpers.ParseQuery(authRes.Headers.Location.Query);
-        var code = query["code"].ToString();
+        var (code, _) = await ApproveAuthorizationAsync(client, clientId, redirectUri, verifier);
 
         // Pass WRONG verifier
-        var tokenForm = new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["client_id"] = clientId,
-            ["code_verifier"] = "wrong-verifier-1234567890-xyz"
-        };
-        var tokenRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(tokenForm));
+        using var tokenRes = await PostAuthorizationCodeAsync(client, code, redirectUri, clientId, "wrong-verifier-1234567890-xyz");
         tokenRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var errDoc = await tokenRes.Content.ReadFromJsonAsync<JsonElement>();
@@ -270,59 +192,18 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AuthorizationCodeFlow_ReadOnlyScope_BlocksMutations()
     {
-        var client = CreateNoRedirectClient();
-        var (email, password) = await RegisterUserAsync(client);
-
-        var loginForm = new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password
-        };
-        await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(loginForm));
-
+        var client = await CreateSignedInClientAsync();
         var verifier = "readonly-verifier-string-1234567890-abcdef";
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         const string redirectUri = "http://127.0.0.1:54321/callback";
         const string clientId = "opencode";
 
-        var authPostForm = new Dictionary<string, string>
-        {
-            ["action"] = "approve",
-            ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
-            ["scope"] = McpTokenScopes.ReadOnly,
-            ["code_challenge"] = challenge
-        };
-        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(authPostForm));
-        authRes.Headers.Location.Should().NotBeNull();
-        var code = QueryHelpers.ParseQuery(authRes.Headers.Location.Query)["code"].ToString();
+        var (code, _) = await ApproveAuthorizationAsync(client, clientId, redirectUri, verifier, McpTokenScopes.ReadOnly);
 
-        var tokenForm = new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["client_id"] = clientId,
-            ["code_verifier"] = verifier
-        };
-        var tokenRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(tokenForm));
-        tokenRes.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenPayload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
-        tokenPayload.Should().NotBeNull();
+        var tokenPayload = await ExchangeCodeAsync(client, code, redirectUri, clientId, verifier);
         tokenPayload.Scope.Should().Be(McpTokenScopes.ReadOnly);
 
-        var mcpClientHttp = factory.CreateClient();
-        mcpClientHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenPayload.AccessToken);
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(mcpClientHttp.BaseAddress!, "/mcp") },
-            mcpClientHttp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var mcp = await McpClient.CreateAsync(transport);
-
-        // Read works
-        var summary = await mcp.CallToolAsync("get_board_summary", new Dictionary<string, object?>());
-        summary.IsError.GetValueOrDefault().Should().BeFalse();
+        await using var mcp = await CreateMcpClientAsync(tokenPayload.AccessToken);
+        await AssertBoardSummaryAsync(mcp);
 
         // Mutation is blocked
         var act = async () => await mcp.CallToolAsync("create_item", new Dictionary<string, object?>
@@ -337,44 +218,13 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task RefreshToken_RotatesAndMaintainsAccess()
     {
-        var client = CreateNoRedirectClient();
-        var (email, password) = await RegisterUserAsync(client);
-
-        var loginForm = new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password
-        };
-        await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(loginForm));
-
+        var client = await CreateSignedInClientAsync();
         var verifier = "refresh-verifier-string-1234567890-abcdef";
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         const string redirectUri = "http://127.0.0.1:54321/callback";
         const string clientId = "claude-desktop";
 
-        var authPostForm = new Dictionary<string, string>
-        {
-            ["action"] = "approve",
-            ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
-            ["scope"] = "full",
-            ["code_challenge"] = challenge
-        };
-        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(authPostForm));
-        authRes.Headers.Location.Should().NotBeNull();
-        var code = QueryHelpers.ParseQuery(authRes.Headers.Location.Query)["code"].ToString();
-
-        var tokenForm = new Dictionary<string, string>
-        {
-            ["grant_type"] = "authorization_code",
-            ["code"] = code,
-            ["redirect_uri"] = redirectUri,
-            ["client_id"] = clientId,
-            ["code_verifier"] = verifier
-        };
-        var tokenRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(tokenForm));
-        var tokenPayload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
-        tokenPayload.Should().NotBeNull();
+        var (code, _) = await ApproveAuthorizationAsync(client, clientId, redirectUri, verifier);
+        var tokenPayload = await ExchangeCodeAsync(client, code, redirectUri, clientId, verifier);
 
         // Refresh the token
         var refreshForm = new Dictionary<string, string>
@@ -383,7 +233,7 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
             ["refresh_token"] = tokenPayload.RefreshToken!,
             ["client_id"] = clientId
         };
-        var refreshRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(refreshForm));
+        using var refreshRes = await PostTokenFormAsync(client, refreshForm);
         refreshRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var refreshedPayload = await refreshRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
@@ -392,21 +242,12 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
         refreshedPayload.RefreshToken.Should().NotBe(tokenPayload.RefreshToken);
 
         // Verify the old refresh token can no longer be used
-        var oldRefreshRes = await client.PostAsync("/oauth/token", new FormUrlEncodedContent(refreshForm));
+        using var oldRefreshRes = await PostTokenFormAsync(client, refreshForm);
         oldRefreshRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         // Verify new access token works on /mcp
-        var mcpClientHttp = factory.CreateClient();
-        mcpClientHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", refreshedPayload.AccessToken);
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions { Endpoint = new Uri(mcpClientHttp.BaseAddress!, "/mcp") },
-            mcpClientHttp,
-            NullLoggerFactory.Instance,
-            ownsHttpClient: false);
-        await using var mcp = await McpClient.CreateAsync(transport);
-
-        var summary = await mcp.CallToolAsync("get_board_summary", new Dictionary<string, object?>());
-        summary.IsError.GetValueOrDefault().Should().BeFalse();
+        await using var mcp = await CreateMcpClientAsync(refreshedPayload.AccessToken);
+        await AssertBoardSummaryAsync(mcp);
     }
 
     [Fact]
@@ -430,38 +271,22 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AuthorizationCodeFlow_PreservesExistingRedirectQueryParams_AndBasicAuthClientId()
     {
-        var client = CreateNoRedirectClient();
-        var (email, password) = await RegisterUserAsync(client);
-
-        await client.PostAsync("/api/auth/cookie-login", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password
-        }));
-
+        var client = await CreateSignedInClientAsync();
         var verifier = "gemini-online-pkce-verifier-1234567890-abcdef";
-        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
         const string redirectUri = "https://gemini.google.com/oauth/callback?flow=mcp";
         const string clientId = "google-gemini";
         const string state = "state_123";
 
-        var authRes = await client.PostAsync("/oauth/authorize", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["action"] = "approve",
-            ["client_id"] = clientId,
-            ["redirect_uri"] = redirectUri,
-            ["scope"] = "openid full",
-            ["state"] = state,
-            ["code_challenge"] = challenge
-        }));
-        authRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
-
-        var location = authRes.Headers.Location!.ToString();
-        location.Should().StartWith("https://gemini.google.com/oauth/callback?flow=mcp&code=");
-        var query = QueryHelpers.ParseQuery(authRes.Headers.Location.Query);
+        var (code, location) = await ApproveAuthorizationAsync(
+            client,
+            clientId,
+            redirectUri,
+            verifier,
+            scope: "openid full",
+            state: state);
+        location.ToString().Should().StartWith("https://gemini.google.com/oauth/callback?flow=mcp&code=");
+        var query = QueryHelpers.ParseQuery(location.Query);
         query["flow"].ToString().Should().Be("mcp");
-        var code = query["code"].ToString();
-        code.Should().NotBeNullOrWhiteSpace();
 
         using var tokenReq = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
         {
@@ -476,10 +301,114 @@ public sealed class OAuthEndpointTests(PostgresWebAppFactory factory)
         var basicCreds = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:unused-secret"));
         tokenReq.Headers.Authorization = new AuthenticationHeaderValue("Basic", basicCreds);
 
-        var tokenRes = await client.SendAsync(tokenReq);
+        using var tokenRes = await client.SendAsync(tokenReq);
         tokenRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var tokenPayload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
         tokenPayload!.AccessToken.Should().NotBeNullOrWhiteSpace();
+    }
+
+    private async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        var client = CreateNoRedirectClient();
+        var (email, password) = await RegisterUserAsync(client);
+        var loginForm = new Dictionary<string, string>
+        {
+            ["Email"] = email,
+            ["Password"] = password
+        };
+        using var loginRes = await PostFormAsync(client, "/api/auth/cookie-login", loginForm);
+        loginRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        return client;
+    }
+
+    private static string CreateCodeChallenge(string verifier) =>
+        WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+
+    private static async Task<(string Code, Uri Location)> ApproveAuthorizationAsync(
+        HttpClient client,
+        string clientId,
+        string redirectUri,
+        string verifier,
+        string scope = "full",
+        string? state = null)
+    {
+        var form = new Dictionary<string, string>
+        {
+            ["action"] = "approve",
+            ["client_id"] = clientId,
+            ["redirect_uri"] = redirectUri,
+            ["scope"] = scope,
+            ["code_challenge"] = CreateCodeChallenge(verifier)
+        };
+        if (state is not null)
+        {
+            form["state"] = state;
+        }
+
+        using var authRes = await PostFormAsync(client, "/oauth/authorize", form);
+        authRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        var location = authRes.Headers.Location;
+        location.Should().NotBeNull();
+        var resolvedLocation = location;
+        resolvedLocation.ToString().Should().StartWith(redirectUri);
+        var query = QueryHelpers.ParseQuery(resolvedLocation.Query);
+        query.Should().ContainKey("code");
+        var code = query["code"].ToString();
+        code.Should().NotBeNullOrWhiteSpace();
+        return (code, resolvedLocation);
+    }
+
+    private static Task<HttpResponseMessage> PostAuthorizationCodeAsync(
+        HttpClient client,
+        string code,
+        string redirectUri,
+        string clientId,
+        string codeVerifier) =>
+        PostTokenFormAsync(client, new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = code,
+            ["redirect_uri"] = redirectUri,
+            ["client_id"] = clientId,
+            ["code_verifier"] = codeVerifier
+        });
+
+    private static async Task<OAuthTokenResponse> ExchangeCodeAsync(
+        HttpClient client,
+        string code,
+        string redirectUri,
+        string clientId,
+        string codeVerifier)
+    {
+        using var tokenRes = await PostAuthorizationCodeAsync(client, code, redirectUri, clientId, codeVerifier);
+        tokenRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var payload = await tokenRes.Content.ReadFromJsonAsync<OAuthTokenResponse>(JsonOpts);
+        payload.Should().NotBeNull();
+        return payload;
+    }
+
+    private static Task<HttpResponseMessage> PostTokenFormAsync(HttpClient client, Dictionary<string, string> form) =>
+        PostFormAsync(client, "/oauth/token", form);
+
+    private static Task<HttpResponseMessage> PostFormAsync(HttpClient client, string path, Dictionary<string, string> form) =>
+        client.PostAsync(path, new FormUrlEncodedContent(form));
+
+    private async Task<McpClient> CreateMcpClientAsync(string accessToken)
+    {
+        var mcpClientHttp = factory.CreateClient();
+        mcpClientHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var transport = new HttpClientTransport(
+            new HttpClientTransportOptions { Endpoint = new Uri(mcpClientHttp.BaseAddress!, "/mcp") },
+            mcpClientHttp,
+            NullLoggerFactory.Instance,
+            ownsHttpClient: false);
+        return await McpClient.CreateAsync(transport);
+    }
+
+    private static async Task AssertBoardSummaryAsync(McpClient mcp)
+    {
+        var summary = await mcp.CallToolAsync("get_board_summary", new Dictionary<string, object?>());
+        summary.IsError.GetValueOrDefault().Should().BeFalse();
     }
 
     private static async Task<(string Email, string Password)> RegisterUserAsync(HttpClient client)

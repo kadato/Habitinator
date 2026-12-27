@@ -1,8 +1,5 @@
 using System.Diagnostics;
-using System.Globalization;
-using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -87,23 +84,10 @@ public sealed partial class AiAssistantService( // NOSONAR S107: DI constructor,
             return new AiTestConnectionResponse { Success = false, Message = endpointError };
         }
 
-        if (fromFallback && userId is { } sharedKeyUserId)
+        if (fromFallback && userId is { } sharedKeyUserId
+            && await CheckSharedKeyAccessAsync(sharedKeyUserId, cancellationToken) is { } sharedKeyError)
         {
-            var isGuest = await IsDemoGuestAsync(sharedKeyUserId, cancellationToken);
-            if (isGuest && !quotaOptions.Value.AllowSharedKeyForGuests)
-            {
-                return new AiTestConnectionResponse
-                {
-                    Success = false,
-                    Message = Loc.System["The shared AI key is not available in the demo. Add your own API key in Settings, under AI."]
-                };
-            }
-
-            var quotaError = await quota.TryBeginRequestAsync(sharedKeyUserId, isGuest, cancellationToken);
-            if (quotaError is not null)
-            {
-                return new AiTestConnectionResponse { Success = false, Message = quotaError };
-            }
+            return new AiTestConnectionResponse { Success = false, Message = sharedKeyError };
         }
 
         var isResponses = IsResponsesProtocol(model, endpoint);
@@ -253,21 +237,10 @@ public sealed partial class AiAssistantService( // NOSONAR S107: DI constructor,
                 Loc.System["AI Assistant API key is not configured. Open Settings and select AI Assistant to provide your API key or configure OPENCODE_API_KEY in the environment."]);
         }
 
-        if (fromFallback)
+        if (fromFallback
+            && await CheckSharedKeyAccessAsync(userId, cancellationToken) is { } sharedKeyError)
         {
-            var isGuest = await IsDemoGuestAsync(userId, cancellationToken);
-            if (isGuest && !quotaOptions.Value.AllowSharedKeyForGuests)
-            {
-                return new ChatPreparation(
-                    null,
-                    Loc.System["The shared AI key is not available in the demo. Add your own API key in Settings, under AI."]);
-            }
-
-            var quotaError = await quota.TryBeginRequestAsync(userId, isGuest, cancellationToken);
-            if (quotaError is not null)
-            {
-                return new ChatPreparation(null, quotaError);
-            }
+            return new ChatPreparation(null, sharedKeyError);
         }
 
         var today = await boards.TodayAsync(userId, cancellationToken);
@@ -276,6 +249,17 @@ public sealed partial class AiAssistantService( // NOSONAR S107: DI constructor,
             : null;
         var systemInstructions = BuildSystemPrompt(today, preferences.CustomInstructions, timeZoneLabel);
         return new ChatPreparation(new ChatSetup(model, endpoint, apiKey, fromFallback, systemInstructions), null);
+    }
+
+    private async Task<string?> CheckSharedKeyAccessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var isGuest = await IsDemoGuestAsync(userId, cancellationToken);
+        if (isGuest && !quotaOptions.Value.AllowSharedKeyForGuests)
+        {
+            return Loc.System["The shared AI key is not available in the demo. Add your own API key in Settings, under AI."];
+        }
+
+        return await quota.TryBeginRequestAsync(userId, isGuest, cancellationToken);
     }
 
     private sealed record ChatSetup(

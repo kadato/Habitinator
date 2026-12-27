@@ -15,35 +15,22 @@ public sealed partial class BoardPersistenceService
         Guid userId,
         Guid itemId,
         DateTimeOffset? expectedUpdatedAtUtc = null,
-        CancellationToken cancellationToken = default)
-    {
-        var today = await TodayAsync(userId, cancellationToken);
-        return await MutateItemAsync(
-                userId,
-                BoardSection.Habit,
-                itemId,
-                expectedUpdatedAtUtc,
-                entity =>
-                {
-                    if (!entity.TrackPlus)
-                    {
-                        return Task.FromResult(false);
-                    }
-
-                    EnsureHabitPeriodCurrent(entity, today);
-                    entity.Counter++;
-                    AddActivityEvent(userId, ActivityEventType.HabitPlus, itemId, customLabel: entity.Title);
-                    return Task.FromResult(true);
-                },
-                entity => ToModelWithDailyStreaksAsync(userId, entity, cancellationToken),
-                cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        await IncrementHabitAsync(userId, itemId, trackPlus: true, expectedUpdatedAtUtc, cancellationToken);
 
     public async Task<BoardMutationResult> IncrementHabitMinusAsync(
         Guid userId,
         Guid itemId,
         DateTimeOffset? expectedUpdatedAtUtc = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await IncrementHabitAsync(userId, itemId, trackPlus: false, expectedUpdatedAtUtc, cancellationToken);
+
+    private async Task<BoardMutationResult> IncrementHabitAsync(
+        Guid userId,
+        Guid itemId,
+        bool trackPlus,
+        DateTimeOffset? expectedUpdatedAtUtc,
+        CancellationToken cancellationToken)
     {
         var today = await TodayAsync(userId, cancellationToken);
         return await MutateItemAsync(
@@ -53,14 +40,23 @@ public sealed partial class BoardPersistenceService
                 expectedUpdatedAtUtc,
                 entity =>
                 {
-                    if (!entity.TrackMinus)
+                    if (trackPlus ? !entity.TrackPlus : !entity.TrackMinus)
                     {
                         return Task.FromResult(false);
                     }
 
                     EnsureHabitPeriodCurrent(entity, today);
-                    entity.NegativeCounter++;
-                    AddActivityEvent(userId, ActivityEventType.HabitMinus, itemId, customLabel: entity.Title);
+                    if (trackPlus)
+                    {
+                        entity.Counter++;
+                        AddActivityEvent(userId, ActivityEventType.HabitPlus, itemId, customLabel: entity.Title);
+                    }
+                    else
+                    {
+                        entity.NegativeCounter++;
+                        AddActivityEvent(userId, ActivityEventType.HabitMinus, itemId, customLabel: entity.Title);
+                    }
+
                     return Task.FromResult(true);
                 },
                 entity => ToModelWithDailyStreaksAsync(userId, entity, cancellationToken),
@@ -160,11 +156,6 @@ public sealed partial class BoardPersistenceService
     /// <summary>Zeroes habit counters when the stored period is older than today. A null anchor is initialized without wiping.</summary>
     private static void EnsureHabitPeriodCurrent(BoardItemEntity entity, DateOnly today)
     {
-        if (entity.Section != BoardSection.Habit)
-        {
-            return;
-        }
-
         var period = ResolveResetPeriod(entity);
         var anchor = HabitAnchor(entity);
         if (anchor is null)

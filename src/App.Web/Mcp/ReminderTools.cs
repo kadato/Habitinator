@@ -18,7 +18,8 @@ public sealed class ReminderTools(
     IHttpContextAccessor http,
     ApplicationDbContext db,
     IClock clock,
-    IUserTimeZoneService timeZone)
+    IUserTimeZoneService timeZone,
+    INotificationSettingsRules notificationRules)
 {
     public sealed record DueDigestEntry(Guid Id, string Title, DateOnly? DueDate, BoardSection Section);
 
@@ -53,7 +54,7 @@ public sealed class ReminderTools(
             return new DueDigest([], [], [], 0);
         }
 
-        if (IsInQuietHours(settings, clock.UtcNow.UtcDateTime))
+        if (notificationRules.IsInQuietHours(settings, clock.UtcNow.UtcDateTime))
         {
             return new DueDigest([], [], [], 0);
         }
@@ -98,31 +99,5 @@ public sealed class ReminderTools(
         }
 
         return new DueDigest(overdue, dueToday, dueTomorrow, overdue.Count + dueToday.Count + dueTomorrow.Count);
-    }
-
-    private bool IsInQuietHours(NotificationSettings settings, DateTime utcNow)
-    {
-        if (!settings.QuietHoursEnabled
-            || !settings.QuietHoursStartUtc.HasValue
-            || !settings.QuietHoursEndUtc.HasValue)
-        {
-            return false;
-        }
-
-        var localTime = timeZone.ConvertToLocal(new DateTimeOffset(utcNow, TimeSpan.Zero));
-        var localTimeOfDay = localTime.TimeOfDay;
-        var quietStartLocal = timeZone.ConvertUtcTimeToLocal(settings.QuietHoursStartUtc.Value);
-        var quietEndLocal = timeZone.ConvertUtcTimeToLocal(settings.QuietHoursEndUtc.Value);
-        if (quietStartLocal == quietEndLocal)
-        {
-            return false;
-        }
-
-        if (quietStartLocal < quietEndLocal)
-        {
-            return localTimeOfDay >= quietStartLocal && localTimeOfDay < quietEndLocal;
-        }
-
-        return localTimeOfDay >= quietStartLocal || localTimeOfDay < quietEndLocal;
     }
 }

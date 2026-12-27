@@ -19,9 +19,8 @@ internal sealed record McpToolMetadata(
 /// <summary>Builds the public MCP server card at /.well-known/mcp/server-card.json.</summary>
 internal static class McpServerCard
 {
-    public static object Build(HttpContext http, IOptions<SitePublicOptions> siteOptions)
+    public static object Build(IOptions<SitePublicOptions> siteOptions)
     {
-        _ = http;
         var site = siteOptions.Value;
         var baseUrl = site.PublicBaseUrl.OriginalString.TrimEnd('/');
         var version = typeof(McpRegistration).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";

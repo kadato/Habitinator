@@ -1,16 +1,6 @@
-using System.Diagnostics;
-using System.Globalization;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Sockets;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
-using App.Shared.RCL.Services;
-
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 
 namespace App.Web.Services;
 
@@ -83,17 +73,9 @@ public sealed partial class AiAssistantService
                 };
             }
 
-            var assistantMsgDto = new AiChatMessage
-            {
-                Role = AiJsonKeys.Assistant,
-                Content = string.Join("\n\n", messageTexts),
-                ToolCalls = []
-            };
-
             await AppendFunctionCallTurnsAsync(
                 userId,
                 functionCalls,
-                assistantMsgDto,
                 inputArray,
                 toolExecutions,
                 cancellationToken);
@@ -174,25 +156,12 @@ public sealed partial class AiAssistantService
     private async Task AppendFunctionCallTurnsAsync(
         Guid userId,
         List<(string CallId, string Name, string Arguments)> functionCalls,
-        AiChatMessage assistantMsgDto,
         JsonArray inputArray,
         List<AiToolExecution> toolExecutions,
         CancellationToken cancellationToken)
     {
-        assistantMsgDto.ToolCalls ??= [];
         foreach (var (callId, fnName, fnArgs) in functionCalls)
         {
-            assistantMsgDto.ToolCalls.Add(new AiToolCall
-            {
-                Id = callId,
-                Type = "function",
-                Function = new AiToolFunction
-                {
-                    Name = fnName,
-                    Arguments = fnArgs
-                }
-            });
-
             inputArray.Add(new JsonObject
             {
                 ["type"] = "function_call",

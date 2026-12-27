@@ -145,14 +145,19 @@ public sealed class UserDataImportIntegrationTests(PostgresWebAppFactory factory
             export.NotificationSettings,
             export.ExportedForLocalDay);
 
+        HttpResponseMessage? res = null;
         try
         {
-            var res = await ImportRawAsync(client, token, JsonSerializer.Serialize(payload, s_json));
-            res.IsSuccessStatusCode.Should().BeFalse("the import must fail after the poisoned save");
+            res = await ImportRawAsync(client, token, JsonSerializer.Serialize(payload, s_json));
         }
         catch (Exception)
         {
             // The test host surfaces unhandled endpoint exceptions instead of a 500.
+        }
+
+        if (res is not null)
+        {
+            res.IsSuccessStatusCode.Should().BeFalse("the import must fail after the poisoned save");
         }
 
         var snapshot = await GetSnapshotAsync(client, token);

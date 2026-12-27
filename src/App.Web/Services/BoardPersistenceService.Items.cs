@@ -15,7 +15,6 @@ public sealed partial class BoardPersistenceService
         Guid? itemId = null,
         CancellationToken cancellationToken = default)
     {
-        var utcNow = BoardTimestamps.UtcNow();
         if (itemId is { } id)
         {
             // Idempotent create replay. The same client id may already exist, so restore it.
@@ -56,39 +55,26 @@ public sealed partial class BoardPersistenceService
             }
         }
 
-        var entity = new BoardItemEntity
+        var input = new ItemCreateInput
         {
-            Id = itemId ?? Guid.NewGuid(),
-            UserId = userId,
-            Section = section,
             Title = ZalgoSanitizer.SanitizeAndTrim(title),
             Notes = null,
             Tags = null,
-            TrackPlus = true,
-            TrackMinus = true,
-            ResetPeriod = (int)HabitResetPeriod.Daily,
-            HabitPeriodStart = section == BoardSection.Habit
-                ? ToUtcDate(await TodayAsync(userId, cancellationToken))
-                : null,
-            IsCompleted = false,
-            Counter = 0,
-            NegativeCounter = 0,
-            // Null means "due from UTC today". It does not block streak backfill or stats for prior days. See DailySchedule.
-            DailyStartDate = null,
-            DailyRepeatType = (int)DailyRepeatType.Daily,
-            DailyRepeatInterval = 1,
             ChecklistJson = null,
-            DailyLastCompletedOn = null,
-            CreatedAtUtc = utcNow,
-            UpdatedAtUtc = utcNow,
-            SortOrder = await GetInitialSortOrderAsync(userId, section, cancellationToken)
+            // Null means "due from UTC today". It does not block streak backfill or stats for prior days. See DailySchedule.
+            DateUtc = null,
+            DailyRepeat = null,
+            DailyRepeatInterval = null,
+            DailyWeekdays = null,
+            HabitResetPeriod = null,
+            TrackPlus = null,
+            TrackMinus = null,
+            Counter = null,
+            NegativeCounter = null,
+            HabitTargetCount = null
         };
-
-        dbContext.BoardItems.Add(entity);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        var created = await ToModelWithDailyStreaksAsync(userId, entity, cancellationToken);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
-        return created;
+        var today = section == BoardSection.Habit ? await TodayAsync(userId, cancellationToken) : default;
+        return await CreateNewItemAsync(userId, section, input, itemId, today, cancellationToken);
     }
 
     public Task<BoardMutationResult> RenameItemAsync(
@@ -471,14 +457,15 @@ public sealed partial class BoardPersistenceService
         bool archive,
         CancellationToken cancellationToken)
     {
+        var distinctIds = itemIds.Distinct().ToList();
         var entities = await dbContext.BoardItems
-            .Where(x => x.UserId == userId && itemIds.Contains(x.Id) && x.DeletedAtUtc == null && x.IsArchived != archive)
+            .Where(x => x.UserId == userId && distinctIds.Contains(x.Id) && x.DeletedAtUtc == null && x.IsArchived != archive)
             .ToListAsync(cancellationToken);
 
-        if (entities.Count != itemIds.Count)
+        if (entities.Count != distinctIds.Count)
         {
             var found = entities.Select(e => e.Id).ToHashSet();
-            var missing = itemIds.FirstOrDefault(id => !found.Contains(id));
+            var missing = distinctIds.FirstOrDefault(id => !found.Contains(id));
             throw new KeyNotFoundException($"Item not found: {missing:D}");
         }
 
@@ -492,13 +479,7 @@ public sealed partial class BoardPersistenceService
         await dbContext.SaveChangesAsync(cancellationToken);
         await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
 
-        var (today, dayStart) = await TodayAndDayStartAsync(userId, cancellationToken);
-        var dailies = entities.Where(x => x.Section == BoardSection.Daily).ToList();
-        var streaks = dailies.Count == 0
-            ? EmptyDailyStreaks
-            : await streakCalculator.BuildDailyStreakMapAsync(userId, dailies, today, dayStart, dbContext, cancellationToken);
-
-        return entities.Select(e => ToModelWithToday(e, today, streaks)).ToList();
+        return await ToModelsAsync(userId, entities, cancellationToken);
     }
 
     public Task<BoardMutationResult> UpdateTodoAsync(

@@ -38,20 +38,10 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var emailB = $"user-b-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(emailA, password))).IsSuccessStatusCode.Should().BeTrue();
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(emailB, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var loginA = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(emailA, password, RememberMe: false));
-        loginA.EnsureSuccessStatusCode();
-        var tokenA = (await loginA.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
-
-        var loginB = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(emailB, password, RememberMe: false));
-        loginB.EnsureSuccessStatusCode();
-        var tokenB = (await loginB.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
+        await RegisterAsync(client, emailA, password);
+        await RegisterAsync(client, emailB, password);
+        var tokenA = await LoginAsync(client, emailA, password);
+        var tokenB = await LoginAsync(client, emailB, password);
 
         using var requestCreate = new HttpRequestMessage(HttpMethod.Post, "/api/board/Todo");
         requestCreate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
@@ -84,13 +74,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"zalgo-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
+        var token = await RegisterAndLoginAsync(client, email, password);
 
         // Heavy Zalgo title
         const string zalgoTitle = "k\u0300\u0301\u0302\u0303\u0304a\u0300\u0301\u0302\u0303\u0304r\u0300\u0301\u0302\u0303\u0304o\u0300\u0301\u0302\u0303\u0304l\u0300\u0301\u0302\u0303\u0304y\u0300\u0301\u0302\u0303\u0304";
@@ -118,13 +102,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"activity-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
+        var token = await RegisterAndLoginAsync(client, email, password);
 
         using var requestLog = new HttpRequestMessage(HttpMethod.Post, "/api/activity/log");
         requestLog.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -150,13 +128,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"activity-valid-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
+        var token = await RegisterAndLoginAsync(client, email, password);
 
         using var requestLog = new HttpRequestMessage(HttpMethod.Post, "/api/activity/log");
         requestLog.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -179,21 +151,8 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"daily-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
-
-        using var requestCreate = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        requestCreate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Daily Test"));
-        var createRes = await client.SendAsync(requestCreate);
-        createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
-        created.Should().NotBeNull();
+        var token = await RegisterAndLoginAsync(client, email, password);
+        var created = await CreateDailyAsync(client, token, "Daily Test");
 
         using var requestComplete = new HttpRequestMessage(HttpMethod.Post, $"/api/board/dailies/{created.Id}/complete-for-date");
         requestComplete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -212,21 +171,8 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"daily-retro-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
-
-        using var requestCreate = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        requestCreate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Daily Retro Test"));
-        var createRes = await client.SendAsync(requestCreate);
-        createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
-        created.Should().NotBeNull();
+        var token = await RegisterAndLoginAsync(client, email, password);
+        var created = await CreateDailyAsync(client, token, "Daily Retro Test");
 
         using var requestToggle = new HttpRequestMessage(HttpMethod.Post, $"/api/board/Daily/{created.Id}/toggle");
         requestToggle.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -256,21 +202,8 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"skip-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
-
-        using var requestCreate = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        requestCreate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Skip Test"));
-        var createRes = await client.SendAsync(requestCreate);
-        createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
-        created.Should().NotBeNull();
+        var token = await RegisterAndLoginAsync(client, email, password);
+        var created = await CreateDailyAsync(client, token, "Skip Test");
 
         var yesterday = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1));
         using var requestSkip = new HttpRequestMessage(HttpMethod.Post, $"/api/board/dailies/{created.Id}/skip-for-date");
@@ -280,13 +213,7 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var body = await skipRes.Content.ReadAsStringAsync();
         skipRes.StatusCode.Should().Be(HttpStatusCode.OK, $"response body was: {body}");
 
-        var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var userId = await db.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
-        (await db.UserActivityEvents.AnyAsync(x => x.UserId == userId
-            && x.BoardItemId == created.Id
-            && x.EventType == ActivityEventType.DailySkip))
-            .Should().BeTrue();
+        await AssertDailySkipEventAsync(email, created.Id);
     }
 
     [Fact]
@@ -298,21 +225,8 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         var email = $"postpone-user-{suffix}@integration.test";
         const string password = "TestUser1!Aa";
 
-        (await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
-
-        var login = await client.PostAsJsonAsync("/api/auth/login",
-            new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
-
-        using var requestCreate = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
-        requestCreate.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        requestCreate.Content = JsonContent.Create(new ItemTitleRequest("Postpone Test"));
-        var createRes = await client.SendAsync(requestCreate);
-        createRes.EnsureSuccessStatusCode();
-        var created = await createRes.Content.ReadFromJsonAsync<DailyItem>(s_json);
-        created.Should().NotBeNull();
+        var token = await RegisterAndLoginAsync(client, email, password);
+        var created = await CreateDailyAsync(client, token, "Postpone Test");
 
         var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
         using var requestPostpone = new HttpRequestMessage(HttpMethod.Post, $"/api/board/dailies/{created.Id}/postpone");
@@ -326,11 +240,48 @@ public sealed class BoardApiIsolationTests(PostgresWebAppFactory factory)
         postponed.Should().NotBeNull();
         postponed.DailyPostponedUntil.Should().Be(tomorrow);
 
+        await AssertDailySkipEventAsync(email, created.Id);
+    }
+
+    private static async Task<string> RegisterAndLoginAsync(HttpClient client, string email, string password)
+    {
+        await RegisterAsync(client, email, password);
+        return await LoginAsync(client, email, password);
+    }
+
+    private static async Task RegisterAsync(HttpClient client, string email, string password)
+    {
+        (await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest(email, password))).IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    private static async Task<string> LoginAsync(HttpClient client, string email, string password)
+    {
+        var login = await client.PostAsJsonAsync("/api/auth/login",
+            new LoginRequest(email, password, RememberMe: false));
+        login.EnsureSuccessStatusCode();
+        return (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!.AccessToken;
+    }
+
+    private static async Task<DailyItem> CreateDailyAsync(HttpClient client, string token, string title)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/board/Daily");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = JsonContent.Create(new ItemTitleRequest(title));
+        var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var created = await response.Content.ReadFromJsonAsync<DailyItem>(s_json);
+        created.Should().NotBeNull();
+        return created;
+    }
+
+    private async Task AssertDailySkipEventAsync(string email, Guid boardItemId)
+    {
         var dbFactory = factory.Services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
         var userId = await db.Users.Where(x => x.Email == email).Select(x => x.Id).SingleAsync();
         (await db.UserActivityEvents.AnyAsync(x => x.UserId == userId
-            && x.BoardItemId == created.Id
+            && x.BoardItemId == boardItemId
             && x.EventType == ActivityEventType.DailySkip))
             .Should().BeTrue();
     }

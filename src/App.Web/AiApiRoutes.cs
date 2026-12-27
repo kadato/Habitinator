@@ -44,17 +44,13 @@ internal static class AiApiRoutes
         AiAssistantService aiService,
         CancellationToken cancellationToken)
     {
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == user.Value, cancellationToken);
+        var row = await FindUserAsync(db, user.Value, cancellationToken);
         if (row is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (string.IsNullOrWhiteSpace(request.ApiKey))
-        {
-            request.ApiKey = apiKeyProtector.Unprotect(row.UserPreferences?.Ai?.ApiKey);
-        }
-
+        request.ApiKey = ResolveApiKey(request.ApiKey, row.UserPreferences?.Ai, apiKeyProtector);
         var result = await aiService.GetModelsAsync(request, user.Value, cancellationToken);
         return TypedResults.Ok(result);
     }
@@ -67,17 +63,13 @@ internal static class AiApiRoutes
         AiAssistantService aiService,
         CancellationToken cancellationToken)
     {
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == user.Value, cancellationToken);
+        var row = await FindUserAsync(db, user.Value, cancellationToken);
         if (row is null)
         {
             return TypedResults.NotFound();
         }
 
-        if (string.IsNullOrWhiteSpace(request.ApiKey))
-        {
-            request.ApiKey = apiKeyProtector.Unprotect(row.UserPreferences?.Ai?.ApiKey);
-        }
-
+        request.ApiKey = ResolveApiKey(request.ApiKey, row.UserPreferences?.Ai, apiKeyProtector);
         var result = await aiService.TestConnectionAsync(request, user.Value, cancellationToken);
         return TypedResults.Ok(result);
     }
@@ -90,13 +82,13 @@ internal static class AiApiRoutes
         AiAssistantService aiService,
         CancellationToken cancellationToken)
     {
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == user.Value, cancellationToken);
+        var row = await FindUserAsync(db, user.Value, cancellationToken);
         if (row is null)
         {
             return TypedResults.NotFound();
         }
 
-        var preferences = AiPreferencesPrivacy.UnprotectForProvider(row.UserPreferences?.Ai, apiKeyProtector);
+        var preferences = UnprotectPreferences(row, apiKeyProtector);
         var result = await aiService.ChatAsync(user.Value, preferences, request, cancellationToken);
         return TypedResults.Ok(result);
     }
@@ -110,7 +102,7 @@ internal static class AiApiRoutes
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var row = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == user.Value, cancellationToken);
+        var row = await FindUserAsync(db, user.Value, cancellationToken);
         if (row is null)
         {
             httpContext.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -121,7 +113,7 @@ internal static class AiApiRoutes
         httpContext.Response.Headers.CacheControl = "no-cache";
         httpContext.Response.Headers.Connection = "keep-alive";
 
-        var preferences = AiPreferencesPrivacy.UnprotectForProvider(row.UserPreferences?.Ai, apiKeyProtector);
+        var preferences = UnprotectPreferences(row, apiKeyProtector);
         await foreach (var evt in aiService.StreamChatAsync(user.Value, preferences, request, cancellationToken))
         {
             var json = System.Text.Json.JsonSerializer.Serialize(evt, Json);
@@ -132,4 +124,21 @@ internal static class AiApiRoutes
         await httpContext.Response.WriteAsync("data: [DONE]\n\n", cancellationToken);
         await httpContext.Response.Body.FlushAsync(cancellationToken);
     }
+
+    private static Task<ApplicationUser?> FindUserAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+    private static string ResolveApiKey(
+        string? requestApiKey,
+        AiPreferences? storedAi,
+        AiApiKeyProtector apiKeyProtector) =>
+        string.IsNullOrWhiteSpace(requestApiKey)
+            ? apiKeyProtector.Unprotect(storedAi?.ApiKey)
+            : requestApiKey;
+
+    private static AiPreferences UnprotectPreferences(ApplicationUser row, AiApiKeyProtector apiKeyProtector) =>
+        AiPreferencesPrivacy.UnprotectForProvider(row.UserPreferences?.Ai, apiKeyProtector);
 }

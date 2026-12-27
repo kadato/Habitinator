@@ -1,13 +1,5 @@
 namespace App.Web.Tooling;
 
-[Flags]
-internal enum ToolSurfaces
-{
-    None = 0,
-    Ai = 1,
-    Mcp = 2
-}
-
 /// <summary>One operation, its name on each surface, and the capability it needs.</summary>
 internal sealed record ToolDefinition(
     string Operation,
@@ -17,18 +9,13 @@ internal sealed record ToolDefinition(
     bool ReadOnly = false,
     bool Destructive = false,
     bool OpenWorld = false,
-    bool Idempotent = false)
-{
-    public ToolSurfaces Surfaces =>
-        (AiName is null ? ToolSurfaces.None : ToolSurfaces.Ai)
-        | (McpName is null ? ToolSurfaces.None : ToolSurfaces.Mcp);
-}
+    bool Idempotent = false);
 
 /// <summary>
 ///     The one list of board tools. The in-app assistant and the MCP server use these name
 ///     constants in their schemas and attributes, so a rename is a compile error instead of a
-///     silent drift. Tests check the surface sets, titles, and capability flags against the
-///     actual MCP attributes and AI schemas.
+///     silent drift. Tests check the names, titles, and capability flags against the actual MCP
+///     attributes and AI schemas.
 /// </summary>
 internal static class BoardToolCatalog
 {
@@ -288,9 +275,6 @@ internal static class BoardToolCatalog
 
     internal static IReadOnlyList<string> McpNames { get; } =
         [.. All.Where(definition => definition.McpName is not null).Select(definition => definition.McpName!)];
-
-    internal static ToolDefinition? FindAi(string name) =>
-        All.FirstOrDefault(definition => string.Equals(definition.AiName, name, StringComparison.Ordinal));
 
     internal static ToolDefinition? FindMcp(string name) =>
         All.FirstOrDefault(definition => string.Equals(definition.McpName, name, StringComparison.Ordinal));

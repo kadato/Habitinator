@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -7,10 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
-using App.Shared.RCL.Services;
-
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 
 namespace App.Web.Services;
 
@@ -70,21 +64,35 @@ public sealed partial class AiAssistantService
             });
         }
 
-        var responseJson = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
-        if (!httpResponse.IsSuccessStatusCode)
+        using (httpResponse)
         {
-            var errorMsg = ExtractErrorMessage(responseJson) ?? $"HTTP {(int)httpResponse.StatusCode} ({httpResponse.ReasonPhrase})";
-            return (null, new AiChatResponse
+            var responseJson = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
+            if (!httpResponse.IsSuccessStatusCode)
             {
-                Success = false,
-                Error = $"AI provider returned error: {errorMsg}",
-                ToolExecutions = call.ToolExecutions
-            });
-        }
+                var errorMsg = ExtractErrorMessage(responseJson) ?? $"HTTP {(int)httpResponse.StatusCode} ({httpResponse.ReasonPhrase})";
+                return (null, new AiChatResponse
+                {
+                    Success = false,
+                    Error = $"AI provider returned error: {errorMsg}",
+                    ToolExecutions = call.ToolExecutions
+                });
+            }
 
-        try
-        {
-            var root = JsonNode.Parse(responseJson);
+            JsonNode? root;
+            try
+            {
+                root = JsonNode.Parse(responseJson);
+            }
+            catch (JsonException ex)
+            {
+                return (null, new AiChatResponse
+                {
+                    Success = false,
+                    Error = $"Failed to parse AI response: {ex.Message}",
+                    ToolExecutions = call.ToolExecutions
+                });
+            }
+
             if (call.SharedKey)
             {
                 var (inputTokens, outputTokens) = AiQuotaService.ReadUsage(root);
@@ -92,15 +100,6 @@ public sealed partial class AiAssistantService
             }
 
             return (root, null);
-        }
-        catch (Exception ex)
-        {
-            return (null, new AiChatResponse
-            {
-                Success = false,
-                Error = $"Failed to parse AI response: {ex.Message}",
-                ToolExecutions = call.ToolExecutions
-            });
         }
     }
 

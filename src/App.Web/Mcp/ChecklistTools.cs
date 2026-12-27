@@ -22,8 +22,7 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         CancellationToken cancellationToken = default)
     {
         _ = section; // Board ids are globally unique.
-        var current = await LoadItem(itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        var (_, current) = await LoadItemAsync(itemId, cancellationToken);
         return DailyChecklistJson.Parse(current.ChecklistJson);
     }
 
@@ -35,11 +34,8 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
-        var userId = McpUser.RequireId(http);
-        var current = await LoadItem(itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
-        var resolvedSection = section ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        var (userId, current) = await LoadItemAsync(itemId, cancellationToken);
+        var resolvedSection = section ?? current.Section;
         var items = DailyChecklistJson.Parse(current.ChecklistJson).ToList();
         items.Add(new DailyChecklistItem(Guid.NewGuid(), McpInput.CleanChecklistText(text), false));
         return await SaveChecklistAsync(userId, resolvedSection, itemId, current, items, cancellationToken);
@@ -54,11 +50,8 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
-        var userId = McpUser.RequireId(http);
-        var current = await LoadItem(itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
-        var resolvedSection = section ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        var (userId, current) = await LoadItemAsync(itemId, cancellationToken);
+        var resolvedSection = section ?? current.Section;
         var items = DailyChecklistJson.Parse(current.ChecklistJson).ToList();
         var index = items.FindIndex(x => x.Id == checklistItemId);
         if (index < 0)
@@ -79,11 +72,8 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
-        var userId = McpUser.RequireId(http);
-        var current = await LoadItem(itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
-        var resolvedSection = section ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        var (userId, current) = await LoadItemAsync(itemId, cancellationToken);
+        var resolvedSection = section ?? current.Section;
         var items = DailyChecklistJson.Parse(current.ChecklistJson).ToList();
         if (items.RemoveAll(x => x.Id == checklistItemId) == 0)
         {
@@ -103,11 +93,8 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         [Description("Section of the item. Optional; auto-detected if omitted.")] BoardSection? section = null,
         CancellationToken cancellationToken = default)
     {
-        var userId = McpUser.RequireId(http);
-        var current = await LoadItem(itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
-        var resolvedSection = section ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken)
-            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        var (userId, current) = await LoadItemAsync(itemId, cancellationToken);
+        var resolvedSection = section ?? current.Section;
         List<ChecklistEditRow> rows;
         try
         {
@@ -125,10 +112,14 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
         return await SaveChecklistAsync(userId, resolvedSection, itemId, current, items, cancellationToken);
     }
 
-    private async Task<BoardItem?> LoadItem(Guid itemId, CancellationToken cancellationToken)
+    private async Task<(Guid UserId, BoardItem Item)> LoadItemAsync(
+        Guid itemId,
+        CancellationToken cancellationToken)
     {
         var userId = McpUser.RequireId(http);
-        return await boards.GetItemAsync(userId, itemId, cancellationToken);
+        var item = await boards.GetItemAsync(userId, itemId, cancellationToken)
+            ?? throw new McpProtocolException($"Item {itemId:D} not found. Check if it is archived using get_archived or search_items.", McpErrorCode.InvalidParams);
+        return (userId, item);
     }
 
     private async Task<IReadOnlyList<DailyChecklistItem>> SaveChecklistAsync(
@@ -146,17 +137,29 @@ public sealed class ChecklistTools(BoardPersistenceService boards, IHttpContextA
                 $"expected 8000 chars or fewer, got {json.Length} chars.");
         }
 
-        BoardItem? updated = current switch
+        if (section != current.Section)
         {
-            HabitItem habit when section == BoardSection.Habit => (await boards.UpdateHabitAsync(
-                userId, itemId, UpdateHabitArgs.From(habit) with { ChecklistJson = json }, cancellationToken)).Item,
-            DailyItem daily when section == BoardSection.Daily => (await boards.UpdateDailyAsync(
-                userId, itemId, UpdateDailyArgs.From(daily) with { ChecklistJson = json }, cancellationToken)).Item,
-            TodoItem todo when section == BoardSection.Todo => (await boards.UpdateTodoAsync(
-                userId, itemId, UpdateTodoArgs.From(todo) with { ChecklistJson = json }, cancellationToken)).Item,
-            _ => null
+            throw new McpFieldException("section",
+                $"item {itemId:D} belongs to {current.Section}, not {section}.");
+        }
+
+        BoardMutationResult result = current switch
+        {
+            HabitItem habit => await boards.UpdateHabitAsync(
+                userId, itemId, UpdateHabitArgs.From(habit) with { ChecklistJson = json }, cancellationToken),
+            DailyItem daily => await boards.UpdateDailyAsync(
+                userId, itemId, UpdateDailyArgs.From(daily) with { ChecklistJson = json }, cancellationToken),
+            TodoItem todo => await boards.UpdateTodoAsync(
+                userId, itemId, UpdateTodoArgs.From(todo) with { ChecklistJson = json }, cancellationToken),
+            _ => throw new McpFieldException("itemId", $"item {itemId:D} has an unsupported section.")
         };
-        return updated is null ? [] : DailyChecklistJson.Parse(updated.ChecklistJson);
+        return result.Status switch
+        {
+            BoardMutationStatus.Ok when result.Item is not null => DailyChecklistJson.Parse(result.Item.ChecklistJson),
+            BoardMutationStatus.NotFound => throw new McpFieldException("itemId",
+                $"no item found with id {itemId:D}. Check it with get_snapshot or search_items."),
+            _ => throw new McpProtocolException("Version conflict. Read the item again and retry.", McpErrorCode.InvalidRequest)
+        };
     }
 
     private sealed record ChecklistEditRow(string Text, bool IsDone = false);

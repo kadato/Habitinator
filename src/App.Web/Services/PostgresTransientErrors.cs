@@ -1,7 +1,5 @@
 using System.Buffers;
 
-using Microsoft.EntityFrameworkCore;
-
 using Npgsql;
 
 namespace App.Web.Services;
@@ -51,11 +49,6 @@ public static class PostgresTransientErrors
         {
             stopCheckingChain = true;
             return agg.Flatten().InnerExceptions.Any(IsTransient);
-        }
-
-        if (ex is DbUpdateException dbUpdate)
-        {
-            return IsTransient(dbUpdate.InnerException);
         }
 
         if (ex is PostgresException pg)

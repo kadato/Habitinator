@@ -15,6 +15,23 @@
     <base href="/"/>
     <SiteHead/>
     <script>
+        window.habitinatorApplyTheme = function (theme) {
+            const root = document.documentElement;
+            if (theme === 'dark') {
+                root.classList.add('dark-theme');
+                root.classList.remove('light-theme');
+                root.style.colorScheme = 'dark';
+            } else {
+                root.classList.add('light-theme');
+                root.classList.remove('dark-theme');
+                root.style.colorScheme = 'light';
+            }
+            const current = document.cookie.split('; ').find(function (row) { return row.startsWith('habitinator_theme='); });
+            if (current !== 'habitinator_theme=' + theme) {
+                const secureSuffix = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
+                document.cookie = 'habitinator_theme=' + theme + '; path=/; max-age=31536000; SameSite=Lax' + secureSuffix;
+            }
+        };
         (function () {
             // Prevent link clicks from updating the URL without navigating before WebAssembly is loaded
             window.addEventListener('click', function(e) {
@@ -94,25 +111,9 @@
                     isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
                 }
 
-                const root = document.documentElement;
-                if (isDark) {
-                    root.classList.add('dark-theme');
-                    root.classList.remove('light-theme');
-                    root.style.colorScheme = 'dark';
-                } else {
-                    root.classList.add('light-theme');
-                    root.classList.remove('dark-theme');
-                    root.style.colorScheme = 'light';
-                }
-
-                // Sync the render hint so the server can pick the matching palette on
-                // the next load. The saved preference stays in user settings. Scoped
-                // html.light-theme and html.dark-theme CSS rules apply the matching
-                // MudBlazor palette immediately on first paint without reloading.
-                const newTheme = isDark ? "dark" : "light";
-                if (!document.cookie.split("; ").includes("habitinator_theme=" + newTheme)) {
-                    document.cookie = "habitinator_theme=" + newTheme + "; path=/; max-age=31536000; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
-                }
+                // Sync the render hint and scoped theme class so the server picks the
+                // matching palette on the next load and first paint matches immediately.
+                window.habitinatorApplyTheme(isDark ? "dark" : "light");
             } catch (e) {
                 console.error(e);
             }
@@ -131,22 +132,8 @@
         };
         window.habitinatorSetTheme = window.habitinatorSetTheme || function (theme) {
             try {
-                const root = document.documentElement;
                 const updateTheme = function () {
-                    if (theme === 'dark') {
-                        root.classList.add('dark-theme');
-                        root.classList.remove('light-theme');
-                        root.style.colorScheme = 'dark';
-                    } else {
-                        root.classList.add('light-theme');
-                        root.classList.remove('dark-theme');
-                        root.style.colorScheme = 'light';
-                    }
-                    const current = document.cookie.split('; ').find(function (row) { return row.startsWith('habitinator_theme='); });
-                    if (current !== 'habitinator_theme=' + theme) {
-                        const secureSuffix = window.location && window.location.protocol === 'https:' ? '; Secure' : '';
-                        document.cookie = 'habitinator_theme=' + theme + '; path=/; max-age=31536000; SameSite=Lax' + secureSuffix;
-                    }
+                    window.habitinatorApplyTheme(theme);
                 };
                 if (document.startViewTransition && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
                     const transition = document.startViewTransition(updateTheme);
@@ -685,17 +672,10 @@ else
         return true;
     }
 
-    private string GetInitialThemeClass()
-    {
-        if (HttpContext is not null && HttpContext.Request.Cookies.TryGetValue(ThemeCookie.Name, out var theme))
-        {
-            return theme == "dark" ? "dark-theme" : "light-theme";
-        }
-        // The server-rendered theme defaults to dark, so the html class must match it
-        // before the client script copies the preference. Without the class, dark-only
-        // link and control overrides do not apply during the first paint.
-        return "dark-theme";
-    }
+    // The server-rendered theme defaults to dark, so the html class must match it
+    // before the client script copies the preference. Without the class, dark-only
+    // link and control overrides do not apply during the first paint.
+    private string GetInitialThemeClass() => IsDarkTheme() ? "dark-theme" : "light-theme";
 
     private string GetUserEmail()
     {

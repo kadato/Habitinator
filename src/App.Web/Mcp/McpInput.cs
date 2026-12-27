@@ -161,7 +161,13 @@ internal static class McpInput
         return interval;
     }
 
-    public static int ResolveDailyCounter(int? counter, int current, string field = "counter")
+    public static int ResolveDailyCounter(int? counter, int current, string field = "counter") =>
+        ResolveCounter(counter, current, field);
+
+    public static int ResolveHabitCounter(int? counter, int current, string name, string? field = null) =>
+        ResolveCounter(counter, current, field ?? ToFieldName(name));
+
+    private static int ResolveCounter(int? counter, int current, string field)
     {
         if (counter is not { } value)
         {
@@ -171,22 +177,6 @@ internal static class McpInput
         if (value is < 0 or > 9999)
         {
             throw new McpFieldException(field,
-                $"expected 0 to 9999, got {value}.");
-        }
-
-        return value;
-    }
-
-    public static int ResolveHabitCounter(int? counter, int current, string name, string? field = null)
-    {
-        if (counter is not { } value)
-        {
-            return current;
-        }
-
-        if (value is < 0 or > 9999)
-        {
-            throw new McpFieldException(field ?? ToFieldName(name),
                 $"expected 0 to 9999, got {value}.");
         }
 

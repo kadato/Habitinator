@@ -9,6 +9,8 @@ public sealed class DemoGuestCloneActivityTracker
 {
     private readonly Lock _gate = new();
     private bool _hasActiveWork;
+    private long _creationGeneration;
+    private long _observedGeneration;
     private TaskCompletionSource _activitySignal = CreateSignal();
 
     public bool HasActiveWork
@@ -24,10 +26,11 @@ public sealed class DemoGuestCloneActivityTracker
 
     public void MarkCloneCreated()
     {
-        TaskCompletionSource? toRelease = null;
+        TaskCompletionSource toRelease;
         lock (_gate)
         {
             _hasActiveWork = true;
+            _creationGeneration++;
             toRelease = _activitySignal;
         }
 
@@ -52,13 +55,21 @@ public sealed class DemoGuestCloneActivityTracker
 
     public void MarkIdleIfNoClonesRemaining(int remainingClones)
     {
-        if (remainingClones > 0)
-        {
-            return;
-        }
-
         lock (_gate)
         {
+            if (_creationGeneration != _observedGeneration)
+            {
+                // A clone was created after the caller counted remaining clones.
+                // Keep the tracker active so the next cleanup pass sees it.
+                _observedGeneration = _creationGeneration;
+                return;
+            }
+
+            if (remainingClones > 0)
+            {
+                return;
+            }
+
             _hasActiveWork = false;
             if (_activitySignal.Task.IsCompleted)
             {

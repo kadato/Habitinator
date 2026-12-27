@@ -26,7 +26,7 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
         var today = await boards.TodayAsync(userId, cancellationToken);
         var day = McpInput.ParseDate(date, today: today);
         var resolvedId = await McpItemResolver.ResolveItemIdAsync(boards, userId, itemId, title, BoardSection.Daily, cancellationToken: cancellationToken);
-        _ = await boards.GetItemAsync(userId, resolvedId, cancellationToken)
+        _ = await boards.GetItemAsync(userId, resolvedId, cancellationToken) as DailyItem
             ?? throw new McpFieldException("itemId",
                 $"no daily found with id {resolvedId:D}. Check it with get_snapshot or search_items.");
 
@@ -48,14 +48,14 @@ public sealed class DailyTools(BoardPersistenceService boards, IHttpContextAcces
         var today = await boards.TodayAsync(userId, cancellationToken);
         var day = McpInput.ParseDate(date, today: today);
         var resolvedId = await McpItemResolver.ResolveItemIdAsync(boards, userId, itemId, title, BoardSection.Daily, cancellationToken: cancellationToken);
-        _ = await boards.GetItemAsync(userId, resolvedId, cancellationToken)
+        _ = await boards.GetItemAsync(userId, resolvedId, cancellationToken) as DailyItem
             ?? throw new McpFieldException("itemId",
                 $"no daily found with id {resolvedId:D}. Check it with get_snapshot or search_items.");
 
         var result = await boards.SkipDailyForDateAsync(userId, resolvedId, day, null, cancellationToken);
         return result.Item
             ?? throw new McpFieldException("date",
-                $"expected a date before today ({today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}), got {McpInput.PreviewReceived(date)}. Past daily completion is append-only.");
+                $"expected a date on or before today ({today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}), got {McpInput.PreviewReceived(date)}.");
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.UpdateDaily, Title = "Update daily", Idempotent = true, OpenWorld = true, Destructive = false)]

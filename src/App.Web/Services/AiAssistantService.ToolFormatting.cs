@@ -8,7 +8,7 @@ namespace App.Web.Services;
 public sealed partial class AiAssistantService
 {
     private static bool TryParseIsoDate(string? raw, out DateOnly date) =>
-        DateOnly.TryParseExact(raw?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        ToolInputRules.TryParseIsoDate(raw, out date);
 
     private static bool TryParsePastDate(string? raw, DateOnly today, out DateOnly date)
     {

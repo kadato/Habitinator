@@ -97,75 +97,77 @@ public sealed class MoveItemIntegrationTests(PostgresWebAppFactory factory)
         return (client, token);
     }
 
-    private static async Task<BoardItem> CreateItemAsync(HttpClient client, string token, BoardSection section, string title)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/board/{section}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new ItemTitleRequest(title));
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
-    }
+    private static Task<BoardItem> CreateItemAsync(HttpClient client, string token, BoardSection section, string title) =>
+        SendJsonAsync<BoardItem>(
+            client,
+            token,
+            HttpMethod.Post,
+            $"/api/board/{section}",
+            new ItemTitleRequest(title));
 
     private static async Task UpdateTodoAsync(HttpClient client, string token, Guid itemId, DateOnly dueDate, TodoRepeatType repeat)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/board/todos/{itemId}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new TodoUpdateRequest(
-            "Pay rent", null, null, null, dueDate, Repeat: repeat));
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
+        using var _ = await SendRequestAsync(
+            client,
+            token,
+            HttpMethod.Put,
+            $"/api/board/todos/{itemId}",
+            new TodoUpdateRequest("Pay rent", null, null, null, dueDate, Repeat: repeat));
     }
 
-    private static async Task<BoardItem> IncrementHabitAsync(HttpClient client, string token, Guid itemId)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/board/habits/{itemId}/increment");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
-    }
+    private static Task<BoardItem> IncrementHabitAsync(HttpClient client, string token, Guid itemId) =>
+        SendJsonAsync<BoardItem>(client, token, HttpMethod.Post, $"/api/board/habits/{itemId}/increment");
 
-    private static async Task<BoardItem> ToggleAsync(HttpClient client, string token, BoardSection section, Guid itemId)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/board/{section}/{itemId}/toggle");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
-    }
+    private static Task<BoardItem> ToggleAsync(HttpClient client, string token, BoardSection section, Guid itemId) =>
+        SendJsonAsync<BoardItem>(client, token, HttpMethod.Post, $"/api/board/{section}/{itemId}/toggle");
 
-    private static async Task<BoardItem> MoveAsync(
+    private static Task<BoardItem> MoveAsync(
         HttpClient client,
         string token,
         BoardSection section,
         Guid itemId,
-        BoardSection targetSection)
+        BoardSection targetSection) =>
+        SendJsonAsync<BoardItem>(
+            client,
+            token,
+            HttpMethod.Post,
+            $"/api/board/{section}/{itemId}/move",
+            new MoveItemRequest(targetSection));
+
+    private static Task<BoardItem> GetItemAsync(HttpClient client, string token, Guid itemId) =>
+        SendJsonAsync<BoardItem>(client, token, HttpMethod.Get, $"/api/board/items/{itemId}");
+
+    private static Task<BoardSnapshot> GetSnapshotAsync(HttpClient client, string token) =>
+        SendJsonAsync<BoardSnapshot>(client, token, HttpMethod.Get, "/api/board");
+
+    private static async Task<HttpResponseMessage> SendRequestAsync(
+        HttpClient client,
+        string token,
+        HttpMethod method,
+        string path,
+        object? body = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/board/{section}/{itemId}/move");
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new MoveItemRequest(targetSection));
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
         var res = await client.SendAsync(request);
         res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
+        return res;
     }
 
-    private static async Task<BoardItem> GetItemAsync(HttpClient client, string token, Guid itemId)
+    private static async Task<T> SendJsonAsync<T>(
+        HttpClient client,
+        string token,
+        HttpMethod method,
+        string path,
+        object? body = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/board/items/{itemId}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardItem>(s_json))!;
-    }
-
-    private static async Task<BoardSnapshot> GetSnapshotAsync(HttpClient client, string token)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/board");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var res = await client.SendAsync(request);
-        res.EnsureSuccessStatusCode();
-        return (await res.Content.ReadFromJsonAsync<BoardSnapshot>(s_json))!;
+        using var res = await SendRequestAsync(client, token, method, path, body);
+        return (await res.Content.ReadFromJsonAsync<T>(s_json))!;
     }
 
     private static async Task<string> RegisterAndLoginAsync(HttpClient client)

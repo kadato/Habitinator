@@ -81,10 +81,10 @@ internal static class McpArgumentNormalization
             }
 
             var node = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(element.GetRawText())!;
-            changed |= NormalizeTagsNode(node, "Tags", $"items[{index}].tags");
-            changed |= NormalizeTagsNode(node, "tags", $"items[{index}].tags");
-            changed |= NormalizeChecklistNode(node, "ChecklistJson", $"items[{index}].checklistJson");
-            changed |= NormalizeChecklistNode(node, "checklistJson", $"items[{index}].checklistJson");
+            changed |= NormalizeNode(node, "Tags", $"items[{index}].tags", NormalizeTagsElement);
+            changed |= NormalizeNode(node, "tags", $"items[{index}].tags", NormalizeTagsElement);
+            changed |= NormalizeNode(node, "ChecklistJson", $"items[{index}].checklistJson", NormalizeChecklistElement);
+            changed |= NormalizeNode(node, "checklistJson", $"items[{index}].checklistJson", NormalizeChecklistElement);
             array.Add(node);
             index++;
         }
@@ -117,7 +117,11 @@ internal static class McpArgumentNormalization
         args[key] = NormalizeChecklistElement(args[key], paramName);
     }
 
-    private static bool NormalizeTagsNode(System.Text.Json.Nodes.JsonObject node, string property, string field)
+    private static bool NormalizeNode(
+        System.Text.Json.Nodes.JsonObject node,
+        string property,
+        string field,
+        Func<JsonElement, string, JsonElement> normalize)
     {
         if (!node.TryGetPropertyValue(property, out var value) || value is null)
         {
@@ -125,25 +129,7 @@ internal static class McpArgumentNormalization
         }
 
         var element = JsonSerializer.SerializeToElement(value);
-        var normalized = NormalizeTagsElement(element, field);
-        if (normalized.ValueKind == JsonValueKind.String && element.ValueKind == JsonValueKind.Array)
-        {
-            node[property] = normalized.GetString();
-            return true;
-        }
-
-        return false;
-    }
-
-    private static bool NormalizeChecklistNode(System.Text.Json.Nodes.JsonObject node, string property, string field)
-    {
-        if (!node.TryGetPropertyValue(property, out var value) || value is null)
-        {
-            return false;
-        }
-
-        var element = JsonSerializer.SerializeToElement(value);
-        var normalized = NormalizeChecklistElement(element, field);
+        var normalized = normalize(element, field);
         if (normalized.ValueKind == JsonValueKind.String && element.ValueKind == JsonValueKind.Array)
         {
             node[property] = normalized.GetString();

@@ -87,21 +87,23 @@ public sealed class NeonScaleToZeroTests
 
         var userId = Guid.NewGuid();
         var tokenHash = "ABC123HASH";
-        var today = new DateOnly(2026, 12, 22);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var entry = new CachedCalendarFeed(userId, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", today);
 
         cache.Set(tokenHash, entry);
-        cache.TryGet(tokenHash, today, out var hit).Should().BeTrue();
+        cache.TryGetCurrent(tokenHash, out var hit).Should().BeTrue();
         hit.Should().Be(entry);
 
-        cache.TryGet(tokenHash, today.AddDays(1), out _).Should().BeFalse("a rolled-over day must miss the cache");
+        cache.Set(tokenHash, entry with { LocalToday = today.AddDays(-1) });
+        cache.TryGetCurrent(tokenHash, out _).Should().BeFalse("a rolled-over day must miss the cache");
 
+        cache.Set(tokenHash, entry);
         invalidator.InvalidateBoardOnly(userId);
-        cache.TryGet(tokenHash, today, out _).Should().BeFalse("board invalidation must evict the user's cached calendar");
+        cache.TryGetCurrent(tokenHash, out _).Should().BeFalse("board invalidation must evict the user's cached calendar");
 
         cache.Set(tokenHash, entry);
         cache.InvalidateUser(userId);
-        cache.TryGet(tokenHash, today, out _).Should().BeFalse("rotating or revoking a feed token must evict cached output");
+        cache.TryGetCurrent(tokenHash, out _).Should().BeFalse("rotating or revoking a feed token must evict cached output");
     }
 
     private static ServiceCollection BuildAppServices(bool? enableCrossInstance)

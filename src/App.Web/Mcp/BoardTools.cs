@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 using App.Shared.RCL.Models;
@@ -347,16 +349,7 @@ public sealed class BoardTools(
         var resolvedSection = section ?? await boards.GetItemSectionAsync(userId, itemId, cancellationToken)
             ?? throw new McpProtocolException("Item not found.", McpErrorCode.InvalidParams);
         var result = await boards.ReorderItemAsync(userId, resolvedSection, itemId, position, cancellationToken);
-        var item = result.Status switch
-        {
-            BoardMutationStatus.Ok when result.Item is not null => result.Item,
-            BoardMutationStatus.NotFound => throw new McpFieldException("itemId",
-                $"no item found with id {itemId:D}. Check it with get_snapshot or search_items."),
-            BoardMutationStatus.Conflict => throw new McpProtocolException(
-                "Version conflict. Read the item again and retry.", McpErrorCode.InvalidRequest),
-            _ => throw new McpFieldException("itemId",
-                $"no item found with id {itemId:D}. Check it with get_snapshot or search_items."),
-        };
+        var item = ThrowOnError(result, itemId);
         await McpNotifications.BoardChangedAsync(server, item.Id, cancellationToken);
         return item;
     }
@@ -494,14 +487,14 @@ public sealed class BoardTools(
         }
 
         McpInput.CheckIdempotencyKey(idempotencyKey);
-
+        var batchKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey;
         var results = new List<BatchCreateItemResult>(items.Count);
         for (var i = 0; i < items.Count; i++)
         {
             string? itemKey = items[i].IdempotencyKey;
-            if (string.IsNullOrWhiteSpace(itemKey) && idempotencyKey is not null)
+            if (string.IsNullOrWhiteSpace(itemKey) && batchKey is not null)
             {
-                itemKey = $"{idempotencyKey}#{i}";
+                itemKey = BatchItemKey(batchKey, i);
             }
 
             results.Add(await ProcessBatchItemAsync(server, userId, items[i], i, itemKey, dryRun, cancellationToken));
@@ -932,7 +925,7 @@ public sealed class BoardTools(
             throw new McpFieldException("itemIds", "expected a non-empty array, got empty.");
         }
 
-        if (itemIds.Count > 5 && !string.Equals(confirmToken, "CONFIRM", StringComparison.Ordinal) && !ConfirmBulkArchiveAccepted(ctx))
+        if (itemIds.Count > 5 && !string.Equals(confirmToken, "CONFIRM", StringComparison.Ordinal) && !ConfirmAccepted(ctx, "confirm_bulk_archive"))
         {
             if (server.IsMrtrSupported)
             {
@@ -1061,7 +1054,7 @@ public sealed class BoardTools(
             ?? throw new McpProtocolException($"Item not found: {itemId:D}", McpErrorCode.InvalidParams);
 
         if (!string.Equals(confirmToken, itemId.ToString("D"), StringComparison.OrdinalIgnoreCase)
-            && !ConfirmDeleteAccepted(ctx))
+            && !ConfirmAccepted(ctx, "confirm_delete"))
         {
             if (server.IsMrtrSupported)
             {
@@ -1090,6 +1083,17 @@ public sealed class BoardTools(
             "Version conflict. Read the item again and retry.", McpErrorCode.InvalidRequest);
     }
 
+    private static string BatchItemKey(string batchKey, int index)
+    {
+        var suffixed = $"{batchKey}#{index}";
+        if (suffixed.Length <= BoardIdempotencyService.MaxIdempotencyKeyLength)
+        {
+            return suffixed;
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(suffixed))).ToLowerInvariant();
+    }
+
     private static BoardItem ThrowOnError(BoardMutationResult result, Guid itemId) =>
         result.Status switch
         {
@@ -1102,55 +1106,10 @@ public sealed class BoardTools(
                 $"no item found with id {itemId:D}. Check it with get_snapshot or search_items."),
         };
 
-    private static bool ConfirmDeleteAccepted(RequestContext<CallToolRequestParams> ctx)
+    private static bool ConfirmAccepted(RequestContext<CallToolRequestParams> ctx, string key)
     {
         if (ctx.Params?.InputResponses is null
-            || !ctx.Params.InputResponses.TryGetValue("confirm_delete", out var resp))
-        {
-            return false;
-        }
-
-        if (resp is null)
-        {
-            return false;
-        }
-
-        var elicit = resp.Deserialize(InputResponse.ElicitResultJsonTypeInfo);
-        if (elicit is null || !elicit.IsAccepted || elicit.Content is null)
-        {
-            return false;
-        }
-
-        return elicit.Content.TryGetValue(ConfirmField, out var value)
-            && value.ValueKind == JsonValueKind.True;
-    }
-
-    private static InputRequiredException NeedDeleteConfirm(BoardSection section, Guid itemId) =>
-        new(new Dictionary<string, InputRequest>
-        {
-            ["confirm_delete"] = InputRequest.ForElicitation(new ElicitRequestParams
-            {
-                Message = $"Delete {section} '{itemId:D}'? This hides it from the board. " +
-                    $"Headless clients without elicitation: retry with confirmToken set to '{itemId:D}'.",
-                RequestedSchema = new ElicitRequestParams.RequestSchema
-                {
-                    Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
-                    {
-                        [ConfirmField] = new ElicitRequestParams.BooleanSchema
-                        {
-                            Description = "Confirm delete",
-                            Default = false,
-                        },
-                    },
-                    Required = [ConfirmField],
-                },
-            }),
-        }, requestState: JsonSerializer.Serialize(new { section = section.ToString(), itemId }));
-
-    private static bool ConfirmBulkArchiveAccepted(RequestContext<CallToolRequestParams> ctx)
-    {
-        if (ctx.Params?.InputResponses is null
-            || !ctx.Params.InputResponses.TryGetValue("confirm_bulk_archive", out var resp)
+            || !ctx.Params.InputResponses.TryGetValue(key, out var resp)
             || resp is null)
         {
             return false;
@@ -1166,27 +1125,46 @@ public sealed class BoardTools(
             && value.ValueKind == JsonValueKind.True;
     }
 
+    private static InputRequiredException NeedDeleteConfirm(BoardSection section, Guid itemId) =>
+        NeedConfirm(
+            "confirm_delete",
+            $"Delete {section} '{itemId:D}'? This hides it from the board. " +
+            $"Headless clients without elicitation: retry with confirmToken set to '{itemId:D}'.",
+            "Confirm delete",
+            JsonSerializer.Serialize(new { section = section.ToString(), itemId }));
+
     private static InputRequiredException NeedBulkArchiveConfirm(int count) =>
+        NeedConfirm(
+            "confirm_bulk_archive",
+            $"Archive {count} items? They will hide from the active board. " +
+            "Headless clients without elicitation: retry with confirmToken set to 'CONFIRM'.",
+            "Confirm bulk archive",
+            JsonSerializer.Serialize(new { tool = "bulk_archive", count }));
+
+    private static InputRequiredException NeedConfirm(
+        string key,
+        string message,
+        string confirmDescription,
+        string requestState) =>
         new(new Dictionary<string, InputRequest>
         {
-            ["confirm_bulk_archive"] = InputRequest.ForElicitation(new ElicitRequestParams
+            [key] = InputRequest.ForElicitation(new ElicitRequestParams
             {
-                Message = $"Archive {count} items? They will hide from the active board. " +
-                    "Headless clients without elicitation: retry with confirmToken set to 'CONFIRM'.",
+                Message = message,
                 RequestedSchema = new ElicitRequestParams.RequestSchema
                 {
                     Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
                     {
                         [ConfirmField] = new ElicitRequestParams.BooleanSchema
                         {
-                            Description = "Confirm bulk archive",
+                            Description = confirmDescription,
                             Default = false,
                         },
                     },
                     Required = [ConfirmField],
                 },
             }),
-        }, requestState: JsonSerializer.Serialize(new { tool = "bulk_archive", count }));
+        }, requestState: requestState);
 
     private static string TodoRepeatSuffix(TodoItem todo)
     {

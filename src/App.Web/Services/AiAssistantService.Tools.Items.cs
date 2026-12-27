@@ -84,8 +84,7 @@ public sealed partial class AiAssistantService
             habit => UpdateHabitArgs.From(habit) with { Title = clean },
             daily => UpdateDailyArgs.From(daily) with { Title = clean },
             todo => UpdateTodoArgs.From(todo) with { Title = clean }), cancellationToken);
-        exec.Result = $"Renamed to '{clean}'.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, $"Renamed to '{clean}'.");
     }
 
     private async Task RunSetDueDateAsync(
@@ -145,8 +144,7 @@ public sealed partial class AiAssistantService
             RepeatEndDate = end,
             RepeatAnchorDay = anchorDay
         }, cancellationToken);
-        exec.Result = DescribeTodoSchedule(due, repeat, repeatInput.Interval, end);
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, DescribeTodoSchedule(due, repeat, repeatInput.Interval, end));
     }
 
     private async Task RunSetPriorityAsync(
@@ -183,10 +181,13 @@ public sealed partial class AiAssistantService
             habit => UpdateHabitArgs.From(habit) with { Priority = priority },
             daily => UpdateDailyArgs.From(daily) with { Priority = priority },
             todo => UpdateTodoArgs.From(todo) with { Priority = priority }), cancellationToken);
-        exec.Result = priority == BoardPriority.None
-            ? "Priority cleared."
-            : $"Priority set to {BoardPriorityRules.Label(priority)}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(
+            exec,
+            itemId,
+            result,
+            priority == BoardPriority.None
+                ? "Priority cleared."
+                : $"Priority set to {BoardPriorityRules.Label(priority)}.");
     }
 
     private async Task RunArchiveItemAsync(
@@ -211,8 +212,7 @@ public sealed partial class AiAssistantService
         }
 
         var result = await boards.ArchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
-        exec.Result = $"Archived item {itemId}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, $"Archived item {itemId}.");
     }
 
     private async Task RunUnarchiveItemAsync(
@@ -237,10 +237,7 @@ public sealed partial class AiAssistantService
         }
 
         var result = await boards.UnarchiveItemAsync(userId, section.Value, itemId, null, cancellationToken);
-        exec.Result = result.Status == BoardMutationStatus.Ok
-            ? $"Restored item {itemId}."
-            : $"Error: item {itemId} returned {result.Status}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, $"Restored item {itemId}.");
     }
 
     private async Task RunUpdateTagsAsync(
@@ -269,8 +266,7 @@ public sealed partial class AiAssistantService
             habit => UpdateHabitArgs.From(habit) with { Tags = tags },
             daily => UpdateDailyArgs.From(daily) with { Tags = tags },
             todo => UpdateTodoArgs.From(todo) with { Tags = tags }), cancellationToken);
-        exec.Result = $"Tags updated to '{tags ?? "(cleared)"}'.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, $"Tags updated to '{tags ?? "(cleared)"}'.");
     }
 
     private async Task RunAppendNotesAsync(
@@ -300,8 +296,7 @@ public sealed partial class AiAssistantService
             habit => UpdateHabitArgs.From(habit) with { Notes = mergedNotes },
             daily => UpdateDailyArgs.From(daily) with { Notes = mergedNotes },
             todo => UpdateTodoArgs.From(todo) with { Notes = mergedNotes }), cancellationToken);
-        exec.Result = "Notes updated successfully.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, "Notes updated successfully.");
     }
 
     private async Task RunSetDailyWeekdaysAsync(
@@ -337,8 +332,7 @@ public sealed partial class AiAssistantService
             itemId,
             UpdateDailyArgs.From(daily) with { Weekdays = mask, Repeat = DailyRepeatType.Weekly },
             cancellationToken);
-        exec.Result = $"Daily schedule updated (mask {mask}).";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(exec, itemId, result, $"Daily schedule updated (mask {mask}).");
     }
 
     private async Task RunSetHabitWeekdaysAsync(
@@ -376,10 +370,13 @@ public sealed partial class AiAssistantService
             itemId,
             UpdateHabitArgs.From(habit) with { Weekdays = mask },
             cancellationToken);
-        exec.Result = mask == HabitSchedule.EveryDay
-            ? "Habit schedule set to every day."
-            : $"Habit schedule updated ({HabitSchedule.Label(mask)}).";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        SetMutationResult(
+            exec,
+            itemId,
+            result,
+            mask == HabitSchedule.EveryDay
+                ? "Habit schedule set to every day."
+                : $"Habit schedule updated ({HabitSchedule.Label(mask)}).");
     }
 
     /// <summary>Reads an item id from the shared <c>itemId</c> property.</summary>
@@ -419,6 +416,18 @@ public sealed partial class AiAssistantService
             TodoItem todo when section == BoardSection.Todo => await boards.UpdateTodoAsync(userId, itemId, update.Todo(todo), cancellationToken),
             _ => new BoardMutationResult(BoardMutationStatus.NotFound, null)
         };
+
+    private static void SetMutationResult(
+        AiToolExecution exec,
+        Guid itemId,
+        BoardMutationResult result,
+        string successMessage)
+    {
+        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        exec.Result = exec.IsSuccess
+            ? successMessage
+            : $"Error: item {itemId} returned {result.Status}.";
+    }
 
     private static bool TryReadDueDate(JsonElement root, out DateOnly? due, out bool provided, out string error)
     {

@@ -1,16 +1,6 @@
-using System.Diagnostics;
-using System.Globalization;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Sockets;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using App.Shared.RCL.Models;
-using App.Shared.RCL.Services;
-
-using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Options;
 
 namespace App.Web.Services;
 
@@ -84,13 +74,6 @@ public sealed partial class AiAssistantService
                 };
             }
 
-            var assistantMsgDto = new AiChatMessage
-            {
-                Role = assistantRole,
-                Content = assistantContent,
-                ToolCalls = []
-            };
-
             var assistantJsonObj = new JsonObject
             {
                 ["role"] = assistantRole,
@@ -104,17 +87,6 @@ public sealed partial class AiAssistantService
                 var callId = tcNode?["id"]?.GetValue<string>() ?? Guid.NewGuid().ToString("N");
                 var fnName = tcNode?[AiJsonKeys.Function]?["name"]?.GetValue<string>() ?? string.Empty;
                 var fnArgs = tcNode?[AiJsonKeys.Function]?["arguments"]?.GetValue<string>() ?? "{}";
-
-                assistantMsgDto.ToolCalls.Add(new AiToolCall
-                {
-                    Id = callId,
-                    Type = AiJsonKeys.Function,
-                    Function = new AiToolFunction
-                    {
-                        Name = fnName,
-                        Arguments = fnArgs
-                    }
-                });
 
                 var execution = await ExecuteToolAsync(userId, fnName, fnArgs, cancellationToken);
                 toolExecutions.Add(execution);

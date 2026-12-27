@@ -8,7 +8,7 @@ namespace App.Web.Services;
 public sealed class MemoryCacheStore<TValue>(IMemoryCache cache, string keyPrefix, TimeSpan ttl)
     where TValue : class
 {
-    private readonly ConcurrentDictionary<Guid, Lazy<Task<TValue>>> _inflight = new();
+    private readonly ConcurrentDictionary<Guid, (object Token, Lazy<Task<TValue>> Load)> _inflight = new();
     private readonly ConcurrentDictionary<Guid, long> _generations = new();
 
     public bool TryGet(Guid key, [MaybeNullWhen(false)] out TValue value)
@@ -45,41 +45,33 @@ public sealed class MemoryCacheStore<TValue>(IMemoryCache cache, string keyPrefi
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (TryGet(key, out var existing) && (isValid is null || isValid(existing)))
-        {
-            return (existing, true);
-        }
-
         while (true)
         {
-            if (TryGet(key, out existing) && (isValid is null || isValid(existing)))
+            if (TryGet(key, out var existing) && (isValid is null || isValid(existing)))
             {
                 return (existing, true);
             }
 
             var gen = _generations.GetValueOrDefault(key);
+            var token = new object();
             var created = new Lazy<Task<TValue>>(
-                () => LoadAndStoreAsync(key, gen, factory),
+                () => LoadAndStoreAsync(key, gen, token, factory),
                 LazyThreadSafetyMode.ExecutionAndPublication);
-            var active = _inflight.GetOrAdd(key, created);
+            var entry = (Token: token, Load: created);
+            var active = _inflight.GetOrAdd(key, entry);
             try
             {
-                var value = await active.Value.WaitAsync(cancellationToken);
-                if (isValid is null || isValid(value) || !ReferenceEquals(active, created))
-                {
-                    return (value, !ReferenceEquals(active, created));
-                }
-
-                return (value, false);
+                var value = await active.Load.Value.WaitAsync(cancellationToken);
+                return (value, !ReferenceEquals(active.Load, created));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch when (!ReferenceEquals(active, created))
+            catch when (!ReferenceEquals(active.Load, created))
             {
                 // Another caller's load faulted. Loop and start a fresh attempt.
-                _inflight.TryRemove(new KeyValuePair<Guid, Lazy<Task<TValue>>>(key, active));
+                _inflight.TryRemove(new KeyValuePair<Guid, (object Token, Lazy<Task<TValue>> Load)>(key, active));
             }
         }
     }
@@ -87,6 +79,7 @@ public sealed class MemoryCacheStore<TValue>(IMemoryCache cache, string keyPrefi
     private async Task<TValue> LoadAndStoreAsync(
         Guid key,
         long expectedGeneration,
+        object token,
         Func<CancellationToken, Task<TValue>> factory)
     {
         try
@@ -102,9 +95,9 @@ public sealed class MemoryCacheStore<TValue>(IMemoryCache cache, string keyPrefi
         finally
         {
             // Only remove our own entry if it is still the active one.
-            if (_inflight.TryGetValue(key, out var current) && current.IsValueCreated)
+            if (_inflight.TryGetValue(key, out var current) && ReferenceEquals(current.Token, token))
             {
-                _inflight.TryRemove(new KeyValuePair<Guid, Lazy<Task<TValue>>>(key, current));
+                _inflight.TryRemove(new KeyValuePair<Guid, (object Token, Lazy<Task<TValue>> Load)>(key, current));
             }
         }
     }

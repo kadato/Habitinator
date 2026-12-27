@@ -18,6 +18,7 @@ namespace App.Web.IntegrationTests;
 [Collection(nameof(IntegrationCollection))]
 public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
 {
+    private const string TestPassword = "TestUser1!Aa";
     private static readonly JsonSerializerOptions s_json = new() { PropertyNameCaseInsensitive = true };
 
     [Fact]
@@ -48,23 +49,7 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiTestConnection_WithRegisteredUser_ExecutesConnectionTest()
     {
-        var client = factory.CreateClient();
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"ai-test-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-
-        var register = await client.PostAsJsonAsync(
-            "/api/auth/register", new RegisterRequest(email, password));
-        register.EnsureSuccessStatusCode();
-
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-
-        var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
-        loginData.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(loginData);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
+        var client = await CreateSignedInClientAsync("ai-test");
 
         // Test with live OpenCode Go endpoint and Muse Spark model
         var testRes = await client.PostAsJsonAsync("/api/ai/test", new AiTestConnectionRequest
@@ -83,8 +68,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         result.LatencyMs.Should().BeGreaterThan(0);
     }
 
-    [Fact]
-    public async Task AiAssistantService_DirectTestConnection_SucceedsWithMuseSpark()
+    [Theory]
+    [InlineData("muse-spark-1.3-contributor")]
+    [InlineData("mimo-v2.5")]
+    public async Task AiAssistantService_DirectTestConnection_Succeeds(string model)
     {
         using var scope = factory.Services.CreateScope();
         var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
@@ -92,63 +79,31 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         var res = await aiService.TestConnectionAsync(new AiTestConnectionRequest
         {
             Endpoint = "https://opencode.ai/inference/go/openai/v1",
-            Model = "muse-spark-1.3-contributor",
+            Model = model,
             ApiKey = "test-mock-key"
         });
 
         res.Success.Should().BeTrue();
-        res.Message.Should().Contain("muse-spark-1.3-contributor");
+        res.Message.Should().Contain(model);
         res.LatencyMs.Should().BeGreaterThan(0);
     }
 
-    [Fact]
-    public async Task AiAssistantService_DirectTestConnection_SucceedsWithMimo()
+    [Theory]
+    [InlineData("muse-spark-1.3-contributor", "Daily Morning Meditation", "Meditation")]
+    [InlineData("mimo-v2.5", "Evening Reading", "Reading")]
+    public async Task AiChat_ExecutesBoardSummaryTool_EndToEnd(string model, string habitTitle, string expectedHabit)
     {
-        using var scope = factory.Services.CreateScope();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var res = await aiService.TestConnectionAsync(new AiTestConnectionRequest
-        {
-            Endpoint = "https://opencode.ai/inference/go/openai/v1",
-            Model = "mimo-v2.5",
-            ApiKey = "test-mock-key"
-        });
-
-        res.Success.Should().BeTrue();
-        res.Message.Should().Contain("mimo-v2.5");
-        res.LatencyMs.Should().BeGreaterThan(0);
-    }
-
-    [Fact]
-    public async Task AiChat_ExecutesBoardSummaryTool_EndToEnd_MuseSpark()
-    {
-        var client = factory.CreateClient();
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"ai-chat-muse-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-
-        var register = await client.PostAsJsonAsync(
-            "/api/auth/register", new RegisterRequest(email, password));
-        register.EnsureSuccessStatusCode();
-
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-
-        var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
-        loginData.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(loginData);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
+        var client = await CreateSignedInClientAsync("ai-chat");
 
         // Create a test habit on the board first
-        var createHabitRes = await client.PostAsJsonAsync("/api/board/Habit", new ItemTitleRequest("Daily Morning Meditation"));
+        var createHabitRes = await client.PostAsJsonAsync("/api/board/Habit", new ItemTitleRequest(habitTitle));
         createHabitRes.EnsureSuccessStatusCode();
 
-        // Ask the AI assistant about our board using muse-spark-1.3-contributor
+        // Ask the AI assistant about our board
         var chatRes = await client.PostAsJsonAsync("/api/ai/chat", new AiChatRequest
         {
             EndpointOverride = "https://opencode.ai/inference/go/openai/v1",
-            ModelOverride = "muse-spark-1.3-contributor",
+            ModelOverride = model,
             ApiKeyOverride = "test-mock-key",
             Messages =
             [
@@ -165,78 +120,13 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         chatResult.ToolExecutions.Any(t => t.ToolName is "get_board_summary" or "get_snapshot").Should().BeTrue();
         chatResult.Message.Should().NotBeNull();
         ArgumentNullException.ThrowIfNull(chatResult.Message);
-        chatResult.Message.Content.Should().Contain("Meditation");
-    }
-
-    [Fact]
-    public async Task AiChat_ExecutesBoardSummaryTool_EndToEnd_Mimo()
-    {
-        var client = factory.CreateClient();
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"ai-chat-mimo-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-
-        var register = await client.PostAsJsonAsync(
-            "/api/auth/register", new RegisterRequest(email, password));
-        register.EnsureSuccessStatusCode();
-
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-
-        var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
-        loginData.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(loginData);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
-
-        // Create a test habit on the board first
-        var createHabitRes = await client.PostAsJsonAsync("/api/board/Habit", new ItemTitleRequest("Evening Reading"));
-        createHabitRes.EnsureSuccessStatusCode();
-
-        // Ask the AI assistant about our board using mimo-v2.5
-        var chatRes = await client.PostAsJsonAsync("/api/ai/chat", new AiChatRequest
-        {
-            EndpointOverride = "https://opencode.ai/inference/go/openai/v1",
-            ModelOverride = "mimo-v2.5",
-            ApiKeyOverride = "test-mock-key",
-            Messages =
-            [
-                AiChatMessage.User("What habits do I have on my board?")
-            ]
-        });
-
-        chatRes.StatusCode.Should().Be(HttpStatusCode.OK);
-        var chatResult = await chatRes.Content.ReadFromJsonAsync<AiChatResponse>(s_json);
-        chatResult.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(chatResult);
-        chatResult.Success.Should().BeTrue();
-        chatResult.ToolExecutions.Should().NotBeEmpty();
-        chatResult.ToolExecutions.Any(t => t.ToolName is "get_board_summary" or "get_snapshot").Should().BeTrue();
-        chatResult.Message.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(chatResult.Message);
-        chatResult.Message.Content.Should().Contain("Reading");
+        chatResult.Message.Content.Should().Contain(expectedHabit);
     }
 
     [Fact]
     public async Task AiChatStream_Returns_SseEvents()
     {
-        var client = factory.CreateClient();
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"ai-chat-stream-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-
-        var register = await client.PostAsJsonAsync(
-            "/api/auth/register", new RegisterRequest(email, password));
-        register.EnsureSuccessStatusCode();
-
-        var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(email, password, RememberMe: false));
-        login.EnsureSuccessStatusCode();
-
-        var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
-        loginData.Should().NotBeNull();
-        ArgumentNullException.ThrowIfNull(loginData);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
+        var client = await CreateSignedInClientAsync("ai-chat-stream");
 
         var requestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/ai/chat/stream")
         {
@@ -320,14 +210,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_create_items()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-create-{suffix}@test.local", Email = $"tool-create-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-create");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         const string argsJson = """
             {
@@ -351,14 +237,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_update_tags_and_append_notes()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-tags-{suffix}@test.local", Email = $"tool-tags-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-tags");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var created = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Finish report", itemId: null, cancellationToken: CancellationToken.None);
 
@@ -379,14 +261,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_bulk_archive_and_unarchive()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-bulk-{suffix}@test.local", Email = $"tool-bulk-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-bulk");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var flights = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Book flights", itemId: null, cancellationToken: CancellationToken.None);
         var bags = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pack bags", itemId: null, cancellationToken: CancellationToken.None);
@@ -420,14 +298,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_batch_toggle_items()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-batch-toggle-{suffix}@test.local", Email = $"tool-batch-toggle-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-batch-toggle");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var daily = await boards.CreateItemAsync(user.Id, BoardSection.Daily, "Stretch", itemId: null, cancellationToken: CancellationToken.None);
         var todo = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Water plants", itemId: null, cancellationToken: CancellationToken.None);
@@ -459,14 +333,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_reorder_item()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-reorder-{suffix}@test.local", Email = $"tool-reorder-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-reorder");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var first = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "First", itemId: null, cancellationToken: CancellationToken.None);
         var second = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Second", itemId: null, cancellationToken: CancellationToken.None);
@@ -492,14 +362,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_rename_tag()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-rename-tag-{suffix}@test.local", Email = $"tool-rename-tag-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-rename-tag");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var first = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Write report", itemId: null, cancellationToken: CancellationToken.None);
         var second = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Review report", itemId: null, cancellationToken: CancellationToken.None);
@@ -521,13 +387,9 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_bulk_tools_reject_bad_ids()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-bulk-bad-{suffix}@test.local", Email = $"tool-bulk-bad-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-bulk-bad");
+        var aiService = context.AiService;
+        var user = context.User;
 
         var empty = await aiService.ExecuteToolAsync(user.Id, "bulk_archive", """{"itemIds": []}""", CancellationToken.None);
         empty.IsSuccess.Should().BeFalse();
@@ -541,14 +403,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_bulk_archive_waits_for_the_confirm_button()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-bulk-confirm-{suffix}@test.local", Email = $"tool-bulk-confirm-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-bulk-confirm");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var items = new List<BoardItem>();
         for (var i = 0; i < 6; i++)
@@ -594,14 +452,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_bulk_archive_of_five_runs_immediately()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-bulk-five-{suffix}@test.local", Email = $"tool-bulk-five-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-bulk-five");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var ids = new List<Guid>();
         for (var i = 0; i < 5; i++)
@@ -626,13 +480,9 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_CreateItem_RejectsUnknownSection()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-bad-section-{suffix}@test.local", Email = $"tool-bad-section-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-bad-section");
+        var aiService = context.AiService;
+        var user = context.User;
 
         var result = await aiService.ExecuteToolAsync(
             user.Id,
@@ -647,13 +497,9 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_CreateItems_RejectsOversizedBatch()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-batch-{suffix}@test.local", Email = $"tool-batch-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-batch");
+        var aiService = context.AiService;
+        var user = context.User;
 
         var items = string.Join(",", Enumerable.Range(0, 51).Select(i => $$"""{"section":"Todo","title":"Item {{i}}"}"""));
         var result = await aiService.ExecuteToolAsync(
@@ -669,13 +515,9 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_RejectsPrivateEndpoint()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"ai-ssrf-{suffix}@test.local", Email = $"ai-ssrf-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("ai-ssrf");
+        var aiService = context.AiService;
+        var user = context.User;
 
         var result = await aiService.ChatAsync(
             user.Id,
@@ -695,13 +537,9 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_RejectsSharedKeyForCustomHost()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"ai-shared-{suffix}@test.local", Email = $"ai-shared-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("ai-shared");
+        var aiService = context.AiService;
+        var user = context.User;
 
         var result = await aiService.ChatAsync(
             user.Id,
@@ -720,14 +558,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_set_daily_weekdays()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-weekdays-{suffix}@test.local", Email = $"tool-weekdays-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-weekdays");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var created = await boards.CreateItemAsync(user.Id, BoardSection.Daily, "Gym Workout", itemId: null, cancellationToken: CancellationToken.None);
 
@@ -744,14 +578,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_set_due_date_sets_the_repeat_rule()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-todo-repeat-{suffix}@test.local", Email = $"tool-todo-repeat-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-todo-repeat");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var created = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pay rent", itemId: null, cancellationToken: CancellationToken.None);
 
@@ -784,14 +614,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_set_due_date_keeps_the_anchor_on_a_plain_read()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-todo-anchor-{suffix}@test.local", Email = $"tool-todo-anchor-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-todo-anchor");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var created = await boards.CreateItemAsync(user.Id, BoardSection.Todo, "Pay rent", itemId: null, cancellationToken: CancellationToken.None);
         await boards.UpdateTodoAsync(
@@ -823,14 +649,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_set_habit_weekdays()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-habit-weekdays-{suffix}@test.local", Email = $"tool-habit-weekdays-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-habit-weekdays");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var created = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Read", itemId: null, cancellationToken: CancellationToken.None);
 
@@ -846,15 +668,11 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_log_past_activity_backfills_the_local_day()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-        var stats = scope.ServiceProvider.GetRequiredService<ActivityStatisticsService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-backfill-{suffix}@test.local", Email = $"tool-backfill-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-backfill");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var stats = context.Get<ActivityStatisticsService>();
+        var user = context.User;
 
         var daily = await boards.CreateItemAsync(user.Id, BoardSection.Daily, "Morning walk", itemId: null, cancellationToken: CancellationToken.None);
         var today = await boards.TodayAsync(user.Id, CancellationToken.None);
@@ -882,14 +700,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_list_activity_events_reads_the_requested_range()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-events-{suffix}@test.local", Email = $"tool-events-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-events");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Read", itemId: null, cancellationToken: CancellationToken.None);
         var today = await boards.TodayAsync(user.Id, CancellationToken.None);
@@ -924,14 +738,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task ActivityEvents_PagingReturnsEachEventOnce()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-        var stats = scope.ServiceProvider.GetRequiredService<ActivityStatisticsService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"events-page-{suffix}@test.local", Email = $"events-page-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("events-page");
+        var boards = context.Boards;
+        var stats = context.Get<ActivityStatisticsService>();
+        var user = context.User;
 
         var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Read", itemId: null, cancellationToken: CancellationToken.None);
         var today = await boards.TodayAsync(user.Id, CancellationToken.None);
@@ -959,15 +769,11 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_get_activity_overview_reports_past_work()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-        var stats = scope.ServiceProvider.GetRequiredService<ActivityStatisticsService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-overview-{suffix}@test.local", Email = $"tool-overview-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-overview");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var stats = context.Get<ActivityStatisticsService>();
+        var user = context.User;
 
         var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Meditate", itemId: null, cancellationToken: CancellationToken.None);
         var today = await boards.TodayAsync(user.Id, CancellationToken.None);
@@ -1003,14 +809,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiAssistantService_ExecuteToolCall_log_past_activity_rejects_today_and_wrong_sections()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"tool-backfill-guard-{suffix}@test.local", Email = $"tool-backfill-guard-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("tool-backfill-guard");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Stretch", itemId: null, cancellationToken: CancellationToken.None);
         var today = await boards.TodayAsync(user.Id, CancellationToken.None);
@@ -1050,14 +852,10 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task Logging_a_timer_session_invalidates_the_statistics_cache()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-        var stats = scope.ServiceProvider.GetRequiredService<ActivityStatisticsService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var user = new ApplicationUser { UserName = $"timer-stats-{suffix}@test.local", Email = $"timer-stats-{suffix}@test.local" };
-        await userManager.CreateAsync(user, "TestUser1!Aa");
+        using var context = await CreateToolContextAsync("timer-stats");
+        var boards = context.Boards;
+        var stats = context.Get<ActivityStatisticsService>();
+        var user = context.User;
 
         var habit = await boards.CreateItemAsync(user.Id, BoardSection.Habit, "Deep work", itemId: null, cancellationToken: CancellationToken.None);
         var before = await stats.GetOverviewAsync(user.Id, "r370", null, CancellationToken.None);
@@ -1127,19 +925,13 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
     [Fact]
     public async Task AiBulkArchiveConfirm_Endpoint_ArchivesTheSignedItemList()
     {
-        using var scope = factory.Services.CreateScope();
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var aiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
-        var boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var email = $"bulk-confirm-route-{suffix}@integration.test";
-        const string password = "TestUser1!Aa";
-        var user = new ApplicationUser { UserName = email, Email = email };
-        await userManager.CreateAsync(user, password);
+        using var context = await CreateToolContextAsync("bulk-confirm-route", "integration.test");
+        var aiService = context.AiService;
+        var boards = context.Boards;
+        var user = context.User;
 
         var client = factory.CreateClient();
-        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password, RememberMe: false));
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(user.Email!, TestPassword, RememberMe: false));
         login.EnsureSuccessStatusCode();
         var auth = (await login.Content.ReadFromJsonAsync<LoginResponse>(s_json))!;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
@@ -1171,16 +963,15 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         (await boards.GetSnapshotAsync(user.Id, CancellationToken.None)).Todos.Should().BeEmpty();
     }
 
-    private async Task<HttpClient> CreateSignedInClientAsync()
+    private async Task<HttpClient> CreateSignedInClientAsync(string emailPrefix = "ai-models")
     {
         var client = factory.CreateClient();
-        var email = $"ai-models-{Guid.NewGuid():N}@integration.test";
-        const string password = "TestUser1!Aa";
+        var email = $"{emailPrefix}-{Guid.NewGuid():N}@integration.test";
 
-        var register = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(email, password));
+        var register = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(email, TestPassword));
         register.EnsureSuccessStatusCode();
 
-        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password, RememberMe: false));
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, TestPassword, RememberMe: false));
         login.EnsureSuccessStatusCode();
 
         var loginData = await login.Content.ReadFromJsonAsync<LoginResponse>(s_json);
@@ -1188,5 +979,46 @@ public sealed class AiAssistantIntegrationTests(PostgresWebAppFactory factory)
         ArgumentNullException.ThrowIfNull(loginData);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginData.AccessToken);
         return client;
+    }
+
+    private async Task<ToolContext> CreateToolContextAsync(string emailPrefix, string emailDomain = "test.local")
+    {
+        var scope = factory.Services.CreateScope();
+        try
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var email = $"{emailPrefix}-{Guid.NewGuid():N}@{emailDomain}";
+            var user = new ApplicationUser { UserName = email, Email = email };
+            await userManager.CreateAsync(user, TestPassword);
+            return new ToolContext(scope, user);
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class ToolContext : IDisposable
+    {
+        private readonly IServiceScope _scope;
+
+        public ToolContext(IServiceScope scope, ApplicationUser user)
+        {
+            _scope = scope;
+            User = user;
+            AiService = scope.ServiceProvider.GetRequiredService<AiAssistantService>();
+            Boards = scope.ServiceProvider.GetRequiredService<BoardPersistenceService>();
+        }
+
+        public ApplicationUser User { get; }
+
+        public AiAssistantService AiService { get; }
+
+        public BoardPersistenceService Boards { get; }
+
+        public T Get<T>() where T : notnull => _scope.ServiceProvider.GetRequiredService<T>();
+
+        public void Dispose() => _scope.Dispose();
     }
 }

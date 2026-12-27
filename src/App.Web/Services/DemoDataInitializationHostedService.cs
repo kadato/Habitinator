@@ -31,10 +31,7 @@ public sealed class DemoDataInitializationHostedService : BackgroundService
     {
         try
         {
-            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void OnStarted() => tcs.TrySetResult();
-            using var registration = _lifetime.ApplicationStarted.Register(OnStarted);
-            await tcs.Task.WaitAsync(stoppingToken);
+            await _lifetime.WaitForApplicationStartedAsync(stoppingToken);
 
             var maxAttempts = Math.Max(1, _options.Value.MaxAttempts);
             var delay = TimeSpan.FromSeconds(Math.Max(1, _options.Value.RetryDelaySeconds));

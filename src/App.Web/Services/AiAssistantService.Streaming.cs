@@ -94,14 +94,22 @@ public sealed partial class AiAssistantService
             }
         }
 
-        yield return new AiChatStreamEvent
+        foreach (var evt in MaxIterationEvents(setup))
+        {
+            yield return evt;
+        }
+    }
+
+    private static AiChatStreamEvent[] MaxIterationEvents(ChatSetup setup) =>
+    [
+        new AiChatStreamEvent
         {
             Type = AiJsonKeys.Delta,
             Text = "I completed the requested actions on your board.",
             Model = setup.Model
-        };
-        yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
-    }
+        },
+        new AiChatStreamEvent { Type = "done", Model = setup.Model }
+    ];
 
     /// <summary>Builds one completions turn, asking for usage only when the operator pays for the key.</summary>
     private static JsonObject BuildCompletionsStreamRequest(ChatSetup setup, JsonArray messages, JsonNode tools)
@@ -134,9 +142,7 @@ public sealed partial class AiAssistantService
         {
             if (!response.IsSuccessStatusCode)
             {
-                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
-                state.Error = $"AI provider returned error: {message}";
+                state.Error = await ReadProviderErrorAsync(response, cancellationToken);
                 yield break;
             }
 
@@ -295,13 +301,10 @@ public sealed partial class AiAssistantService
             }
         }
 
-        yield return new AiChatStreamEvent
+        foreach (var evt in MaxIterationEvents(setup))
         {
-            Type = AiJsonKeys.Delta,
-            Text = "I completed the requested actions on your board.",
-            Model = setup.Model
-        };
-        yield return new AiChatStreamEvent { Type = "done", Model = setup.Model };
+            yield return evt;
+        }
     }
 
     /// <summary>Consumes one responses SSE response, including function-call argument deltas.</summary>
@@ -315,9 +318,7 @@ public sealed partial class AiAssistantService
         {
             if (!response.IsSuccessStatusCode)
             {
-                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
-                state.Error = $"AI provider returned error: {message}";
+                state.Error = await ReadProviderErrorAsync(response, cancellationToken);
                 yield break;
             }
 
@@ -533,7 +534,7 @@ public sealed partial class AiAssistantService
         {
             line = await reader.ReadLineAsync(cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // The client stopped the stream.
             return (null, true);
@@ -682,21 +683,13 @@ public sealed partial class AiAssistantService
         {
             foreach (var part in parts)
             {
-                AddCompletedText(ReadString(part?["text"]), texts);
+                AddResponseText(ReadString(part?["text"]), texts);
             }
 
             return;
         }
 
-        AddCompletedText(ReadString(contentNode), texts);
-    }
-
-    private static void AddCompletedText(string? text, List<string> texts)
-    {
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            texts.Add(text);
-        }
+        AddResponseText(ReadString(contentNode), texts);
     }
 
     private static PendingResponseToolCall GetResponseCall(
@@ -717,6 +710,15 @@ public sealed partial class AiAssistantService
 
     private static string? ReadString(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var parsed) ? parsed : null;
+
+    private static async Task<string> ReadProviderErrorAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        var message = ExtractErrorMessage(errorBody) ?? $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
+        return $"AI provider returned error: {message}";
+    }
 
     private static AiChatStreamEvent StreamError(string? message) => new()
     {

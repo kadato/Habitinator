@@ -219,7 +219,7 @@ public sealed class AiKeyAndQuotaTests(PostgresWebAppFactory factory)
         var changed = await AiApiKeyEncryptionHostedService.EncryptExistingKeysAsync(
             factory.Services.GetRequiredService<IServiceScopeFactory>(),
             CancellationToken.None);
-        changed.Should().BeGreaterThanOrEqualTo(0);
+        changed.Should().BeGreaterThanOrEqualTo(1);
 
         var stored = await ReadStoredPreferencesAsync(user.Email!);
         stored.Ai.ApiKey.Should().StartWith("dp:v1:");

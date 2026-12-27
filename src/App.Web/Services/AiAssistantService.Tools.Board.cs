@@ -124,13 +124,7 @@ public sealed partial class AiAssistantService
         CancellationToken cancellationToken)
     {
         var snapshot = await boards.GetSnapshotAsync(userId, 200, cancellationToken);
-        var items = new
-        {
-            Habits = snapshot.Habits.Select(h => new { h.Id, h.Title, h.Counter, h.NegativeCounter, h.Tags, h.Notes }),
-            Dailies = snapshot.Dailies.Select(d => new { d.Id, d.Title, d.IsCompleted, d.Counter, d.Tags, d.Notes }),
-            Todos = snapshot.Todos.Select(t => new { t.Id, t.Title, t.IsCompleted, DueDate = t.TodoDueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Tags, t.Notes })
-        };
-        exec.Result = JsonSerializer.Serialize(items, Json);
+        exec.Result = SerializeSnapshot(snapshot);
         exec.IsSuccess = true;
     }
 
@@ -141,15 +135,17 @@ public sealed partial class AiAssistantService
         CancellationToken cancellationToken)
     {
         var archived = await boards.GetArchivedSnapshotAsync(userId, ReadArchivedLimit(root), cancellationToken);
-        var items = new
-        {
-            Habits = archived.Habits.Select(h => new { h.Id, h.Title, h.Counter, h.NegativeCounter, h.Tags, h.Notes }),
-            Dailies = archived.Dailies.Select(d => new { d.Id, d.Title, d.IsCompleted, d.Counter, d.Tags, d.Notes }),
-            Todos = archived.Todos.Select(t => new { t.Id, t.Title, t.IsCompleted, DueDate = t.TodoDueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Tags, t.Notes })
-        };
-        exec.Result = JsonSerializer.Serialize(items, Json);
+        exec.Result = SerializeSnapshot(archived);
         exec.IsSuccess = true;
     }
+
+    private static string SerializeSnapshot(BoardSnapshot snapshot) =>
+        JsonSerializer.Serialize(new
+        {
+            Habits = snapshot.Habits.Select(h => new { h.Id, h.Title, h.Counter, h.NegativeCounter, h.Tags, h.Notes }),
+            Dailies = snapshot.Dailies.Select(d => new { d.Id, d.Title, d.IsCompleted, d.Counter, d.Tags, d.Notes }),
+            Todos = snapshot.Todos.Select(t => new { t.Id, t.Title, t.IsCompleted, DueDate = t.TodoDueDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), t.Tags, t.Notes })
+        }, Json);
 
     private static int ReadArchivedLimit(JsonElement root)
     {
@@ -237,6 +233,13 @@ public sealed partial class AiAssistantService
         }
 
         var requested = itemsArray.EnumerateArray().ToList();
+        if (requested.Count == 0)
+        {
+            exec.Result = "Error: 'items' array must contain at least one item.";
+            exec.IsSuccess = false;
+            return;
+        }
+
         var validationError = ValidateCreateItems(requested);
         if (validationError is not null)
         {
@@ -255,6 +258,12 @@ public sealed partial class AiAssistantService
     {
         foreach (var element in requested)
         {
+            var title = element.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : string.Empty;
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return "Error: title is required.";
+            }
+
             var sectionText = element.TryGetProperty("section", out var sectionProp) ? sectionProp.GetString() : "Todo";
             if (!ToolInputRules.TryParseSection(sectionText, out _))
             {
@@ -277,34 +286,23 @@ public sealed partial class AiAssistantService
         List<JsonElement> requested,
         CancellationToken cancellationToken)
     {
-        var createdCount = 0;
         var summary = new List<string>();
         foreach (var element in requested)
         {
-            var created = await CreateRequestedItemAsync(userId, element, cancellationToken);
-            if (created is null)
-            {
-                continue;
-            }
-
-            summary.Add(created);
-            createdCount++;
+            summary.Add(await CreateRequestedItemAsync(userId, element, cancellationToken));
         }
 
-        return (createdCount, summary);
+        return (summary.Count, summary);
     }
 
-    private async Task<string?> CreateRequestedItemAsync(
+    private async Task<string> CreateRequestedItemAsync(
         Guid userId,
         JsonElement element,
         CancellationToken cancellationToken)
     {
-        var title = element.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : string.Empty;
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            return null;
-        }
-
+        var title = element.TryGetProperty("title", out var titleProp)
+            ? titleProp.GetString() ?? string.Empty
+            : string.Empty;
         var sectionText = element.TryGetProperty("section", out var sectionProp) ? sectionProp.GetString() : "Todo";
         var notes = element.TryGetProperty("notes", out var notesProp) ? notesProp.GetString() : null;
         var tags = element.TryGetProperty("tags", out var tagsProp) ? tagsProp.GetString() : null;
@@ -344,10 +342,33 @@ public sealed partial class AiAssistantService
             return;
         }
 
-        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken) ?? BoardSection.Todo;
-        var result = await boards.ToggleItemAsync(userId, section, itemId, null, cancellationToken);
+        var section = await boards.GetItemSectionAsync(userId, itemId, cancellationToken);
+        if (section is null)
+        {
+            exec.Result = $"Error: item {itemId} not found.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        if (section == BoardSection.Habit)
+        {
+            exec.Result = $"Error: item {itemId} is a habit. Use habit_plus or habit_minus.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        var result = await boards.ToggleItemAsync(userId, section.Value, itemId, null, cancellationToken);
+        if (result.Status != BoardMutationStatus.Ok || result.Item is null)
+        {
+            exec.Result = result.Status == BoardMutationStatus.NotFound
+                ? $"Error: item {itemId} not found."
+                : $"Error: item {itemId} returned {result.Status}.";
+            exec.IsSuccess = false;
+            return;
+        }
+
         exec.Result = $"Item {itemId} toggled. IsCompleted: {result.Item switch { DailyItem daily => daily.IsCompleted, TodoItem todo => todo.IsCompleted, _ => (bool?)null }}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        exec.IsSuccess = true;
     }
 
     private async Task RunHabitPlusAsync(
@@ -364,8 +385,17 @@ public sealed partial class AiAssistantService
         }
 
         var result = await boards.IncrementHabitPlusAsync(userId, itemId, null, cancellationToken);
-        exec.Result = $"Habit incremented (+). New positive count: {(result.Item as HabitItem)?.Counter}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        if (result.Status != BoardMutationStatus.Ok || result.Item is not HabitItem habit)
+        {
+            exec.Result = result.Status == BoardMutationStatus.NotFound
+                ? $"Error: habit {itemId} not found."
+                : $"Error: habit {itemId} returned {result.Status}.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        exec.Result = $"Habit incremented (+). New positive count: {habit.Counter}.";
+        exec.IsSuccess = true;
     }
 
     private async Task RunHabitMinusAsync(
@@ -382,7 +412,16 @@ public sealed partial class AiAssistantService
         }
 
         var result = await boards.IncrementHabitMinusAsync(userId, itemId, null, cancellationToken);
-        exec.Result = $"Habit decremented (-). New negative count: {(result.Item as HabitItem)?.NegativeCounter}.";
-        exec.IsSuccess = result.Status == BoardMutationStatus.Ok;
+        if (result.Status != BoardMutationStatus.Ok || result.Item is not HabitItem habit)
+        {
+            exec.Result = result.Status == BoardMutationStatus.NotFound
+                ? $"Error: habit {itemId} not found."
+                : $"Error: habit {itemId} returned {result.Status}.";
+            exec.IsSuccess = false;
+            return;
+        }
+
+        exec.Result = $"Habit decremented (-). New negative count: {habit.NegativeCounter}.";
+        exec.IsSuccess = true;
     }
 }

@@ -14,11 +14,7 @@ public sealed class DemoGuestCloneCleanupHostedService(
     {
         try
         {
-            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void OnStarted() => started.TrySetResult();
-
-            using var registration = lifetime.ApplicationStarted.Register(OnStarted);
-            await started.Task.WaitAsync(stoppingToken);
+            await lifetime.WaitForApplicationStartedAsync(stoppingToken);
 
             var interval = TimeSpan.FromMinutes(Math.Max(1, options.Value.CleanupIntervalMinutes));
             while (!stoppingToken.IsCancellationRequested)

@@ -23,9 +23,20 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
         var userId = McpUser.RequireId(http);
         var resolvedId = await McpItemResolver.ResolveItemIdAsync(boards, userId, itemId, title, BoardSection.Habit, cancellationToken: cancellationToken);
         var result = await boards.IncrementHabitPlusAsync(userId, resolvedId, null, cancellationToken);
-        return result.Item
-            ?? throw new McpFieldException("itemId",
-                $"no habit found with id {itemId:D}. Check it with get_snapshot or search_items.");
+        if (result.Item is { } item)
+        {
+            return item;
+        }
+
+        if (result.Status == BoardMutationStatus.NotFound
+            && await boards.GetItemAsync(userId, resolvedId, cancellationToken) is HabitItem { TrackPlus: false })
+        {
+            throw new McpFieldException("itemId",
+                $"habit {resolvedId:D} has plus tracking disabled. Enable trackPlus with update_habit.");
+        }
+
+        throw new McpFieldException("itemId",
+            $"no habit found with id {resolvedId:D}. Check it with get_snapshot or search_items.");
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.HabitMinus, Title = "Add habit minus tick", OpenWorld = true, Destructive = false)]
@@ -38,9 +49,20 @@ public sealed class HabitTools(BoardPersistenceService boards, IHttpContextAcces
         var userId = McpUser.RequireId(http);
         var resolvedId = await McpItemResolver.ResolveItemIdAsync(boards, userId, itemId, title, BoardSection.Habit, cancellationToken: cancellationToken);
         var result = await boards.IncrementHabitMinusAsync(userId, resolvedId, null, cancellationToken);
-        return result.Item
-            ?? throw new McpFieldException("itemId",
-                $"no habit found with id {itemId:D}. Check it with get_snapshot or search_items.");
+        if (result.Item is { } item)
+        {
+            return item;
+        }
+
+        if (result.Status == BoardMutationStatus.NotFound
+            && await boards.GetItemAsync(userId, resolvedId, cancellationToken) is HabitItem { TrackMinus: false })
+        {
+            throw new McpFieldException("itemId",
+                $"habit {resolvedId:D} has minus tracking disabled. Enable trackMinus with update_habit.");
+        }
+
+        throw new McpFieldException("itemId",
+            $"no habit found with id {resolvedId:D}. Check it with get_snapshot or search_items.");
     }
 
     [McpServerTool(Name = BoardToolCatalog.Names.UpdateHabit, Title = "Update habit", Idempotent = true, OpenWorld = true, Destructive = false)]

@@ -15,8 +15,8 @@
     <!-- The client applies the server's resolved language before the first render.
          Blazor rejects a culture change unless the full ICU data is present. -->
     <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
-    <!-- Fast WASM load: disable full AOT to reduce initial download payload by ~50-65%, relying on .NET tiered Jiterpreter -->
-    <RunAOTCompilation>false</RunAOTCompilation>
+    <!-- Fast WASM load: full AOT stays off to avoid a ~50-65% larger initial
+         download; the runtime relies on the tiered Jiterpreter instead. -->
     <!-- Webcil: repackage DLLs as .wasm for better CDN and proxy compatibility -->
     <WasmEnableWebcil>true</WasmEnableWebcil>
 
@@ -28,6 +28,9 @@
     <!-- AOT build optimizations. Release only, no effect in Debug. -->
     <WasmNativeStrip Condition="'$(Configuration)' == 'Release'">true</WasmNativeStrip>
     <WasmStripILAfterAOT Condition="'$(Configuration)' == 'Release'">true</WasmStripILAfterAOT>
+    <!-- wasm-opt strips DWARF anyway; skip generating native debug symbols for
+         release artifacts so the native link and strip are faster. -->
+    <WasmNativeDebugSymbols Condition="'$(Configuration)' == 'Release'">false</WasmNativeDebugSymbols>
 
     <!-- Runtime performance -->
     <BlazorWebAssemblyJiterpreter>true</BlazorWebAssemblyJiterpreter>

@@ -43,7 +43,7 @@ try {
     }
 
     Write-Host "Compiling Habitinator with analysis hooks..."
-    dotnet build Habitinator.slnx --configuration Debug --no-incremental
+    dotnet build Habitinator.CI.slnf --configuration Debug --no-incremental --no-restore -m:4 -p:EnableSonarAnalyzer=true
     if ($LASTEXITCODE -ne 0) {
         throw "Build failed. The analysis was not uploaded."
     }

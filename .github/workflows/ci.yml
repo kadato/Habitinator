@@ -73,7 +73,7 @@ jobs:
         run: python3 scripts/localization/resx.py check .
 
       - name: Build
-        run: dotnet build Habitinator.CI.slnf --configuration Release
+        run: dotnet build Habitinator.CI.slnf --configuration Release --no-restore
 
       - name: Test App.Shared.Tests
         id: test_shared
@@ -196,9 +196,9 @@ jobs:
       - name: Build web app and E2E tests
         run: |
           # build-test already fails on analyzer and warning errors. This job only needs
-          # binaries, so skip the analyzer pass.
-          dotnet build src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false
-          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false
+          # binaries, so skip analyzers, code-style enforcement, and XML doc generation.
+          dotnet build src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
+          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
 
       # The Playwright package version pins the browser revision, so the package
       # files key the cache. A hit skips the Chromium download, not the apt dependencies.
@@ -295,10 +295,10 @@ jobs:
           dotnet workload restore src/App.Web/App.Web.csproj
 
       - name: Build E2E tests
-        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false
+        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
 
       - name: Publish web app
-        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -o "${{ runner.temp }}/publish-web"
+        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false -o "${{ runner.temp }}/publish-web"
 
       - name: Check WASM size budget
         run: bash tools/wasm-size-budget/check.sh "${{ runner.temp }}/publish-web/wwwroot/_framework"

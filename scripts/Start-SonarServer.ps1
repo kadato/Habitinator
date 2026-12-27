@@ -12,7 +12,7 @@ if (-not $isRunning) {
         docker rm $containerName
     }
     Write-Host "Starting SonarQube container on port $port..."
-    docker run -d --name $containerName -p "${port}:9000" sonarqube:latest
+    docker run -d --name $containerName --memory=2g -p "${port}:9000" sonarqube:latest
 } else {
     Write-Host "SonarQube container is already running."
 }

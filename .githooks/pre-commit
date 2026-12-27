@@ -30,8 +30,8 @@ fi
 # Get list of staged C# files specifically for formatting
 cs_files=$(echo "$relevant_files" | grep '\.cs$')
 
-# Check if global build configurations were changed
-global_change=$(echo "$relevant_files" | grep -E '\.(slnx|props|targets|json)$')
+# Check if global build configurations were changed (ignore app/config json like appsettings*.json)
+global_change=$(echo "$relevant_files" | grep -E '(\.(slnx|props|targets)$|(^|/)(global|dotnet-tools)\.json$)')
 
 # Determine projects to build
 projects_to_build=()
@@ -58,17 +58,49 @@ else
     done
 fi
 
+# Determine whether any staged file belongs to App.MAUI so we avoid loading it otherwise.
+format_target="Habitinator.CI.slnf"
+if echo "$relevant_files" | grep -q '^src/App\.MAUI/'; then
+    format_target="Habitinator.slnx"
+fi
+
 # Run formatting on C# files first, so style warnings
 # are fixed before the build step which treats warnings as errors.
 if [ -n "$cs_files" ]; then
     echo ""
     echo "=================================================="
-    echo "Automatically formatting staged C# files..."
-    echo "=================================================="
-    echo ""
+    if [ "$build_all_solution" = true ] || [ ${#projects_to_build[@]} -eq 0 ]; then
+        echo "Automatically formatting staged C# files ($format_target)..."
+        echo "=================================================="
+        echo ""
 
-    dotnet format Habitinator.slnx --include $cs_files
-    format_exit_code=$?
+        dotnet format "$format_target" --no-restore --include $cs_files
+        format_exit_code=$?
+    else
+        echo "Automatically formatting staged C# files (${projects_to_build[*]})..."
+        echo "=================================================="
+        echo ""
+
+        format_exit_code=0
+        for proj in "${projects_to_build[@]}"; do
+            proj_dir=$(dirname "$proj")
+            proj_cs=()
+            while IFS= read -r file; do
+                if [[ "$file" == "$proj_dir/"* ]]; then
+                    proj_cs+=("$file")
+                fi
+            done <<< "$cs_files"
+
+            if [ ${#proj_cs[@]} -gt 0 ]; then
+                dotnet format "$proj" --no-restore --include "${proj_cs[@]}"
+                rc=$?
+                if [ $rc -ne 0 ]; then
+                    format_exit_code=$rc
+                    break
+                fi
+            fi
+        done
+    fi
 
     if [ $format_exit_code -ne 0 ]; then
         echo ""
@@ -92,32 +124,41 @@ echo "=================================================="
 echo "Verifying changes before commit..."
 echo "=================================================="
 
-# Flag to track build errors
+# Flag to track build errors and whether the full target was built
 build_failed=false
+built_format_target=false
 
 # Build only the target framework that matches the current OS.
-# Avoids requiring every SDK, Android, iOS, or MacCatalyst, to be installed
-# on every developer machine. Controlled via the SingleTfmOnly property
-# already defined in App.MAUI.csproj.
-build_args="--configuration Release -p:TreatWarningsAsErrors=true -p:SingleTfmOnly=true"
+# Default to Debug and cap MSBuild node count (-m:4) to match local RAM and reuse
+# inner-loop build outputs. Override with PRECOMMIT_CONFIG=Release if desired.
+build_config="${PRECOMMIT_CONFIG:-Debug}"
+build_args="--configuration $build_config --no-restore -m:4 -p:TreatWarningsAsErrors=true -p:SingleTfmOnly=true"
 
 if [ "$build_all_solution" = true ]; then
-    echo "Global configuration change detected. Building entire solution..."
-    dotnet build Habitinator.slnx $build_args
+    echo "Global configuration change detected. Building $format_target ($build_config)..."
+    dotnet build "$format_target" $build_args
     if [ $? -ne 0 ]; then
         build_failed=true
+    else
+        built_format_target=true
     fi
 else
     if [ ${#projects_to_build[@]} -gt 0 ]; then
-        echo "Building affected projects: ${projects_to_build[*]}"
-        for proj in "${projects_to_build[@]}"; do
-            echo "Building $proj..."
-            dotnet build "$proj" $build_args
+        if [ ${#projects_to_build[@]} -eq 1 ]; then
+            echo "Building ${projects_to_build[0]} ($build_config)..."
+            dotnet build "${projects_to_build[0]}" $build_args
             if [ $? -ne 0 ]; then
                 build_failed=true
-                break
             fi
-        done
+        else
+            echo "Multiple projects affected (${projects_to_build[*]}). Building $format_target once ($build_config)..."
+            dotnet build "$format_target" $build_args
+            if [ $? -ne 0 ]; then
+                build_failed=true
+            else
+                built_format_target=true
+            fi
+        fi
     else
         echo "No buildable C# projects affected."
     fi
@@ -163,31 +204,33 @@ if [ "$run_shared_tests" = true ] || [ "$run_rcl_tests" = true ] || [ "$run_loca
     echo "=================================================="
 fi
 
-if [ "$run_local_board_tests" = true ]; then
-    echo "Running App.LocalBoard.Tests..."
-    dotnet test tests/App.LocalBoard.Tests/App.LocalBoard.Tests.csproj --configuration Release --no-build
+run_test_project() {
+    local name="$1"
+    local proj_path="$2"
+    local test_args=(--configuration "$build_config" --no-restore -m:4)
+
+    if [ "$built_format_target" = true ] || [[ " ${projects_to_build[*]} " == *" $proj_path "* ]]; then
+        test_args+=(--no-build)
+    fi
+
+    echo "Running $name..."
+    dotnet test "$proj_path" "${test_args[@]}"
     if [ $? -ne 0 ]; then
-        echo "ERROR: App.LocalBoard.Tests failed."
+        echo "ERROR: $name failed."
         exit 1
     fi
+}
+
+if [ "$run_local_board_tests" = true ]; then
+    run_test_project "App.LocalBoard.Tests" "tests/App.LocalBoard.Tests/App.LocalBoard.Tests.csproj"
 fi
 
 if [ "$run_shared_tests" = true ]; then
-    echo "Running App.Shared.Tests..."
-    dotnet test tests/App.Shared.Tests/App.Shared.Tests.csproj --configuration Release --no-build
-    if [ $? -ne 0 ]; then
-        echo "ERROR: App.Shared.Tests failed."
-        exit 1
-    fi
+    run_test_project "App.Shared.Tests" "tests/App.Shared.Tests/App.Shared.Tests.csproj"
 fi
 
 if [ "$run_rcl_tests" = true ]; then
-    echo "Running App.Shared.RCL.Tests..."
-    dotnet test tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj --configuration Release --no-build
-    if [ $? -ne 0 ]; then
-        echo "ERROR: App.Shared.RCL.Tests failed."
-        exit 1
-    fi
+    run_test_project "App.Shared.RCL.Tests" "tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj"
 fi
 
 echo ""

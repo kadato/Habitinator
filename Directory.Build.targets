@@ -1,4 +1,12 @@
 <Project>
+  <!-- Skip SonarAnalyzer.CSharp during inner-loop local Debug builds while keeping
+       the PackageReference unconditional so restore graphs stay identical across Debug/Release/CI. -->
+  <Target Name="SkipSonarAnalyzerOnFastBuilds" BeforeTargets="CoreCompile" Condition="'$(IsStrictBuild)' != 'true'">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Analyzer.Identity)').Contains('SonarAnalyzer'))" />
+    </ItemGroup>
+  </Target>
+
   <!-- Automatically configure git hooks path for developers on local builds -->
   <Target Name="ConfigureGitHooks" BeforeTargets="PrepareForBuild" Condition="'$(CI)' != 'true' and '$(GITHUB_ACTIONS)' != 'true' and '$(MSBuildProjectName)' == 'App.Shared.RCL'">
     <!-- Read the current hooksPath. Read-only, no lock. -->

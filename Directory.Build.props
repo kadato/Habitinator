@@ -6,8 +6,12 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);CA2007</WarningsNotAsErrors>
     <Deterministic>true</Deterministic>
     <LangVersion>preview</LangVersion>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTestProject Condition="$(MSBuildProjectName.EndsWith('Tests'))">true</IsTestProject>
+    <IsStrictBuild Condition="'$(CI)' == 'true' or '$(GITHUB_ACTIONS)' == 'true' or '$(Configuration)' == 'Release' or '$(EnableSonarAnalyzer)' == 'true'">true</IsStrictBuild>
+    <EnforceCodeStyleInBuild Condition="'$(IsStrictBuild)' == 'true'">true</EnforceCodeStyleInBuild>
+    <EnforceCodeStyleInBuild Condition="'$(IsStrictBuild)' != 'true'">false</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile Condition="'$(IsTestProject)' != 'true'">true</GenerateDocumentationFile>
+    <GenerateDocumentationFile Condition="'$(IsTestProject)' == 'true'">false</GenerateDocumentationFile>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <AnalysisMode>All</AnalysisMode>
     <NoWarn>$(NoWarn);CA1716;IDE0130;NU1605;CS1591;CS1573;CS1574;CS1587;CS1572;CS1570;CS0419;BL0012;BL0013;BL0016;NU1510</NoWarn>
@@ -16,6 +20,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SonarAnalyzer.CSharp" PrivateAssets="all" Condition="'$(MSBuildProjectExtension)' == '.csproj'" />
+    <PackageReference Include="SonarAnalyzer.CSharp"
+                      PrivateAssets="all"
+                      Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(IsTestProject)' != 'true'" />
   </ItemGroup>
 </Project>

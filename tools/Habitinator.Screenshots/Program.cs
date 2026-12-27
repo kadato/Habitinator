@@ -20,15 +20,15 @@ var screenshotDir = Environment.GetEnvironmentVariable("E2E_SCREENSHOT_DIR")
     ?? Path.Combine(repoRoot, "docs", "automation", "screenshots");
 Directory.CreateDirectory(screenshotDir);
 
-WriteLine($"Screenshot output: {screenshotDir}");
-WriteLine($"Target: {baseUrl}");
+Console.WriteLine($"Screenshot output: {screenshotDir}");
+Console.WriteLine($"Target: {baseUrl}");
 
 using var playwright = await Playwright.CreateAsync();
 await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
 
 foreach (var (themeName, scheme) in new[] { ("light", ColorScheme.Light), ("dark", ColorScheme.Dark) })
 {
-    WriteLine($"--- CAPTURING {themeName.ToUpperInvariant()} THEME SCREENSHOTS ---");
+    Console.WriteLine($"--- CAPTURING {themeName.ToUpperInvariant()} THEME SCREENSHOTS ---");
     await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
     {
         ViewportSize = new ViewportSize { Width = 390, Height = 844 },
@@ -75,7 +75,7 @@ foreach (var (themeName, scheme) in new[] { ("light", ColorScheme.Light), ("dark
     await context.CloseAsync();
 }
 
-WriteLine("All screenshots captured successfully!");
+Console.WriteLine("All screenshots captured successfully!");
 return;
 
 async Task CaptureAuthScreensAsync(IPage page, string baseUrl, string theme)
@@ -356,7 +356,7 @@ static async Task CloseDialogAsync(ILocator dialog)
 
 static async Task GotoAsync(IPage page, string baseUrl, string relativeUrl)
 {
-    WriteLine($"Navigating to: {relativeUrl}");
+    Console.WriteLine($"Navigating to: {relativeUrl}");
     // The board holds a SignalR socket open, so NetworkIdle never settles.
     // The Load event fires first. The selector waits after every navigation and proves the page loaded.
     await page.GotoAsync($"{baseUrl}{relativeUrl}", new PageGotoOptions { WaitUntil = WaitUntilState.Load });
@@ -398,7 +398,7 @@ async Task CaptureAsync(IPage page, string name, string theme)
     {
         await page.EvaluateAsync("document.getElementById('hab-screenshot-hide-scrollbars')?.remove()");
     }
-    WriteLine($"Captured: {filepath}");
+    Console.WriteLine($"Captured: {filepath}");
 }
 
 static async Task DismissCatchUpDialogIfPresentAsync(IPage page)
@@ -505,5 +505,3 @@ static string FindRepoRoot()
     }
     return Directory.GetCurrentDirectory();
 }
-
-static void WriteLine(string message) => Console.WriteLine(message);

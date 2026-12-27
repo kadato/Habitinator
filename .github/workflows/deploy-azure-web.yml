@@ -42,10 +42,9 @@ jobs:
           test -n "${SUBSCRIPTION_ID}" || { echo "::error::Set repository variable AZURE_SUBSCRIPTION_ID when AZURE_CLIENT_ID (OIDC) is set."; exit 1; }
 
       - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet-ci
         with:
-          # SDK version comes from global.json so CI uses the same version as local builds.
-          global-json-file: global.json
+          workloads: wasm-tools
 
       - name: Set up Azure Developer CLI
         uses: Azure/setup-azd@413f112a14d9b57e38ed09d704c451124cd4ff08
@@ -144,11 +143,6 @@ jobs:
             echo "DEMO_USER_EMAIL is not set; defaulting to guest@habitinator.local"
             echo "DEMO_USER_EMAIL=guest@habitinator.local" >> "$GITHUB_ENV"
           fi
-
-      - name: Install workloads
-        run: |
-          dotnet workload install wasm-tools
-          dotnet workload restore Habitinator.slnx
 
       - name: Provision with azd
         run: azd provision --no-prompt

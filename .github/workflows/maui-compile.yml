@@ -17,6 +17,7 @@ on:
       - "Directory.Build.targets"
       - "Directory.Packages.props"
       - "global.json"
+      - ".github/actions/setup-dotnet-ci/**"
       - ".github/workflows/maui-compile.yml"
   push:
     branches: [main, master]
@@ -29,6 +30,7 @@ on:
       - "Directory.Build.targets"
       - "Directory.Packages.props"
       - "global.json"
+      - ".github/actions/setup-dotnet-ci/**"
       - ".github/workflows/maui-compile.yml"
 
 permissions:
@@ -43,16 +45,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet-ci
         with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            global.json
-            Directory.Packages.props
-
-      - name: Install MAUI Android workload
-        run: dotnet workload install maui-android
+          workloads: maui-android
 
       - name: Compile the Android head
         run: dotnet build src/App.MAUI/App.MAUI.csproj -c Release -f net11.0-android -t:Compile

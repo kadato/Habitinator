@@ -16,7 +16,12 @@ if (!int.TryParse(args[2], out var width) || width <= 0)
     return 1;
 }
 
-var height = args.Length > 3 && int.TryParse(args[3], out var h) ? h : width;
+var height = width;
+if (args.Length > 3 && (!int.TryParse(args[3], out height) || height <= 0))
+{
+    await Console.Error.WriteLineAsync("Invalid height.");
+    return 1;
+}
 
 Directory.CreateDirectory(Path.GetDirectoryName(outputPath) ?? ".");
 

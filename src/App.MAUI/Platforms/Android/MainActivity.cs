@@ -62,7 +62,7 @@ public class MainActivity : MauiAppCompatActivity
             return;
         }
 
-        if (IPlatformApplication.Current?.Services?.GetService(typeof(IQuickAddRequestStore)) is IQuickAddRequestStore store)
+        if (IPlatformApplication.Current?.Services?.GetService(typeof(QuickAddRequestStore)) is QuickAddRequestStore store)
         {
             store.Request(section);
         }

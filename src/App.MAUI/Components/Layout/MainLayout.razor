@@ -3,7 +3,8 @@
 @using global::App.Shared.RCL.Services.CommandPalette
 @using global::App.Shared.RCL.Themes
 @using Microsoft.AspNetCore.Components.Routing
-@inject IApiSession Session
+@using Microsoft.Extensions.Logging
+@inject ApiSession Session
 @inject IAppUpdaterService UpdaterService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -11,6 +12,7 @@
 @inject IBoardReadService BoardData
 @inject MobileBackHandler MobileBack
 @inject InAppRouteHistory RouteHistory
+@inject ILogger<MainLayout> Logger
 
 <PageTitle>@PageTitles.Brand</PageTitle>
 
@@ -48,6 +50,7 @@
     private static bool IsPublicWhenLoggedOut(string path) => AppRoutes.IsAuth(path) || AppRoutes.IsHome(path);
 
     private bool _sessionInitialized;
+    private bool _warmUpStarted;
 
     protected override void OnInitialized()
     {
@@ -96,51 +99,70 @@
         RouteHistory.Track(e.Location);
     }
 
+    private void RedirectToLoginIfNeeded()
+    {
+        var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
+        if (!IsPublicWhenLoggedOut(path))
+        {
+            Nav.NavigateTo("/auth/login", replace: true);
+        }
+    }
+
+    private void TrackCurrentRoute()
+    {
+        var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
+        if (!AppRoutes.IsAuth(path))
+        {
+            RouteHistory.Track(Nav.Uri);
+        }
+    }
+
+    private void StartWarmUpCaches()
+    {
+        if (_warmUpStarted)
+        {
+            return;
+        }
+
+        _warmUpStarted = true;
+        _ = WarmUpCachesAsync();
+    }
+
     private async Task LoadSessionAsync()
     {
         try
         {
             await Session.LoadAsync();
         }
-        catch
+        catch (Exception ex)
         {
             // A slow or failing token store must never block first paint.
+            Logger.LogDebug(ex, "Session load failed during layout startup.");
         }
 
         try
         {
             if (!Session.IsLoggedIn)
             {
-                var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
-                if (!IsPublicWhenLoggedOut(path))
-                {
-                    Nav.NavigateTo("/auth/login", replace: true);
-                }
+                RedirectToLoginIfNeeded();
             }
             else
             {
                 await LoadPreferencesAsync();
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Best effort. The board shows local state and retries via sync.
+            Logger.LogDebug(ex, "Loading shell preferences failed.");
         }
 
         _sessionInitialized = true;
         RouteHistory.Clear();
         if (Session.IsLoggedIn)
         {
-            var startPath = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
-            if (!AppRoutes.IsAuth(startPath))
-            {
-                RouteHistory.Track(Nav.Uri);
-            }
-        }
-
-        if (Session.IsLoggedIn)
-        {
-            _ = WarmUpCachesAsync();
+            TrackCurrentRoute();
+            StartWarmUpCaches();
         }
 
         try
@@ -157,7 +179,7 @@
     {
         if (Session.IsLoggedIn)
         {
-            _ = WarmUpCachesAsync();
+            StartWarmUpCaches();
         }
 
         if (!Session.IsLoggedIn || !UpdaterService.IsSupported)
@@ -173,26 +195,18 @@
         // A login or logout starts a new route history. The next location change
         // records the page the user lands on.
         RouteHistory.Clear();
+        _warmUpStarted = false;
 
         if (_sessionInitialized && !Session.IsLoggedIn)
         {
-            var path = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
-            if (!IsPublicWhenLoggedOut(path))
-            {
-                Nav.NavigateTo("/auth/login", replace: true);
-            }
+            RedirectToLoginIfNeeded();
         }
 
         if (Session.IsLoggedIn)
         {
-            var currentPath = new Uri(Nav.Uri).LocalPath.TrimEnd('/');
-            if (!AppRoutes.IsAuth(currentPath))
-            {
-                RouteHistory.Track(Nav.Uri);
-            }
-
+            TrackCurrentRoute();
             await LoadPreferencesAsync();
-            _ = WarmUpCachesAsync();
+            StartWarmUpCaches();
         }
 
         await InvokeAsync(StateHasChanged);
@@ -354,8 +368,9 @@
             var systemTheme = Microsoft.Maui.Controls.Application.Current?.RequestedTheme;
             return systemTheme == Microsoft.Maui.ApplicationModel.AppTheme.Dark;
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogDebug(ex, "Could not read the requested system theme; using dark mode.");
             return true; // Default
         }
     }

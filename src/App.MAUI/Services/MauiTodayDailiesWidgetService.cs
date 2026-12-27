@@ -16,14 +16,18 @@ namespace App.MAUI.Services;
 public sealed class MauiTodayDailiesWidgetService : IDisposable
 {
     private readonly LocalFirstBoardDataService _board;
-    private readonly IApiSession _session;
-    private readonly IInitialBoardLoadGate _initialLoad;
+    private readonly ApiSession _session;
+    private readonly BoardInitialLoadSignal _initialLoad;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly ILogger<MauiTodayDailiesWidgetService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly CancellationTokenSource _shutdown = new();
+    private readonly object _disposeLock = new();
 
     private int _refreshRequested;
     private int _loopRunning;
+    private int _disposed;
+    private int _resourcesDisposed;
     private bool _started;
 
     /// <summary>
@@ -34,8 +38,8 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 
     public MauiTodayDailiesWidgetService(
         LocalFirstBoardDataService board,
-        IApiSession session,
-        IInitialBoardLoadGate initialLoad,
+        ApiSession session,
+        BoardInitialLoadSignal initialLoad,
         ILogger<MauiTodayDailiesWidgetService> logger,
         RemoteBoardRefreshService? remoteRefresh = null)
     {
@@ -81,37 +85,61 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 
     private void StartLoopIfIdle()
     {
-        if (Interlocked.CompareExchange(ref _loopRunning, 1, 0) != 0)
+        if (Volatile.Read(ref _disposed) != 0
+            || Interlocked.CompareExchange(ref _loopRunning, 1, 0) != 0)
         {
             return;
         }
 
-        _ = Task.Run(async () =>
+        if (Volatile.Read(ref _disposed) != 0)
         {
-            try
-            {
-                do
-                {
-                    Interlocked.Exchange(ref _refreshRequested, 0);
-                    await Task.Delay(250);
-                    await RefreshAsync();
-                }
-                while (Interlocked.CompareExchange(ref _refreshRequested, 0, 0) == 1);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Could not write the home-screen widget snapshot.");
-            }
-            finally
-            {
-                Interlocked.Exchange(ref _loopRunning, 0);
-            }
-        });
+            Interlocked.Exchange(ref _loopRunning, 0);
+            DisposeResources();
+            return;
+        }
+
+        _ = Task.Run(RunRefreshLoopAsync);
     }
 
-    private async Task RefreshAsync()
+    private async Task RunRefreshLoopAsync()
     {
-        await _gate.WaitAsync();
+        try
+        {
+            do
+            {
+                Interlocked.Exchange(ref _refreshRequested, 0);
+                await Task.Delay(250, _shutdown.Token);
+                await RefreshAsync(_shutdown.Token);
+            }
+            while (Volatile.Read(ref _disposed) == 0
+                   && Interlocked.CompareExchange(ref _refreshRequested, 0, 0) == 1);
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+            // Shutting down.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not write the home-screen widget snapshot.");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _loopRunning, 0);
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                DisposeResources();
+            }
+            else if (!_shutdown.IsCancellationRequested
+                     && Interlocked.CompareExchange(ref _refreshRequested, 0, 0) == 1)
+            {
+                StartLoopIfIdle();
+            }
+        }
+    }
+
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
 #if ANDROID
         var changed = false;
 #endif
@@ -174,9 +202,35 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 
     public void Dispose()
     {
+        lock (_disposeLock)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            _shutdown.Cancel();
+            Volatile.Write(ref _disposed, 1);
+        }
+
         _board.Mutated -= OnBoardChanged;
         _session.Changed -= OnBoardChanged;
         _remoteRefresh?.UnregisterForRemoteRefresh(OnRemoteRefreshedAsync);
+
+        if (Interlocked.CompareExchange(ref _loopRunning, 0, 0) == 0)
+        {
+            DisposeResources();
+        }
+    }
+
+    private void DisposeResources()
+    {
+        if (Interlocked.Exchange(ref _resourcesDisposed, 1) != 0)
+        {
+            return;
+        }
+
         _gate.Dispose();
+        _shutdown.Dispose();
     }
 }

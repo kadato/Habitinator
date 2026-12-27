@@ -4,7 +4,7 @@ using App.Shared.RCL.Services.Board.Local;
 namespace App.MAUI.Services;
 
 public sealed class MauiCurrentUserKeyProvider(
-    IAuthTokenStore tokens,
+    AuthTokenStore tokens,
     ILocalSettingsStore localSettings) : ICurrentUserKeyProvider
 {
     private sealed record CachedKey(string Token, string? Key);

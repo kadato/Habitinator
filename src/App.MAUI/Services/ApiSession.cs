@@ -6,26 +6,14 @@ using Microsoft.Extensions.Logging;
 
 namespace App.MAUI.Services;
 
-public interface IApiSession : IClientSessionProvider
-{
-    bool IsReady { get; }
-
-    Task LoadAsync(CancellationToken cancellationToken = default);
-    Task SetSessionAsync(LoginResponse response, CancellationToken cancellationToken = default);
-    Task EnterLocalOnlyModeAsync(CancellationToken cancellationToken = default);
-    Task ExitLocalOnlyModeAsync(CancellationToken cancellationToken = default);
-    Task ClearSessionAsync(CancellationToken cancellationToken = default);
-    Task ClearAuthOnlyAsync(string? reason, CancellationToken cancellationToken = default);
-}
-
-public sealed class ApiSession : IApiSession, IDisposable
+public sealed class ApiSession : IClientSessionProvider, IDisposable
 {
     private readonly MauiBoardHubService _hub;
     private readonly IBoardLocalStoreLifecycle _localBoard;
     private readonly BoardSyncCoordinator _sync;
     private readonly BoardSyncStatus _syncStatus;
     private readonly BoardSyncPausePreference _pause;
-    private readonly IAuthTokenStore _store;
+    private readonly AuthTokenStore _store;
     private readonly ILocalSettingsStore _localSettings;
     private readonly MauiApiEndpointOptions _apiEndpoint;
     private readonly IUserActivityLogService _activityLog;
@@ -36,7 +24,7 @@ public sealed class ApiSession : IApiSession, IDisposable
     private readonly Lazy<Task> _load;
 
     public ApiSession( // NOSONAR: DI constructor. The container resolves each dependency, and a wrapper type would only hide the registrations.
-        IAuthTokenStore store,
+        AuthTokenStore store,
         ILocalSettingsStore localSettings,
         MauiApiEndpointOptions apiEndpoint,
         MauiBoardHubService hub,
@@ -140,50 +128,66 @@ public sealed class ApiSession : IApiSession, IDisposable
 
     public async Task SetSessionAsync(LoginResponse response, CancellationToken cancellationToken = default)
     {
-        _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
-        await _store.SetAccessTokenAsync(response.AccessToken, cancellationToken);
-        await _store.SetEmailAsync(response.Email, cancellationToken);
-        IsLoggedIn = true;
-        IsLocalOnly = false;
-        Email = response.Email;
-        IsReady = true;
-        _syncStatus.ClearSyncState();
-        OnChanged();
-        StartBackgroundHubAndSync();
+        await _clearGate.WaitAsync(cancellationToken);
+        try
+        {
+            _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
+            await _store.SetAccessTokenAsync(response.AccessToken, cancellationToken);
+            await _store.SetEmailAsync(response.Email, cancellationToken);
+            IsLoggedIn = true;
+            IsLocalOnly = false;
+            Email = response.Email;
+            IsReady = true;
+            _syncStatus.ClearSyncState();
+            OnChanged();
+            StartBackgroundHubAndSync();
+        }
+        finally
+        {
+            _clearGate.Release();
+        }
     }
 
     public async Task EnterLocalOnlyModeAsync(CancellationToken cancellationToken = default)
     {
-        await _hub.DisconnectAsync(cancellationToken);
-        await _store.SetAccessTokenAsync(null, cancellationToken);
-        await _store.SetEmailAsync(null, cancellationToken);
-        _localSettings.Write(LocalOnlyMode.SettingsKey, "1");
-        _syncStatus.ClearSyncState();
-        IsLoggedIn = true;
-        IsLocalOnly = true;
-        Email = LocalOnlyMode.Email;
-        IsReady = true;
-        OnChanged();
+        await _clearGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _hub.DisconnectAsync(cancellationToken);
+            await _store.SetAccessTokenAsync(null, cancellationToken);
+            await _store.SetEmailAsync(null, cancellationToken);
+            _localSettings.Write(LocalOnlyMode.SettingsKey, "1");
+            _syncStatus.ClearSyncState();
+            IsLoggedIn = true;
+            IsLocalOnly = true;
+            Email = LocalOnlyMode.Email;
+            IsReady = true;
+            OnChanged();
+        }
+        finally
+        {
+            _clearGate.Release();
+        }
     }
 
     public async Task ExitLocalOnlyModeAsync(CancellationToken cancellationToken = default)
     {
-        await _hub.DisconnectAsync(cancellationToken);
-        _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
+        await _clearGate.WaitAsync(cancellationToken);
         try
         {
-            _stats.InvalidateCache();
+            await _hub.DisconnectAsync(cancellationToken);
+            _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
+            InvalidateStatsCache();
+            IsLoggedIn = false;
+            IsLocalOnly = false;
+            Email = null;
+            IsReady = true;
+            OnChanged();
         }
-        catch (Exception ex)
+        finally
         {
-            _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
+            _clearGate.Release();
         }
-
-        IsLoggedIn = false;
-        IsLocalOnly = false;
-        Email = null;
-        IsReady = true;
-        OnChanged();
     }
 
     private void StartBackgroundHubAndSync()
@@ -290,14 +294,7 @@ public sealed class ApiSession : IApiSession, IDisposable
                 _logger.LogDebug(ex, "Clearing the local activity event log failed.");
             }
 
-            try
-            {
-                _stats.InvalidateCache();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
-            }
+            InvalidateStatsCache();
 
             if (_localBoard is LocalFirstBoardDataService localFirst)
             {
@@ -322,9 +319,32 @@ public sealed class ApiSession : IApiSession, IDisposable
 
     public async Task ClearAuthOnlyAsync(string? reason, CancellationToken cancellationToken = default)
     {
-        await _hub.DisconnectAsync(cancellationToken);
-        // The local queue stays so it replays after sign-in. Drop cached stats so a
-        // different account cannot read the previous account's server aggregates.
+        await _clearGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _hub.DisconnectAsync(cancellationToken);
+            // The local queue stays so it replays after sign-in. Drop cached stats so a
+            // different account cannot read the previous account's server aggregates.
+            InvalidateStatsCache();
+
+            await _store.SetAccessTokenAsync(null, cancellationToken);
+            IsLoggedIn = false;
+            IsLocalOnly = false;
+            // The local mirror and the outbox stay on disk. The client replays them at the next sign in.
+            var message = string.IsNullOrWhiteSpace(reason)
+                ? Loc.System["Session expired. Sign in again. Board changes stay on this device. They sync after relogin."]
+                : reason;
+            _syncStatus.SetProblem(message);
+            OnChanged();
+        }
+        finally
+        {
+            _clearGate.Release();
+        }
+    }
+
+    private void InvalidateStatsCache()
+    {
         try
         {
             _stats.InvalidateCache();
@@ -333,16 +353,6 @@ public sealed class ApiSession : IApiSession, IDisposable
         {
             _logger.LogDebug(ex, "Clearing the local statistics cache failed.");
         }
-
-        await _store.SetAccessTokenAsync(null, cancellationToken);
-        IsLoggedIn = false;
-        IsLocalOnly = false;
-        // The local mirror and the outbox stay on disk. The client replays them at the next sign in.
-        var message = string.IsNullOrWhiteSpace(reason)
-            ? Loc.System["Session expired. Sign in again. Board changes stay on this device. They sync after relogin."]
-            : reason;
-        _syncStatus.SetProblem(message);
-        OnChanged();
     }
 
     public void Dispose()

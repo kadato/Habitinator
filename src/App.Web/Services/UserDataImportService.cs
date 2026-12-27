@@ -20,7 +20,7 @@ public sealed class UserDataImportService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     MemoryCacheStore<CachedBoardSnapshot> snapshotCache,
     MemoryCacheStore<CachedStreakMap> streakCache,
-    IBoardChangeNotifier boardChangeNotifier,
+    BoardChangeNotifier boardChangeNotifier,
     AiApiKeyProtector apiKeyProtector)
 {
     public async Task<UserDataImportResult> ImportAsync(

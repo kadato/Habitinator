@@ -14,11 +14,11 @@ internal static class CalendarFeedApiRoutes
             .RequireRateLimiting("api");
 
         api.MapGet("/",
-            async (CurrentUserId user, ICalendarFeedService feeds, CancellationToken cancellationToken) =>
+            async (CurrentUserId user, CalendarFeedService feeds, CancellationToken cancellationToken) =>
                 Results.Json(await feeds.GetStatusAsync(user.Value, cancellationToken)));
 
         api.MapPost("/",
-            async (HttpRequest request, CurrentUserId user, ICalendarFeedService feeds,
+            async (HttpRequest request, CurrentUserId user, CalendarFeedService feeds,
                 CancellationToken cancellationToken) =>
             {
                 var created = await feeds.CreateAsync(user.Value, cancellationToken);
@@ -30,13 +30,13 @@ internal static class CalendarFeedApiRoutes
             });
 
         api.MapDelete("/",
-            async (CurrentUserId user, ICalendarFeedService feeds, CancellationToken cancellationToken) =>
+            async (CurrentUserId user, CalendarFeedService feeds, CancellationToken cancellationToken) =>
                 await feeds.RevokeAsync(user.Value, cancellationToken)
                     ? Results.NoContent()
                     : Results.NotFound());
 
         app.MapGet("/calendar/{token}.ics",
-                async (string token, HttpRequest request, ICalendarFeedService feeds,
+                async (string token, HttpRequest request, CalendarFeedService feeds,
                     BoardPersistenceService boards, CalendarFeedCache feedCache, CancellationToken cancellationToken) =>
                 {
                     if (!CalendarFeedService.IsValidTokenFormat(token))

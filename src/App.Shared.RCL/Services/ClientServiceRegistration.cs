@@ -52,7 +52,7 @@ public static class ClientServiceRegistration
     private static void AddStatelessServices(IServiceCollection services)
     {
         services.AddSingleton<IClock, SystemClock>();
-        services.AddSingleton<IQuickAddRequestStore, QuickAddRequestStore>();
+        services.AddSingleton<QuickAddRequestStore>();
     }
 
     private static void AddStateServices(
@@ -116,10 +116,6 @@ public static class ClientServiceRegistration
             sp => sp.GetRequiredService<LocalFirstBoardDataService>(),
             lifetime));
         services.Add(new ServiceDescriptor(
-            typeof(IInitialBoardLoadGate),
-            sp => new InitialBoardLoadGate(sp.GetRequiredService<BoardInitialLoadSignal>()),
-            lifetime));
-        services.Add(new ServiceDescriptor(
             typeof(BoardSyncCoordinator),
             sp => new BoardSyncCoordinator(
                 sp.GetRequiredService<LocalFirstBoardDataService>(),
@@ -146,15 +142,15 @@ public static class ClientServiceRegistration
     {
         services.AddScoped<IUndoHistoryStore, UndoHistoryStore>();
         services.AddScoped<IUndoService, UndoService>();
-        services.AddScoped<ITimerSessionLogService, TimerSessionLogService>();
+        services.AddScoped<TimerSessionLogService>();
         services.AddScoped<IUserNotifier, UserNotifier>();
         services.AddScoped<LocalUserDataExportService>();
-        services.AddScoped<IFocusTimerClientAlerts, FocusTimerClientAlerts>();
-        services.AddScoped<IDailyRetroPromptStore, JsDailyRetroPromptStore>();
+        services.AddScoped<FocusTimerClientAlerts>();
+        services.AddScoped<JsDailyRetroPromptStore>();
         services.AddScoped<IBoardColumnStateStore, JsBoardColumnStateStore>();
         services.AddScoped<IUpcomingViewStateStore, UpcomingViewStateStore>();
         services.AddScoped<BoardUiSessionState>();
-        services.AddScoped<ICommandPaletteService, CommandPaletteService>();
+        services.AddScoped<CommandPaletteService>();
         services.AddScoped<IBoardDataService>(sp =>
         {
             var inner = sp.GetRequiredService<LocalFirstBoardDataService>();

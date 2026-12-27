@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace App.Shared.RCL.Services;
 
-public sealed class JsDailyRetroPromptStore : IDailyRetroPromptStore
+public sealed class JsDailyRetroPromptStore
 {
     private const string BaseKey = "habitinator.dailyRetro.ymd";
     private readonly ILocalSettingsStore _localStore;

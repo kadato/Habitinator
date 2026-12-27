@@ -37,26 +37,11 @@ public sealed class ClientCompositionTests
     [InlineData(ServiceLifetime.Singleton)]
     public void SharedRegistration_ResolvesWhenTheSessionProviderDependsOnTheBoard(ServiceLifetime lifetime)
     {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton<ILocalSettingsStore, MemorySettingsStore>();
         // The host adapters follow the shared lifetime: scoped in WebAssembly, singleton in MAUI.
-        var collection = (IServiceCollection)services;
-        collection.Add(new ServiceDescriptor(typeof(IClientSessionProvider), typeof(BoardBoundSession), lifetime));
-        collection.Add(new ServiceDescriptor(typeof(ICurrentUserKeyProvider), typeof(MemoryUserKeys), lifetime));
-        collection.Add(new ServiceDescriptor(typeof(IBoardLocalStore), typeof(InMemoryBoardLocalStore), lifetime));
-        services.AddSingleton<IHttpClientFactory, EmptyHttpFactory>();
-        services.AddSingleton(Substitute.For<IJSRuntime>());
-        services.AddSingleton(Substitute.For<NavigationManager>());
-        services.AddSingleton(Substitute.For<IDialogService>());
-        services.AddSingleton(Substitute.For<ISnackbar>());
-        services.AddHabitinatorClientCore(lifetime);
-
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
-        {
-            ValidateScopes = true,
-            ValidateOnBuild = true
-        });
+        using var provider = BuildProvider(
+            lifetime,
+            new ServiceDescriptor(typeof(IClientSessionProvider), typeof(BoardBoundSession), lifetime),
+            lifetime);
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IBoardLocalStoreLifecycle>().Should().NotBeNull();
@@ -65,12 +50,36 @@ public sealed class ClientCompositionTests
 
     private static void ResolveCore(ServiceLifetime lifetime)
     {
+        using var provider = BuildProvider(
+            lifetime,
+            new ServiceDescriptor(typeof(IClientSessionProvider), typeof(MemorySession), ServiceLifetime.Singleton),
+            ServiceLifetime.Singleton);
+        using var scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IUserDayService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IBoardDataService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IBoardReadService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IBoardMutationService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<CommandPaletteService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<TimerSessionLogService>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IUserNotifier>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<JsDailyRetroPromptStore>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IActivityStatisticsReader>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<IUserDataImportService>().Should().NotBeNull();
+    }
+
+    private static ServiceProvider BuildProvider(
+        ServiceLifetime lifetime,
+        ServiceDescriptor sessionDescriptor,
+        ServiceLifetime hostAdapterLifetime)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<ILocalSettingsStore, MemorySettingsStore>();
-        services.AddSingleton<IClientSessionProvider, MemorySession>();
-        services.AddSingleton<ICurrentUserKeyProvider, MemoryUserKeys>();
-        services.AddSingleton<IBoardLocalStore, InMemoryBoardLocalStore>();
+        var collection = (IServiceCollection)services;
+        collection.Add(sessionDescriptor);
+        collection.Add(new ServiceDescriptor(typeof(ICurrentUserKeyProvider), typeof(MemoryUserKeys), hostAdapterLifetime));
+        collection.Add(new ServiceDescriptor(typeof(IBoardLocalStore), typeof(InMemoryBoardLocalStore), hostAdapterLifetime));
         services.AddSingleton<IHttpClientFactory, EmptyHttpFactory>();
         services.AddSingleton(Substitute.For<IJSRuntime>());
         services.AddSingleton(Substitute.For<NavigationManager>());
@@ -78,23 +87,11 @@ public sealed class ClientCompositionTests
         services.AddSingleton(Substitute.For<ISnackbar>());
         services.AddHabitinatorClientCore(lifetime);
 
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true
         });
-        using var scope = provider.CreateScope();
-
-        scope.ServiceProvider.GetRequiredService<IUserDayService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IBoardDataService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IBoardReadService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IBoardMutationService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<ICommandPaletteService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<ITimerSessionLogService>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IUserNotifier>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IDailyRetroPromptStore>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IActivityStatisticsReader>().Should().NotBeNull();
-        scope.ServiceProvider.GetRequiredService<IUserDataImportService>().Should().NotBeNull();
     }
 
     private sealed class MemorySettingsStore : ILocalSettingsStore

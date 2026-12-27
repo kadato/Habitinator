@@ -2,47 +2,6 @@ using App.Shared.RCL.Services.Board.Local;
 
 namespace App.Shared.RCL.Services;
 
-/// <summary>Signals when the home board has finished its first data load, used to defer non-critical startup work.</summary>
-public interface IInitialBoardLoadGate
-{
-    bool IsComplete { get; }
-
-    void MarkComplete();
-
-    event EventHandler? Completed;
-}
-
-public sealed class InitialBoardLoadGate : IInitialBoardLoadGate
-{
-    private readonly BoardInitialLoadSignal? _signal;
-    private bool _isComplete;
-
-    public InitialBoardLoadGate()
-    {
-    }
-
-    public InitialBoardLoadGate(BoardInitialLoadSignal signal)
-    {
-        _signal = signal;
-    }
-
-    public bool IsComplete => _isComplete;
-
-    public event EventHandler? Completed;
-
-    public void MarkComplete()
-    {
-        if (_isComplete)
-        {
-            return;
-        }
-
-        _isComplete = true;
-        _signal?.MarkComplete();
-        Completed?.Invoke(this, EventArgs.Empty);
-    }
-}
-
 public static class InitialBoardLoadGateExtensions
 {
     /// <summary>
@@ -51,7 +10,7 @@ public static class InitialBoardLoadGateExtensions
     ///     The timeout keeps them working when the board never mounts, for example on a deep link.
     /// </summary>
     public static async Task WaitForCompletionAsync(
-        this IInitialBoardLoadGate gate,
+        this BoardInitialLoadSignal gate,
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {

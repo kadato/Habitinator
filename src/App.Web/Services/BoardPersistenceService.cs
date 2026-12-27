@@ -1,5 +1,3 @@
-using System.Collections.Frozen;
-
 using App.Shared.RCL;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
@@ -21,7 +19,7 @@ public sealed partial class BoardPersistenceService(
     IDbContextFactory<ApplicationDbContext> dbContextFactory,
     MemoryCacheStore<CachedBoardSnapshot> snapshotCache,
     MemoryCacheStore<CachedStreakMap> streakCache,
-    IBoardChangeNotifier boardChangeNotifier,
+    BoardChangeNotifier boardChangeNotifier,
     IUserTimeZoneService timeZone,
     DailyStreakCalculationService streakCalculator)
 {
@@ -87,7 +85,8 @@ public sealed partial class BoardPersistenceService(
         DateTimeOffset? expectedUpdatedAtUtc,
         Func<BoardItemEntity, Task<bool>> mutate,
         Func<BoardItemEntity, Task<BoardItem>>? toModel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool forceInvalidateStats = false)
     {
         var (entity, conflict) = await LoadAndCheckAsync(userId, section, itemId, expectedUpdatedAtUtc, cancellationToken);
         if (entity is null || conflict is not null)
@@ -103,9 +102,11 @@ public sealed partial class BoardPersistenceService(
         }
 
         var beforeStatsState = StatsRelevantState.From(entity);
+        var previousUpdatedAtUtc = entity.UpdatedAtUtc;
         entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
         if (!await mutate(entity))
         {
+            entity.UpdatedAtUtc = previousUpdatedAtUtc;
             AppTelemetry.RecordMutation(section.ToString(), "not_found");
             return new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
@@ -122,7 +123,7 @@ public sealed partial class BoardPersistenceService(
             return await BuildConflictFromDatabaseAsync(userId, section, itemId, cancellationToken);
         }
 
-        var invalidateStats = beforeStatsState != StatsRelevantState.From(entity);
+        var invalidateStats = forceInvalidateStats || beforeStatsState != StatsRelevantState.From(entity);
         var model = toModel is null ? null : await toModel(entity);
         await boardChangeNotifier.NotifyBoardChangedAsync(userId, invalidateStats, cancellationToken);
         AppTelemetry.RecordMutation(section.ToString(), "ok");
@@ -238,7 +239,7 @@ public sealed partial class BoardPersistenceService(
         var entity = await FindLiveItemAsync(userId, section, itemId, cancellationToken);
         if (entity is null)
         {
-            return (null, new BoardMutationResult(BoardMutationStatus.NotFound, null));
+            return (null, null);
         }
 
         var st = MatchExpected(entity, expected);

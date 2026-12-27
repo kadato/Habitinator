@@ -6,24 +6,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace App.Web.Auth;
 
-public interface IOAuthService
-{
-    OAuthClient RegisterClient(OAuthClientRegistrationRequest request);
-    OAuthClient? GetClient(string clientId);
-    bool ValidateRedirectUri(OAuthClient? client, string redirectUri);
-    string CreateAuthorizationCode(Guid userId, string clientId, string clientName, string redirectUri, string scope, string codeChallenge);
-    OAuthAuthorizationCode? ValidateAndConsumeCode(string code, string clientId, string redirectUri, string codeVerifier);
-    string CreateRefreshToken(Guid tokenId, Guid userId, string clientId, string scope, TimeSpan lifetime);
-    (OAuthRefreshToken TokenInfo, string NewRefreshToken)? ValidateAndRotateRefreshToken(string refreshToken, string clientId, TimeSpan lifetime);
-    void RevokeRefreshToken(string refreshToken);
-    void RevokeByTokenId(Guid tokenId);
-    OAuthDeviceAuthorization CreateDeviceAuthorization(string clientId, string clientName, string scope);
-    OAuthDeviceAuthorization? FindDeviceAuthorizationByUserCode(string userCode);
-    bool ApproveDeviceAuthorization(string userCode, Guid userId, bool approved);
-    DevicePollOutcome PollDeviceCode(string deviceCode, string clientId);
-}
-
-public sealed class OAuthService : IOAuthService
+public sealed class OAuthService
 {
     private static readonly TimeSpan DefaultCodeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DeviceCodeLifetime = TimeSpan.FromMinutes(10);
@@ -33,7 +16,7 @@ public sealed class OAuthService : IOAuthService
     private readonly ConcurrentDictionary<string, OAuthRefreshToken> _refreshTokens = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, OAuthDeviceAuthorization> _deviceAuthorizations = new(StringComparer.Ordinal);
 
-    public OAuthClient RegisterClient(OAuthClientRegistrationRequest request)
+    public OAuthClient RegisterClient(OAuthClientRegistrationRequest request, string? clientSecret = null)
     {
         var clientId = "client_" + Guid.NewGuid().ToString("N");
         var clientName = string.IsNullOrWhiteSpace(request.ClientName) ? "External AI Assistant" : request.ClientName.Trim();
@@ -47,12 +30,16 @@ public sealed class OAuthService : IOAuthService
             _ => "none"
         };
 
+        var secretHash = authMethod is "client_secret_post" or "client_secret_basic" && !string.IsNullOrWhiteSpace(clientSecret)
+            ? HashSecret(clientSecret)
+            : null;
         var client = new OAuthClient(
             ClientId: clientId,
             ClientName: clientName,
             RedirectUris: redirectUris,
             CreatedAtUtc: DateTimeOffset.UtcNow,
-            TokenEndpointAuthMethod: authMethod);
+            TokenEndpointAuthMethod: authMethod,
+            ClientSecretHash: secretHash);
 
         _clients[clientId] = client;
         return client;
@@ -78,9 +65,9 @@ public sealed class OAuthService : IOAuthService
             CreatedAtUtc: DateTimeOffset.UtcNow);
     }
 
-    public bool ValidateRedirectUri(OAuthClient? client, string redirectUri)
+    public static bool ValidateRedirectUri(OAuthClient? client, string redirectUri)
     {
-        if (string.IsNullOrWhiteSpace(redirectUri))
+        if (client is null || string.IsNullOrWhiteSpace(redirectUri))
         {
             return false;
         }
@@ -90,29 +77,69 @@ public sealed class OAuthService : IOAuthService
             return false;
         }
 
-        // Loopback URIs are allowed for native clients (RFC 8252 section 7.3)
-        if (uri.IsLoopback)
-        {
-            return true;
-        }
-
-        // Custom desktop URI schemes
-        if (string.Equals(uri.Scheme, "cursor", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(uri.Scheme, "claude", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(uri.Scheme, "vscode", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        // If client registered specific redirect URIs, check against them
-        if (client is not null && client.RedirectUris.Count > 0)
+        // Registered clients must use one of the redirect URIs they registered.
+        if (client.RedirectUris.Count > 0)
         {
             return client.RedirectUris.Any(u => string.Equals(u, redirectUri, StringComparison.OrdinalIgnoreCase));
         }
 
-        // For public HTTPS redirect URIs
-        return uri.Scheme == Uri.UriSchemeHttps;
+        // Unregistered well-known clients get only narrowly scoped built-in redirect rules.
+        var clientId = client.ClientId.ToLowerInvariant();
+        if (IsWellKnownNativeClient(clientId))
+        {
+            if (uri.IsLoopback && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            {
+                return true;
+            }
+
+            return IsAllowedCustomScheme(clientId, uri.Scheme);
+        }
+
+        if (clientId is "google-gemini" or "gemini-online")
+        {
+            return uri.Scheme == Uri.UriSchemeHttps
+                   && string.Equals(uri.Host, "gemini.google.com", StringComparison.OrdinalIgnoreCase)
+                   && string.Equals(uri.AbsolutePath, "/oauth/callback", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
     }
+
+    public static bool VerifyClientSecret(OAuthClient? client, string? clientSecret)
+    {
+        if (client is null)
+        {
+            return false;
+        }
+
+        if (client.TokenEndpointAuthMethod is not ("client_secret_post" or "client_secret_basic"))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(client.ClientSecretHash) || string.IsNullOrEmpty(clientSecret))
+        {
+            return false;
+        }
+
+        var provided = Encoding.UTF8.GetBytes(HashSecret(clientSecret));
+        var expected = Encoding.UTF8.GetBytes(client.ClientSecretHash);
+        return CryptographicOperations.FixedTimeEquals(provided, expected);
+    }
+
+    private static bool IsWellKnownNativeClient(string clientId) =>
+        clientId is "claude" or "claude-desktop" or "cursor" or "vscode" or "opencode" or "hermes" or "antigravity";
+
+    private static bool IsAllowedCustomScheme(string clientId, string scheme) => clientId switch
+    {
+        "claude" or "claude-desktop" => string.Equals(scheme, "claude", StringComparison.OrdinalIgnoreCase),
+        "cursor" => string.Equals(scheme, "cursor", StringComparison.OrdinalIgnoreCase),
+        "vscode" => string.Equals(scheme, "vscode", StringComparison.OrdinalIgnoreCase),
+        _ => false
+    };
+
+    private static string HashSecret(string secret) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 
     public string CreateAuthorizationCode(Guid userId, string clientId, string clientName, string redirectUri, string scope, string codeChallenge)
     {

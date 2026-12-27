@@ -17,7 +17,7 @@ public sealed partial class BoardPersistenceService
     /// <summary>
     ///     Maps the entity to its API model and queries the database for daily streaks. The streak
     ///     queries use <see cref="IDbContextFactory{ApplicationDbContext}" /> so they do not overlap
-    ///     the scoped context. Await this before <see cref="IBoardChangeNotifier.NotifyBoardChangedAsync" />
+    ///     the scoped context. Await this before <see cref="BoardChangeNotifier.NotifyBoardChangedAsync" />
     ///     to keep the notification after the streak read.
     /// </summary>
     private async Task<BoardItem> ToModelWithDailyStreaksAsync(
@@ -41,14 +41,6 @@ public sealed partial class BoardPersistenceService
     {
         return ToModelWithToday(entity, today, EmptyDailyStreaks) as DailyItem
                ?? throw new InvalidOperationException($"Board entity {entity.Id} is not a daily.");
-    }
-
-    private static BoardItem ToModelWithDailyStreaksAsync(
-        BoardItemEntity entity,
-        IReadOnlyDictionary<Guid, int> streaks,
-        DateOnly today)
-    {
-        return ToModelWithToday(entity, today, streaks);
     }
 
     /// <summary>Projects a stored entity for the personal data export, without a streak lookup.</summary>

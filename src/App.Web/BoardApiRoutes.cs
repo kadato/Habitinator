@@ -178,7 +178,7 @@ internal static class BoardApiRoutes
     private static async Task<IResult> HandleSeedDemoAsync(
         CurrentUserId user,
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         CancellationToken cancellationToken)
     {
         await Services.DemoGuestSeeder.SeedBoardIfMissingAsync(db, notifier, user.Value, cancellationToken);
@@ -272,88 +272,83 @@ internal static class BoardApiRoutes
         ExecuteBoardMutationAsync(ctx, user, "POST", null, (expected, ct) =>
             ctx.Board.ToggleItemAsync(user.Value, section, itemId, expected, ct));
 
-    private static async Task<IResult> HandleBulkDeleteAsync(
+    private static Task<IResult> HandleBulkDeleteAsync(
         [AsParameters] BoardMutationContext ctx,
         CurrentUserId user,
-        BulkItemIdsRequest request)
+        BulkItemIdsRequest request) =>
+        RunBulkAsync(
+            ctx,
+            user,
+            request,
+            request.ItemIds.Count,
+            "ItemIds",
+            async ct => new BulkDeleteResponse(await ctx.Board.BulkDeleteAsync(user.Value, request.ItemIds, ct)));
+
+    private static Task<IResult> HandleBulkArchiveAsync(
+        [AsParameters] BoardMutationContext ctx,
+        CurrentUserId user,
+        BulkItemIdsRequest request) =>
+        RunBulkAsync(
+            ctx,
+            user,
+            request,
+            request.ItemIds.Count,
+            "ItemIds",
+            ct => ctx.Board.BulkArchiveBestEffortAsync(user.Value, request.ItemIds, ct));
+
+    private static Task<IResult> HandleBulkMoveAsync(
+        [AsParameters] BoardMutationContext ctx,
+        CurrentUserId user,
+        BulkMoveItemsRequest request) =>
+        RunBulkAsync(
+            ctx,
+            user,
+            request,
+            request.ItemIds.Count,
+            "ItemIds",
+            ct => ctx.Board.BulkMoveAsync(user.Value, request.ItemIds, request.TargetSection, ct));
+
+    private static Task<IResult> HandleBulkTagsAsync(
+        [AsParameters] BoardMutationContext ctx,
+        CurrentUserId user,
+        BulkUpdateTagsRequest request) =>
+        RunBulkAsync(
+            ctx,
+            user,
+            request,
+            request.Items.Count,
+            "Items",
+            ct => ctx.Board.BulkUpdateTagsAsync(user.Value, request.Items, ct));
+
+    private static Task<IResult> HandleBulkDueDateAsync(
+        [AsParameters] BoardMutationContext ctx,
+        CurrentUserId user,
+        BulkTodoDueDateRequest request) =>
+        RunBulkAsync(
+            ctx,
+            user,
+            request,
+            request.ItemIds.Count,
+            "ItemIds",
+            ct => ctx.Board.BulkUpdateTodoDueDatesAsync(user.Value, request.ItemIds, request.DueDate, ct));
+
+    private static async Task<IResult> RunBulkAsync<TRequest, TResult>(
+        BoardMutationContext ctx,
+        CurrentUserId user,
+        TRequest request,
+        int itemCount,
+        string itemFieldName,
+        Func<CancellationToken, Task<TResult>> execute)
     {
-        if (request.ItemIds.Count is < 1 or > 500)
+        if (itemCount is < 1 or > 500)
         {
-            return Results.BadRequest(new { detail = "ItemIds must contain between 1 and 500 items." });
+            return Results.BadRequest(new { detail = $"{itemFieldName} must contain between 1 and 500 items." });
         }
 
         return await RunIdempotentAsync(ctx.Http, ctx.Idem, user.Value, "POST", JsonSerializer.Serialize(request, Json), async ct =>
         {
-            var deleted = await ctx.Board.BulkDeleteAsync(user.Value, request.ItemIds, ct);
-            return (StatusCodes.Status200OK, JsonSerializer.Serialize(new BulkDeleteResponse(deleted), Json), JsonContentType);
-        }, ctx.CancellationToken);
-    }
-
-    private static async Task<IResult> HandleBulkArchiveAsync(
-        [AsParameters] BoardMutationContext ctx,
-        CurrentUserId user,
-        BulkItemIdsRequest request)
-    {
-        if (request.ItemIds.Count is < 1 or > 500)
-        {
-            return Results.BadRequest(new { detail = "ItemIds must contain between 1 and 500 items." });
-        }
-
-        return await RunIdempotentAsync(ctx.Http, ctx.Idem, user.Value, "POST", JsonSerializer.Serialize(request, Json), async ct =>
-        {
-            var items = await ctx.Board.BulkArchiveBestEffortAsync(user.Value, request.ItemIds, ct);
-            return (StatusCodes.Status200OK, JsonSerializer.Serialize(items, Json), JsonContentType);
-        }, ctx.CancellationToken);
-    }
-
-    private static async Task<IResult> HandleBulkMoveAsync(
-        [AsParameters] BoardMutationContext ctx,
-        CurrentUserId user,
-        BulkMoveItemsRequest request)
-    {
-        if (request.ItemIds.Count is < 1 or > 500)
-        {
-            return Results.BadRequest(new { detail = "ItemIds must contain between 1 and 500 items." });
-        }
-
-        return await RunIdempotentAsync(ctx.Http, ctx.Idem, user.Value, "POST", JsonSerializer.Serialize(request, Json), async ct =>
-        {
-            var items = await ctx.Board.BulkMoveAsync(user.Value, request.ItemIds, request.TargetSection, ct);
-            return (StatusCodes.Status200OK, JsonSerializer.Serialize(items, Json), JsonContentType);
-        }, ctx.CancellationToken);
-    }
-
-    private static async Task<IResult> HandleBulkTagsAsync(
-        [AsParameters] BoardMutationContext ctx,
-        CurrentUserId user,
-        BulkUpdateTagsRequest request)
-    {
-        if (request.Items.Count is < 1 or > 500)
-        {
-            return Results.BadRequest(new { detail = "Items must contain between 1 and 500 items." });
-        }
-
-        return await RunIdempotentAsync(ctx.Http, ctx.Idem, user.Value, "POST", JsonSerializer.Serialize(request, Json), async ct =>
-        {
-            var items = await ctx.Board.BulkUpdateTagsAsync(user.Value, request.Items, ct);
-            return (StatusCodes.Status200OK, JsonSerializer.Serialize(items, Json), JsonContentType);
-        }, ctx.CancellationToken);
-    }
-
-    private static async Task<IResult> HandleBulkDueDateAsync(
-        [AsParameters] BoardMutationContext ctx,
-        CurrentUserId user,
-        BulkTodoDueDateRequest request)
-    {
-        if (request.ItemIds.Count is < 1 or > 500)
-        {
-            return Results.BadRequest(new { detail = "ItemIds must contain between 1 and 500 items." });
-        }
-
-        return await RunIdempotentAsync(ctx.Http, ctx.Idem, user.Value, "POST", JsonSerializer.Serialize(request, Json), async ct =>
-        {
-            var items = await ctx.Board.BulkUpdateTodoDueDatesAsync(user.Value, request.ItemIds, request.DueDate, ct);
-            return (StatusCodes.Status200OK, JsonSerializer.Serialize(items, Json), JsonContentType);
+            var result = await execute(ct);
+            return (StatusCodes.Status200OK, JsonSerializer.Serialize(result, Json), JsonContentType);
         }, ctx.CancellationToken);
     }
 

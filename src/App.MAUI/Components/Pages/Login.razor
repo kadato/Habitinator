@@ -2,7 +2,7 @@
 @page "/login"
 @using global::App.Shared.RCL.Models
 @inject ApiAuthService Auth
-@inject IApiSession Session
+@inject ApiSession Session
 @inject NavigationManager Nav
 
 @* Inlined like Register - WebView + child components can break password/email binding. *@
@@ -21,21 +21,21 @@
         <div class="mb-3">
             <label for="email">@Loc.Common["Email"]</label>
             <input class="form-control" id="email" type="email" autocomplete="email" inputmode="email" enterkeyhint="next"
-                   value="@_email" @oninput="OnEmailInput" @attributes="FormControlAttrs"
+                   value="@_email" @oninput="OnEmailInput" disabled="@_busy"
                    aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
         </div>
         <div class="mb-3">
             <label for="password">@Loc.Common["Password"]</label>
             <div class="password-field">
                 <input class="form-control" id="password" type="@(_showPassword ? "text" : "password")" autocomplete="current-password" enterkeyhint="go"
-                       value="@_password" @oninput="OnPasswordInput" @attributes="FormControlAttrs"
+                       value="@_password" @oninput="OnPasswordInput" disabled="@_busy"
                        aria-invalid="@(_hasError ? "true" : null)" aria-describedby="@(_hasError ? "auth-error" : null)"/>
                 <button type="button" class="password-toggle"
                         aria-label="@(_showPassword ? Loc.Auth["Hide password"] : Loc.Auth["Show password"])"
                         aria-pressed="@(_showPassword ? "true" : "false")"
                         aria-controls="password"
                         @onclick="TogglePassword"
-                        @attributes="FormControlAttrs">
+                        disabled="@_busy">
                     <span class="password-toggle__icon password-toggle__icon--show" aria-hidden="true">
                         <MudIcon Icon="@Icons.Material.Filled.Visibility" Size="Size.Small"/>
                     </span>
@@ -46,7 +46,7 @@
             </div>
         </div>
         <div class="form-check mb-3">
-            <input class="form-check-input" id="remember" type="checkbox" @bind="_rememberMe" @attributes="FormControlAttrs"/>
+            <input class="form-check-input" id="remember" type="checkbox" @bind="_rememberMe" disabled="@_busy"/>
             <label class="form-check-label" for="remember">@Loc.Auth["Remember me"]</label>
         </div>
         <div class="auth-form-actions">
@@ -105,10 +105,6 @@
     private bool _hasError;
 
     private void TogglePassword() => _showPassword = !_showPassword;
-
-    private Dictionary<string, object> FormControlAttrs => _busy
-        ? new Dictionary<string, object> { ["disabled"] = true }
-        : [];
 
     private void OnEmailInput(ChangeEventArgs e) => _email = e.Value?.ToString() ?? string.Empty;
 

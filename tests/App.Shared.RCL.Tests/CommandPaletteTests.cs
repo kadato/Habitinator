@@ -46,7 +46,6 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         _ctx.Services.AddSingleton(_notifier);
         _ctx.Services.AddSingleton(_uiSession);
         _ctx.Services.AddScoped<CommandPaletteService>();
-        _ctx.Services.AddScoped<ICommandPaletteService>(sp => sp.GetRequiredService<CommandPaletteService>());
 
         _paletteService = _ctx.Services.GetRequiredService<CommandPaletteService>();
     }
@@ -151,8 +150,8 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         _paletteService.Open();
         cut.Render();
 
-        cut.Find(".cmd-palette-dialog").Should().NotBeNull();
-        cut.Find(".cmd-palette-input").Should().NotBeNull();
+        cut.Find(".cmd-palette-dialog");
+        cut.Find(".cmd-palette-input");
 
         _paletteService.Close();
         cut.Render();
@@ -180,7 +179,6 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         cut.Render();
 
         var selected = cut.Find(".cmd-palette-item--selected");
-        selected.Should().NotBeNull();
         selected.GetAttribute("aria-selected").Should().Be("true");
 
         var items = cut.FindAll(".cmd-palette-item");
@@ -240,50 +238,21 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     public async Task Settings_Commands_Open_The_Section_They_Name()
     {
         var root = await _paletteService.GetRootCommandsAsync();
-
-        var account = root.Single(c => c.Id == "nav-settings-account");
-        var accountAction = account.Action;
-        accountAction.Should().NotBeNull();
-        if (accountAction is null)
+        var commands = new (string Id, int Section)[]
         {
-            throw new InvalidOperationException("Account settings command has no action.");
-        }
+            ("nav-settings-account", SettingsSections.Account),
+            ("nav-settings-timer", SettingsSections.Timer),
+            ("nav-settings-notifications", SettingsSections.Notifications),
+            ("nav-mcp-setup", SettingsSections.Integrations)
+        };
 
-        await accountAction();
-        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Account);
-
-        var timer = root.Single(c => c.Id == "nav-settings-timer");
-        var timerAction = timer.Action;
-        timerAction.Should().NotBeNull();
-        if (timerAction is null)
+        foreach (var (id, section) in commands)
         {
-            throw new InvalidOperationException("Timer settings command has no action.");
+            var action = root.Single(c => c.Id == id).Action;
+            action.Should().NotBeNull();
+            await action();
+            _uiSession.SettingsSectionIndex.Should().Be(section);
         }
-
-        await timerAction();
-        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Timer);
-
-        var notifications = root.Single(c => c.Id == "nav-settings-notifications");
-        var notificationsAction = notifications.Action;
-        notificationsAction.Should().NotBeNull();
-        if (notificationsAction is null)
-        {
-            throw new InvalidOperationException("Notification settings command has no action.");
-        }
-
-        await notificationsAction();
-        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Notifications);
-
-        var mcp = root.Single(c => c.Id == "nav-mcp-setup");
-        var mcpAction = mcp.Action;
-        mcpAction.Should().NotBeNull();
-        if (mcpAction is null)
-        {
-            throw new InvalidOperationException("MCP setup command has no action.");
-        }
-
-        await mcpAction();
-        _uiSession.SettingsSectionIndex.Should().Be(SettingsSections.Integrations);
     }
 
     [Fact]
@@ -476,7 +445,6 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         cut.Render();
 
         var deleteCompletedItem = cut.Find("#cmd-item-action-delete-completed-todos");
-        deleteCompletedItem.Should().NotBeNull();
         deleteCompletedItem.ClassList.Should().Contain("cmd-palette-item--danger");
     }
 
@@ -502,18 +470,15 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task TimerRootCommands_ReflectRunningAndStoppedState()
     {
-        // Idle
         var root = await _paletteService.GetRootCommandsAsync();
         root.Should().Contain(c => c.Id == "timer-start");
         root.Should().NotContain(c => c.Id == "timer-stop");
 
-        // Running
         _timer.Start();
         root = await _paletteService.GetRootCommandsAsync();
         root.Should().Contain(c => c.Id == "timer-stop");
         root.Should().Contain(c => c.Id == "timer-pause");
 
-        // Stop via service
         await _paletteService.StopTimerSessionAsync();
         _timer.IsRunning.Should().BeFalse();
         _timer.Elapsed.Should().Be(TimeSpan.Zero);
@@ -536,7 +501,6 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         Assert.NotNull(setupCmd);
         Assert.NotNull(setupCmd.ChildrenProvider);
 
-        // Step 1: Mode selection
         var modes = await setupCmd.ChildrenProvider();
         modes.Should().Contain(m => m.Id == "mode-stopwatch");
         modes.Should().Contain(m => m.Id == "mode-pomodoro");
@@ -545,13 +509,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         Assert.NotNull(stopwatchMode);
         Assert.NotNull(stopwatchMode.ChildrenProvider);
 
-        // Step 2: Target selection
         var targets = await stopwatchMode.ChildrenProvider();
         targets.Should().Contain(t => t.Id == "timer-target-empty");
         targets.Should().Contain(t => t.Id == "timer-target-custom");
         targets.Should().Contain(t => t.Title == "Drink Water");
 
-        // Step 3: Duration selection for untargeted session
         var emptyTarget = targets.Find(t => t.Id == "timer-target-empty");
         Assert.NotNull(emptyTarget);
         Assert.NotNull(emptyTarget.ChildrenProvider);
@@ -560,13 +522,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         durations.Should().Contain(d => d.Title.Contains("Custom duration"));
         durations[0].Title.Should().StartWith("Custom duration");
 
-        // Act - Select 25 minutes duration
         var duration25 = durations.Find(d => d.Title == "25 minutes");
         Assert.NotNull(duration25);
         Assert.NotNull(duration25.Action);
         await duration25.Action();
 
-        // Verify timer actually started
         _timer.IsRunning.Should().BeTrue();
         _timer.PomodoroModeEnabled.Should().BeFalse();
         _timer.FocusAlertAfter.Should().Be(TimeSpan.FromMinutes(25));
@@ -590,13 +550,11 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         Assert.NotNull(setupCmd);
         Assert.NotNull(setupCmd.ChildrenProvider);
 
-        // Step 1: Mode Selection
         var modes = await setupCmd.ChildrenProvider();
         var pomodoroMode = modes.Find(m => m.Id == "mode-pomodoro");
         Assert.NotNull(pomodoroMode);
         Assert.NotNull(pomodoroMode.ChildrenProvider);
 
-        // Step 2: Target Selection
         var targets = await pomodoroMode.ChildrenProvider();
         targets.Should().Contain(t => t.Id == "timer-target-empty");
         targets.Should().Contain(t => t.Title == "Reading");
@@ -605,20 +563,17 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         Assert.NotNull(habitTarget);
         Assert.NotNull(habitTarget.ChildrenProvider);
 
-        // Step 3: Pomodoro Interval Selection
         var intervals = await habitTarget.ChildrenProvider();
         intervals.Should().Contain(m => m.Id.EndsWith("-pomodoro", StringComparison.Ordinal));
         intervals.Should().Contain(m => m.Id.Contains("-pomo-25m", StringComparison.Ordinal));
         intervals.Should().Contain(m => m.Id.EndsWith("-custom", StringComparison.Ordinal));
         intervals[0].Title.Should().StartWith("Custom work duration");
 
-        // Act - Start 25m Pomodoro interval on target habit
         var pomoOption = intervals.Find(m => m.Id.Contains("-pomo-25m", StringComparison.Ordinal));
         Assert.NotNull(pomoOption);
         Assert.NotNull(pomoOption.Action);
         await pomoOption.Action();
 
-        // Verify Pomodoro actually started
         _timer.IsRunning.Should().BeTrue();
         _timer.PomodoroModeEnabled.Should().BeTrue();
         _timer.CurrentPomodoroState.Should().Be(PomodoroState.Work);
@@ -723,7 +678,6 @@ public sealed class CommandPaletteTests : IAsyncDisposable
     [Fact]
     public async Task TimerReset_ResetsSessionInBothModes()
     {
-        // Pomodoro mode
         _timer.PomodoroModeEnabled = true;
         _timer.Start();
         _timer.CurrentPomodoroState.Should().Be(PomodoroState.Work);
@@ -764,23 +718,19 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new BoardSnapshot([], [], [])));
 
-        // Start timer and let small time pass
         _timer.Start();
         _timer.IsRunning.Should().BeTrue();
         await Task.Delay(15);
 
-        // 1. Root commands while running
         var runningCommands = await _paletteService.GetRootCommandsAsync();
         runningCommands.Should().Contain(c => c.Id == "timer-pause");
         runningCommands.Should().Contain(c => c.Id == "timer-stop");
         runningCommands.Should().Contain(c => c.Id == "timer-reset");
         runningCommands.Should().NotContain(c => c.Id == "timer-resume");
 
-        // 2. Search intent for pause
         var pauseResults = await _paletteService.SearchBoardItemsAsync("pause");
         pauseResults.Should().Contain(c => c.Id.StartsWith("timer-pause", StringComparison.Ordinal));
 
-        // Act: Pause via action
         var pauseCmd = runningCommands.Find(c => c.Id == "timer-pause");
         Assert.NotNull(pauseCmd?.Action);
         await pauseCmd.Action();
@@ -788,18 +738,15 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         _timer.IsRunning.Should().BeFalse();
         _timer.Elapsed.Should().BeGreaterThan(TimeSpan.Zero);
 
-        // 3. Root commands while paused
         var pausedCommands = await _paletteService.GetRootCommandsAsync();
         pausedCommands.Should().Contain(c => c.Id == "timer-resume");
         pausedCommands.Should().Contain(c => c.Id == "timer-stop");
         pausedCommands.Should().Contain(c => c.Id == "timer-reset");
         pausedCommands.Should().NotContain(c => c.Id == "timer-pause");
 
-        // 4. Search intent for resume
         var resumeResults = await _paletteService.SearchBoardItemsAsync("resume");
         resumeResults.Should().Contain(c => c.Id.StartsWith("timer-resume", StringComparison.Ordinal));
 
-        // Act: Resume via action
         var resumeCmd = pausedCommands.Find(c => c.Id == "timer-resume");
         Assert.NotNull(resumeCmd?.Action);
         await resumeCmd.Action();
@@ -816,19 +763,15 @@ public sealed class CommandPaletteTests : IAsyncDisposable
         _timer.Start();
         _timer.IsRunning.Should().BeTrue();
 
-        // "lock" intent
         var lockResults = await _paletteService.SearchBoardItemsAsync("lock");
         lockResults.Should().Contain(c => c.Id.StartsWith("timer-stop", StringComparison.Ordinal));
 
-        // "log" intent
         var logResults = await _paletteService.SearchBoardItemsAsync("log");
         logResults.Should().Contain(c => c.Id.StartsWith("timer-stop", StringComparison.Ordinal));
 
-        // "reset" intent
         var resetResults = await _paletteService.SearchBoardItemsAsync("reset");
         resetResults.Should().Contain(c => c.Id.StartsWith("timer-reset", StringComparison.Ordinal));
 
-        // Execute stop
         var stopCmd = lockResults.Find(c => c.Id.StartsWith("timer-stop", StringComparison.Ordinal));
         Assert.NotNull(stopCmd?.Action);
         await stopCmd.Action();

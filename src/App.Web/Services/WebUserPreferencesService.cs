@@ -11,7 +11,7 @@ namespace App.Web.Services;
 public sealed class WebUserPreferencesService(
     AuthenticationStateProvider authenticationStateProvider,
     IDbContextFactory<ApplicationDbContext> dbFactory,
-    IBoardChangeNotifier boardChangeNotifier,
+    BoardChangeNotifier boardChangeNotifier,
     IUserTimeZoneService timeZone,
     AiApiKeyProtector apiKeyProtector,
     ILogger<WebUserPreferencesService> logger) : IUserPreferencesService

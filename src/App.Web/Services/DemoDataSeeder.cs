@@ -39,7 +39,7 @@ public static class DemoDataSeeder
             var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var options = scope.ServiceProvider.GetRequiredService<IOptions<DemoUserOptions>>();
-            var notifier = scope.ServiceProvider.GetRequiredService<IBoardChangeNotifier>();
+            var notifier = scope.ServiceProvider.GetRequiredService<BoardChangeNotifier>();
             var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoDataSeeder");
             var demo = options.Value;
 
@@ -47,10 +47,6 @@ public static class DemoDataSeeder
             if (guest is null)
             {
                 guest = await CreateOrResetGuestAsync(userManager, dbContext, demo, notifier, logger, cancellationToken);
-                if (guest is null)
-                {
-                    return;
-                }
             }
 
             await DemoGuestSeeder.SeedIfMissingAsync(dbContext, notifier, guest.Id, cancellationToken);
@@ -68,18 +64,13 @@ public static class DemoDataSeeder
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var options = scope.ServiceProvider.GetRequiredService<IOptions<DemoUserOptions>>();
-        var notifier = scope.ServiceProvider.GetRequiredService<IBoardChangeNotifier>();
+        var notifier = scope.ServiceProvider.GetRequiredService<BoardChangeNotifier>();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoDataSeeder");
 
         await EnsureMigrationsAsync(configuration, logger, cancellationToken);
 
         var demo = options.Value;
         var guest = await CreateOrResetGuestAsync(userManager, dbContext, demo, notifier, logger, cancellationToken);
-        if (guest is null)
-        {
-            return;
-        }
-
         await InvalidateTemplateSessionsAsync(userManager, guest, logger);
 
         await SeedModesAsync(demo, guest, dbContext, notifier, logger, cancellationToken);
@@ -131,11 +122,11 @@ public static class DemoDataSeeder
             cancellationToken);
     }
 
-    private static async Task<ApplicationUser?> CreateOrResetGuestAsync(
+    private static async Task<ApplicationUser> CreateOrResetGuestAsync(
         UserManager<ApplicationUser> userManager,
         ApplicationDbContext dbContext,
         DemoUserOptions demo,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -180,7 +171,7 @@ public static class DemoDataSeeder
             {
                 await DemoGuestSeeder.ReseedAllAsync(dbContext, notifier, guest.Id, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Demo guest seed skipped after ForceReseed.");
             }
@@ -188,7 +179,6 @@ public static class DemoDataSeeder
             logger.LogWarning(
                 "Demo guest reseeded (ForceReseed). Turn off {Section}:{Flag} in configuration or environment when finished.",
                 DemoUserOptions.SectionName, nameof(demo.ForceReseed));
-            return null;
         }
 
         return guest;
@@ -198,7 +188,7 @@ public static class DemoDataSeeder
         DemoUserOptions demo,
         ApplicationUser guest,
         ApplicationDbContext dbContext,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -209,7 +199,7 @@ public static class DemoDataSeeder
                 await DemoGuestSeeder.SeedBoardIfMissingAsync(dbContext, notifier, guest.Id, cancellationToken);
                 await DemoGuestSeeder.ReseedActivityAsync(dbContext, guest.Id, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Demo guest activity reseed skipped.");
             }
@@ -226,7 +216,7 @@ public static class DemoDataSeeder
         {
             await DemoGuestSeeder.SeedIfMissingAsync(dbContext, notifier, guest.Id, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Demo guest seed skipped.");
         }

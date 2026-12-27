@@ -8,7 +8,8 @@ public sealed record OAuthClient(
     string ClientName,
     IReadOnlyList<string> RedirectUris,
     DateTimeOffset CreatedAtUtc,
-    string TokenEndpointAuthMethod = "none");
+    string TokenEndpointAuthMethod = "none",
+    string? ClientSecretHash = null);
 
 /// <summary>Active authorization code issued during the OAuth 2.1 authorization code flow.</summary>
 public sealed record OAuthAuthorizationCode(

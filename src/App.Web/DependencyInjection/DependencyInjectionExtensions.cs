@@ -134,19 +134,20 @@ public static class DependencyInjectionExtensions
         IConfiguration? configuration = null)
     {
         services.AddSingleton<JwtTokenService>();
-        services.AddSingleton<IOAuthService, OAuthService>();
+        services.AddSingleton<OAuthService>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IUserDayService, UserDayService>();
         services.AddScoped<GlobalTimerService>();
         services.AddSingleton<IAppWindowProgressService, FallbackAppWindowProgressService>();
         services.AddSingleton<IAppUpdaterService, FallbackAppUpdaterService>();
-        services.AddScoped<ITimerSessionLogService, TimerSessionLogService>();
+        services.AddScoped<TimerSessionLogService>();
         services.AddHttpContextAccessor();
         services.AddScoped<IRemoteBoardRefreshService, RemoteBoardRefreshService>();
         services.AddSingleton<IBoardSyncStatus, NoOpBoardSyncStatus>();
         services.AddSingleton<IBoardLocalStoreLifecycle, NoOpBoardLocalStoreLifecycle>();
         services.AddSingleton<IBoardSyncRequestor, NoOpBoardSyncRequestor>();
         services.AddSingleton<IOfflineStatisticsProvider, UnavailableOfflineStatisticsProvider>();
+        services.AddScoped<BoardInitialLoadSignal>();
         services.AddScoped<BoardSyncStatus>();
         services.AddScoped<BoardSyncPausePreference>();
         services.AddScoped<BoardRemoteNotifyBridge>();
@@ -177,12 +178,11 @@ public static class DependencyInjectionExtensions
         }
 
         services.AddSingleton<IBoardHubFanout, BoardHubFanout>();
-        services.AddSingleton<IBoardChangeNotifier, BoardChangeNotifier>();
+        services.AddSingleton<BoardChangeNotifier>();
         services.AddSingleton<DemoGuestCloneActivityTracker>();
         services.AddScoped<DailyStreakCalculationService>();
         services.AddScoped<BoardPersistenceService>();
         services.AddScoped<BoardSyncDeltaService>();
-        services.AddScoped<IInitialBoardLoadGate, InitialBoardLoadGate>();
         services.AddScoped<BoardIdempotencyService>();
         services.AddScoped<DemoGuestCloneService>();
 
@@ -218,9 +218,9 @@ public static class DependencyInjectionExtensions
         services.AddScoped<INotificationSettingsService, WebNotificationSettingsService>();
         services.AddScoped<IUserPreferencesService, WebUserPreferencesService>();
         services.AddScoped<IUserNotifier, UserNotifier>();
-        services.AddScoped<IFocusTimerClientAlerts, FocusTimerClientAlerts>();
+        services.AddScoped<FocusTimerClientAlerts>();
         services.AddScoped<ILocalSettingsStore, ServerLocalSettingsStore>();
-        services.AddScoped<IDailyRetroPromptStore, JsDailyRetroPromptStore>();
+        services.AddScoped<JsDailyRetroPromptStore>();
         services.AddScoped<IClientSessionProvider, ClientSessionProvider>();
         services.AddScoped<IUserTimeZoneService, ServerTimeZoneService>();
         services.AddScoped<INotificationSettingsRules, NotificationSettingsRules>();
@@ -229,13 +229,14 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IUserDataExportService, WebUserDataExportService>();
         services.AddScoped<UserDataImportService>();
         services.AddScoped<IUserDataImportService, WebUserDataImportService>();
-        services.AddScoped<ICalendarFeedService, CalendarFeedService>();
+        services.AddScoped<CalendarFeedService>();
         services.AddScoped<IBoardColumnStateStore, JsBoardColumnStateStore>();
         services.AddScoped<IUpcomingViewStateStore, UpcomingViewStateStore>();
         services.AddScoped<BoardUiSessionState>();
         services.AddScoped<MobileBackHandler>();
-        services.AddScoped<IQuickAddRequestStore, QuickAddRequestStore>();
-        services.AddScoped<ICommandPaletteService, CommandPaletteService>();
+        services.AddScoped<App.Web.Client.Services.ClientSessionActions>();
+        services.AddScoped<QuickAddRequestStore>();
+        services.AddScoped<CommandPaletteService>();
         services.AddScoped<AiAssistantService>();
         services.AddScoped<IAiAssistantService, WebAiAssistantService>();
         services.AddSingleton<AiApiKeyProtector>();

@@ -1,8 +1,8 @@
 @inject GlobalTimerService TimerService
 @inject IUserNotifier UserNotifier
-@inject IFocusTimerClientAlerts FocusClientAlerts
+@inject FocusTimerClientAlerts FocusClientAlerts
 @inject IDialogService DialogService
-@inject ITimerSessionLogService TimerSessionLog
+@inject TimerSessionLogService TimerSessionLog
 @inject IAppWindowProgressService AppWindowProgress
 @implements IDisposable
 
@@ -45,7 +45,7 @@
 
                 if (isRunning && TimerService.TryConsumeFocusDurationReached())
                 {
-                    HandleFocusDurationReached(CancellationToken.None);
+                    HandleFocusDurationReached();
                 }
             }
             catch
@@ -91,7 +91,7 @@
         AppWindowProgress.SetTaskbarTimeBadge(remainingMinutes);
     }
 
-    private void HandleFocusDurationReached(CancellationToken cancellationToken)
+    private void HandleFocusDurationReached()
     {
         if (TimerService.PomodoroModeEnabled)
         {
@@ -99,7 +99,7 @@
             var state = TimerService.CurrentPomodoroState;
             _ = InvokeAsync(async () =>
             {
-                await OnPomodoroDurationReachedAsync(state, cancellationToken);
+                await OnPomodoroDurationReachedAsync(state);
             });
         }
         else
@@ -110,24 +110,24 @@
             TimerService.PauseForFocusTimeUp();
             _ = InvokeAsync(async () =>
             {
-                await OnFocusDurationReachedAsync(message, dur, label, cancellationToken);
+                await OnFocusDurationReachedAsync(message, dur, label);
             });
         }
     }
 
-    private async Task OnPomodoroDurationReachedAsync(PomodoroState state, CancellationToken cancellationToken)
+    private async Task OnPomodoroDurationReachedAsync(PomodoroState state)
     {
         if (state == PomodoroState.Work)
         {
-            await OnPomodoroWorkDurationReachedAsync(cancellationToken);
+            await OnPomodoroWorkDurationReachedAsync();
         }
         else if (state == PomodoroState.ShortBreak || state == PomodoroState.LongBreak)
         {
-            await OnPomodoroBreakDurationReachedAsync(cancellationToken);
+            await OnPomodoroBreakDurationReachedAsync();
         }
     }
 
-    private async Task OnPomodoroWorkDurationReachedAsync(CancellationToken cancellationToken)
+    private async Task OnPomodoroWorkDurationReachedAsync()
     {
         var label = string.IsNullOrEmpty(TimerService.TargetId) ? Loc.Board["Focus Session"] : TimerService.TargetId;
         var durLabel = FocusDurationInput.FormatForAlertLabel(TimerService.FocusAlertAfter ?? TimeSpan.Zero);
@@ -135,7 +135,7 @@
 
         try
         {
-            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Focus complete"], message, cancellationToken);
+            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Focus complete"], message);
         }
         catch (OperationCanceledException)
         {
@@ -154,25 +154,14 @@
         }
         catch (Exception)
         {
-            await UserNotifier.NotifyAsync(Loc.Board["Focus complete. Open the board to log it."], Severity.Info, cancellationToken);
+            await UserNotifier.NotifyAsync(Loc.Board["Focus complete. Open the board to log it."], Severity.Info);
             TimerService.ResumeAfterFocusPromptNotDone();
             return;
         }
 
         if (confirmed == true)
         {
-            var logDuration = TimerService.FocusAlertAfter;
-            var elapsed = TimerService.Stop();
-            var duration = logDuration ?? elapsed;
-            if (duration > TimeSpan.Zero)
-            {
-                var result = await TimerSessionLog.LogStoppedSessionAsync(duration, cancellationToken);
-                // When board progress was made, the undo toast for that action is the notification.
-                if (result.BoardUpdateFailed || !result.BoardProgressed)
-                {
-                    await UserNotifier.NotifyAsync(result.UserMessage, result.BoardUpdateFailed ? Severity.Error : Severity.Success, cancellationToken);
-                }
-            }
+            await LogStoppedSessionAsync();
         }
         else
         {
@@ -183,12 +172,29 @@
         TimerService.TransitionToBreak();
     }
 
-    private async Task OnPomodoroBreakDurationReachedAsync(CancellationToken cancellationToken)
+    private async Task LogStoppedSessionAsync()
+    {
+        // Log the configured focus length, not extra elapsed while the dialog was open.
+        var logDuration = TimerService.FocusAlertAfter;
+        var elapsed = TimerService.Stop();
+        var duration = logDuration ?? elapsed;
+        if (duration > TimeSpan.Zero)
+        {
+            var result = await TimerSessionLog.LogStoppedSessionAsync(duration);
+            // When board progress was made, the undo toast for that action is the notification.
+            if (result.BoardUpdateFailed || !result.BoardProgressed)
+            {
+                await UserNotifier.NotifyAsync(result.UserMessage, result.BoardUpdateFailed ? Severity.Error : Severity.Success);
+            }
+        }
+    }
+
+    private async Task OnPomodoroBreakDurationReachedAsync()
     {
         var message = Loc.Board["Break complete."];
         try
         {
-            await FocusClientAlerts.NotifyBreakTimeUpAsync(Loc.Board["Break complete"], message, cancellationToken);
+            await FocusClientAlerts.NotifyBreakTimeUpAsync(Loc.Board["Break complete"], message);
         }
         catch (OperationCanceledException)
         {
@@ -205,7 +211,7 @@
         }
         catch (Exception)
         {
-            await UserNotifier.NotifyAsync(message, Severity.Info, cancellationToken);
+            await UserNotifier.NotifyAsync(message, Severity.Info);
         }
 
         TimerService.TransitionToWork();
@@ -214,12 +220,11 @@
     private async Task OnFocusDurationReachedAsync(
         string notifyMessage,
         string durationLabel,
-        string targetLabel,
-        CancellationToken cancellationToken)
+        string targetLabel)
     {
         try
         {
-            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Time's up"], notifyMessage, cancellationToken);
+            await FocusClientAlerts.NotifyTimeUpAsync(Loc.Board["Time's up"], notifyMessage);
         }
         catch (OperationCanceledException)
         {
@@ -240,8 +245,7 @@
         {
             await UserNotifier.NotifyAsync(
                 Loc.Board["Time's up. Open the board to log it."],
-                Severity.Info,
-                cancellationToken);
+                Severity.Info);
             TimerService.ResumeAfterFocusPromptNotDone();
             return;
         }
@@ -252,19 +256,7 @@
             return;
         }
 
-        // Log the configured focus length, not extra elapsed while the dialog was open.
-        var logDuration = TimerService.FocusAlertAfter;
-        var elapsed = TimerService.Stop();
-        var duration = logDuration ?? elapsed;
-        if (duration > TimeSpan.Zero)
-        {
-            var result = await TimerSessionLog.LogStoppedSessionAsync(duration, cancellationToken);
-            // When board progress was made, the undo toast for that action is the notification.
-            if (result.BoardUpdateFailed || !result.BoardProgressed)
-            {
-                await UserNotifier.NotifyAsync(result.UserMessage, result.BoardUpdateFailed ? Severity.Error : Severity.Success, cancellationToken);
-            }
-        }
+        await LogStoppedSessionAsync();
 
         TimerService.ClearTargetAndFocus();
     }

@@ -13,8 +13,6 @@ public static class DemoGuestSeeder
 {
     private const int DemoRandomSeed = 2026_04_24;
     private const int HeatmapDataDays = 370;
-    /// <summary>Seeded heatmap is ~1.8k events.</summary>
-    private const int HeatmapPresentThreshold = 1_500;
 
     /// <summary>Board insert adds only a few streak backfill rows before the heatmap is generated.</summary>
     private const int BoardBackfillEventMax = 10;
@@ -22,7 +20,7 @@ public static class DemoGuestSeeder
     /// <summary>Inserts demo board items when missing, then fills activity when the heatmap is sparse.</summary>
     public static async Task SeedIfMissingAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid guestUserId,
         CancellationToken cancellationToken = default)
     {
@@ -33,7 +31,7 @@ public static class DemoGuestSeeder
     /// <summary>Replaces the full demo board and activity log. The caller must clear guest data first.</summary>
     public static async Task ReseedAllAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid guestUserId,
         CancellationToken cancellationToken = default)
     {
@@ -43,7 +41,7 @@ public static class DemoGuestSeeder
 
     public static async Task SeedBoardIfMissingAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid guestUserId,
         CancellationToken cancellationToken = default)
     {
@@ -59,7 +57,7 @@ public static class DemoGuestSeeder
     ///     The caller must ensure this user's board rows are cleared when replacing existing data.</summary>
     public static async Task InsertDemoBoardAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid guestUserId,
         CancellationToken cancellationToken = default)
     {
@@ -119,7 +117,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Habit,
             Title = "Drink a glass of water",
             Notes = "Aim for 8 glasses.",
-            Tags = "health, hydration",
+            Tags = "health,hydration",
             Counter = 4,
             NegativeCounter = 1,
             TargetCount = 8
@@ -130,7 +128,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Habit,
             Title = "Read 10 minutes",
-            Tags = "focus, learning",
+            Tags = "focus,learning",
             Counter = 2,
             NegativeCounter = 0
         });
@@ -141,7 +139,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Habit,
             Title = "Plan the week",
             Notes = "Sunday review.",
-            Tags = "planning, work",
+            Tags = "planning,work",
             ResetPeriod = (int)HabitResetPeriod.Weekly,
             Counter = 0,
             NegativeCounter = 0
@@ -152,7 +150,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Daily,
             Title = "Workout",
-            Tags = "health, body",
+            Tags = "health,body",
             ChecklistJson = workoutCheck,
             IsCompleted = false,
             DailyStartDate = dayStart,
@@ -167,7 +165,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Daily,
             Title = "Deep work block",
             Notes = "Two hours, no interruptions.",
-            Tags = "focus, work",
+            Tags = "focus,work",
             ChecklistJson = deepCheck,
             IsCompleted = true,
             DailyStartDate = dayStart,
@@ -181,7 +179,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Daily,
             Title = "Water the plants",
-            Tags = "home, health",
+            Tags = "home,health",
             ChecklistJson = plantsCheck,
             IsCompleted = false,
             DailyStartDate = dayStart,
@@ -209,7 +207,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Todo,
             Title = "Buy groceries",
-            Tags = "home, errands",
+            Tags = "home,errands",
             ChecklistJson = groceriesSub,
             IsCompleted = false,
             DailyStartDate = dayStart
@@ -221,7 +219,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Todo,
             Title = "Submit project draft",
             Notes = "First draft.",
-            Tags = "school, focus",
+            Tags = "school,focus",
             IsCompleted = false,
             DailyStartDate = UtcDay(today.AddDays(3))
         });
@@ -231,7 +229,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Todo,
             Title = "Skincare routine (evening)",
-            Tags = "health, personal",
+            Tags = "health,personal",
             ChecklistJson = skincareSub,
             IsCompleted = false,
             DailyStartDate = null
@@ -243,7 +241,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Todo,
             Title = "Return library books",
             Notes = "Two books.",
-            Tags = "school, errands",
+            Tags = "school,errands",
             IsCompleted = false,
             DailyStartDate = UtcDay(today.AddDays(-2))
         });
@@ -253,7 +251,7 @@ public static class DemoGuestSeeder
             UserId = guestUserId,
             Section = BoardSection.Todo,
             Title = "Weekend trip",
-            Tags = "personal, travel",
+            Tags = "personal,travel",
             ChecklistJson = tripSub,
             IsCompleted = false,
             DailyStartDate = UtcDay(today.AddDays(5))
@@ -276,7 +274,7 @@ public static class DemoGuestSeeder
             Section = BoardSection.Todo,
             Title = "Weekly review",
             Notes = "Plan next week.",
-            Tags = "work, planning",
+            Tags = "work,planning",
             IsCompleted = false,
             DailyStartDate = UtcDay(today.AddDays(1))
         });
@@ -328,11 +326,6 @@ public static class DemoGuestSeeder
         // Only fill an empty log, or one with a board-only backfill. Never append a second year on startup.
         // Full replace is ReseedActivityAsync, ForceReseed or ForceReseedActivity only.
         var n = await db.UserActivityEvents.CountAsync(e => e.UserId == guestUserId, cancellationToken);
-        if (n >= HeatmapPresentThreshold)
-        {
-            return;
-        }
-
         if (n > BoardBackfillEventMax)
         {
             return;

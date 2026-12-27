@@ -1,4 +1,5 @@
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Board.Local;
 
 using FluentAssertions;
 
@@ -9,19 +10,19 @@ public sealed class InitialBoardLoadGateExtensionsTests
     [Fact]
     public async Task WaitForCompletionAsync_ReturnsImmediately_WhenBoardLoadAlreadyCompleted()
     {
-        var gate = new InitialBoardLoadGate();
+        var gate = new BoardInitialLoadSignal();
         gate.MarkComplete();
 
         var wait = gate.WaitForCompletionAsync(TimeSpan.FromSeconds(1));
 
+        wait.IsCompleted.Should().BeTrue();
         await wait;
-        wait.IsCompletedSuccessfully.Should().BeTrue();
     }
 
     [Fact]
     public async Task WaitForCompletionAsync_Returns_WhenTheBoardMarksComplete()
     {
-        var gate = new InitialBoardLoadGate();
+        var gate = new BoardInitialLoadSignal();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var wait = Task.Run(async () =>
@@ -34,13 +35,13 @@ public sealed class InitialBoardLoadGateExtensionsTests
         gate.MarkComplete();
 
         await wait.WaitAsync(TimeSpan.FromSeconds(2));
-        wait.IsCompletedSuccessfully.Should().BeTrue();
+        gate.IsComplete.Should().BeTrue();
     }
 
     [Fact]
     public async Task WaitForCompletionAsync_ReturnsAfterTimeout_WhenBoardNeverMounts()
     {
-        var gate = new InitialBoardLoadGate();
+        var gate = new BoardInitialLoadSignal();
 
         var wait = gate.WaitForCompletionAsync(TimeSpan.FromMilliseconds(50));
 

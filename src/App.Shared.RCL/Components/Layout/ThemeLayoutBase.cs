@@ -23,7 +23,7 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     [Inject] protected IUserDateFormatService DateFormatService { get; set; } = default!;
     [Inject] protected IJSRuntime JS { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
-    [Inject] protected ICommandPaletteService CommandPalette { get; set; } = default!;
+    [Inject] protected CommandPaletteService CommandPalette { get; set; } = default!;
     [Inject] protected BoardUiSessionState UiSessionState { get; set; } = default!;
     [Inject] protected GlobalTimerService TimerService { get; set; } = default!;
     [Inject] protected IUndoService UndoService { get; set; } = default!;
@@ -67,16 +67,6 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
         var scriptsTask = InitializeScriptsAsync();
         await OnAfterFirstRenderAsync();
         await Task.WhenAll(watchThemeTask, scriptsTask);
-    }
-
-    protected async Task InitializeThemeAsync()
-    {
-        if (!_themeResolved)
-        {
-            await ResolveThemeAsync();
-        }
-
-        await WatchSystemThemeAsync();
     }
 
     private async Task WatchSystemThemeAsync()
@@ -126,7 +116,6 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     /// then the AI drawer, then the top Mud dialog or menu popover. The web
     /// history code calls this on popstate. The MAUI back handler calls this too.
     /// </summary>
-    /// <returns>True when an overlay was open and a close started.</returns>
     [JSInvokable]
     public async Task OnHistoryBackAsync()
     {
@@ -223,29 +212,18 @@ public abstract class ThemeLayoutBase : LayoutComponentBase, IDisposable
     }
 
     [JSInvokable]
-    public async Task OnCtrlZPressed()
-    {
-        try
-        {
-            if (UndoService.CanUndo)
-            {
-                await UndoService.UndoAsync();
-            }
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            // Ignore shortcut failures during navigation or disposal.
-        }
-    }
+    public Task OnCtrlZPressed() => RunUndoRedoAsync(UndoService.CanUndo, UndoService.UndoAsync);
 
     [JSInvokable]
-    public async Task OnRedoPressed()
+    public Task OnRedoPressed() => RunUndoRedoAsync(UndoService.CanRedo, UndoService.RedoAsync);
+
+    private static async Task RunUndoRedoAsync(bool canRun, Func<Task> action)
     {
         try
         {
-            if (UndoService.CanRedo)
+            if (canRun)
             {
-                await UndoService.RedoAsync();
+                await action();
             }
         }
         catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))

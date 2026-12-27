@@ -6,7 +6,7 @@ public sealed class FocusTimerClientAlerts(
     IJSRuntime js,
     INotificationSettingsService settingsService,
     IClock clock,
-    INotificationSettingsRules notificationRules) : IFocusTimerClientAlerts
+    INotificationSettingsRules notificationRules)
 {
     private const string AlertScriptPath = "_content/App.Shared.RCL/js/focusTimerAlert.js";
 

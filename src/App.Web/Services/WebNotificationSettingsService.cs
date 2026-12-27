@@ -11,7 +11,7 @@ namespace App.Web.Services;
 public sealed class WebNotificationSettingsService(
     AuthenticationStateProvider authenticationStateProvider,
     IDbContextFactory<ApplicationDbContext> dbFactory,
-    IBoardChangeNotifier boardChangeNotifier) : INotificationSettingsService
+    BoardChangeNotifier boardChangeNotifier) : INotificationSettingsService
 {
     public event EventHandler? Changed;
 

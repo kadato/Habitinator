@@ -45,8 +45,8 @@ public sealed partial class MauiDailyReminderService : IDisposable
     private readonly IUserDateFormatService _dateFormatService;
     private readonly IUserTimeZoneService _timeZoneService;
     private readonly IUserPreferencesService _preferencesService;
-    private readonly IApiSession _session;
-    private readonly IInitialBoardLoadGate _initialLoad;
+    private readonly ApiSession _session;
+    private readonly BoardInitialLoadSignal _initialLoad;
     private readonly IClock _clock;
     private readonly RemoteBoardRefreshService? _remoteRefresh;
     private readonly SemaphoreSlim _syncGate = new(1, 1);
@@ -66,8 +66,8 @@ public sealed partial class MauiDailyReminderService : IDisposable
         LocalFirstBoardDataService board,
         IUserTimeZoneService timeZoneService,
         IUserPreferencesService preferencesService,
-        IApiSession session,
-        IInitialBoardLoadGate initialLoad,
+        ApiSession session,
+        BoardInitialLoadSignal initialLoad,
         IClock clock,
         ILogger<MauiDailyReminderService> logger,
         RemoteBoardRefreshService? remoteRefresh = null)
@@ -396,7 +396,7 @@ public sealed partial class MauiDailyReminderService : IDisposable
             _logger.LogDebug(ex, "Could not load day-start for the reminder. Using midnight.");
         }
 
-        return DailyReminderSchedule.ResolveToday(_clock.UtcNow, _timeZoneService, dayStart);
+        return DailySchedule.LocalDay(_clock.UtcNow, _timeZoneService, dayStart);
     }
 
     /// <summary>
@@ -666,12 +666,6 @@ public sealed partial class MauiDailyReminderService : IDisposable
         }
 
         return request;
-    }
-
-    /// <summary>Next <paramref name="timeOfDay" /> on the device clock, today if still ahead, else tomorrow.</summary>
-    internal static DateTime NextLocalNotificationTime(TimeSpan timeOfDay)
-    {
-        return DailyReminderSchedule.NextLocalTime(timeOfDay, DateTimeOffset.UtcNow, tz: null, settings: null);
     }
 
     public void Dispose()

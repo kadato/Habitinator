@@ -20,7 +20,7 @@ internal sealed record PaletteHostCallbacks(
     IUserDayService? UserDay = null);
 
 #pragma warning disable S107 // Palette aggregator wires board, timer, navigation, and export collaborators; splitting it would scatter one composition root.
-public sealed class CommandPaletteService : ICommandPaletteService
+public sealed class CommandPaletteService
 {
     private readonly IBoardDataService _boardData;
     private readonly BoardPaletteCommands _board;
@@ -49,7 +49,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
         IRemoteBoardRefreshService? refresh = null,
         IUserDataExportService? export = null,
         IJSRuntime? js = null,
-        ITimerSessionLogService? timerSessionLog = null,
+        TimerSessionLogService? timerSessionLog = null,
         BoardUiSessionState? uiSession = null,
         IUserTimeZoneService? timeZoneService = null,
         IUserDayService? userDay = null)
@@ -230,7 +230,7 @@ public sealed class CommandPaletteService : ICommandPaletteService
         }
     }
 
-    private static string SectionLabel(BoardSection section) =>
+    internal static string SectionLabel(BoardSection section) =>
         section switch
         {
             BoardSection.Habit => Loc.Board["Habit"],
@@ -287,9 +287,14 @@ public sealed class CommandPaletteService : ICommandPaletteService
             return [];
         }
 
-        var (parsedTitle, tags, dueDate, priority) = BoardPaletteCommands.ParseInlineTitle(
+        var (parsedTitle, tags, dueDate, priority) = BoardQuickAddParser.ParseInlineTitle(
             title,
             _userDay?.Today ?? DailySchedule.LocalToday());
+        if (section != BoardSection.Todo)
+        {
+            dueDate = null;
+        }
+
         var preview = parsedTitle;
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(tags))
@@ -357,20 +362,16 @@ public sealed class CommandPaletteService : ICommandPaletteService
     public async Task<List<CommandItem>> SearchBoardItemsAsync(string query, CancellationToken cancellationToken = default)
     {
         var results = new List<CommandItem>();
-        if (string.IsNullOrWhiteSpace(query))
+        var q = query.Trim();
+        if (q.StartsWith('>'))
         {
+            // Command-only mode: skip board search so ">" filters root commands.
             return results;
         }
 
         try
         {
             var snapshot = await _boardData.GetSnapshotAsync(cancellationToken);
-            var q = query.Trim();
-            if (q.StartsWith('>'))
-            {
-                // Command-only mode: skip board search so ">" filters root commands.
-                return results;
-            }
 
             if (_board.TryBuildDeleteCommands(q, snapshot) is { } deletes)
             {
@@ -385,6 +386,10 @@ public sealed class CommandPaletteService : ICommandPaletteService
             {
                 RememberCommand(r);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {

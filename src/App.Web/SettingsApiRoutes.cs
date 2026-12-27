@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 
 using App.Shared.RCL;
 using App.Shared.RCL.Models;
@@ -25,173 +26,161 @@ internal static class SettingsApiRoutes
 
     private static void MapNotificationSettingsEndpoints(this IEndpointRouteBuilder settingsApi)
     {
+        var endpoint = new SettingsEndpoint<NotificationSettings>(
+            u => new SettingsRow<NotificationSettings>(u.NotificationSettings, u.NotificationSettingsVersion),
+            (query, expected) => query.Where(u => u.NotificationSettingsVersion == expected),
+            (query, stored, newVersion, cancellationToken) => query.ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(u => u.NotificationSettings, stored)
+                    .SetProperty(u => u.NotificationSettingsVersion, newVersion),
+                cancellationToken),
+            document => document ?? NotificationSettings.CreateDefault(),
+            (body, _, _) => body);
+
         settingsApi.MapGet("/notifications",
             async Task<IResult> (
                 CurrentUserId user, ApplicationDbContext db, HttpContext http,
                 CancellationToken cancellationToken) =>
-            {
-                var row = await db.Users.AsNoTracking()
-                    .Where(u => u.Id == user.Value)
-                    .Select(u => new { u.NotificationSettings, u.NotificationSettingsVersion })
-                    .FirstOrDefaultAsync(cancellationToken);
-                if (row is null)
-                {
-                    return Results.NotFound();
-                }
-
-                http.Response.Headers.ETag = SettingsETag.Format(row.NotificationSettingsVersion);
-                return Results.Ok(row.NotificationSettings ?? NotificationSettings.CreateDefault());
-            });
+                await GetSettingsAsync(user.Value, db, http, endpoint, cancellationToken));
 
         settingsApi.MapPut("/notifications",
             async Task<IResult> (
-                CurrentUserId user, ApplicationDbContext db, IBoardChangeNotifier boardChangeNotifier,
+                CurrentUserId user, ApplicationDbContext db, BoardChangeNotifier boardChangeNotifier,
                 HttpContext http, NotificationSettings body, CancellationToken cancellationToken) =>
-            {
-                var current = await db.Users.AsNoTracking()
-                    .Where(u => u.Id == user.Value)
-                    .Select(u => new { u.NotificationSettingsVersion })
-                    .FirstOrDefaultAsync(cancellationToken);
-                if (current is null)
-                {
-                    return Results.NotFound();
-                }
-
-                var hasPrecondition = SettingsETag.TryReadIfMatch(http.Request, out var expected);
-                if (hasPrecondition && current.NotificationSettingsVersion != expected)
-                {
-                    return await NotificationConflictAsync(user.Value, db, http, cancellationToken);
-                }
-
-                var newVersion = Guid.NewGuid();
-                var query = db.Users.Where(u => u.Id == user.Value);
-                if (hasPrecondition)
-                {
-                    query = query.Where(u => u.NotificationSettingsVersion == expected);
-                }
-
-                var updated = await query.ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(u => u.NotificationSettings, body)
-                        .SetProperty(u => u.NotificationSettingsVersion, newVersion),
-                    cancellationToken);
-                if (updated == 0)
-                {
-                    return await NotificationConflictAsync(user.Value, db, http, cancellationToken);
-                }
-
-                http.Response.Headers.ETag = SettingsETag.Format(newVersion);
-                await boardChangeNotifier.NotifyBoardChangedAsync(user.Value, cancellationToken);
-                return Results.Ok(body);
-            });
+                await PutSettingsAsync(
+                    user.Value, db, boardChangeNotifier, http, endpoint, body, cancellationToken));
     }
 
     private static void MapPreferencesSettingsEndpoints(this IEndpointRouteBuilder settingsApi)
     {
+        var endpoint = new SettingsEndpoint<UserPreferences>(
+            u => new SettingsRow<UserPreferences>(u.UserPreferences, u.UserPreferencesVersion),
+            (query, expected) => query.Where(u => u.UserPreferencesVersion == expected),
+            (query, stored, newVersion, cancellationToken) => query.ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(u => u.UserPreferences, stored)
+                    .SetProperty(u => u.UserPreferencesVersion, newVersion),
+                cancellationToken),
+            AiPreferencesPrivacy.MaskForClient,
+            (body, current, http) =>
+            {
+                body.DisplayName = string.IsNullOrWhiteSpace(body.DisplayName)
+                    ? null
+                    : ZalgoSanitizer.Sanitize(body.DisplayName.Trim());
+                var apiKeyProtector = http.RequestServices.GetRequiredService<AiApiKeyProtector>();
+                return AiPreferencesPrivacy.ApplyWrite(body, current, apiKeyProtector);
+            });
+
         settingsApi.MapGet("/preferences",
             async Task<IResult> (
                 CurrentUserId user, ApplicationDbContext db, HttpContext http,
                 CancellationToken cancellationToken) =>
-            {
-                var row = await db.Users.AsNoTracking()
-                    .Where(u => u.Id == user.Value)
-                    .Select(u => new { u.UserPreferences, u.UserPreferencesVersion })
-                    .FirstOrDefaultAsync(cancellationToken);
-                if (row is null)
-                {
-                    return Results.NotFound();
-                }
-
-                http.Response.Headers.ETag = SettingsETag.Format(row.UserPreferencesVersion);
-                return Results.Ok(AiPreferencesPrivacy.MaskForClient(row.UserPreferences));
-            });
+                await GetSettingsAsync(user.Value, db, http, endpoint, cancellationToken));
 
         settingsApi.MapPut("/preferences",
             async Task<IResult> (
-                CurrentUserId user, ApplicationDbContext db, IBoardChangeNotifier boardChangeNotifier,
-                AiApiKeyProtector apiKeyProtector, HttpContext http, UserPreferences body,
-                CancellationToken cancellationToken) =>
-            {
-                var current = await db.Users.AsNoTracking()
-                    .Where(u => u.Id == user.Value)
-                    .Select(u => new { u.UserPreferences, u.UserPreferencesVersion })
-                    .FirstOrDefaultAsync(cancellationToken);
-                if (current is null)
-                {
-                    return Results.NotFound();
-                }
-
-                var hasPrecondition = SettingsETag.TryReadIfMatch(http.Request, out var expected);
-                if (hasPrecondition && current.UserPreferencesVersion != expected)
-                {
-                    return await PreferencesConflictAsync(user.Value, db, http, cancellationToken);
-                }
-
-                body.DisplayName = string.IsNullOrWhiteSpace(body.DisplayName)
-                    ? null
-                    : ZalgoSanitizer.Sanitize(body.DisplayName.Trim());
-                var stored = AiPreferencesPrivacy.ApplyWrite(body, current.UserPreferences, apiKeyProtector);
-
-                var newVersion = Guid.NewGuid();
-                var query = db.Users.Where(u => u.Id == user.Value);
-                if (hasPrecondition)
-                {
-                    query = query.Where(u => u.UserPreferencesVersion == expected);
-                }
-
-                var updated = await query.ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(u => u.UserPreferences, stored)
-                        .SetProperty(u => u.UserPreferencesVersion, newVersion),
-                    cancellationToken);
-                if (updated == 0)
-                {
-                    return await PreferencesConflictAsync(user.Value, db, http, cancellationToken);
-                }
-
-                http.Response.Headers.ETag = SettingsETag.Format(newVersion);
-                await boardChangeNotifier.NotifyBoardChangedAsync(user.Value, cancellationToken);
-                return Results.Ok(AiPreferencesPrivacy.MaskForClient(stored));
-            });
+                CurrentUserId user, ApplicationDbContext db, BoardChangeNotifier boardChangeNotifier,
+                HttpContext http, UserPreferences body, CancellationToken cancellationToken) =>
+                await PutSettingsAsync(
+                    user.Value, db, boardChangeNotifier, http, endpoint, body, cancellationToken));
     }
 
-    private static async Task<IResult> NotificationConflictAsync(
+    private static async Task<IResult> GetSettingsAsync<TDocument>(
         Guid userId,
         ApplicationDbContext db,
         HttpContext http,
+        SettingsEndpoint<TDocument> endpoint,
         CancellationToken cancellationToken)
+        where TDocument : class
+    {
+        var row = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(endpoint.Projection)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            return Results.NotFound();
+        }
+
+        http.Response.Headers.ETag = SettingsETag.Format(row.Version);
+        return Results.Ok(endpoint.FormatResponse(row.Document));
+    }
+
+    private static async Task<IResult> PutSettingsAsync<TDocument>(
+        Guid userId,
+        ApplicationDbContext db,
+        BoardChangeNotifier boardChangeNotifier,
+        HttpContext http,
+        SettingsEndpoint<TDocument> endpoint,
+        TDocument body,
+        CancellationToken cancellationToken)
+        where TDocument : class
+    {
+        var current = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(endpoint.Projection)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (current is null)
+        {
+            return Results.NotFound();
+        }
+
+        var hasPrecondition = SettingsETag.TryReadIfMatch(http.Request, out var expected);
+        if (hasPrecondition && current.Version != expected)
+        {
+            return await ConflictAsync(userId, db, http, endpoint, cancellationToken);
+        }
+
+        var stored = endpoint.PrepareWrite(body, current.Document, http);
+        var newVersion = Guid.NewGuid();
+        var query = db.Users.Where(u => u.Id == userId);
+        if (hasPrecondition)
+        {
+            query = endpoint.WithVersion(query, expected);
+        }
+
+        var updated = await endpoint.UpdateAsync(query, stored, newVersion, cancellationToken);
+        if (updated == 0)
+        {
+            return await ConflictAsync(userId, db, http, endpoint, cancellationToken);
+        }
+
+        http.Response.Headers.ETag = SettingsETag.Format(newVersion);
+        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
+        return Results.Ok(endpoint.FormatResponse(stored));
+    }
+
+    private static async Task<IResult> ConflictAsync<TDocument>(
+        Guid userId,
+        ApplicationDbContext db,
+        HttpContext http,
+        SettingsEndpoint<TDocument> endpoint,
+        CancellationToken cancellationToken)
+        where TDocument : class
     {
         var server = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.NotificationSettings, u.NotificationSettingsVersion })
+            .Select(endpoint.Projection)
             .FirstOrDefaultAsync(cancellationToken);
         if (server is null)
         {
             return Results.NotFound();
         }
 
-        http.Response.Headers.ETag = SettingsETag.Format(server.NotificationSettingsVersion);
-        return Results.Conflict(server.NotificationSettings ?? NotificationSettings.CreateDefault());
+        http.Response.Headers.ETag = SettingsETag.Format(server.Version);
+        return Results.Conflict(endpoint.FormatResponse(server.Document));
     }
 
-    private static async Task<IResult> PreferencesConflictAsync(
-        Guid userId,
-        ApplicationDbContext db,
-        HttpContext http,
-        CancellationToken cancellationToken)
-    {
-        var server = await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new { u.UserPreferences, u.UserPreferencesVersion })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (server is null)
-        {
-            return Results.NotFound();
-        }
+    private sealed record SettingsEndpoint<TDocument>(
+        Expression<Func<ApplicationUser, SettingsRow<TDocument>>> Projection,
+        Func<IQueryable<ApplicationUser>, Guid, IQueryable<ApplicationUser>> WithVersion,
+        Func<IQueryable<ApplicationUser>, TDocument, Guid, CancellationToken, Task<int>> UpdateAsync,
+        Func<TDocument?, TDocument> FormatResponse,
+        Func<TDocument, TDocument?, HttpContext, TDocument> PrepareWrite)
+        where TDocument : class;
 
-        http.Response.Headers.ETag = SettingsETag.Format(server.UserPreferencesVersion);
-        return Results.Conflict(AiPreferencesPrivacy.MaskForClient(server.UserPreferences));
-    }
+    private sealed record SettingsRow<TDocument>(TDocument? Document, Guid Version)
+        where TDocument : class;
 }
 
 internal static class SettingsETag

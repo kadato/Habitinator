@@ -15,7 +15,7 @@ public static class NewUserBoardSeeder
     /// <summary>Inserts the starter board only when the user has no live board items.</summary>
     public static async Task SeedIfMissingAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
@@ -29,7 +29,7 @@ public static class NewUserBoardSeeder
 
     private static async Task InsertStarterBoardAsync(
         ApplicationDbContext db,
-        IBoardChangeNotifier notifier,
+        BoardChangeNotifier notifier,
         Guid userId,
         CancellationToken cancellationToken)
     {

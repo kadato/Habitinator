@@ -1,11 +1,7 @@
-using System.Collections.Frozen;
-
 using App.Shared.RCL;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Web.Data;
-
-using Microsoft.EntityFrameworkCore;
 
 namespace App.Web.Services;
 
@@ -24,41 +20,35 @@ public sealed partial class BoardPersistenceService
             return new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
 
-        var (entity, conflict) = await LoadAndCheckAsync(userId, BoardSection.Daily, itemId, expectedUpdatedAtUtc, cancellationToken);
-        if (entity is null || conflict is not null)
-        {
-            return conflict ?? new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+        IReadOnlyDictionary<Guid, int>? streakMap = null;
+        return await MutateItemAsync(
+            userId,
+            BoardSection.Daily,
+            itemId,
+            expectedUpdatedAtUtc,
+            async entity =>
+            {
+                var model = ToModelForDailyCheck(entity, today);
+                if (model.DailyLastCompletedOn == completedOn)
+                {
+                    return false;
+                }
 
-        var model = ToModelForDailyCheck(entity, today);
-        if (completedOn >= today || model.DailyLastCompletedOn == completedOn)
-        {
-            return new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+                var keepsTodayCheck = model.DailyLastCompletedOn == today;
+                if (!keepsTodayCheck)
+                {
+                    entity.DailyLastCompletedOn = completedOn.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    entity.IsCompleted = false;
+                }
 
-        var keepsTodayCheck = model.DailyLastCompletedOn == today;
-        if (!keepsTodayCheck)
-        {
-            entity.DailyLastCompletedOn = completedOn.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            entity.IsCompleted = false;
-        }
-        entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
-        AddActivityEvent(userId, ActivityEventType.DailyComplete, itemId, null, entity.Title,
-            DailyStreakCalculator.BackdatedDailyEventOccurredAt(completedOn));
-        var streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            DiscardPendingMutationChanges();
-            return await BuildConflictFromDatabaseAsync(userId, BoardSection.Daily, itemId, cancellationToken);
-        }
-
-        var completed = ToModelWithDailyStreaksAsync(entity, streakMap, today);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
-        return new BoardMutationResult(BoardMutationStatus.Ok, completed);
+                AddActivityEvent(userId, ActivityEventType.DailyComplete, itemId, null, entity.Title,
+                    DailyStreakCalculator.BackdatedDailyEventOccurredAt(completedOn));
+                streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
+                return true;
+            },
+            entity => Task.FromResult(ToModelWithToday(entity, today, streakMap ?? EmptyDailyStreaks)),
+            cancellationToken,
+            forceInvalidateStats: true);
     }
 
     public async Task<BoardMutationResult> SkipDailyForDateAsync(
@@ -74,34 +64,28 @@ public sealed partial class BoardPersistenceService
             return new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
 
-        var (entity, conflict) = await LoadAndCheckAsync(userId, BoardSection.Daily, itemId, expectedUpdatedAtUtc, cancellationToken);
-        if (entity is null || conflict is not null)
-        {
-            return conflict ?? new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+        IReadOnlyDictionary<Guid, int>? streakMap = null;
+        return await MutateItemAsync(
+            userId,
+            BoardSection.Daily,
+            itemId,
+            expectedUpdatedAtUtc,
+            async entity =>
+            {
+                entity.IsCompleted = false;
+                if (skippedOn == today)
+                {
+                    entity.DailySkippedOn = ToUtcDate(today);
+                }
 
-        entity.IsCompleted = false;
-        if (skippedOn == today)
-        {
-            entity.DailySkippedOn = ToUtcDate(today);
-        }
-        entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
-        AddActivityEvent(userId, ActivityEventType.DailySkip, itemId, null, entity.Title,
-            skippedOn == today ? null : DailyStreakCalculator.BackdatedDailyEventOccurredAt(skippedOn));
-        var streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            DiscardPendingMutationChanges();
-            return await BuildConflictFromDatabaseAsync(userId, BoardSection.Daily, itemId, cancellationToken);
-        }
-
-        var skipped = ToModelWithDailyStreaksAsync(entity, streakMap, today);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
-        return new BoardMutationResult(BoardMutationStatus.Ok, skipped);
+                AddActivityEvent(userId, ActivityEventType.DailySkip, itemId, null, entity.Title,
+                    skippedOn == today ? null : DailyStreakCalculator.BackdatedDailyEventOccurredAt(skippedOn));
+                streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
+                return true;
+            },
+            entity => Task.FromResult(ToModelWithToday(entity, today, streakMap ?? EmptyDailyStreaks)),
+            cancellationToken,
+            forceInvalidateStats: true);
     }
 
     public async Task<BoardMutationResult> PostponeDailyAsync(
@@ -117,48 +101,41 @@ public sealed partial class BoardPersistenceService
             return new BoardMutationResult(BoardMutationStatus.NotFound, null);
         }
 
-        var (entity, conflict) = await LoadAndCheckAsync(userId, BoardSection.Daily, itemId, expectedUpdatedAtUtc, cancellationToken);
-        if (entity is null || conflict is not null)
-        {
-            return conflict ?? new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+        IReadOnlyDictionary<Guid, int>? streakMap = null;
+        return await MutateItemAsync(
+            userId,
+            BoardSection.Daily,
+            itemId,
+            expectedUpdatedAtUtc,
+            async entity =>
+            {
+                if (IsDailyEntityCompleteForToday(entity, today))
+                {
+                    return false;
+                }
 
-        if (IsDailyEntityCompleteForToday(entity, today))
-        {
-            return new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+                var model = ToModelForDailyCheck(entity, today);
+                if (!DailySchedule.IsDueOnDate(model, today))
+                {
+                    return false;
+                }
 
-        var model = ToModelForDailyCheck(entity, today);
-        if (!DailySchedule.IsDueOnDate(model, today))
-        {
-            return new BoardMutationResult(BoardMutationStatus.NotFound, null);
-        }
+                var previousUntil = entity.DailyPostponedUntil is { } pu ? DateOnly.FromDateTime(pu) : (DateOnly?)null;
+                var previousFrom = entity.DailyPostponedFrom is { } pf ? DateOnly.FromDateTime(pf) : (DateOnly?)null;
+                var from = previousUntil == today ? previousFrom ?? today.AddDays(-1) : today;
 
-        var previousUntil = entity.DailyPostponedUntil is { } pu ? DateOnly.FromDateTime(pu) : (DateOnly?)null;
-        var previousFrom = entity.DailyPostponedFrom is { } pf ? DateOnly.FromDateTime(pf) : (DateOnly?)null;
-        var from = previousUntil == today ? previousFrom ?? today.AddDays(-1) : today;
-
-        entity.DailyPostponedFrom = ToUtcDate(from);
-        entity.DailyPostponedUntil = ToUtcDate(until);
-        entity.IsCompleted = false;
-        entity.UpdatedAtUtc = BoardTimestamps.UtcNow();
-        // The occurrence is not done, but today is neutral for the streak. Use the real
-        // timestamp. A completion later today then sorts after this event and counts.
-        AddActivityEvent(userId, ActivityEventType.DailySkip, itemId, null, entity.Title);
-        var streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            DiscardPendingMutationChanges();
-            return await BuildConflictFromDatabaseAsync(userId, BoardSection.Daily, itemId, cancellationToken);
-        }
-
-        var postponed = ToModelWithDailyStreaksAsync(entity, streakMap, today);
-        await boardChangeNotifier.NotifyBoardChangedAsync(userId, cancellationToken);
-        return new BoardMutationResult(BoardMutationStatus.Ok, postponed);
+                entity.DailyPostponedFrom = ToUtcDate(from);
+                entity.DailyPostponedUntil = ToUtcDate(until);
+                entity.IsCompleted = false;
+                // The occurrence is not done, but today is neutral for the streak. Use the real
+                // timestamp. A completion later today then sorts after this event and counts.
+                AddActivityEvent(userId, ActivityEventType.DailySkip, itemId, null, entity.Title);
+                streakMap = await ComputeDailyStreakMapAsync(userId, entity, cancellationToken);
+                return true;
+            },
+            entity => Task.FromResult(ToModelWithToday(entity, today, streakMap ?? EmptyDailyStreaks)),
+            cancellationToken,
+            forceInvalidateStats: true);
     }
 
     public async Task<BoardMutationResult> ToggleItemAsync(
@@ -196,7 +173,7 @@ public sealed partial class BoardPersistenceService
                 return true;
             },
             entity => streakMap is not null
-                ? Task.FromResult(ToModelWithDailyStreaksAsync(entity, streakMap, today))
+                ? Task.FromResult(ToModelWithToday(entity, today, streakMap))
                 : ToModelWithDailyStreaksAsync(userId, entity, cancellationToken),
             cancellationToken);
     }

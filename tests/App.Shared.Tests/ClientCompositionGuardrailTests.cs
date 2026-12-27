@@ -31,7 +31,7 @@ public sealed class ClientCompositionGuardrailTests
         "IUserDataExportService",
         "IUserDataImportService",
         "IUserNotifier",
-        "ICommandPaletteService"
+        "CommandPaletteService"
     ];
 
     [Fact]

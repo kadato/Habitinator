@@ -6,7 +6,7 @@ namespace App.Shared.RCL.Services;
 ///     Holds the newest quick-add request. It is a singleton because the platform entry point and
 ///     the board component can live in different DI scopes. The newest request wins.
 /// </summary>
-public sealed class QuickAddRequestStore : IQuickAddRequestStore
+public sealed class QuickAddRequestStore
 {
     private readonly Lock _gate = new();
     private BoardSection? _pending;

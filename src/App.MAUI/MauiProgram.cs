@@ -67,11 +67,11 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddHabitinatorMudServices();
         var apiBase = MauiAppSettings.ResolveApiBaseUrl(builder.Configuration).TrimEnd('/') + "/";
-        builder.Services.AddSingleton<IAuthTokenStore, AuthTokenStore>();
+        builder.Services.AddSingleton<AuthTokenStore>();
         builder.Services.AddSingleton<ILocalSettingsStore, MauiLocalSettingsStore>();
         builder.Services.AddSingleton(sp =>
             new MauiApiEndpointOptions(apiBase, sp.GetRequiredService<ILocalSettingsStore>()));
-        builder.Services.AddSingleton<IClientSessionProvider>(sp => sp.GetRequiredService<IApiSession>());
+        builder.Services.AddSingleton<IClientSessionProvider>(sp => sp.GetRequiredService<ApiSession>());
         var localBoardDbPath = Path.Combine(FileSystem.AppDataDirectory, "habitinator-board-local.db");
         builder.Services.AddDbContextFactory<LocalBoardDbContext>(o =>
             o.UseSqlite($"Data Source={localBoardDbPath}"));
@@ -117,7 +117,7 @@ public static class MauiProgram
                 options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(2);
             });
         builder.Services.AddSingleton<ApiAuthService>();
-        builder.Services.AddSingleton<IApiSession, ApiSession>();
+        builder.Services.AddSingleton<ApiSession>();
 
 #if WINDOWS
         builder.Services.AddSingleton<IAppWindowProgressService, global::App.MAUI.Platforms.Windows.WindowsAppWindowProgressService>();
@@ -168,7 +168,7 @@ public static class MauiProgram
             {
                 // A process started by the alarm can reach here before App.OnStart loads the
                 // session, and the board store needs the user key to find today's dailies.
-                if (services.GetService(typeof(IApiSession)) is IApiSession session && !session.IsReady)
+                if (services.GetService(typeof(ApiSession)) is ApiSession session && !session.IsReady)
                 {
                     await session.LoadAsync();
                 }

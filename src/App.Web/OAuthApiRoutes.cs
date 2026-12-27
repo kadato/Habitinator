@@ -156,12 +156,18 @@ public static class OAuthApiRoutes
 
     private static IResult RegisterClientAsync(
         OAuthClientRegistrationRequest request,
-        IOAuthService oauthService)
+        OAuthService oauthService)
     {
-        var client = oauthService.RegisterClient(request);
-        var clientSecret = client.TokenEndpointAuthMethod is "client_secret_post" or "client_secret_basic"
+        var authMethod = request.TokenEndpointAuthMethod?.Trim().ToLowerInvariant() switch
+        {
+            "client_secret_post" => "client_secret_post",
+            "client_secret_basic" => "client_secret_basic",
+            _ => "none"
+        };
+        var clientSecret = authMethod is "client_secret_post" or "client_secret_basic"
             ? "cs_" + RandomNumberGenerator.GetHexString(32)
             : null;
+        var client = oauthService.RegisterClient(request, clientSecret);
         var response = new OAuthClientRegistrationResponse(
             ClientId: client.ClientId,
             ClientName: client.ClientName,
@@ -176,7 +182,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> AuthorizeGetAsync(
         HttpContext context,
-        IOAuthService oauthService)
+        OAuthService oauthService)
     {
         var responseType = context.Request.Query["response_type"].ToString();
         var clientId = context.Request.Query[ClientIdParam].ToString();
@@ -187,7 +193,7 @@ public static class OAuthApiRoutes
         var codeChallengeMethod = context.Request.Query["code_challenge_method"].ToString();
 
         var client = oauthService.GetClient(clientId);
-        var validationError = ValidateAuthorizeRequest(client, responseType, redirectUri, codeChallenge, codeChallengeMethod, oauthService);
+        var validationError = ValidateAuthorizeRequest(client, responseType, redirectUri, codeChallenge, codeChallengeMethod);
         if (validationError is not null)
         {
             return validationError;
@@ -224,10 +230,9 @@ public static class OAuthApiRoutes
         string responseType,
         string redirectUri,
         string codeChallenge,
-        string codeChallengeMethod,
-        IOAuthService oauthService)
+        string codeChallengeMethod)
     {
-        if (string.IsNullOrWhiteSpace(redirectUri) || !oauthService.ValidateRedirectUri(client, redirectUri))
+        if (string.IsNullOrWhiteSpace(redirectUri) || !OAuthService.ValidateRedirectUri(client, redirectUri))
         {
             return Results.BadRequest(new { error = InvalidRequest, error_description = "Invalid or missing redirect_uri." });
         }
@@ -269,20 +274,26 @@ public static class OAuthApiRoutes
         return null;
     }
 
-    private static IResult AuthorizePostAsync(
+    private static async Task<IResult> AuthorizePostAsync(
         HttpContext context,
-        IOAuthService oauthService)
+        OAuthService oauthService)
     {
-        var form = context.Request.Form;
+        if (!context.Request.HasFormContentType)
+        {
+            return Results.BadRequest(new { error = InvalidRequest, error_description = "Form fields action, client_id, redirect_uri, and code_challenge are required." });
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var action = form["action"].ToString();
         var clientId = form[ClientIdParam].ToString();
         var redirectUri = form[RedirectUriParam].ToString();
         var scope = form[ScopeParam].ToString();
         var state = form["state"].ToString();
         var codeChallenge = form["code_challenge"].ToString();
+        var codeChallengeMethod = form["code_challenge_method"].ToString();
 
         var client = oauthService.GetClient(clientId);
-        if (string.IsNullOrWhiteSpace(redirectUri) || !oauthService.ValidateRedirectUri(client, redirectUri))
+        if (string.IsNullOrWhiteSpace(redirectUri) || !OAuthService.ValidateRedirectUri(client, redirectUri))
         {
             return Results.BadRequest(new { error = InvalidRequest, error_description = "Invalid redirect_uri." });
         }
@@ -301,10 +312,23 @@ public static class OAuthApiRoutes
             return Results.Redirect(QueryHelpers.AddQueryString(redirectUri, denyParams));
         }
 
-        var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? context.User.FindFirst(AppClaims.Subject)?.Value;
+        if (!string.Equals(action, "approve", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.BadRequest(new { error = InvalidRequest, error_description = "action must be approve or deny." });
+        }
 
-        if (string.IsNullOrWhiteSpace(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        if (string.IsNullOrWhiteSpace(codeChallengeMethod))
+        {
+            codeChallengeMethod = "S256";
+        }
+
+        var validationError = ValidateAuthorizeRequest(client, "code", redirectUri, codeChallenge, codeChallengeMethod);
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        if (AuthenticatedUserId.TryGet(context.User) is not { } userId)
         {
             return Results.Unauthorized();
         }
@@ -336,7 +360,8 @@ public static class OAuthApiRoutes
         string? ClientId,
         string? CodeVerifier,
         string? RefreshToken,
-        string? DeviceCode);
+        string? DeviceCode,
+        string? ClientSecret = null);
 
     private static async Task<TokenRequest> ReadTokenRequestAsync(HttpContext context, CancellationToken cancellationToken)
     {
@@ -354,18 +379,25 @@ public static class OAuthApiRoutes
             parsed = new TokenRequest(null, null, null, null, null, null, null);
         }
 
-        if (string.IsNullOrWhiteSpace(parsed.ClientId)
-            && TryReadBasicClientId(context.Request.Headers.Authorization.ToString(), out var basicClientId))
+        if (TryReadBasicClientCredentials(
+                context.Request.Headers.Authorization.ToString(),
+                out var basicClientId,
+                out var basicClientSecret))
         {
-            parsed = parsed with { ClientId = basicClientId };
+            parsed = parsed with
+            {
+                ClientId = string.IsNullOrWhiteSpace(parsed.ClientId) ? basicClientId : parsed.ClientId,
+                ClientSecret = string.IsNullOrWhiteSpace(parsed.ClientSecret) ? basicClientSecret : parsed.ClientSecret
+            };
         }
 
         return parsed;
     }
 
-    private static bool TryReadBasicClientId(string? authorizationHeader, out string clientId)
+    private static bool TryReadBasicClientCredentials(string? authorizationHeader, out string clientId, out string clientSecret)
     {
         clientId = string.Empty;
+        clientSecret = string.Empty;
         if (string.IsNullOrWhiteSpace(authorizationHeader)
             || !authorizationHeader.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
         {
@@ -378,13 +410,16 @@ public static class OAuthApiRoutes
             var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
             var colon = decoded.IndexOf(':');
             var rawId = colon >= 0 ? decoded[..colon] : decoded;
-            var unescaped = Uri.UnescapeDataString(rawId.Replace("+", "%20", StringComparison.Ordinal));
-            if (string.IsNullOrWhiteSpace(unescaped))
+            var rawSecret = colon >= 0 ? decoded[(colon + 1)..] : string.Empty;
+            var unescapedId = Uri.UnescapeDataString(rawId.Replace("+", "%20", StringComparison.Ordinal));
+            var unescapedSecret = Uri.UnescapeDataString(rawSecret.Replace("+", "%20", StringComparison.Ordinal));
+            if (string.IsNullOrWhiteSpace(unescapedId))
             {
                 return false;
             }
 
-            clientId = unescaped;
+            clientId = unescapedId;
+            clientSecret = unescapedSecret;
             return true;
         }
         catch (FormatException)
@@ -405,7 +440,8 @@ public static class OAuthApiRoutes
             ClientId: form[ClientIdParam].ToString(),
             CodeVerifier: form["code_verifier"].ToString(),
             RefreshToken: form[RefreshTokenParam].ToString(),
-            DeviceCode: form["device_code"].ToString());
+            DeviceCode: form["device_code"].ToString(),
+            ClientSecret: form["client_secret"].ToString());
     }
 
     private static async Task<TokenRequest> ReadTokenRequestFromJsonAsync(
@@ -421,7 +457,8 @@ public static class OAuthApiRoutes
             ClientId: ReadString(root, ClientIdParam),
             CodeVerifier: ReadString(root, "code_verifier"),
             RefreshToken: ReadString(root, RefreshTokenParam),
-            DeviceCode: ReadString(root, "device_code"));
+            DeviceCode: ReadString(root, "device_code"),
+            ClientSecret: ReadString(root, "client_secret"));
     }
 
     private static string? ReadString(JsonElement root, string propertyName) =>
@@ -429,13 +466,21 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> TokenAsync(
         HttpContext context,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         UserManager<ApplicationUser> userManager,
         JwtTokenService jwtTokenService,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
         var request = await ReadTokenRequestAsync(context, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(request.ClientId)
+            || !OAuthService.VerifyClientSecret(oauthService.GetClient(request.ClientId), request.ClientSecret))
+        {
+            return Results.Json(
+                new { error = "invalid_client", error_description = "Client authentication failed." },
+                statusCode: (int)HttpStatusCode.Unauthorized);
+        }
 
         if (string.Equals(request.GrantType, "authorization_code", StringComparison.OrdinalIgnoreCase))
         {
@@ -457,7 +502,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> HandleAuthorizationCodeGrantAsync(
         TokenRequest request,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         UserManager<ApplicationUser> userManager,
         JwtTokenService jwtTokenService,
         ApplicationDbContext dbContext,
@@ -501,7 +546,7 @@ public static class OAuthApiRoutes
         string ClientName,
         string ClientId,
         string Scope,
-        IOAuthService OAuthService,
+        OAuthService OAuthService,
         JwtTokenService JwtTokenService,
         ApplicationDbContext DbContext);
 
@@ -537,7 +582,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> HandleRefreshTokenGrantAsync(
         TokenRequest request,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         UserManager<ApplicationUser> userManager,
         JwtTokenService jwtTokenService,
         ApplicationDbContext dbContext,
@@ -583,7 +628,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> HandleDeviceCodeGrantAsync(
         TokenRequest request,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         UserManager<ApplicationUser> userManager,
         JwtTokenService jwtTokenService,
         ApplicationDbContext dbContext,
@@ -620,7 +665,7 @@ public static class OAuthApiRoutes
     private static async Task<IResult> MintDeviceTokensAsync(
         DevicePollOutcome.Approved approved,
         UserManager<ApplicationUser> userManager,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         JwtTokenService jwtTokenService,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
@@ -646,7 +691,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> DeviceAuthorizeAsync(
         HttpContext context,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         IOptions<SitePublicOptions> site,
         IWebHostEnvironment environment,
         CancellationToken cancellationToken)
@@ -697,7 +742,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> DeviceGetAsync(
         HttpContext context,
-        IOAuthService oauthService)
+        OAuthService oauthService)
     {
         var code = context.Request.Query["code"].ToString();
         if (string.IsNullOrWhiteSpace(code))
@@ -735,7 +780,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> DeviceApproveAsync(
         HttpContext context,
-        IOAuthService oauthService)
+        OAuthService oauthService)
     {
         if (!context.Request.HasFormContentType)
         {
@@ -746,9 +791,7 @@ public static class OAuthApiRoutes
         var userCode = form["user_code"].ToString();
         var action = form["action"].ToString();
 
-        var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-            ?? context.User.FindFirst(AppClaims.Subject)?.Value;
-        if (string.IsNullOrWhiteSpace(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        if (AuthenticatedUserId.TryGet(context.User) is not { } userId)
         {
             return Results.Unauthorized();
         }
@@ -770,7 +813,7 @@ public static class OAuthApiRoutes
 
     private static async Task<IResult> RevokeAsync(
         HttpContext context,
-        IOAuthService oauthService,
+        OAuthService oauthService,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
@@ -793,16 +836,24 @@ public static class OAuthApiRoutes
         {
             oauthService.RevokeRefreshToken(token);
 
-            // If it's a GUID matching an McpTokenEntity ID
+            // A raw token id may only revoke a registry row owned by the signed-in user.
             if (Guid.TryParse(token, out var tokenId))
             {
-                var row = await dbContext.McpTokens.FindAsync([tokenId], cancellationToken);
-                if (row is not null && row.RevokedAtUtc is null)
+                var user = await EnsureAuthenticatedUserAsync(context);
+                if (AuthenticatedUserId.TryGet(user) is { } userId)
                 {
-                    row.RevokedAtUtc = DateTimeOffset.UtcNow;
-                    await dbContext.SaveChangesAsync(cancellationToken);
+                    var row = await dbContext.McpTokens.FindAsync([tokenId], cancellationToken);
+                    if (row is not null && row.UserId == userId)
+                    {
+                        if (row.RevokedAtUtc is null)
+                        {
+                            row.RevokedAtUtc = DateTimeOffset.UtcNow;
+                            await dbContext.SaveChangesAsync(cancellationToken);
+                        }
+
+                        oauthService.RevokeByTokenId(tokenId);
+                    }
                 }
-                oauthService.RevokeByTokenId(tokenId);
             }
         }
 

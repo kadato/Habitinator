@@ -14,22 +14,9 @@ public sealed record CalendarFeedStatus(
 
 public sealed record CalendarFeedToken(string Token, CalendarFeedStatus Status);
 
-public interface ICalendarFeedService
-{
-    Task<CalendarFeedStatus> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    /// <summary>Creates a feed token, or replaces the existing one. The raw token is returned once.</summary>
-    Task<CalendarFeedToken> CreateAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    Task<bool> RevokeAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    /// <summary>Maps a raw feed token to its user. Returns null for a missing, revoked, or malformed token.</summary>
-    Task<Guid?> ResolveUserIdAsync(string token, CancellationToken cancellationToken = default);
-}
-
 public sealed class CalendarFeedService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
-    CalendarFeedCache? feedCache = null) : ICalendarFeedService
+    CalendarFeedCache? feedCache = null)
 {
     private static readonly TimeSpan LastUsedWriteInterval = TimeSpan.FromHours(1);
 

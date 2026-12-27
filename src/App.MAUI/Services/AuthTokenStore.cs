@@ -1,22 +1,11 @@
 namespace App.MAUI.Services;
 
-public interface IAuthTokenStore
-{
-    Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default);
-
-    Task SetAccessTokenAsync(string? token, CancellationToken cancellationToken = default);
-
-    Task<string?> GetEmailAsync(CancellationToken cancellationToken = default);
-
-    Task SetEmailAsync(string? email, CancellationToken cancellationToken = default);
-}
-
 /// <summary>
 ///     Unpackaged Windows <see cref="SecureStorage" /> uses a single <c>securestorage.dat</c> with exclusive create.
 ///     Parallel HTTP 401s, see <see cref="ClearSessionOnUnauthorizedHandler" />, must not run
 ///     <c>Remove</c>/<c>Set</c> concurrently.
 /// </summary>
-public sealed class AuthTokenStore : IAuthTokenStore
+public sealed class AuthTokenStore
 {
     private const int IoRetries = 3;
     private static readonly SemaphoreSlim StorageLock = new(1, 1);

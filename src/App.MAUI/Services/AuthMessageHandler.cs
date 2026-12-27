@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 
 namespace App.MAUI.Services;
 
-public sealed partial class AuthMessageHandler(IAuthTokenStore tokens) : DelegatingHandler
+public sealed partial class AuthMessageHandler(AuthTokenStore tokens) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
         CancellationToken cancellationToken)

@@ -1,23 +1,12 @@
 namespace App.Web.Services;
 
-public interface IBoardChangeNotifier
-{
-    Task NotifyBoardChangedAsync(Guid userId, CancellationToken cancellationToken = default);
-
-    Task NotifyBoardChangedAsync(
-        Guid userId,
-        bool invalidateActivityStats,
-        CancellationToken cancellationToken = default) =>
-        NotifyBoardChangedAsync(userId, cancellationToken);
-}
-
 public sealed class BoardChangeNotifier(
     IBoardCacheInvalidator cacheInvalidator,
     ICacheInvalidationPublisher invalidationPublisher,
     IBoardFanoutPublisher fanoutPublisher,
     IBoardHubFanout hubFanout,
     ILogger<BoardChangeNotifier> logger,
-    IHttpContextAccessor? httpContextAccessor = null) : IBoardChangeNotifier
+    IHttpContextAccessor? httpContextAccessor = null)
 {
     private const string ConnectionIdHeader = "X-Board-Hub-Connection-Id";
 

@@ -16,7 +16,7 @@ namespace App.Shared.RCL.Services.CommandPalette;
 internal sealed partial class TimerPaletteCommands(
     GlobalTimerService timer,
     IBoardReadService boardData,
-    ITimerSessionLogService? timerSessionLog,
+    TimerSessionLogService? timerSessionLog,
     Func<string, Task> navigate,
     PaletteHostCallbacks host)
 {
@@ -24,7 +24,7 @@ internal sealed partial class TimerPaletteCommands(
     private readonly IBoardReadService _boardData = boardData;
     private readonly IDialogService _dialogs = host.Dialogs;
     private readonly IUserNotifier _notifier = host.Notifier;
-    private readonly ITimerSessionLogService? _timerSessionLog = timerSessionLog;
+    private readonly TimerSessionLogService? _timerSessionLog = timerSessionLog;
     private readonly Func<string, Task> _navigate = navigate;
     private readonly Action _close = host.Close;
     private readonly Func<Task> _notifyRefresh = host.NotifyRefresh;
@@ -212,4 +212,3 @@ internal sealed partial class TimerPaletteCommands(
             Keywords: ["skip", KwBreak, KwWork, KwPomodoro]));
     }
 }
-#pragma warning restore S107

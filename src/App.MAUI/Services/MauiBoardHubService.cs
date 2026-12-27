@@ -9,14 +9,13 @@ namespace App.MAUI.Services;
 
 #pragma warning disable CA1001, S2930 // DI singleton: owns long-lived disposable state and is never disposed by the container.
 public sealed partial class MauiBoardHubService(
-    IAuthTokenStore tokens,
+    AuthTokenStore tokens,
     IRemoteBoardRefreshService refresh,
     MauiApiEndpointOptions api,
     ILogger<MauiBoardHubService> logger,
     BoardSyncPausePreference pausePreference)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly CancellationTokenSource _lifetimeCts = new();
     private HubConnection? _connection;
 
     public async Task EnsureConnectedAsync(CancellationToken cancellationToken = default)
@@ -76,6 +75,7 @@ public sealed partial class MauiBoardHubService(
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                await DisposeConnectionAsync();
                 throw;
             }
             catch (Exception ex)
@@ -110,11 +110,11 @@ public sealed partial class MauiBoardHubService(
     {
         try
         {
-            await refresh.NotifyFromRemoteAsync(_lifetimeCts.Token);
+            await refresh.NotifyFromRemoteAsync(CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
-            // Shutting down
+            // Ignore cancellation from a superseded refresh.
         }
         catch (Exception ex)
         {

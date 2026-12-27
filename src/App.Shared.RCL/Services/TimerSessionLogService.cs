@@ -6,13 +6,15 @@ using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services;
 
+public sealed record TimerSessionLogResult(bool BoardUpdateFailed, bool BoardProgressed, string UserMessage);
+
 public sealed class TimerSessionLogService(
     GlobalTimerService timer,
     IBoardDataService boardData,
     IUserActivityLogService userActivityLog,
     IRemoteBoardRefreshService remoteBoardRefresh,
     IActivityStatisticsReader? statsReader = null,
-    ILogger<TimerSessionLogService>? logger = null) : ITimerSessionLogService
+    ILogger<TimerSessionLogService>? logger = null)
 {
     public async Task<TimerSessionLogResult> LogStoppedSessionAsync(
         TimeSpan duration,
@@ -20,7 +22,14 @@ public sealed class TimerSessionLogService(
     {
         var targetType = timer.TargetType;
         var targetId = timer.TargetId;
-        var boardId = timer.BoardItemId ?? await ResolveBoardItemIdFromTitleAsync(targetType, targetId, cancellationToken);
+        BoardSnapshot? snapshot = null;
+        Guid? boardId = timer.BoardItemId;
+        if (boardId is null && !string.IsNullOrEmpty(targetId))
+        {
+            snapshot = await boardData.GetSnapshotAsync(cancellationToken);
+            boardId = ResolveBoardItemIdFromTitle(targetType, targetId, snapshot);
+        }
+
         var boardError = false;
         var boardProgressed = false;
 
@@ -28,7 +37,7 @@ public sealed class TimerSessionLogService(
         {
             try
             {
-                boardProgressed = await UpdateBoardItemProgressAsync(id, targetType, cancellationToken);
+                boardProgressed = await UpdateBoardItemProgressAsync(id, targetType, snapshot, cancellationToken);
                 if (boardProgressed)
                 {
                     timer.SetManualTarget(null);
@@ -94,19 +103,27 @@ public sealed class TimerSessionLogService(
         }
     }
 
-    private async Task<bool> UpdateBoardItemProgressAsync(Guid id, string targetType, CancellationToken cancellationToken)
+    private async Task<bool> UpdateBoardItemProgressAsync(
+        Guid id,
+        string targetType,
+        BoardSnapshot? snapshot,
+        CancellationToken cancellationToken)
     {
-        var snapshot = await boardData.GetSnapshotAsync(cancellationToken);
-
         if (targetType == "Habit")
         {
             var updated = await boardData.IncrementHabitPlusAsync(id, cancellationToken);
             return updated is not null;
         }
 
+        if (targetType is not ("Daily" or "Todo"))
+        {
+            return false;
+        }
+
+        var board = snapshot ?? await boardData.GetSnapshotAsync(cancellationToken);
         if (targetType == "Daily")
         {
-            var daily = snapshot.Dailies.FirstOrDefault(d => d.Id == id);
+            var daily = board.Dailies.FirstOrDefault(d => d.Id == id);
             if (daily is { IsCompleted: false })
             {
                 var updated = await boardData.ToggleItemAsync(BoardSection.Daily, id, cancellationToken);
@@ -115,32 +132,20 @@ public sealed class TimerSessionLogService(
             return false;
         }
 
-        if (targetType == "Todo")
+        var todo = board.Todos.FirstOrDefault(t => t.Id == id);
+        if (todo is { IsCompleted: false })
         {
-            var todo = snapshot.Todos.FirstOrDefault(t => t.Id == id);
-            if (todo is { IsCompleted: false })
-            {
-                var updated = await boardData.ToggleItemAsync(BoardSection.Todo, id, cancellationToken);
-                return updated is not null;
-            }
-            return false;
+            var updated = await boardData.ToggleItemAsync(BoardSection.Todo, id, cancellationToken);
+            return updated is not null;
         }
-
         return false;
     }
 
-    private async Task<Guid?> ResolveBoardItemIdFromTitleAsync(
+    private static Guid? ResolveBoardItemIdFromTitle(
         string? targetType,
-        string? title,
-        CancellationToken cancellationToken)
+        string title,
+        BoardSnapshot snapshot)
     {
-        if (string.IsNullOrEmpty(title))
-        {
-            return null;
-        }
-
-        var snapshot = await boardData.GetSnapshotAsync(cancellationToken);
-
         return targetType switch
         {
             "Habit" => snapshot.Habits.FirstOrDefault(h => string.Equals(h.Title, title, StringComparison.Ordinal))?.Id,

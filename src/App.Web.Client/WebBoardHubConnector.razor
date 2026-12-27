@@ -1,6 +1,6 @@
 @inject IJSRuntime JS
 @inject BoardRemoteNotifyBridge RefreshBridge
-@inject IInitialBoardLoadGate InitialBoardLoad
+@inject BoardInitialLoadSignal InitialBoardLoad
 @inject BoardSyncStatus SyncStatus
 @inject BoardSyncPausePreference PausePreference
 @inject IClientSessionProvider SessionProvider
@@ -11,6 +11,7 @@
 @implements IAsyncDisposable
 
 @code {
+    private readonly SemaphoreSlim _hubGate = new(1, 1);
     private DotNetObjectReference<BoardRemoteNotifyBridge>? _dotNetRef;
     private bool _hubStarted;
     private bool _visibilityStarted;
@@ -75,29 +76,11 @@
 
         _visibilityStarted = true;
         _dotNetRef ??= DotNetObjectReference.Create(RefreshBridge);
-        try
-        {
-            await JS.InvokeVoidAsync(
-                "habitinatorLoadScript",
-                "_content/App.Shared.RCL/js/boardVisibility.js");
-            await JS.InvokeVoidAsync("HabitinatorBoardVisibility.start", _dotNetRef);
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (JSException)
-        {
-            // Ignored during page navigation.
-        }
+        await JsInvokeSafe.InvokeVoidAsync(
+            JS,
+            "habitinatorLoadScript",
+            "_content/App.Shared.RCL/js/boardVisibility.js");
+        await JsInvokeSafe.InvokeVoidAsync(JS, "HabitinatorBoardVisibility.start", _dotNetRef);
     }
 
     private async Task StartHubAsync()
@@ -107,60 +90,57 @@
             return;
         }
 
-        _hubStarted = true;
-        _dotNetRef ??= DotNetObjectReference.Create(RefreshBridge);
+        await _hubGate.WaitAsync();
         try
         {
-            await Task.WhenAll(
-                ScriptLoaderJs.LoadAsync(JS, "lib/microsoft-signalr/signalr.min.js"),
-                ScriptLoaderJs.LoadAsync(JS, "js/boardHub.js"));
-            await JS.InvokeVoidAsync("HabitinatorBoardHub.start", _dotNetRef);
+            if (_hubStarted || !ShouldRunHub || SyncStatus.IsPaused)
+            {
+                return;
+            }
+
+            _dotNetRef ??= DotNetObjectReference.Create(RefreshBridge);
+            await ScriptLoaderJs.SafeLoadAsync(JS, "lib/microsoft-signalr/signalr.min.js");
+            await ScriptLoaderJs.SafeLoadAsync(JS, "js/boardHub.js");
+            if (await TryInvokeJsAsync("HabitinatorBoardHub.start", _dotNetRef))
+            {
+                _hubStarted = true;
+            }
         }
-        catch (JSDisconnectedException)
+        finally
         {
-            // Ignored during page navigation.
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (JSException)
-        {
-            // Ignored during page navigation.
+            _hubGate.Release();
         }
     }
 
     private async Task StopHubAsync()
     {
-        if (!_hubStarted)
-        {
-            return;
-        }
-
-        _hubStarted = false;
+        await _hubGate.WaitAsync();
         try
         {
-            await JS.InvokeVoidAsync("HabitinatorBoardHub.stop");
+            if (!_hubStarted)
+            {
+                return;
+            }
+
+            _hubStarted = false;
+            await JsInvokeSafe.InvokeVoidAsync(JS, "HabitinatorBoardHub.stop");
         }
-        catch (JSDisconnectedException)
+        finally
         {
-            // Ignored during page navigation.
+            _hubGate.Release();
         }
-        catch (JSException)
+    }
+
+    private async Task<bool> TryInvokeJsAsync(string identifier, params object?[] args)
+    {
+        try
         {
-            // Ignored during page navigation.
+            await JS.InvokeVoidAsync(identifier, args);
+            return true;
         }
-        catch (TaskCanceledException)
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or InvalidOperationException or JSException)
         {
-            // Ignored during page navigation.
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation.
+            return false;
         }
     }
 
@@ -172,6 +152,7 @@
         SessionProvider.Changed -= OnSessionChanged;
         await StopVisibilityAsync();
         await StopHubAsync();
+        _hubGate.Dispose();
 
         _dotNetRef?.Dispose();
         _dotNetRef = null;
@@ -185,26 +166,7 @@
         }
 
         _visibilityStarted = false;
-        try
-        {
-            await JS.InvokeVoidAsync("HabitinatorBoardVisibility.stop");
-        }
-        catch (JSDisconnectedException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (JSException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (TaskCanceledException)
-        {
-            // Ignored during page navigation.
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignored during page navigation.
-        }
+        await JsInvokeSafe.InvokeVoidAsync(JS, "HabitinatorBoardVisibility.stop");
     }
 
 }

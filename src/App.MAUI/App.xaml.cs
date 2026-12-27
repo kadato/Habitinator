@@ -22,6 +22,10 @@ public partial class App : Application
         return window;
     }
 
+    private static IServiceProvider? Services => IPlatformApplication.Current?.Services;
+
+    private static T? GetService<T>() where T : class => Services?.GetService<T>();
+
     private static void OnWindowStopped(object? sender, EventArgs e) => _ = DrainBeforeStoppingAsync();
 
     /// <summary>
@@ -31,7 +35,8 @@ public partial class App : Application
     /// </summary>
     private static async Task DrainBeforeStoppingAsync()
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        var sp = Services;
+        if (sp is null)
         {
             return;
         }
@@ -39,8 +44,8 @@ public partial class App : Application
         var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("App");
         try
         {
-            if (sp.GetService(typeof(IApiSession)) is not IApiSession { IsLocalOnly: true }
-                && sp.GetService(typeof(BoardSyncCoordinator)) is BoardSyncCoordinator sync)
+            if (sp.GetService<ApiSession>() is not { IsLocalOnly: true }
+                && sp.GetService<BoardSyncCoordinator>() is BoardSyncCoordinator sync)
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 await sync.RunPullAndDrainAsync(notifyOnProgress: false, cts.Token);
@@ -57,7 +62,7 @@ public partial class App : Application
         finally
         {
             SetSyncActive(false);
-            if (sp.GetService(typeof(MauiBoardHubService)) is MauiBoardHubService hub)
+            if (sp.GetService<MauiBoardHubService>() is MauiBoardHubService hub)
             {
                 try
                 {
@@ -84,14 +89,9 @@ public partial class App : Application
 
     private static void RequestLocalStoreReady()
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        if (GetService<IBoardLocalStoreLifecycle>() is { } store)
         {
-            return;
-        }
-
-        if (sp.GetService(typeof(IBoardLocalStoreLifecycle)) is IBoardLocalStoreLifecycle store)
-        {
-            _ = RunStartupTaskAsync(sp, "SQLite store init", store.EnsureStoreReadyAsync);
+            _ = RunStartupTaskAsync("SQLite store init", store.EnsureStoreReadyAsync);
         }
     }
 
@@ -126,22 +126,17 @@ public partial class App : Application
 
     private static void RequestHubAndSync()
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        if (GetService<ApiSession>() is { IsLocalOnly: true })
         {
             return;
         }
 
-        if (sp.GetService(typeof(IApiSession)) is IApiSession { IsLocalOnly: true })
+        if (GetService<MauiBoardHubService>() is { } hub)
         {
-            return;
+            _ = RunStartupTaskAsync("hub reconnect", hub.EnsureConnectedAsync);
         }
 
-        if (sp.GetService(typeof(MauiBoardHubService)) is MauiBoardHubService hub)
-        {
-            _ = RunStartupTaskAsync(sp, "hub reconnect", hub.EnsureConnectedAsync);
-        }
-
-        if (sp.GetService(typeof(BoardSyncCoordinator)) is BoardSyncCoordinator sync)
+        if (GetService<BoardSyncCoordinator>() is { } sync)
         {
             sync.RequestSync();
         }
@@ -149,12 +144,7 @@ public partial class App : Application
 
     private static void SetSyncActive(bool active)
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
-        {
-            return;
-        }
-
-        if (sp.GetService(typeof(IBoardSyncRequestor)) is IBoardSyncRequestor sync)
+        if (GetService<IBoardSyncRequestor>() is { } sync)
         {
             sync.SetActive(active);
         }
@@ -170,34 +160,24 @@ public partial class App : Application
 
     private static void RequestDailyReminderReschedule()
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
+        if (GetService<MauiDailyReminderService>() is { } scheduler)
         {
-            return;
-        }
-
-        if (sp.GetService(typeof(MauiDailyReminderService)) is MauiDailyReminderService scheduler)
-        {
-            _ = RunStartupTaskAsync(sp, "daily reminder reschedule", scheduler.SynchronizeAsync);
+            _ = RunStartupTaskAsync("daily reminder reschedule", scheduler.SynchronizeAsync);
         }
     }
 
     private static void RequestTodayDailiesWidgetRefresh()
     {
-        if (IPlatformApplication.Current?.Services is not IServiceProvider sp)
-        {
-            return;
-        }
-
-        if (sp.GetService(typeof(MauiTodayDailiesWidgetService)) is MauiTodayDailiesWidgetService widget)
+        if (GetService<MauiTodayDailiesWidgetService>() is { } widget)
         {
             widget.Start();
             widget.RequestRefresh();
         }
     }
 
-    private static async Task RunStartupTaskAsync(IServiceProvider services, string name, Func<CancellationToken, Task> task)
+    private static async Task RunStartupTaskAsync(string name, Func<CancellationToken, Task> task)
     {
-        var logger = services.GetService<ILoggerFactory>()?.CreateLogger("App");
+        var logger = GetService<ILoggerFactory>()?.CreateLogger("App");
         try
         {
             await task(CancellationToken.None);

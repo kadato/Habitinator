@@ -22,7 +22,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
     private readonly ILogger<MauiTodayDailiesWidgetService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
-    private readonly object _disposeLock = new();
+    private readonly Lock _disposeLock = new();
 
     private int _refreshRequested;
     private int _loopRunning;
@@ -98,7 +98,9 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
             return;
         }
 
-        _ = Task.Run(RunRefreshLoopAsync);
+        // The loop observes _shutdown.Token itself. Passing it to Task.Run would skip the
+        // loop's finally block when shutdown races with scheduling and leak the resources.
+        _ = Task.Run(RunRefreshLoopAsync, CancellationToken.None);
     }
 
     private async Task RunRefreshLoopAsync()
@@ -147,7 +149,7 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
         {
             if (!_session.IsReady)
             {
-                await _session.LoadAsync();
+                await _session.LoadAsync(cancellationToken);
             }
 
             var isSignedIn = _session.IsLoggedIn;
@@ -157,8 +159,8 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
             {
                 // The board's first read owns the DB gate. A widget read before it adds about a
                 // second to first paint on a phone.
-                await _initialLoad.WaitForCompletionAsync(TimeSpan.FromSeconds(5));
-                var snapshot = await _board.GetSnapshotAsync();
+                await _initialLoad.WaitForCompletionAsync(TimeSpan.FromSeconds(5), cancellationToken);
+                var snapshot = await _board.GetSnapshotAsync(cancellationToken);
                 dailies = snapshot.Dailies;
             }
 

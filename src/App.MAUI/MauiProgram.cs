@@ -67,7 +67,6 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddHabitinatorMudServices();
         var apiBase = MauiAppSettings.ResolveApiBaseUrl(builder.Configuration).TrimEnd('/') + "/";
-        builder.Services.AddSingleton<AuthTokenStore>();
         builder.Services.AddSingleton<ILocalSettingsStore, MauiLocalSettingsStore>();
         builder.Services.AddSingleton(sp =>
             new MauiApiEndpointOptions(apiBase, sp.GetRequiredService<ILocalSettingsStore>()));

@@ -5,23 +5,23 @@ namespace App.MAUI.Services;
 ///     Parallel HTTP 401s, see <see cref="ClearSessionOnUnauthorizedHandler" />, must not run
 ///     <c>Remove</c>/<c>Set</c> concurrently.
 /// </summary>
-public sealed class AuthTokenStore
+public static class AuthTokenStore
 {
     private const int IoRetries = 3;
     private static readonly SemaphoreSlim StorageLock = new(1, 1);
     private static readonly CachedSecret Token = new("habitinator.jwt");
     private static readonly CachedSecret Email = new("habitinator.email");
 
-    public Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
+    public static Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default) =>
         Token.GetAsync(cancellationToken);
 
-    public Task SetAccessTokenAsync(string? token, CancellationToken cancellationToken = default) =>
+    public static Task SetAccessTokenAsync(string? token, CancellationToken cancellationToken = default) =>
         Token.SetAsync(token, cancellationToken);
 
-    public Task<string?> GetEmailAsync(CancellationToken cancellationToken = default) =>
+    public static Task<string?> GetEmailAsync(CancellationToken cancellationToken = default) =>
         Email.GetAsync(cancellationToken);
 
-    public Task SetEmailAsync(string? email, CancellationToken cancellationToken = default) =>
+    public static Task SetEmailAsync(string? email, CancellationToken cancellationToken = default) =>
         Email.SetAsync(email, cancellationToken);
 
     /// <summary>

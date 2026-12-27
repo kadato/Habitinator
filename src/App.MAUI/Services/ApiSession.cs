@@ -13,7 +13,6 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
     private readonly BoardSyncCoordinator _sync;
     private readonly BoardSyncStatus _syncStatus;
     private readonly BoardSyncPausePreference _pause;
-    private readonly AuthTokenStore _store;
     private readonly ILocalSettingsStore _localSettings;
     private readonly MauiApiEndpointOptions _apiEndpoint;
     private readonly IUserActivityLogService _activityLog;
@@ -24,7 +23,6 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
     private readonly Lazy<Task> _load;
 
     public ApiSession( // NOSONAR: DI constructor. The container resolves each dependency, and a wrapper type would only hide the registrations.
-        AuthTokenStore store,
         ILocalSettingsStore localSettings,
         MauiApiEndpointOptions apiEndpoint,
         MauiBoardHubService hub,
@@ -37,7 +35,6 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
         IActivityStatisticsReader stats,
         ILogger<ApiSession> logger)
     {
-        _store = store;
         _localSettings = localSettings;
         _apiEndpoint = apiEndpoint;
         _hub = hub;
@@ -75,13 +72,13 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
         string? e = null;
         try
         {
-            t = await _store.GetAccessTokenAsync(cancellationToken);
+            t = await AuthTokenStore.GetAccessTokenAsync(cancellationToken);
             // The access token carries the email, so a signed-in start needs one encrypted read.
             // Only fall back to the stored copy when the token has no email claim.
             e = JwtAccessTokenDisplayClaims.TryGetEmail(t);
             if (string.IsNullOrEmpty(e))
             {
-                e = await _store.GetEmailAsync(cancellationToken);
+                e = await AuthTokenStore.GetEmailAsync(cancellationToken);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -132,8 +129,8 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
         try
         {
             _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
-            await _store.SetAccessTokenAsync(response.AccessToken, cancellationToken);
-            await _store.SetEmailAsync(response.Email, cancellationToken);
+            await AuthTokenStore.SetAccessTokenAsync(response.AccessToken, cancellationToken);
+            await AuthTokenStore.SetEmailAsync(response.Email, cancellationToken);
             IsLoggedIn = true;
             IsLocalOnly = false;
             Email = response.Email;
@@ -154,8 +151,8 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
         try
         {
             await _hub.DisconnectAsync(cancellationToken);
-            await _store.SetAccessTokenAsync(null, cancellationToken);
-            await _store.SetEmailAsync(null, cancellationToken);
+            await AuthTokenStore.SetAccessTokenAsync(null, cancellationToken);
+            await AuthTokenStore.SetEmailAsync(null, cancellationToken);
             _localSettings.Write(LocalOnlyMode.SettingsKey, "1");
             _syncStatus.ClearSyncState();
             IsLoggedIn = true;
@@ -304,8 +301,8 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
             await _localBoard.ClearAllLocalStateAsync(cancellationToken);
             _syncStatus.ClearSyncState();
             _localSettings.Write(LocalOnlyMode.SettingsKey, string.Empty);
-            await _store.SetAccessTokenAsync(null, cancellationToken);
-            await _store.SetEmailAsync(null, cancellationToken);
+            await AuthTokenStore.SetAccessTokenAsync(null, cancellationToken);
+            await AuthTokenStore.SetEmailAsync(null, cancellationToken);
             IsLoggedIn = false;
             IsLocalOnly = false;
             Email = null;
@@ -327,7 +324,7 @@ public sealed class ApiSession : IClientSessionProvider, IDisposable
             // different account cannot read the previous account's server aggregates.
             InvalidateStatsCache();
 
-            await _store.SetAccessTokenAsync(null, cancellationToken);
+            await AuthTokenStore.SetAccessTokenAsync(null, cancellationToken);
             IsLoggedIn = false;
             IsLocalOnly = false;
             // The local mirror and the outbox stay on disk. The client replays them at the next sign in.

@@ -4,7 +4,6 @@ using App.Shared.RCL.Services.Board.Local;
 namespace App.MAUI.Services;
 
 public sealed class MauiCurrentUserKeyProvider(
-    AuthTokenStore tokens,
     ILocalSettingsStore localSettings) : ICurrentUserKeyProvider
 {
     private sealed record CachedKey(string Token, string? Key);
@@ -20,7 +19,7 @@ public sealed class MauiCurrentUserKeyProvider(
     {
         // The access token carries the email, so the common signed-in path needs one
         // encrypted read. The stored copy is only a fallback for tokens without the claim.
-        var jwt = await tokens.GetAccessTokenAsync(cancellationToken);
+        var jwt = await AuthTokenStore.GetAccessTokenAsync(cancellationToken);
         if (!string.IsNullOrEmpty(jwt))
         {
             if (_cached is { } cached && string.Equals(cached.Token, jwt, StringComparison.Ordinal))
@@ -31,7 +30,7 @@ public sealed class MauiCurrentUserKeyProvider(
             var fromJwt = JwtAccessTokenDisplayClaims.TryGetEmail(jwt);
             var email = !string.IsNullOrWhiteSpace(fromJwt)
                 ? fromJwt
-                : await tokens.GetEmailAsync(cancellationToken);
+                : await AuthTokenStore.GetEmailAsync(cancellationToken);
             var key = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToUpperInvariant();
             _cached = new CachedKey(jwt, key);
             return key;
@@ -43,7 +42,7 @@ public sealed class MauiCurrentUserKeyProvider(
             return LocalOnlyMode.UserKey;
         }
 
-        var fallbackEmail = await tokens.GetEmailAsync(cancellationToken);
+        var fallbackEmail = await AuthTokenStore.GetEmailAsync(cancellationToken);
         return string.IsNullOrWhiteSpace(fallbackEmail) ? null : fallbackEmail.Trim().ToUpperInvariant();
     }
 
@@ -54,6 +53,6 @@ public sealed class MauiCurrentUserKeyProvider(
             return false;
         }
 
-        return !string.IsNullOrEmpty(await tokens.GetAccessTokenAsync(cancellationToken));
+        return !string.IsNullOrEmpty(await AuthTokenStore.GetAccessTokenAsync(cancellationToken));
     }
 }

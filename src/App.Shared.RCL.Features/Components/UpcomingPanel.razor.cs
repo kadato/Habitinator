@@ -1,13 +1,12 @@
-#pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
+#pragma warning disable CA1859 // Private helpers expose collection interfaces to the Razor markup.
 using System.Globalization;
 
-using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
-using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 using MudBlazor;
@@ -41,7 +40,7 @@ public partial class UpcomingPanel : IDisposable
     private DayOfWeek _weekStartDay = DayOfWeek.Monday;
     private IReadOnlyList<DailyItem> _selectedDailiesCache = [];
     private IReadOnlyList<TodoItem> _selectedTodosCache = [];
-    private Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)> _cellCache = new();
+    private Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)> _cellCache = [];
     private int _visibleYear;
     private int _visibleMonth;
     private DateOnly _selected;
@@ -175,7 +174,7 @@ public partial class UpcomingPanel : IDisposable
         _remoteBoardRefresh = Services.GetService(typeof(IRemoteBoardRefreshService)) as IRemoteBoardRefreshService;
         _remoteBoardRefresh?.RegisterForRemoteRefresh(HandleRemoteBoardRefreshedAsync);
 
-        ApplyQueryDate();
+        var queryDateApplied = ApplyQueryDate();
         var paintedFromCache = false;
         if (BoardData.TryGetCachedSnapshot(out var cached) && cached is not null)
         {
@@ -192,8 +191,20 @@ public partial class UpcomingPanel : IDisposable
         ApplyQueryDate();
         if (paintedFromCache)
         {
+            if (!queryDateApplied)
+            {
+                _calInit = false;
+            }
+
             // Re-apply with the resolved local day, week start, view state, and filter state.
-            await RefreshAsync();
+            try
+            {
+                await RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                await HandleLoadErrorAsync(ex);
+            }
         }
         else
         {
@@ -203,21 +214,12 @@ public partial class UpcomingPanel : IDisposable
 
     private void HandleHistoryPerformed(object? sender, EventArgs e)
     {
-        _ = InvokeAsync(async () =>
-        {
-            try
-            {
-                await RefreshAsync();
-                StateHasChanged();
-            }
-            catch
-            {
-                // Keep the current view if refresh fails.
-            }
-        });
+        _ = InvokeAsync(RefreshAndRenderAsync);
     }
 
-    private Task HandleRemoteBoardRefreshedAsync() => InvokeAsync(async () =>
+    private Task HandleRemoteBoardRefreshedAsync() => InvokeAsync(RefreshAndRenderAsync);
+
+    private async Task RefreshAndRenderAsync()
     {
         try
         {
@@ -226,9 +228,9 @@ public partial class UpcomingPanel : IDisposable
         }
         catch
         {
-            // Keep the current view on background refresh error.
+            // Keep the current view if refresh fails.
         }
-    });
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -388,7 +390,7 @@ public partial class UpcomingPanel : IDisposable
         _todayRemainingCache = 0;
         _selectedDailiesCache = [];
         _selectedTodosCache = [];
-        _cellCache = new();
+        _cellCache = [];
     }
 
     /// <summary>Seeds the visible month from today when the calendar has no month yet.</summary>
@@ -451,14 +453,15 @@ public partial class UpcomingPanel : IDisposable
         _ => new HashSet<DateOnly>(DayStripCells())
     };
 
-    private static void AddDailiesToCells(
+    private void AddDailiesToCells(
         BoardSnapshot snapshot,
         HashSet<DateOnly> allDates,
         Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
     {
         foreach (var item in snapshot.Dailies)
         {
-            foreach (var date in allDates.Where(date => DailySchedule.IsScheduledOrPostponedOn(item, date)))
+            foreach (var date in allDates.Where(date => DailySchedule.IsScheduledOrPostponedOn(item, date)
+                && (date != _today || !DailySchedule.IsSkippedOn(item, _today))))
             {
                 byDate[date].Dailies.Add(item);
             }
@@ -493,9 +496,9 @@ public partial class UpcomingPanel : IDisposable
         Dictionary<DateOnly, (List<DailyItem> Dailies, List<TodoItem> Todos)> byDate)
     {
         var next = new Dictionary<DateOnly, (IReadOnlyList<DailyItem> Dailies, IReadOnlyList<TodoItem> Todos)>(byDate.Count);
-        foreach (var kv in byDate)
+        foreach (var (date, bucket) in byDate)
         {
-            next[kv.Key] = (kv.Value.Dailies, kv.Value.Todos);
+            next[date] = (bucket.Dailies, bucket.Todos);
         }
 
         return next;
@@ -526,12 +529,24 @@ public partial class UpcomingPanel : IDisposable
         }
         catch (Exception ex)
         {
-            _error = ex.Message;
-            try { await Notifier.NotifyAsync(Loc.Stats["Couldn't load schedule. Try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
+            await HandleLoadErrorAsync(ex);
         }
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task HandleLoadErrorAsync(Exception ex)
+    {
+        _error = ex.Message;
+        try
+        {
+            await Notifier.NotifyAsync(Loc.Stats["Couldn't load schedule. Try again."], Severity.Error);
+        }
+        catch (Exception)
+        {
+            // Best-effort toast. Fallback UI already indicates the failure.
         }
     }
 
@@ -543,11 +558,15 @@ public partial class UpcomingPanel : IDisposable
             var prefs = await PreferencesService.GetFastAsync();
             _weekStartDay = prefs.WeekStartDay;
         }
-        catch
+        catch (Exception ex)
         {
+            LogBestEffort(ex, "Could not load the week start preference. Using Monday.");
             _weekStartDay = DayOfWeek.Monday;
         }
     }
+
+    private void LogBestEffort(Exception ex, string message) =>
+        (Services.GetService(typeof(ILogger<UpcomingPanel>)) as ILogger<UpcomingPanel>)?.LogDebug(ex, "{Message}", message);
 
     private void SetFilter(UpcomingFilter filter)
     {
@@ -570,8 +589,9 @@ public partial class UpcomingPanel : IDisposable
         {
             state = await ViewState.GetAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogBestEffort(ex, "Could not load the saved upcoming view state.");
             return;
         }
 
@@ -602,9 +622,10 @@ public partial class UpcomingPanel : IDisposable
         {
             await ViewState.SetAsync(new UpcomingViewState(_view.ToString(), _filter.ToString()));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Ignored. The view does not persist.
+            LogBestEffort(ex, "Could not save the upcoming view state.");
         }
     }
 

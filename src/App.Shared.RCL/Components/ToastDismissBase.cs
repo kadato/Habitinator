@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components.Web;
 
 namespace App.Shared.RCL.Components;
 
-/// <summary>Shared tap, swipe, and keyboard dismissal for toast bodies.</summary>
+/// <summary>Shared tap and swipe dismissal for toast bodies.</summary>
 public abstract class ToastDismissBase : ComponentBase
 {
     /// <summary>Invoked when the toast body is activated or swiped away.</summary>
@@ -52,15 +52,5 @@ public abstract class ToastDismissBase : ComponentBase
         }
 
         return HandleDismiss();
-    }
-
-    protected Task HandleKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key is " " or "Enter")
-        {
-            return HandleDismiss();
-        }
-
-        return Task.CompletedTask;
     }
 }

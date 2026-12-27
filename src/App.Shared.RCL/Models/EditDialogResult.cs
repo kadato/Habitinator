@@ -7,42 +7,43 @@ public enum EditDialogAction
     Delete
 }
 
-public record EditDailyDialogResult(
-    EditDialogAction Action,
-    string Title,
-    string? Notes,
-    string? Tags,
-    DateOnly? StartDate,
-    DailyRepeatType Repeat,
-    int RepeatInterval,
-    string? ChecklistJson,
-    int Counter,
-    int Weekdays = 0
-);
+public record EditDailyDialogResult(EditDialogAction Action);
 
-public record EditHabitDialogResult(
-    EditDialogAction Action,
-    string Title,
-    string? Notes,
-    string? Tags,
-    bool TrackPlus,
-    bool TrackMinus,
-    HabitResetPeriod ResetPeriod,
-    int Counter,
-    int NegativeCounter,
-    string? ChecklistJson,
-    int? TargetCount = null,
-    int Weekdays = 0
-);
+#pragma warning disable S107, S1172, CA1801 // Compatibility constructors keep existing dialog call sites compiling.
+public record EditHabitDialogResult(EditDialogAction Action)
+{
+    public EditHabitDialogResult(
+        EditDialogAction action,
+        string title,
+        string? notes,
+        string? tags,
+        bool trackPlus,
+        bool trackMinus,
+        HabitResetPeriod resetPeriod,
+        int counter,
+        int negativeCounter,
+        string? checklistJson,
+        int? targetCount = null,
+        int weekdays = 0) : this(action)
+    {
+        _ = (title, notes, tags, trackPlus, trackMinus, resetPeriod, counter, negativeCounter, checklistJson, targetCount, weekdays);
+    }
+}
 
-public record EditTodoDialogResult(
-    EditDialogAction Action,
-    string Title,
-    string? Notes,
-    string? Tags,
-    string? ChecklistJson,
-    DateOnly? DueDate,
-    TodoRepeatType Repeat = TodoRepeatType.None,
-    int RepeatInterval = 1,
-    DateOnly? RepeatEndDate = null
-);
+public record EditTodoDialogResult(EditDialogAction Action)
+{
+    public EditTodoDialogResult(
+        EditDialogAction action,
+        string title,
+        string? notes,
+        string? tags,
+        string? checklistJson,
+        DateOnly? dueDate,
+        TodoRepeatType repeat = TodoRepeatType.None,
+        int repeatInterval = 1,
+        DateOnly? repeatEndDate = null) : this(action)
+    {
+        _ = (title, notes, tags, checklistJson, dueDate, repeat, repeatInterval, repeatEndDate);
+    }
+}
+#pragma warning restore S107, S1172, CA1801

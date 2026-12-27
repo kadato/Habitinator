@@ -57,7 +57,6 @@
     private MudTextField<string>? _titleInput;
     private DotNetObjectReference<EditDialogHeader>? _swipeRef;
     private ElementReference _headerRef;
-    private bool _swipeStarted;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -76,12 +75,8 @@
                 }
             }
 
-            if (!_swipeStarted)
-            {
-                _swipeStarted = true;
-                _swipeRef = DotNetObjectReference.Create(this);
-                await ModalSwipeJs.SafeInitSheetAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
-            }
+            _swipeRef = DotNetObjectReference.Create(this);
+            await ModalSwipeJs.SafeInitSheetAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
         }
     }
 

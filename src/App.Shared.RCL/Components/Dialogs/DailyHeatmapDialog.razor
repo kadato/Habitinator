@@ -283,29 +283,21 @@
 
     private async Task<bool> TryLoadOfflineFallbackAsync(int version)
     {
-        var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
-        if (offline is null)
+        var (loaded, data) = await LoadOfflineDataAsync(version);
+        if (!loaded)
         {
             return false;
         }
 
-        try
+        if (data is null)
         {
-            var data = await offline.BuildDailyContributionsAsync(_selectedPeriodKey, null);
-            if (version != _loadVersion)
-            {
-                return true;
-            }
-
-            ApplyContributionData(data);
-            _error = null;
-            await NotifySafeAsync(Loc.Dialogs["Offline: showing locally computed heatmap."], MudBlazor.Severity.Warning);
             return true;
         }
-        catch
-        {
-            return false;
-        }
+
+        ApplyContributionData(data);
+        _error = null;
+        await NotifySafeAsync(Loc.Dialogs["Offline: showing locally computed heatmap."], MudBlazor.Severity.Warning);
+        return true;
     }
 
     private void LogFallback(Exception ex, string message) =>
@@ -422,31 +414,41 @@
 
     private async Task<bool> TryPaintLocalAsync(int loadVersion)
     {
+        var (loaded, data) = await LoadOfflineDataAsync(loadVersion);
+        if (!loaded)
+        {
+            return false;
+        }
+
+        if (data is null)
+        {
+            return true;
+        }
+
+        ApplyContributionData(data);
+        _error = null;
+        _loading = false;
+        await InvokeAsync(StateHasChanged);
+        return true;
+    }
+
+    private async Task<(bool Loaded, DailyContributionsViewDto? Data)> LoadOfflineDataAsync(int version)
+    {
         var offline = ServiceProvider.GetService<OfflineActivityStatisticsProvider>();
         if (offline is null)
         {
-            return false;
+            return (false, null);
         }
 
         try
         {
             var data = await offline.BuildDailyContributionsAsync(_selectedPeriodKey, null);
-            if (loadVersion != _loadVersion)
-            {
-                // A newer load or period change already took over.
-                return true;
-            }
-
-            ApplyContributionData(data);
-            _error = null;
-            _loading = false;
-            await InvokeAsync(StateHasChanged);
-            return true;
+            return version != _loadVersion ? (true, null) : (true, data);
         }
         catch
         {
-            // Fall through to the server read below.
-            return false;
+            // Fall through to the server read.
+            return (false, null);
         }
     }
 

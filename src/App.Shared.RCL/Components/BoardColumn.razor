@@ -289,13 +289,6 @@
             }
         </div>
     </MudCardContent>
-
-    @if (!string.IsNullOrEmpty(GetFooterText()))
-    {
-        <MudCardActions Class="board-col-foot pb-3 pt-0">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">@GetFooterText()</MudText>
-        </MudCardActions>
-    }
 </MudCard>
 
 @code {

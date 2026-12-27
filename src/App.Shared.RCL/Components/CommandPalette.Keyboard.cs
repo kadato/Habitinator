@@ -1,4 +1,3 @@
-#pragma warning disable S8949, S6966, S2325, IDE0028
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.CommandPalette;
 using App.Shared.RCL.Services.Js;
@@ -50,8 +49,8 @@ public partial class CommandPalette
                 await MoveSelectionAsync(-5);
                 break;
 
-            case "Enter":
-                await ExecuteSelectedAsync();
+            case "Enter" when SelectedItem is not null:
+                await ExecuteItemAsync(SelectedItem);
                 break;
 
             case "ArrowRight" when SelectedItem?.ChildrenProvider is not null:
@@ -84,17 +83,20 @@ public partial class CommandPalette
         if (_pendingChord)
         {
             _pendingChord = false;
-            var path = e.Key.ToLowerInvariant() switch
+            var commandId = e.Key.ToLowerInvariant() switch
             {
-                "b" => "/",
-                "s" => "/stats",
-                "u" => "/upcoming",
-                "p" => "/settings",
+                "b" => "nav-board",
+                "s" => "nav-stats",
+                "u" => "nav-upcoming",
+                "p" => "nav-settings",
                 _ => null
             };
-            if (path is not null && string.IsNullOrWhiteSpace(_query))
+            var isChordPrefixQuery = string.IsNullOrWhiteSpace(_query)
+                || string.Equals(_query, "g", StringComparison.OrdinalIgnoreCase);
+            if (commandId is not null && isChordPrefixQuery)
             {
-                var nav = _rootItems.FirstOrDefault(c => c.Id == $"nav-{PathToNavId(path)}");
+                _query = string.Empty;
+                var nav = _rootItems.FirstOrDefault(c => c.Id == commandId);
                 if (nav?.Action is not null)
                 {
                     await SaveRecentAsync(nav.Id);
@@ -116,15 +118,6 @@ public partial class CommandPalette
 
         return false;
     }
-
-    private static string PathToNavId(string path) => path switch
-    {
-        "/" => "board",
-        "/stats" => "stats",
-        "/upcoming" => "upcoming",
-        "/settings" => "settings",
-        _ => "board"
-    };
 
     private async Task<bool> HandleCreationShortcutAsync(KeyboardEventArgs e)
     {
@@ -175,11 +168,6 @@ public partial class CommandPalette
         await CommandPaletteJs.SafeScrollSelectedIntoViewAsync(JS, SelectedItemId);
     }
 
-    private Task ExecuteSelectedAsync()
-    {
-        return SelectedItem is not null ? ExecuteItemAsync(SelectedItem) : Task.CompletedTask;
-    }
-
     private string? _escapeNotice;
 
     private async Task HandleEscapeAsync()
@@ -213,35 +201,27 @@ public partial class CommandPalette
 
     private async Task ExecuteItemAsync(CommandItem item)
     {
-        if (item.PrimaryAction is not null)
-        {
-            await SaveRecentAsync(item.Id);
-            try
-            {
-                await item.PrimaryAction();
-            }
-            catch (Exception ex)
-            {
-                // Action hosts already notify. Keep the palette stable and record the failure.
-                Logger.LogWarning(ex, "Command {CommandId} failed.", item.Id);
-            }
-        }
-        else if (item.ChildrenProvider is not null)
+        if (item.PrimaryAction is null && item.ChildrenProvider is not null)
         {
             await DrillDownAsync(item);
+            return;
         }
-        else if (item.Action is not null)
+
+        var action = item.PrimaryAction ?? item.Action;
+        if (action is null)
         {
-            await SaveRecentAsync(item.Id);
-            try
-            {
-                await item.Action();
-            }
-            catch (Exception ex)
-            {
-                // Action hosts already notify. Keep the palette stable and record the failure.
-                Logger.LogWarning(ex, "Command {CommandId} failed.", item.Id);
-            }
+            return;
+        }
+
+        await SaveRecentAsync(item.Id);
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            // Action hosts already notify. Keep the palette stable and record the failure.
+            Logger.LogWarning(ex, "Command {CommandId} failed.", item.Id);
         }
     }
 

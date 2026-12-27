@@ -1,6 +1,5 @@
 #pragma warning disable MUD0012
 
-using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
@@ -10,7 +9,6 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using MudBlazor;
 using MudBlazor.Services;
 
 using NSubstitute;
@@ -52,7 +50,7 @@ public sealed class EditDialogTagPickerTests : IAsyncDisposable
             Tags = "alpha,home",
             HabitWeekdays = HabitSchedule.EveryDay,
         };
-        var provider = await ShowDialogAsync(item);
+        var provider = await EditDialogTestHelper.ShowEditHabitDialogAsync(_ctx, _boardData, item);
 
         provider.FindAll(".habit-tag-chip__text").Select(e => e.TextContent.Trim()).Should().Equal("alpha", "home");
 
@@ -71,19 +69,5 @@ public sealed class EditDialogTagPickerTests : IAsyncDisposable
                 Arg.Is<UpdateHabitArgs>(args => args.Tags == null),
                 Arg.Any<CancellationToken>()));
         provider.FindAll(".habit-tag-chip").Should().BeEmpty();
-    }
-
-    private async Task<IRenderedComponent<MudDialogProvider>> ShowDialogAsync(HabitItem item)
-    {
-        _boardData.UpdateHabitAsync(Arg.Any<Guid>(), Arg.Any<UpdateHabitArgs>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(item));
-
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogs = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<EditHabitDialog> { { x => x.Item, item } };
-
-        await provider.InvokeAsync(async () => await dialogs.ShowAsync<EditHabitDialog>(string.Empty, parameters));
-        await provider.WaitForStateAsync(() => provider.Markup.Contains("Due days"), TimeSpan.FromSeconds(5));
-        return provider;
     }
 }

@@ -206,36 +206,24 @@
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex.Message);
+            _confirmDiscardId = null;
+            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't discard the change."], Severity.Error);
         }
     }
 
-    private async Task RetryAsync(Guid operationId)
+    private Task RetryAsync(Guid operationId) =>
+        RetryCoreAsync(board => board.RetryOutboxOperationAsync(operationId));
+
+    private Task RetryAllAsync() =>
+        RetryCoreAsync(board => board.RetryAllOutboxOperationsAsync());
+
+    private async Task RetryCoreAsync(Func<LocalFirstBoardDataService, Task> retry)
     {
         try
         {
             if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
             {
-                await board.RetryOutboxOperationAsync(operationId);
-                Pending = await board.GetPendingOutboxAsync();
-                StateHasChanged();
-            }
-
-            SyncRequestor.RequestSync();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex.Message);
-            await Notifier.NotifyAsync(Loc.Dialogs["Couldn't retry the change."], Severity.Error);
-        }
-    }
-
-    private async Task RetryAllAsync()
-    {
-        try
-        {
-            if (Services.GetService(typeof(LocalFirstBoardDataService)) is LocalFirstBoardDataService board)
-            {
-                await board.RetryAllOutboxOperationsAsync();
+                await retry(board);
                 Pending = await board.GetPendingOutboxAsync();
                 StateHasChanged();
             }

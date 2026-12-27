@@ -11,7 +11,7 @@
     @if (_open)
     {
         <div class="hab-advanced__body">
-            <TagPicker Tags="@Tags" TagsChanged="OnTagsChangedAsync" TriggerId="@TriggerId" @ref="_tagPicker" />
+            <TagPicker Tags="@Tags" TagsChanged="@TagsChanged" TriggerId="@TriggerId" @ref="_tagPicker" />
         </div>
     }
 </div>
@@ -47,6 +47,4 @@
         _open = !_open;
         return OpenChanged.InvokeAsync(_open);
     }
-
-    private Task OnTagsChangedAsync(string value) => TagsChanged.InvokeAsync(value);
 }

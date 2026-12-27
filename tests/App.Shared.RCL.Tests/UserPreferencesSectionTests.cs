@@ -34,10 +34,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         _ctx.Services.AddSingleton<IUserNotifier>(_notifier);
         _ctx.Services.AddSingleton<IUserTimeZoneService>(_timeZoneService);
 
-        // Render PopoverProvider to satisfy MudBlazor dropdowns/pickers
         _ctx.Render<MudPopoverProvider>();
 
-        // Set default mocks for timezone service
         _timeZoneService.TimeZoneId.Returns("UTC");
         _timeZoneService.IsDetected.Returns(true);
         _timeZoneService.GetTimeZoneAbbreviation().Returns("UTC");
@@ -51,21 +49,17 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public void Renders_LoadingSkeletons_Initially()
     {
-        // Arrange
         var tcs = new TaskCompletionSource<UserPreferences>();
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(tcs.Task);
 
-        // Act
         var cut = _ctx.Render<UserPreferencesSection>();
 
-        // Assert
         cut.FindComponents<MudSkeleton>().Should().NotBeEmpty();
     }
 
     [Fact]
     public void Renders_Preferences_OnceLoaded()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DisplayName = "Jane Doe",
@@ -76,10 +70,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         };
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
-        // Act
         var cut = _ctx.Render<UserPreferencesSection>();
 
-        // Assert
         var textFields = cut.FindComponents<MudTextField<string>>();
         textFields.Should().Contain(f => f.Instance.Value == "Jane Doe");
         var dateFormatSelect = cut.FindComponents<MudSelect<string>>()[0];
@@ -95,14 +87,12 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var themeSwitch = cut.FindComponents<MudSwitch<bool>>()[0];
         // Preference is Dark, pinned, so "Sync with system" is OFF
         themeSwitch.Instance.Value.Should().BeFalse();
-        // The toggle button label should reflect the opposite of pinned, Light mode
         cut.Markup.Should().Contain("Light mode");
     }
 
     [Fact]
     public async Task AutoSaves_DisplayName_OnBlur()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DisplayName = "Jane Doe",
@@ -114,18 +104,15 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var displayNameField = cut.FindComponents<MudTextField<string>>()[0];
 
-        // Act - change display name and blur
         await cut.InvokeAsync(() => displayNameField.Instance.ValueChanged.InvokeAsync("Jane Smith"));
         await cut.InvokeAsync(() => displayNameField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.DisplayName == "Jane Smith"));
     }
 
     [Fact]
     public async Task AutoSaves_DateFormat_OnSelect()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DisplayName = "Jane Doe",
@@ -136,17 +123,14 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Change the date format in the select. The select saves on selection.
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("dd/MM/yyyy"));
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.DateFormat == "dd/MM/yyyy"));
     }
 
     [Fact]
     public async Task AutoSaves_DayStart_Immediately()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DayStartLocalTime = TimeSpan.FromHours(5)
@@ -156,17 +140,14 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var timePicker = cut.FindComponent<MudTimePicker>();
 
-        // Act - change time
         await cut.InvokeAsync(() => timePicker.Instance.TimeChanged.InvokeAsync(TimeSpan.FromHours(7)));
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.DayStartLocalTime == TimeSpan.FromHours(7)));
     }
 
     [Fact]
     public async Task AutoSaves_TimeZone_Immediately()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             TimeZoneOverrideId = "UTC"
@@ -176,10 +157,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var tzSelect = cut.FindComponents<MudSelect<string>>()[1];
 
-        // Act - change timezone
         await cut.InvokeAsync(() => tzSelect.Instance.ValueChanged.InvokeAsync("Europe/London"));
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.TimeZoneOverrideId == "Europe/London"));
         _timeZoneService.Received().SetOverride("Europe/London");
     }
@@ -187,7 +166,6 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public async Task AutoSaves_Theme_WhenTogglingOffSystemSync()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             Theme = AppTheme.System
@@ -202,17 +180,14 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         // Initial: Sync with system is ON
         themeSwitch.Instance.Value.Should().BeTrue();
 
-        // Act - turn off system sync, which pins to dark
         await cut.InvokeAsync(() => themeSwitch.Instance.ValueChanged.InvokeAsync(false));
 
-        // Assert - default pinned theme is Dark when unpinning
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.Theme == AppTheme.Dark));
     }
 
     [Fact]
     public async Task AutoSaves_Theme_WhenTogglingPinnedTheme()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             Theme = AppTheme.Dark
@@ -225,7 +200,7 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var themeSwitch = cut.FindComponents<MudSwitch<bool>>()[0];
         await cut.WaitForAssertionAsync(() => themeSwitch.Instance.Value.Should().BeFalse());
 
-        // Act - click the toggle button to switch from Dark to Light. Find it inside the
+        // Click the toggle button to switch from Dark to Light. Find it inside the
         // dispatcher so a render that finishes with the loaded preferences cannot replace
         // the button's event handler between the lookup and the click.
         await cut.InvokeAsync(() =>
@@ -234,14 +209,12 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
             themeBtn.Click();
         });
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.Theme == AppTheme.Light));
     }
 
     [Fact]
     public async Task Displays_ValidationError_IfDisplayNameTooLong()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DisplayName = "Jane Doe"
@@ -251,12 +224,10 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var displayNameField = cut.FindComponents<MudTextField<string>>()[0];
 
-        // Act - set long name and blur
         var longName = new string('A', 41);
         await cut.InvokeAsync(() => displayNameField.Instance.ValueChanged.InvokeAsync(longName));
         await cut.InvokeAsync(() => displayNameField.Instance.OnBlur.InvokeAsync(new Microsoft.AspNetCore.Components.Web.FocusEventArgs()));
 
-        // Assert
         displayNameField.Instance.Error.Should().BeTrue();
         displayNameField.Instance.ErrorText.Should().Be("Display name must be 40 characters or fewer.");
         await _preferencesService.DidNotReceiveWithAnyArgs().SaveAsync(null!);
@@ -265,7 +236,6 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public async Task Displays_ValidationError_IfDateFormatInvalid()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DateFormat = "yyyy-MM-dd"
@@ -275,10 +245,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Act - set invalid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("%"));
 
-        // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
         dateFormatField.Instance.ErrorText.Should().Be("Date format is not valid.");
         await _preferencesService.DidNotReceiveWithAnyArgs().SaveAsync(null!);
@@ -287,29 +255,23 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public void Renders_InvalidFormatError_Immediately_IfLoadedFormatIsInvalid()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
-            DateFormat = "%" // Invalid format
+            DateFormat = "%"
         };
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(prefs));
 
-        // Act
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
         dateFormatField.Instance.ErrorText.Should().Be("Date format is not valid.");
-
-        // The preview should contain "Invalid format"
         cut.Markup.Should().Contain("Preview: Invalid format");
     }
 
     [Fact]
     public async Task Updates_Preview_Dynamically_OnUserInputChange()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DateFormat = "yyyy-MM-dd"
@@ -319,19 +281,15 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Act - change to a new valid format dynamically, before blur
         var newFormat = "dd/MM/yyyy";
         var expectedPreview = DateTime.Now.ToString(newFormat, CultureInfo.InvariantCulture);
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync(newFormat));
 
-        // Assert preview updates immediately
         cut.Markup.Should().Contain($"Preview: {expectedPreview}");
         dateFormatField.Instance.Error.Should().BeFalse();
 
-        // Act - change to an invalid format dynamically
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("%"));
 
-        // Assert preview shows invalid and error is displayed immediately
         cut.Markup.Should().Contain("Preview: Invalid format");
         dateFormatField.Instance.Error.Should().BeTrue();
         dateFormatField.Instance.ErrorText.Should().Be("Date format is not valid.");
@@ -348,7 +306,6 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [InlineData("MM-dd")]
     public async Task Allows_Saving_Typical_ValidFormats_OnSelect(string validFormat)
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DateFormat = "yyyy-MM-dd"
@@ -358,10 +315,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Act - change to the valid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync(validFormat));
 
-        // Assert
         dateFormatField.Instance.Error.Should().BeFalse();
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && p.DateFormat == validFormat));
     }
@@ -373,7 +328,6 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [InlineData("yyyy-MM-dd \\")] // Trailing escape character without a character to escape
     public async Task Blocks_Saving_And_DisplaysError_For_Typical_InvalidFormats_OnSelect(string invalidFormat)
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DateFormat = "yyyy-MM-dd"
@@ -383,10 +337,8 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // Act - change to the invalid format and blur
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync(invalidFormat));
 
-        // Assert
         dateFormatField.Instance.Error.Should().BeTrue();
         dateFormatField.Instance.ErrorText.Should().Be("Date format is not valid.");
         await _preferencesService.DidNotReceiveWithAnyArgs().SaveAsync(null!);
@@ -395,7 +347,6 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public async Task Clears_Error_And_Saves_When_Corrected_From_Invalid_To_Valid()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             DateFormat = "yyyy-MM-dd"
@@ -405,13 +356,11 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
         var cut = _ctx.Render<UserPreferencesSection>();
         var dateFormatField = cut.FindComponents<MudSelect<string>>()[0];
 
-        // 1. Set invalid format and blur. Expect error and no save
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("%"));
 
         dateFormatField.Instance.Error.Should().BeTrue();
         await _preferencesService.DidNotReceiveWithAnyArgs().SaveAsync(null!);
 
-        // 2. Set valid format and blur. Expect error cleared and save called
         await cut.InvokeAsync(() => dateFormatField.Instance.ValueChanged.InvokeAsync("dd/MM/yyyy"));
 
         dateFormatField.Instance.Error.Should().BeFalse();
@@ -422,23 +371,18 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
     [Fact]
     public void Displays_ErrorAlert_OnLoadException()
     {
-        // Arrange
         _preferencesService.GetAsync(Arg.Any<CancellationToken>()).Returns(x => Task.FromException<UserPreferences>(new InvalidOperationException("Network failure")));
 
-        // Act
         var cut = _ctx.Render<UserPreferencesSection>();
 
-        // Assert - inline MudAlert is replaced by minimal fallback and toast. Fallback is shown, toast is sent.
         cut.Markup.Should().Contain("Preferences unavailable");
         cut.FindComponents<MudAlert>().Should().BeEmpty("inline alert is replaced by toast + minimal fallback");
-        // Verify the fallback contains retry.
         cut.Markup.Should().Contain("Retry");
     }
 
     [Fact]
     public async Task Changes_EnableKeyboardShortcuts_And_Saves()
     {
-        // Arrange
         var prefs = new UserPreferences
         {
             EnableKeyboardShortcuts = true
@@ -447,15 +391,12 @@ public sealed class UserPreferencesSectionTests : IAsyncDisposable
 
         var cut = _ctx.Render<UserPreferencesSection>();
         // There are now 2 MudSwitch<bool>: theme sync + keyboard shortcuts
-        // The keyboard shortcuts switch is labeled "Enable keyboard shortcuts"
         var switches = cut.FindComponents<MudSwitch<bool>>();
         var kbSwitch = switches.Last(s => s.Instance.Label == "Enable keyboard shortcuts");
         kbSwitch.Instance.Value.Should().BeTrue();
 
-        // Act
         await cut.InvokeAsync(() => kbSwitch.Instance.ValueChanged.InvokeAsync(false));
 
-        // Assert
         await _preferencesService.Received().SaveAsync(Arg.Is<UserPreferences>(p => p != null && !p.EnableKeyboardShortcuts));
     }
 }

@@ -11,7 +11,7 @@ using MudBlazor;
 
 namespace App.Shared.RCL.Components;
 
-public partial class UserPreferencesSection
+public partial class UserPreferencesSection : IDisposable
 {
     [Parameter]
     public bool ShowTitle { get; set; } = true;
@@ -33,6 +33,8 @@ public partial class UserPreferencesSection
     private bool _timeZonesLoading;
     private static List<(string Id, string Label)>? _cachedTimeZones;
     private static readonly Lock _timeZoneCacheLock = new();
+    private bool _timeZonesLoadInFlight;
+    private volatile bool _disposed;
 
     protected override void ApplyModel(UserPreferences preferences)
     {
@@ -77,12 +79,19 @@ public partial class UserPreferencesSection
 
     private void EnsureTimeZonesAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         lock (_timeZoneCacheLock)
         {
-            if (_cachedTimeZones is not null)
+            if (_cachedTimeZones is not null || _timeZonesLoadInFlight)
             {
                 return;
             }
+
+            _timeZonesLoadInFlight = true;
         }
 
         _ = LoadTimeZonesInBackgroundAsync();
@@ -90,30 +99,73 @@ public partial class UserPreferencesSection
 
     private async Task LoadTimeZonesInBackgroundAsync()
     {
-        List<(string Id, string Label)> built;
         try
         {
-            built = await Task.Run(BuildTimeZoneList, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            await InvokeAsync(() =>
+            List<(string Id, string Label)> built;
+            try
             {
+                built = await Task.Run(BuildTimeZoneList, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                await InvokeTimeZoneUpdateAsync(() => _timeZonesLoading = false);
+                return;
+            }
+
+            CacheTimeZones(built);
+
+            await InvokeTimeZoneUpdateAsync(() =>
+            {
+                _timeZones.Clear();
+                _timeZones.AddRange(built);
                 _timeZonesLoading = false;
-                StateHasChanged();
             });
+        }
+        finally
+        {
+            lock (_timeZoneCacheLock)
+            {
+                _timeZonesLoadInFlight = false;
+            }
+        }
+    }
+
+    private static void CacheTimeZones(List<(string Id, string Label)> timeZones)
+    {
+        lock (_timeZoneCacheLock)
+        {
+            _cachedTimeZones = timeZones;
+        }
+    }
+
+    private async Task InvokeTimeZoneUpdateAsync(Action update)
+    {
+        if (_disposed)
+        {
             return;
         }
 
-        SetCachedTimeZones(built);
-
-        await InvokeAsync(() =>
+        try
         {
-            _timeZones.Clear();
-            _timeZones.AddRange(built);
-            _timeZonesLoading = false;
-            StateHasChanged();
-        });
+            await InvokeAsync(() =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                update();
+                StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // The component was disposed while time zones were loading.
+        }
+        catch (InvalidOperationException)
+        {
+            // No renderer is attached during prerender or after disposal.
+        }
     }
 
     private static List<(string Id, string Label)> BuildTimeZoneList()
@@ -130,11 +182,17 @@ public partial class UserPreferencesSection
         return list;
     }
 
-    private static void SetCachedTimeZones(List<(string Id, string Label)> built)
+    private static bool TryFormatDate(string format, out string preview)
     {
-        lock (_timeZoneCacheLock)
+        try
         {
-            _cachedTimeZones = built;
+            preview = DateTime.Now.ToString(format, CultureInfo.CurrentCulture);
+            return true;
+        }
+        catch (FormatException)
+        {
+            preview = string.Empty;
+            return false;
         }
     }
 
@@ -145,11 +203,11 @@ public partial class UserPreferencesSection
             return;
         }
         _dateFormatError = null;
-        try
+        if (TryFormatDate(Model.DateFormat, out var preview))
         {
-            _datePreview = DateTime.Now.ToString(Model.DateFormat, CultureInfo.CurrentCulture);
+            _datePreview = preview;
         }
-        catch (FormatException)
+        else
         {
             _datePreview = Loc.Settings["Invalid format"];
             _dateFormatError = Loc.Settings["Date format is not valid."];
@@ -186,17 +244,8 @@ public partial class UserPreferencesSection
         "yyyy-MM-dd",
     ];
 
-    private static string FormatDateExample(string pattern)
-    {
-        try
-        {
-            return DateTime.Now.ToString(pattern, CultureInfo.CurrentCulture);
-        }
-        catch (FormatException)
-        {
-            return pattern;
-        }
-    }
+    private static string FormatDateExample(string pattern) =>
+        DateTime.Now.ToString(pattern, CultureInfo.CurrentCulture);
 
     private async Task OnDateFormatChanged(string value)
     {
@@ -206,7 +255,6 @@ public partial class UserPreferencesSection
         }
         Model.DateFormat = value;
         UpdateDatePreview();
-        // The select saves at once. The old text field saved on blur.
         // AutoSaveAsync re-validates, so an invalid pattern still blocks the save.
         await AutoSaveAsync();
     }
@@ -270,7 +318,6 @@ public partial class UserPreferencesSection
         {
             return;
         }
-        // Flip pinned theme: light to dark, dark to light
         Model.Theme = Model.Theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
         UpdatePinnedThemeState();
         await AutoSaveAsync();
@@ -330,11 +377,7 @@ public partial class UserPreferencesSection
             _displayNameError = Loc.Settings["Display name must be 40 characters or fewer."];
         }
 
-        try
-        {
-            _ = DateTime.Now.ToString(Model.DateFormat, CultureInfo.CurrentCulture);
-        }
-        catch (FormatException)
+        if (!TryFormatDate(Model.DateFormat, out _))
         {
             _dateFormatError = Loc.Settings["Date format is not valid."];
         }
@@ -342,4 +385,19 @@ public partial class UserPreferencesSection
         return _displayNameError is null && _dateFormatError is null;
     }
 
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing || _disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+    }
 }

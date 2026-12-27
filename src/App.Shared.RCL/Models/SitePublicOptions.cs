@@ -18,6 +18,4 @@ public sealed class SitePublicOptions
 
     [Required]
     public Uri RepositoryUrl { get; set; } = new("https://github.com/kadato/Habitinator");
-
-    public Uri PublicBaseUri => PublicBaseUrl;
 }

@@ -37,7 +37,6 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         // Render PopoverProvider to satisfy MudBlazor dropdowns/pickers/switches
         _ctx.Render<MudPopoverProvider>();
 
-        // Default mock behaviors
         _timeZoneService.IsDetected.Returns(true);
         _timeZoneService.TimeZoneId.Returns("America/New_York");
         _timeZoneService.ConvertUtcTimeToLocal(Arg.Any<TimeSpan>()).Returns(x => x.Arg<TimeSpan>());
@@ -52,21 +51,17 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
     [Fact]
     public void Renders_LoadingSkeletons_Initially()
     {
-        // Arrange
         var tcs = new TaskCompletionSource<NotificationSettings>();
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(tcs.Task);
 
-        // Act
         var cut = _ctx.Render<NotificationSettingsSection>();
 
-        // Assert
         cut.FindComponents<MudSkeleton>().Should().NotBeEmpty();
     }
 
     [Fact]
     public void Renders_Settings_OnceLoaded()
     {
-        // Arrange
         var settings = new NotificationSettings
         {
             InAppMessagesEnabled = true,
@@ -85,10 +80,8 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         };
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(settings));
 
-        // Act
         var cut = _ctx.Render<NotificationSettingsSection>();
 
-        // Assert
         var switches = cut.FindComponents<MudSwitch<bool>>();
         switches.Should().HaveCount(9);
         switches[0].Instance.Value.Should().BeTrue(); // In-app
@@ -114,17 +107,14 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
     [Fact]
     public void Disables_SubToastsAndDuration_WhenInAppDisabled()
     {
-        // Arrange
         var settings = new NotificationSettings
         {
             InAppMessagesEnabled = false
         };
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(settings));
 
-        // Act
         var cut = _ctx.Render<NotificationSettingsSection>();
 
-        // Assert
         var switches = cut.FindComponents<MudSwitch<bool>>();
         switches[1].Instance.Disabled.Should().BeTrue(); // Success toast switch
         switches[2].Instance.Disabled.Should().BeTrue(); // Warning toast switch
@@ -137,7 +127,6 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
     [Fact]
     public async Task AutoSaves_ToggleInAppMessages()
     {
-        // Arrange
         var settings = new NotificationSettings
         {
             InAppMessagesEnabled = true
@@ -147,17 +136,14 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         var cut = _ctx.Render<NotificationSettingsSection>();
         var switches = cut.FindComponents<MudSwitch<bool>>();
 
-        // Act
         await cut.InvokeAsync(() => switches[0].Instance.ValueChanged.InvokeAsync(false));
 
-        // Assert
         await _settingsService.Received().SaveAsync(Arg.Is<NotificationSettings>(s => s != null && !s.InAppMessagesEnabled));
     }
 
     [Fact]
     public async Task AutoSaves_DailyReminderTime_AndDisabling()
     {
-        // Arrange
         var settings = new NotificationSettings
         {
             DailyReminderEnabled = true,
@@ -168,25 +154,20 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         var cut = _ctx.Render<NotificationSettingsSection>();
         var timePickers = cut.FindComponents<MudTimePicker>();
 
-        // Act - change daily reminder time
         await cut.InvokeAsync(() => timePickers[0].Instance.TimeChanged.InvokeAsync(TimeSpan.FromHours(9)));
 
-        // Assert
         await _settingsService.Received().SaveAsync(Arg.Is<NotificationSettings>(s => s != null && s.DailyReminderTime == TimeSpan.FromHours(9)));
 
-        // Act - disable daily reminder
         _settingsService.ClearReceivedCalls();
         var switches = cut.FindComponents<MudSwitch<bool>>();
         await cut.InvokeAsync(() => switches[4].Instance.ValueChanged.InvokeAsync(false));
 
-        // Assert - Save should be called with null dailyreminder time when disabled
         await _settingsService.Received().SaveAsync(Arg.Is<NotificationSettings>(s => s != null && !s.DailyReminderEnabled && s.DailyReminderTime == null));
     }
 
     [Fact]
     public async Task AutoSaves_QuietHours_WithTimeZoneConversion()
     {
-        // Arrange
         var settings = new NotificationSettings
         {
             QuietHoursEnabled = true,
@@ -202,23 +183,18 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         var cut = _ctx.Render<NotificationSettingsSection>();
         var timePickers = cut.FindComponents<MudTimePicker>();
 
-        // Act - Change Local start time to 18:00
         await cut.InvokeAsync(() => timePickers[1].Instance.TimeChanged.InvokeAsync(TimeSpan.FromHours(18)));
 
-        // Assert - Model's UTC start time is saved converted
         await _settingsService.Received().SaveAsync(Arg.Is<NotificationSettings>(s => s != null && s.QuietHoursStartUtc == TimeSpan.FromHours(22)));
     }
 
     [Fact]
     public void Displays_ErrorAlert_OnLoadException()
     {
-        // Arrange
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(x => Task.FromException<NotificationSettings>(new InvalidOperationException("Database error")));
 
-        // Act
         var cut = _ctx.Render<NotificationSettingsSection>();
 
-        // Assert - inline MudAlert replaced by minimal fallback and toast
         cut.Markup.Should().Contain("Notifications unavailable");
         cut.FindComponents<MudAlert>().Should().BeEmpty("inline alert is replaced by toast + minimal fallback");
         cut.Markup.Should().Contain("Retry");
@@ -227,7 +203,6 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
     [Fact]
     public async Task RemoteRefresh_Refetches_NotificationSettings()
     {
-        // Arrange
         var settings = new NotificationSettings { InAppMessagesEnabled = true };
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(settings));
 
@@ -235,18 +210,14 @@ public sealed class NotificationSettingsSectionTests : IAsyncDisposable
         _remoteBoardRefresh.When(x => x.RegisterForRemoteRefresh(Arg.Any<Func<Task>>()))
             .Do(callInfo => refreshCallback = callInfo.Arg<Func<Task>>());
 
-        // Act - render registers callback
         var cut = _ctx.Render<NotificationSettingsSection>();
         refreshCallback.Should().NotBeNull();
 
-        // Prepare new settings to load on refresh
         var refreshedSettings = new NotificationSettings { InAppMessagesEnabled = false };
         _settingsService.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(refreshedSettings));
 
-        // Trigger refresh
         await cut.InvokeAsync(async () => await refreshCallback());
 
-        // Assert - check UI/model updated
         var switches = cut.FindComponents<MudSwitch<bool>>();
         switches[0].Instance.Value.Should().BeFalse();
     }

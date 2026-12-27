@@ -16,7 +16,7 @@
         <div class="hab-advanced__body">
             <div class="hab-checklist">
                 <div class="hab-checklist__list">
-                    <ChecklistEditor Value="Rows" ValueChanged="OnRowsChangedAsync" />
+                    <ChecklistEditor Value="Rows" ValueChanged="RowsChanged" />
                 </div>
             </div>
         </div>
@@ -40,10 +40,5 @@
     {
         _open = !_open;
         return OpenChanged.InvokeAsync(_open);
-    }
-
-    private async Task OnRowsChangedAsync(List<ChecklistRow> value)
-    {
-        await RowsChanged.InvokeAsync(value);
     }
 }

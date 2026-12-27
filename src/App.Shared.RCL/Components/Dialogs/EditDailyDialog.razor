@@ -341,14 +341,7 @@
         await SaveNowAsync();
     }
 
-    protected override EditDailyDialogResult BuildResult(EditDialogAction action)
-    {
-        var start = _startDate is { } d ? DateOnly.FromDateTime(d.Date) : Item.DailyStartDate;
-        var interval = _repeatInterval < 1 ? 1 : Math.Min(999, _repeatInterval);
-        var weekdays = _repeat == DailyRepeatType.Weekly ? DailyWeekdays.Normalize(_weekdays) : DailyWeekdays.None;
-        var effectiveTitle = string.IsNullOrWhiteSpace(_title) ? Item.Title : _title.Trim();
-        return new EditDailyDialogResult(action, effectiveTitle, EditDialogHelpers.CleanStringPayload(_notes), EditDialogHelpers.CleanStringPayload(_tags), start, _repeat, interval, EditDialogHelpers.SerializeChecklistRows(_checklistRows), _counter, weekdays);
-    }
+    protected override EditDailyDialogResult BuildResult(EditDialogAction action) => new(action);
 
     private async Task OpenHeatmapDialogAsync()
     {

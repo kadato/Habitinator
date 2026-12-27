@@ -161,37 +161,7 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
         }
 
         _sessionEnded = true;
-        if (_debounceCts is { } debounceCts)
-        {
-            await debounceCts.CancelAsync();
-            debounceCts.Dispose();
-        }
-
-        _debounceCts = null;
-        try
-        {
-            await _saveChain;
-        }
-        catch
-        {
-            // A prior save failure was already reported. Still flush any newer dirty edits.
-        }
-
-        if (_dirty && CanSaveValues)
-        {
-            try
-            {
-                await SaveValuesAsync(CancellationToken.None);
-                _dirty = false;
-                _saveStatus = "saved";
-            }
-            catch (Exception ex)
-            {
-                _saveStatus = "error";
-                await OnSaveErrorAsync(ex);
-            }
-        }
-
+        await FlushPendingSaveAsync(OnSaveErrorAsync);
         EndSession();
         MudDialog.Close(DialogResult.Ok(BuildResult(EditDialogAction.Close)));
     }
@@ -217,6 +187,19 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
     /// </summary>
     public async ValueTask DisposeAsync()
     {
+        await FlushPendingSaveAsync(ex =>
+        {
+            // The dialog is gone, so there is no place for a toast. Keep the
+            // failure in the log instead of losing it silently.
+            Logger.LogWarning(ex, "Final autosave failed while the dialog closed.");
+            return Task.CompletedTask;
+        });
+        EndSession();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task FlushPendingSaveAsync(Func<Exception, Task> onError)
+    {
         if (_debounceCts is { } debounceCts)
         {
             await debounceCts.CancelAsync();
@@ -224,33 +207,31 @@ public abstract class AutosaveEditDialogBase<TResult> : ComponentBase, IAsyncDis
         }
 
         _debounceCts = null;
-
         try
         {
             await _saveChain;
         }
         catch
         {
-            // The failure was already logged or reported. Still flush any newer dirty edits.
+            // A prior save failure was already logged or reported. Still flush any newer dirty edits.
+        }
+
+        if (!_dirty || !CanSaveValues)
+        {
+            return;
         }
 
         try
         {
-            if (_dirty && CanSaveValues)
-            {
-                await SaveValuesAsync(CancellationToken.None);
-                _dirty = false;
-            }
+            await SaveValuesAsync(CancellationToken.None);
+            _dirty = false;
+            _saveStatus = "saved";
         }
         catch (Exception ex)
         {
-            // The dialog is gone, so there is no place for a toast. Keep the
-            // failure in the log instead of losing it silently.
-            Logger.LogWarning(ex, "Final autosave failed while the dialog closed.");
+            _saveStatus = "error";
+            await onError(ex);
         }
-
-        EndSession();
-        GC.SuppressFinalize(this);
     }
 
     private void EndSession()

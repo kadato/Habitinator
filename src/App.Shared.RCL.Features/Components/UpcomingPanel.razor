@@ -102,31 +102,7 @@
                                         <button type="button" class="cal-row__titlebtn" @onclick="() => OpenTodoEditorAsync(todo)">@todo.Title</button>
                                         <div class="cal-row__meta">@TodoDueRelativeText.Format(todo.TodoDueDate!.Value, _today)</div>
                                     </div>
-                                    <div class="cal-row__actions">
-                                        <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Defer {0} by one day", todo.Title])" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                        <MudMenu Dense="true"
-                                                 AnchorOrigin="Origin.BottomRight"
-                                                 TransformOrigin="Origin.TopRight"
-                                                 PopoverClass="cal-menu-popover"
-                                                 Disabled="@(IsBusy(todo.Id) || _bulkMoving)"
-                                                 OpenChanged="@(open => OnMenuOpenChanged(todo.Id, open))">
-                                            <ActivatorContent Context="overdueMenu">
-                                                <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => overdueMenu.ToggleAsync(e))">
-                                                    <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
-                                                    <span class="hab-visually-hidden">@Loc.Stats["More actions for {0}", todo.Title]</span>
-                                                </span>
-                                            </ActivatorContent>
-                                            <ChildContent>
-                                                @if (_openedMenus.Contains(todo.Id))
-                                                {
-                                                    <MudMenuItem OnClick="@(() => MoveTodoToTodayAsync(todo))">@Loc.Stats["Move to today"]</MudMenuItem>
-                                                    <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
-                                                    <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
-                                                }
-                                            </ChildContent>
-                                        </MudMenu>
-                                    </div>
+                                    @TodoRowActions(todo)
                                 </li>
                             }
                         </ul>
@@ -161,28 +137,14 @@
                     @if (SelectedVisibleCount > 0)
                     {
                     <div class="cal-agenda__actions">
-                        @if (ShowTodos)
-                        {
-                            @QuickAddForm
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Show"] <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["to-do items"]</button> @Loc.Stats["to add."]</MudText>
-                        }
+                        @QuickAddOrFilterHint
                     </div>
                     }
                     @if (SelectedVisibleCount == 0)
                     {
                         <div class="cal-empty">
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@EmptyDayText</MudText>
-                            @if (ShowTodos)
-                            {
-                                @QuickAddForm
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Show"] <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["to-do items"]</button> @Loc.Stats["to add."]</MudText>
-                            }
+                            @QuickAddOrFilterHint
                         </div>
                     }
                     else
@@ -259,31 +221,7 @@
                                         </div>
                                         @if (isCurrent)
                                         {
-                                            <div class="cal-row__actions">
-                                                <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Defer {0} by one day", todo.Title])" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                                <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
-                                                <MudMenu Dense="true"
-                                                         AnchorOrigin="Origin.BottomRight"
-                                                         TransformOrigin="Origin.TopRight"
-                                                         PopoverClass="cal-menu-popover"
-                                                         Disabled="@(IsBusy(todo.Id) || _bulkMoving)"
-                                                         OpenChanged="@(open => OnMenuOpenChanged(todo.Id, open))">
-                                                    <ActivatorContent Context="todoMenu">
-                                                        <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => todoMenu.ToggleAsync(e))">
-                                                            <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
-                                                            <span class="hab-visually-hidden">@Loc.Stats["More actions for {0}", todo.Title]</span>
-                                                        </span>
-                                                    </ActivatorContent>
-                                                    <ChildContent>
-                                                        @if (_openedMenus.Contains(todo.Id))
-                                                        {
-                                                            <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">@Loc.Stats["Move to today"]</MudMenuItem>
-                                                            <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
-                                                            <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
-                                                        }
-                                                    </ChildContent>
-                                                </MudMenu>
-                                            </div>
+                                            @TodoRowActions(todo)
                                         }
                                     </li>
                                 }
@@ -335,27 +273,8 @@
                                             <span class="cal-cell__num">@date.Day</span>
                                         </span>
                                         <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
-                                        <span class="cal-cell__chips">
-                                            @for (var chipIdx = 0; chipIdx < shownCount; chipIdx++)
-                                            {
-                                                var chip = chips[chipIdx];
-                                                <span @key="chip" class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
-                                            }
-                                            @if (extra > 0)
-                                            {
-                                                <span class="cal-more">@Loc.Stats["+{0} more", extra]</span>
-                                            }
-                                        </span>
-                                        <span class="cal-cell__dots" aria-hidden="true">
-                                            @if (ShowDailies && dailies.Count > 0)
-                                            {
-                                                <span class="cal-dot cal-dot--daily">@dailies.Count</span>
-                                            }
-                                            @if (ShowTodos && todos.Count > 0)
-                                            {
-                                                <span class="cal-dot cal-dot--todo">@todos.Count</span>
-                                            }
-                                        </span>
+                                        @CalendarCellChips(chips, shownCount, extra)
+                                        @CalendarCellDots(dailies, todos)
                                     </button>
                                 }
                             </div>
@@ -367,7 +286,7 @@
             {
                 <section class="cal-grid-card cal-grid-card--week" aria-label="@GridAriaLabel">
                     <div class="cal-grid cal-week-grid">
-                        @foreach (var date in RangeCells())
+                        @foreach (var date in WeekCells())
                         {
                             var dailies = CellDailies(date);
                             var todos = CellTodos(date);
@@ -384,27 +303,8 @@
                                     <span class="cal-cell__num">@date.Day</span>
                                 </span>
                                 <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
-                                <span class="cal-cell__chips">
-                                    @for (var chipIdx = 0; chipIdx < shownCount; chipIdx++)
-                                    {
-                                        var chip = chips[chipIdx];
-                                        <span @key="chip" class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@ChipLabel(chip)</span></span>
-                                    }
-                                    @if (extra > 0)
-                                    {
-                                        <span class="cal-more">@Loc.Stats["+{0} more", extra]</span>
-                                    }
-                                </span>
-                                <span class="cal-cell__dots" aria-hidden="true">
-                                    @if (ShowDailies && dailies.Count > 0)
-                                    {
-                                        <span class="cal-dot cal-dot--daily">@dailies.Count</span>
-                                    }
-                                    @if (ShowTodos && todos.Count > 0)
-                                    {
-                                        <span class="cal-dot cal-dot--todo">@todos.Count</span>
-                                    }
-                                </span>
+                                @CalendarCellChips(chips, shownCount, extra)
+                                @CalendarCellDots(dailies, todos)
                             </button>
                         }
                     </div>
@@ -418,7 +318,6 @@
                         {
                             var dailies = CellDailies(date);
                             var todos = CellTodos(date);
-                            var total = dailies.Count + todos.Count;
                             <button type="button"
                                     class="@(CellClass(date) + " cal-cell--strip")"
                                     aria-current="@(date == _selected ? "date" : null)"
@@ -427,20 +326,7 @@
                                 <span class="cal-cell__dow">@date.ToString("ddd")</span>
                                 <span class="cal-cell__num">@date.Day</span>
                                 <span class="hab-visually-hidden">, @CellAria(date, dailies, todos)</span>
-                                <span class="cal-cell__dots" aria-hidden="true">
-                                    @if (ShowDailies && dailies.Count > 0)
-                                    {
-                                        <span class="cal-dot cal-dot--daily">@dailies.Count</span>
-                                    }
-                                    @if (ShowTodos && todos.Count > 0)
-                                    {
-                                        <span class="cal-dot cal-dot--todo">@todos.Count</span>
-                                    }
-                                    @if (total == 0)
-                                    {
-                                        <span class="cal-dot cal-dot--empty" aria-hidden="true"></span>
-                                    }
-                                </span>
+                                @CalendarCellDots(dailies, todos, showEmpty: true)
                             </button>
                         }
                     </div>
@@ -464,4 +350,70 @@
             <span>@(_addingTodo ? Loc.Stats["Adding…"] : Loc.Stats["Add"])</span>
         </button>
     </form>;
+
+    private RenderFragment QuickAddOrFilterHint => ShowTodos ? QuickAddForm : FilterSwitchHint;
+
+    private RenderFragment FilterSwitchHint => @<MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Stats["Show"] <button type="button" class="cal-link cal-link--inline" @onclick="() => SetFilter(UpcomingFilter.Todos)">@Loc.Stats["to-do items"]</button> @Loc.Stats["to add."]</MudText>;
+
+    private RenderFragment TodoRowActions(TodoItem todo) => __builder =>
+    {
+        <div class="cal-row__actions">
+            <MudIconButton Icon="@Icons.Material.Filled.PlusOne" Size="Size.Small" Class="cal-iconbtn" aria-label="@(Loc.Stats["Defer {0} by one day", todo.Title])" OnClick="@(() => ShiftTodoAsync(todo, 1))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+            <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="cal-iconbtn" aria-label="@TodoCompleteLabel(todo)" OnClick="@(() => ToggleTodoAsync(todo))" Disabled="@(IsBusy(todo.Id) || _bulkMoving)" />
+            <MudMenu Dense="true"
+                     AnchorOrigin="Origin.BottomRight"
+                     TransformOrigin="Origin.TopRight"
+                     PopoverClass="cal-menu-popover"
+                     Disabled="@(IsBusy(todo.Id) || _bulkMoving)"
+                     OpenChanged="@(open => OnMenuOpenChanged(todo.Id, open))">
+                <ActivatorContent Context="todoMenu">
+                    <span class="cal-iconbtn cal-menu-trigger" @onclick="@(e => todoMenu.ToggleAsync(e))">
+                        <MudIcon Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small" aria-hidden="true" />
+                        <span class="hab-visually-hidden">@Loc.Stats["More actions for {0}", todo.Title]</span>
+                    </span>
+                </ActivatorContent>
+                <ChildContent>
+                    @if (_openedMenus.Contains(todo.Id))
+                    {
+                        <MudMenuItem OnClick="@(() => MoveTodoToDateAsync(todo, _today))" Disabled="@(todo.TodoDueDate == _today)">@Loc.Stats["Move to today"]</MudMenuItem>
+                        <MudMenuItem OnClick="@(() => ShiftTodoAsync(todo, 1))">@Loc.Stats["Defer by one day"]</MudMenuItem>
+                        <MudMenuItem OnClick="@(() => OpenTodoEditorAsync(todo))">@Loc.Stats["Edit…"]</MudMenuItem>
+                    }
+                </ChildContent>
+            </MudMenu>
+        </div>
+    };
+
+    private static RenderFragment CalendarCellChips(IReadOnlyList<CalChip> chips, int shownCount, int extra) => __builder =>
+    {
+        <span class="cal-cell__chips">
+            @for (var chipIdx = 0; chipIdx < shownCount; chipIdx++)
+            {
+                var chip = chips[chipIdx];
+                <span @key="chip" class="cal-chip @ChipClass(chip)" title="@chip.Hint"><span class="cal-chip__label">@chip.Title</span></span>
+            }
+            @if (extra > 0)
+            {
+                <span class="cal-more">@Loc.Stats["+{0} more", extra]</span>
+            }
+        </span>
+    };
+
+    private RenderFragment CalendarCellDots(IReadOnlyList<DailyItem> dailies, IReadOnlyList<TodoItem> todos, bool showEmpty = false) => __builder =>
+    {
+        <span class="cal-cell__dots" aria-hidden="true">
+            @if (ShowDailies && dailies.Count > 0)
+            {
+                <span class="cal-dot cal-dot--daily">@dailies.Count</span>
+            }
+            @if (ShowTodos && todos.Count > 0)
+            {
+                <span class="cal-dot cal-dot--todo">@todos.Count</span>
+            }
+            @if (showEmpty && dailies.Count + todos.Count == 0)
+            {
+                <span class="cal-dot cal-dot--empty" aria-hidden="true"></span>
+            }
+        </span>
+    };
 }

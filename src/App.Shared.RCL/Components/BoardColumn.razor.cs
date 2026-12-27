@@ -5,6 +5,7 @@ using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 using MudBlazor;
@@ -22,6 +23,7 @@ public partial class BoardColumn : IAsyncDisposable
     [Inject] public required IJSRuntime JS { get; set; }
     [Inject] public required IBoardColumnStateStore ColumnState { get; set; }
     [Inject] public required GlobalTimerService TimerService { get; set; }
+    [Inject] public ILogger<BoardColumn>? Logger { get; set; }
 
     [Parameter][EditorRequired] public BoardSection Section { get; set; }
 
@@ -102,8 +104,9 @@ public partial class BoardColumn : IAsyncDisposable
         {
             state = await ColumnState.GetAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Logger?.LogWarning(ex, "Loading persisted column filter state failed.");
             return;
         }
 
@@ -137,31 +140,32 @@ public partial class BoardColumn : IAsyncDisposable
                 _dailyFilter.ToString(),
                 _todoFilter.ToString()));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Ignored. Filters do not persist.
+            Logger?.LogWarning(ex, "Saving column filter state failed.");
         }
     }
 
     private void SetHabitFilter(HabitListFilter filter)
     {
         _habitFilter = filter;
-        _needRefresh = true;
-        InvalidateVisibleCache();
-        _ = PersistStateAsync();
+        OnFilterChanged();
     }
 
     private void SetDailyFilter(DailyListFilter filter)
     {
         _dailyFilter = filter;
-        _needRefresh = true;
-        InvalidateVisibleCache();
-        _ = PersistStateAsync();
+        OnFilterChanged();
     }
 
     private void SetTodoFilter(TodoListFilter filter)
     {
         _todoFilter = filter;
+        OnFilterChanged();
+    }
+
+    private void OnFilterChanged()
+    {
         _needRefresh = true;
         InvalidateVisibleCache();
         _ = PersistStateAsync();
@@ -170,27 +174,8 @@ public partial class BoardColumn : IAsyncDisposable
     private bool IsColumnFilterHidingAll =>
         !IsBoardFilterExcludingAll && EffectiveItems.Any() && VisibleItems().Count == 0;
 
-    private string GetColumnFilterName() => Section switch
-    {
-        BoardSection.Habit => _habitFilter switch
-        {
-            HabitListFilter.Weak => Loc.Board["1-2 logs"],
-            HabitListFilter.Strong => Loc.Board["3+ logs"],
-            _ => Loc.Board["All"]
-        },
-        BoardSection.Daily => _dailyFilter switch
-        {
-            DailyListFilter.Due => Loc.Board["Due now"],
-            DailyListFilter.NotDue => Loc.Board["Later"],
-            _ => Loc.Board["All"]
-        },
-        _ => _todoFilter switch
-        {
-            TodoListFilter.Scheduled => Loc.Board["Scheduled"],
-            TodoListFilter.Done => Loc.Board["Done"],
-            _ => Loc.Board["Active"]
-        }
-    };
+    private string GetColumnFilterName() =>
+        GetColumnFilterChoices().First(choice => choice.IsActive).Label;
 
     private sealed record ColumnFilterChoice(string Label, bool IsActive, Action Select);
 
@@ -320,16 +305,15 @@ public partial class BoardColumn : IAsyncDisposable
     private static string GetFilterBtnClass(bool active) =>
         active ? "board-filter-btn board-filter-btn--active" : "board-filter-btn";
 
-    private string GetTitle()
+    private string GetTitle() => GetSectionTitle(Section);
+
+    internal static string GetSectionTitle(BoardSection section) => section switch
     {
-        return Section switch
-        {
-            BoardSection.Habit => Loc.Board["Habits"],
-            BoardSection.Daily => Loc.Board["Dailies"],
-            BoardSection.Todo => Loc.Board["To-dos"],
-            _ => Loc.Board["Board"]
-        };
-    }
+        BoardSection.Habit => Loc.Board["Habits"],
+        BoardSection.Daily => Loc.Board["Dailies"],
+        BoardSection.Todo => Loc.Board["To-dos"],
+        _ => Loc.Board["Board"]
+    };
 
     private string GetAddPlaceholder()
     {
@@ -377,21 +361,15 @@ public partial class BoardColumn : IAsyncDisposable
         };
     }
 
-    private static string GetFooterText()
-    {
-        return string.Empty;
-    }
+    private string GetAccentClass() => GetSectionAccentClass(Section);
 
-    private string GetAccentClass()
+    internal static string GetSectionAccentClass(BoardSection section) => section switch
     {
-        return Section switch
-        {
-            BoardSection.Habit => "board-column--habit",
-            BoardSection.Daily => "board-column--daily",
-            BoardSection.Todo => "board-column--todo",
-            _ => string.Empty
-        };
-    }
+        BoardSection.Habit => "board-column--habit",
+        BoardSection.Daily => "board-column--daily",
+        BoardSection.Todo => "board-column--todo",
+        _ => string.Empty
+    };
 
     public async ValueTask DisposeAsync()
     {

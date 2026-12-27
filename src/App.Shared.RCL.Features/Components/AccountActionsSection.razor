@@ -206,8 +206,19 @@
                 return cachedDto;
             }
         }
+    }
 
-        throw new InvalidOperationException(Loc.Settings["The export could not be loaded."]);
+    private async Task<bool> TryDownloadAsync(Func<ValueTask<bool>> download)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
+            return await download();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private async Task ExportDataAsync()
@@ -220,16 +231,8 @@
             var json = await Task.Run(() => SharedExportJson.Serialize(data));
             var fileName = $"habitinator-export-{data.ExportedAtUtc:yyyyMMdd-HHmm}.json";
 
-            bool downloaded;
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-                downloaded = await JS.InvokeAsync<bool>("habitinatorDownloadJson", fileName, json);
-            }
-            catch (Exception)
-            {
-                downloaded = false;
-            }
+            var downloaded = await TryDownloadAsync(() =>
+                JS.InvokeAsync<bool>("habitinatorDownloadJson", fileName, json));
 
             if (downloaded)
             {
@@ -266,20 +269,12 @@
             var bytes = await Task.Run(() => UserDataExportBundle.Build(data, aiChatJson, conflictsJson));
             var fileName = $"habitinator-export-{data.ExportedAtUtc:yyyyMMdd-HHmm}.zip";
 
-            bool downloaded;
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-                downloaded = await JS.InvokeAsync<bool>(
+            var downloaded = await TryDownloadAsync(() =>
+                JS.InvokeAsync<bool>(
                     "habitinatorDownloadBase64",
                     fileName,
                     "application/zip",
-                    Convert.ToBase64String(bytes));
-            }
-            catch (Exception)
-            {
-                downloaded = false;
-            }
+                    Convert.ToBase64String(bytes)));
 
             if (downloaded)
             {
@@ -347,16 +342,8 @@
             var ics = CalendarExport.Build(snapshot, today);
             var fileName = $"habitinator-calendar-{today:yyyyMMdd}.ics";
 
-            bool downloaded;
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-                downloaded = await JS.InvokeAsync<bool>("habitinatorDownloadText", fileName, "text/calendar", ics);
-            }
-            catch (Exception)
-            {
-                downloaded = false;
-            }
+            var downloaded = await TryDownloadAsync(() =>
+                JS.InvokeAsync<bool>("habitinatorDownloadText", fileName, "text/calendar", ics));
 
             await Notifier.NotifyAsync(
                 downloaded ? Loc.Settings["Calendar downloaded."] : Loc.Settings["Couldn't download the calendar. Try again."],

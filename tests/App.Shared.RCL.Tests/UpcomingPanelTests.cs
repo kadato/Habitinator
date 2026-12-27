@@ -61,6 +61,7 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
     public void Renders_Overdue_Today_And_Future_With_Schedule_Reasons()
     {
         var today = new DateOnly(2024, 1, 8); // Monday
+        _ctx.Services.GetRequiredService<TestUserDayService>().Today = today;
         var overdue = new TodoItem
         {
             Id = Guid.NewGuid(),

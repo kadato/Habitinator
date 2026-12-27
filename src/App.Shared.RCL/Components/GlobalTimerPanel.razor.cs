@@ -457,22 +457,13 @@ public partial class GlobalTimerPanel : IDisposable
 
     private string GetNextPomodoroLabelAndDuration()
     {
-        var nextState = TimerService.CurrentPomodoroState switch
+        var (nextState, nextDuration) = TimerService.CurrentPomodoroState switch
         {
-            PomodoroState.Idle => Loc.Board["Work"],
-            PomodoroState.Work => (TimerService.CompletedWorkIntervalsCount + 1) % TimerService.IntervalsBeforeLongBreak == 0 ? Loc.Board["Long Break"] : Loc.Board["Short Break"],
-            PomodoroState.ShortBreak => Loc.Board["Work"],
-            PomodoroState.LongBreak => Loc.Board["Work"],
-            _ => Loc.Board["Work"]
-        };
-
-        var nextDuration = TimerService.CurrentPomodoroState switch
-        {
-            PomodoroState.Idle => TimerService.WorkDuration,
-            PomodoroState.Work => (TimerService.CompletedWorkIntervalsCount + 1) % TimerService.IntervalsBeforeLongBreak == 0 ? TimerService.LongBreakDuration : TimerService.ShortBreakDuration,
-            PomodoroState.ShortBreak => TimerService.WorkDuration,
-            PomodoroState.LongBreak => TimerService.WorkDuration,
-            _ => TimerService.WorkDuration
+            PomodoroState.Idle => (Loc.Board["Work"], TimerService.WorkDuration),
+            PomodoroState.Work when (TimerService.CompletedWorkIntervalsCount + 1) % TimerService.IntervalsBeforeLongBreak == 0 =>
+                (Loc.Board["Long Break"], TimerService.LongBreakDuration),
+            PomodoroState.Work => (Loc.Board["Short Break"], TimerService.ShortBreakDuration),
+            _ => (Loc.Board["Work"], TimerService.WorkDuration)
         };
 
         return Loc.Board["{0}: {1}", nextState, GlobalTimerService.FormatTimeSpan(nextDuration)];
@@ -487,11 +478,6 @@ public partial class GlobalTimerPanel : IDisposable
 
     private int GetCompletedInCurrentCycle()
     {
-        if (TimerService.IntervalsBeforeLongBreak <= 0)
-        {
-            return 0;
-        }
-
         var count = TimerService.CompletedWorkIntervalsCount % TimerService.IntervalsBeforeLongBreak;
         if (count == 0 && TimerService.CompletedWorkIntervalsCount > 0 && TimerService.CurrentPomodoroState == PomodoroState.LongBreak)
         {
@@ -507,13 +493,19 @@ public partial class GlobalTimerPanel : IDisposable
         {
             await OnLogSaved.InvokeAsync(elapsed);
         }
-        TimerService.ClearTargetAndFocus();
-        _sessionTargetText = string.Empty;
-        _lastSyncedSessionTarget = (null, null, null);
-        _focusDurationText = string.Empty;
-        _lastSyncedFocusAlertAfter = null;
-        _focusDurationFieldInitialized = true;
-        _wasRunning = false;
+
+        if (TimerService.PomodoroModeEnabled)
+        {
+            TimerService.ResetPomodoroSession();
+        }
+        else
+        {
+            TimerService.ClearTargetAndFocus();
+        }
+
+        _sessionTargetFieldInitialized = false;
+        _focusDurationFieldInitialized = false;
+        SyncTimerFieldsFromServiceIfNeeded();
     }
 
     private void ToggleExpanded()

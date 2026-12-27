@@ -11,8 +11,8 @@
     var stateClass = GetStateClass(state);
     var flushClass = Flush ? "sync-row--flush" : string.Empty;
     var icon = GetStateIcon(state);
-    var label = GetSyncStatusText();
-    var tooltip = GetSyncStatusTooltip();
+    var label = GetSyncStatusText(state);
+    var tooltip = GetSyncStatusTooltip(state);
 }
 
 @if (IconOnly)
@@ -171,43 +171,29 @@ else
         _ => Icons.Material.Filled.CloudQueue
     };
 
-    private string GetSyncStatusTooltip()
+    private string GetSyncStatusTooltip(SyncState state) => state switch
     {
-        if (_session?.IsLocalOnly == true)
-            return !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
-                ? BoardSync.LocalStoreProblem
-                : Loc.Board["Saved on this device only."];
-        if (BoardSync.IsPaused)
-            return Loc.Board["Auto-sync is off."];
-        if (BoardSync.IsOffline)
-            return Loc.Board["You're offline."];
-        if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem))
-            return BoardSync.LocalStoreProblem;
-        if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
-            return Loc.Board["Couldn't sync. Try again."];
-        if (BoardSync.IsSyncing)
-            return Loc.Board["Syncing…"];
-        return Loc.Board["Up to date."];
-    }
+        SyncState.LocalOnly => Loc.Board["Saved on this device only."],
+        SyncState.Paused => Loc.Board["Auto-sync is off."],
+        SyncState.Offline => Loc.Board["You're offline."],
+        SyncState.Error => !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
+            ? BoardSync.LocalStoreProblem
+            : Loc.Board["Couldn't sync. Try again."],
+        SyncState.Syncing => Loc.Board["Syncing…"],
+        _ => Loc.Board["Up to date."]
+    };
 
-    private string GetSyncStatusText()
+    private string GetSyncStatusText(SyncState state) => state switch
     {
-        if (_session?.IsLocalOnly == true)
-            return !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
-                ? Loc.Board["Not saved"]
-                : Loc.Board["Local only"];
-        if (BoardSync.IsPaused)
-            return Loc.Board["Paused"];
-        if (BoardSync.IsOffline)
-            return Loc.Board["Offline"];
-        if (!string.IsNullOrEmpty(BoardSync.LocalStoreProblem))
-            return Loc.Board["Not saved"];
-        if (!string.IsNullOrEmpty(BoardSync.SyncProblemMessage))
-            return Loc.Board["Couldn't sync"];
-        if (BoardSync.IsSyncing)
-            return Loc.Board["Syncing"];
-        return Loc.Board["Up to date"];
-    }
+        SyncState.LocalOnly => Loc.Board["Local only"],
+        SyncState.Paused => Loc.Board["Paused"],
+        SyncState.Offline => Loc.Board["Offline"],
+        SyncState.Error => !string.IsNullOrEmpty(BoardSync.LocalStoreProblem)
+            ? Loc.Board["Not saved"]
+            : Loc.Board["Couldn't sync"],
+        SyncState.Syncing => Loc.Board["Syncing"],
+        _ => Loc.Board["Up to date"]
+    };
 
     private bool CanRetry(SyncState state) =>
         !BoardSync.IsSyncing

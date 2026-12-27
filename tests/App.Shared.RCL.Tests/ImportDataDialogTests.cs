@@ -4,7 +4,6 @@ using System.Text;
 
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Services;
-using App.Shared.RCL.Services.Board.Local;
 
 using Bunit;
 
@@ -32,7 +31,7 @@ public sealed class ImportDataDialogTests : IAsyncDisposable
         _ctx.Services.AddMudServices();
         _ctx.Services.AddSingleton(_import);
         _ctx.Services.AddSingleton(_notifier);
-        _ctx.Services.AddSingleton<IBoardSyncStatus>(new StubBoardSyncStatus());
+        _ctx.Services.AddSingleton<IBoardSyncStatus>(new NoOpBoardSyncStatus());
         _ctx.Render<MudPopoverProvider>();
     }
 
@@ -102,30 +101,5 @@ public sealed class ImportDataDialogTests : IAsyncDisposable
 
         public Stream OpenReadStream(long maxAllowedSize = 512_000, CancellationToken cancellationToken = default) =>
             new MemoryStream(content);
-    }
-
-    private sealed class StubBoardSyncStatus : IBoardSyncStatus
-    {
-        public bool IsOffline { get; set; }
-
-        public bool IsSyncing { get; set; }
-
-        public bool IsPaused { get; set; }
-
-        public DateTimeOffset? LastSyncedUtc { get; set; }
-
-        public int PendingCount { get; set; }
-
-        public string? SyncProblemMessage { get; set; }
-
-        public string? LocalStoreProblem { get; set; }
-
-        public IReadOnlyList<BoardSyncConflict> RecentConflicts { get; set; } = [];
-
-        public IReadOnlyList<BoardSyncConflict> GetRecentConflicts() => RecentConflicts;
-
-#pragma warning disable CS0067
-        public event EventHandler? Changed;
-#pragma warning restore CS0067
     }
 }

@@ -131,14 +131,12 @@
     private bool _showDiscardConfirm;
     private ElementReference _headerRef;
     private DotNetObjectReference<DailyYesterdayRetroDialog>? _swipeRef;
-    private bool _swipeStarted;
     private bool _dateFormatInitialized;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !_swipeStarted)
+        if (firstRender)
         {
-            _swipeStarted = true;
             _swipeRef = DotNetObjectReference.Create(this);
             await ModalSwipeJs.SafeInitAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
         }

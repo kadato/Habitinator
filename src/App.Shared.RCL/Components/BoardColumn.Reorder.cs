@@ -22,7 +22,7 @@ public partial class BoardColumn
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (IsItemDraggable() && VisibleItems().Count > 0 && (firstRender || _needRefresh))
+        if (!SelectionMode && IsItemDraggable() && VisibleItems().Count > 0 && (firstRender || _needRefresh))
         {
             _needRefresh = false;
             await InitSortableAsync();
@@ -36,36 +36,15 @@ public partial class BoardColumn
     }
 
     [JSInvokable]
-    public async Task OnJsReorderAsync(int oldIndex, int newIndex)
+    public Task OnJsReorderAsync(int oldIndex, int newIndex)
     {
         if (!IsItemDraggable())
         {
-            return;
+            return Task.CompletedTask;
         }
 
         List<BoardItem> visible = [.. VisibleItems()];
-        if (oldIndex < 0 || oldIndex >= visible.Count || newIndex < 0 || newIndex >= visible.Count || oldIndex == newIndex)
-        {
-            return;
-        }
-
-        var sourceItem = visible[oldIndex];
-        List<BoardItem> reordered = [.. visible];
-        reordered.RemoveAt(oldIndex);
-        reordered.Insert(newIndex, sourceItem);
-
-        var newSortOrder = Section == BoardSection.Todo && _todoFilter == TodoListFilter.Active
-            ? TodoOrdering.ComputeMidpointSortOrderForActiveTab([.. reordered.OfType<TodoItem>()], newIndex, GetEffectiveSortOrder)
-            : BoardItemReorder.ComputeMidpointSortOrder(reordered, newIndex, GetEffectiveSortOrder);
-
-        if (newSortOrder is not { } sortOrder)
-        {
-            _needRefresh = true;
-            StateHasChanged();
-            return;
-        }
-
-        await ApplySortOrderAsync(sourceItem.Id, sortOrder, () => PersistReorderAsync(sourceItem, sortOrder));
+        return MoveVisibleItemAsync(visible, oldIndex, newIndex, refreshWhenNoGap: true);
     }
 
     private Task PersistReorderAsync(BoardItem item, double newSortOrder)
@@ -92,39 +71,36 @@ public partial class BoardColumn
 
     private Task MoveToBottomAsync(BoardItem item) => MoveToIndexAsync(item, VisibleItems().Count - 1);
 
-    private Task MoveUpAsync(BoardItem item)
+    private Task MoveUpAsync(BoardItem item) => MoveByOffsetAsync(item, -1);
+
+    private Task MoveDownAsync(BoardItem item) => MoveByOffsetAsync(item, 1);
+
+    private Task MoveByOffsetAsync(BoardItem item, int delta)
     {
         List<BoardItem> visible = [.. VisibleItems()];
         var sourceIndex = visible.FindIndex(x => x.Id == item.Id);
-        if (sourceIndex <= 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        return MoveToIndexAsync(item, sourceIndex - 1);
+        return MoveVisibleItemAsync(visible, sourceIndex, sourceIndex + delta, refreshWhenNoGap: false);
     }
 
-    private Task MoveDownAsync(BoardItem item)
+    private Task MoveToIndexAsync(BoardItem item, int targetIndex)
     {
         List<BoardItem> visible = [.. VisibleItems()];
         var sourceIndex = visible.FindIndex(x => x.Id == item.Id);
-        if (sourceIndex < 0 || sourceIndex >= visible.Count - 1)
-        {
-            return Task.CompletedTask;
-        }
-
-        return MoveToIndexAsync(item, sourceIndex + 1);
+        return MoveVisibleItemAsync(visible, sourceIndex, targetIndex, refreshWhenNoGap: false);
     }
 
-    private async Task MoveToIndexAsync(BoardItem item, int targetIndex)
+    private async Task MoveVisibleItemAsync(List<BoardItem> visible, int sourceIndex, int targetIndex, bool refreshWhenNoGap)
     {
-        List<BoardItem> visible = [.. VisibleItems()];
-        var sourceIndex = visible.FindIndex(x => x.Id == item.Id);
-        if (sourceIndex < 0 || sourceIndex == targetIndex || targetIndex < 0 || targetIndex >= visible.Count)
+        if (sourceIndex < 0
+            || sourceIndex >= visible.Count
+            || sourceIndex == targetIndex
+            || targetIndex < 0
+            || targetIndex >= visible.Count)
         {
             return;
         }
 
+        var item = visible[sourceIndex];
         List<BoardItem> reordered = [.. visible];
         reordered.RemoveAt(sourceIndex);
         reordered.Insert(targetIndex, item);
@@ -135,6 +111,12 @@ public partial class BoardColumn
 
         if (newSortOrder is not { } sortOrder)
         {
+            if (refreshWhenNoGap)
+            {
+                _needRefresh = true;
+                StateHasChanged();
+            }
+
             return;
         }
 

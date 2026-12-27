@@ -1,13 +1,9 @@
-#pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
 using System.Globalization;
 
-using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
 using Microsoft.AspNetCore.Components.Web;
-
-using MudBlazor;
 
 namespace App.Shared.RCL.Components;
 
@@ -99,13 +95,7 @@ public partial class UpcomingPanel
         RebuildCaches();
     }
 
-    private void GoToday()
-    {
-        _visibleYear = _today.Year;
-        _visibleMonth = _today.Month;
-        _selected = _today;
-        RebuildCaches();
-    }
+    private void GoToday() => SelectDay(_today);
 
     private DateOnly MonthGridStart()
     {
@@ -142,8 +132,6 @@ public partial class UpcomingPanel
     private List<DateOnly> WeekCells() => Enumerable.Range(0, 7).Select(WeekStart.AddDays).ToList();
 
     private List<DateOnly> DayStripCells() => Enumerable.Range(-3, 7).Select(_selected.AddDays).ToList();
-
-    private List<DateOnly> RangeCells() => WeekCells();
 
     private string GridAriaLabel => Loc.Stats["Week of {0} calendar", WeekRangeTitle];
 
@@ -207,7 +195,7 @@ public partial class UpcomingPanel
             return $"{todo.Title} ({TodoDueRelativeText.Format(date, _today)})";
         }
 
-        return Loc.Stats["{0} (repeats {1})", todo.Title, TodoRepeatSchedule.Label(todo.TodoRepeat, todo.TodoRepeatInterval).ToLowerInvariant()];
+        return Loc.Stats["{0} (repeats {1})", todo.Title, TodoRepeatLabel(todo)];
     }
 
     private static string TodoRepeatLabel(TodoItem todo) =>
@@ -279,7 +267,6 @@ public partial class UpcomingPanel
         return cls;
     }
 
-    private static string ChipLabel(CalChip chip) => chip.Title;
 
     private string CellClass(DateOnly date)
     {

@@ -1,17 +1,11 @@
 @page "/settings"
-@using App.Shared.RCL.Services.Board.Local
 @using global::App.Web.Client.Services
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject BoardUiSessionState UiSessionState
-@inject IBoardLocalStoreLifecycle LocalBoardLifecycle
-@inject IBoardReadService BoardData
 @inject IDialogService DialogService
-@inject IActivityStatisticsReader StatsReader
-@inject IActivityEventStore ActivityEvents
-@inject IUserActivityLogService ActivityLog
 @inject IClientSessionProvider Session
-@inject AuthenticationStateProvider AuthStateProvider
+@inject ClientSessionActions SessionActions
 
 <PageMeta Title="@PageTitles.Page(Loc.Common["Settings"])"
           Description="@Loc.Settings["App settings."]"
@@ -56,7 +50,7 @@
                                     <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteOutline" OnClick="ResetLocalDataAsync">
                                         @Loc.Settings["Reset local data"]
                                     </MudButton>
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Login" OnClick="SignInToSyncAsync">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Login" OnClick="SessionActions.SignInToSyncAsync">
                                         @Loc.Settings["Sign in to sync"]
                                     </MudButton>
                                 </div>
@@ -112,23 +106,7 @@
 
     private async Task LogoutAsync()
     {
-        if (!await LocalLogoutConfirmation.ConfirmAsync(DialogService, BoardData))
-        {
-            return;
-        }
-
-        await ClearLocalBoardAsync(clearIdentity: true);
-        await JS.InvokeVoidAsync("habitinatorSubmitForm", "globalLogoutForm");
-    }
-
-    private async Task SignInToSyncAsync()
-    {
-        if (AuthStateProvider is WasmAuthenticationStateProvider wasmAuth)
-        {
-            await wasmAuth.ExitLocalOnlyModeAsync();
-        }
-
-        Nav.NavigateTo("/auth/login", forceLoad: true);
+        await SessionActions.LogoutAsync();
     }
 
     private async Task ResetLocalDataAsync()
@@ -144,66 +122,13 @@
             return;
         }
 
-        await ClearLocalBoardAsync(clearIdentity: false);
+        await SessionActions.ClearLocalBoardAsync(clearIdentity: false);
         Nav.NavigateTo("/", forceLoad: false);
     }
 
     private async Task HandleAccountDeleted()
     {
-        await ClearLocalBoardAsync(clearIdentity: true);
+        await SessionActions.ClearLocalBoardAsync(clearIdentity: true);
         Nav.NavigateTo("/?accountDeleted=1", forceLoad: true);
-    }
-
-    private async Task ClearLocalBoardAsync(bool clearIdentity)
-    {
-        // Clear activity while the session still names the user. The keys are
-        // user-scoped, so this removes only this account's data.
-        try
-        {
-            await ActivityLog.ClearLocalAsync();
-        }
-        catch
-        {
-            // Never block logout on a local activity queue wipe failure.
-        }
-
-        try
-        {
-            await ActivityEvents.ClearAsync();
-        }
-        catch
-        {
-            // Never block logout on a local event log wipe failure.
-        }
-
-        try
-        {
-            StatsReader.InvalidateCache();
-        }
-        catch
-        {
-            // The next stats read rebuilds its cache.
-        }
-
-        if (clearIdentity)
-        {
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");
-            }
-            catch
-            {
-                // Never block logout on a local identity wipe failure.
-            }
-        }
-
-        try
-        {
-            await LocalBoardLifecycle.ClearAllLocalStateAsync();
-        }
-        catch
-        {
-            // Never block logout on a local wipe failure.
-        }
     }
 }

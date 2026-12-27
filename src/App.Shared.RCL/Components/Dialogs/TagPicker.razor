@@ -176,23 +176,7 @@
             set.Add(t);
         }
 
-        foreach (var item in habits)
-        {
-            foreach (var t in BoardTagUtil.ParseTags(item.Tags))
-            {
-                set.Add(t);
-            }
-        }
-
-        foreach (var item in dailies)
-        {
-            foreach (var t in BoardTagUtil.ParseTags(item.Tags))
-            {
-                set.Add(t);
-            }
-        }
-
-        foreach (var item in todos)
+        foreach (var item in habits.Concat(dailies).Concat(todos))
         {
             foreach (var t in BoardTagUtil.ParseTags(item.Tags))
             {
@@ -215,7 +199,7 @@
     private IReadOnlyList<TagPickerOption> VisibleOptions()
     {
         List<TagPickerOption> options = [.. FilteredTagSuggestions().Select(t => new TagPickerOption(t, IsAdd: false))];
-        if (CanAddNewTagFromSearch() && !string.IsNullOrWhiteSpace(_tagSearch))
+        if (CanAddNewTagFromSearch())
         {
             options.Add(new TagPickerOption(_tagSearch.Trim(), IsAdd: true));
         }
@@ -288,6 +272,12 @@
             return;
         }
 
+        if (t.Contains(',', StringComparison.Ordinal))
+        {
+            _tagLimitError = Loc.Dialogs["Tags cannot contain commas."];
+            return;
+        }
+
         if (_selectedTags.Any(x => x.Equals(t, StringComparison.OrdinalIgnoreCase)))
         {
             return;
@@ -340,7 +330,7 @@
                 {
                     await ChooseOptionAsync(options[0]);
                 }
-                else if (CanAddNewTagFromSearch() && _tagSearch.Trim().Length > 0)
+                else if (CanAddNewTagFromSearch())
                 {
                     await AddTagFromSearchAsync();
                 }

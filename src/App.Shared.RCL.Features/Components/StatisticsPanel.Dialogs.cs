@@ -3,6 +3,8 @@ using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
+using Microsoft.AspNetCore.Components;
+
 using MudBlazor;
 
 namespace App.Shared.RCL.Components;
@@ -10,47 +12,36 @@ namespace App.Shared.RCL.Components;
 /// <summary>Opens the day detail and heatmap dialogs, and maps heatmap cells back to dates.</summary>
 public partial class StatisticsPanel
 {
-    private Dictionary<(int Row, int Col), ActivityHeatmapCellDto> GetDailyCellIndex(DailyContributionGraphDto daily)
+    private Dictionary<(int Row, int Col), ActivityHeatmapCellDto> GetDailyCellIndex(DailyContributionGraphDto daily) =>
+        GetCellIndex(_dailyCellIndices, daily.BoardItemId, daily.Heatmap);
+
+    private Dictionary<(int Row, int Col), ActivityHeatmapCellDto> GetHabitCellIndex(HabitContributionGraphDto habit) =>
+        GetCellIndex(_habitCellIndices, habit.BoardItemId, habit.Heatmap);
+
+    private static Dictionary<(int Row, int Col), ActivityHeatmapCellDto> GetCellIndex(
+        Dictionary<Guid, Dictionary<(int Row, int Col), ActivityHeatmapCellDto>> cache,
+        Guid boardItemId,
+        IReadOnlyList<ActivityHeatmapCellDto> heatmap)
     {
-        if (_dailyCellIndices.TryGetValue(daily.BoardItemId, out var map))
+        if (cache.TryGetValue(boardItemId, out var map))
         {
             return map;
         }
 
-        map = daily.Heatmap.ToDictionary(x => (x.DayRow, x.WeekCol));
-        _dailyCellIndices[daily.BoardItemId] = map;
-        return map;
-    }
-
-    private Dictionary<(int Row, int Col), ActivityHeatmapCellDto> GetHabitCellIndex(HabitContributionGraphDto habit)
-    {
-        if (_habitCellIndices.TryGetValue(habit.BoardItemId, out var map))
-        {
-            return map;
-        }
-
-        map = habit.Heatmap.ToDictionary(x => (x.DayRow, x.WeekCol));
-        _habitCellIndices[habit.BoardItemId] = map;
+        map = heatmap.ToDictionary(x => (x.DayRow, x.WeekCol));
+        cache[boardItemId] = map;
         return map;
     }
 
     private async Task OpenDayDetailAsync(DateOnly date)
     {
-        var options = DialogDefaults.Wide;
         var filterTag = string.IsNullOrEmpty(_tagFilter) ? null : _tagFilter;
-        var mutated = false;
-        var parameters = new DialogParameters<ActivityDayDetailDialog>
+        await ShowMutatingDialogAsync<ActivityDayDetailDialog>(onMutated => new DialogParameters<ActivityDayDetailDialog>
         {
             { x => x.Date, date },
             { x => x.TagFilter, filterTag },
-            { x => x.OnMutated, () => mutated = true }
-        };
-        var dialog = await DialogService.ShowAsync<ActivityDayDetailDialog>(string.Empty, parameters, options);
-        var result = await dialog.Result;
-        if (mutated || result is { Canceled: false, Data: true })
-        {
-            await RefreshAfterDialogAsync();
-        }
+            { x => x.OnMutated, onMutated }
+        });
     }
 
     private async Task OpenHabitHeatmapAsync(HabitContributionGraphDto habit)
@@ -83,19 +74,12 @@ public partial class StatisticsPanel
 
     private async Task OpenDailyHeatmapAsync(DailyContributionGraphDto daily)
     {
-        var mutated = false;
-        var parameters = new DialogParameters<DailyHeatmapDialog>
+        await ShowMutatingDialogAsync<DailyHeatmapDialog>(onMutated => new DialogParameters<DailyHeatmapDialog>
         {
             { x => x.BoardItemId, daily.BoardItemId },
             { x => x.Title, daily.Title },
-            { x => x.OnMutated, () => mutated = true }
-        };
-        var dialog = await DialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters, DialogDefaults.Wide);
-        var result = await dialog.Result;
-        if (mutated || result is { Canceled: false, Data: true })
-        {
-            await RefreshAfterDialogAsync();
-        }
+            { x => x.OnMutated, onMutated }
+        });
     }
 
     private async Task OpenDailyDayDetailAsync(DailyContributionGraphDto daily, int row, int col)
@@ -105,14 +89,20 @@ public partial class StatisticsPanel
             return;
         }
 
-        var mutated = false;
-        var parameters = new DialogParameters<ActivityDayDetailDialog>
+        await ShowMutatingDialogAsync<ActivityDayDetailDialog>(onMutated => new DialogParameters<ActivityDayDetailDialog>
         {
             { x => x.Date, cell.Date },
             { x => x.BoardItemId, daily.BoardItemId },
-            { x => x.OnMutated, () => mutated = true }
-        };
-        var dialog = await DialogService.ShowAsync<ActivityDayDetailDialog>(string.Empty, parameters, DialogDefaults.Wide);
+            { x => x.OnMutated, onMutated }
+        });
+    }
+
+    private async Task ShowMutatingDialogAsync<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)] TDialog>(Func<Action, DialogParameters<TDialog>> createParameters)
+        where TDialog : IComponent
+    {
+        var mutated = false;
+        var parameters = createParameters(() => mutated = true);
+        var dialog = await DialogService.ShowAsync<TDialog>(string.Empty, parameters, DialogDefaults.Wide);
         var result = await dialog.Result;
         if (mutated || result is { Canceled: false, Data: true })
         {

@@ -70,7 +70,7 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
         _sessionState.SetAiDrawer(true);
 
         cut.WaitForElement(".ai-drawer-container");
-        cut.Find(".ai-text-field textarea").Should().NotBeNull();
+        _ = cut.Find(".ai-text-field textarea");
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class AiAssistantDrawerLayoutTests : IAsyncDisposable
 
         cut.FindAll(".ai-bubble-header").Should().BeEmpty("the per-message header was removed");
         cut.FindAll(".ai-bubble-model-pill").Should().BeEmpty("the model is shown once in the drawer header");
-        cut.Find(".ai-rendered-markdown").Should().NotBeNull("the reply text still renders");
+        _ = cut.Find(".ai-rendered-markdown");
 
         var headerPill = cut.Find(".ai-model-pill__name");
         headerPill.TextContent.Trim().Should().Be("Muse Spark 1.3 Contributor");

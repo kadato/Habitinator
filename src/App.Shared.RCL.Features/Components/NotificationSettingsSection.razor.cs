@@ -49,20 +49,7 @@ public partial class NotificationSettingsSection : IDisposable
     protected override async Task OnInitializedAsync()
     {
         RemoteBoardRefresh.RegisterForRemoteRefresh(HandleRemoteSettingsRefreshedAsync);
-        try
-        {
-            var loaded = await NotificationSettingsService.GetAsync();
-            ApplyModel(loaded);
-        }
-        catch (Exception ex)
-        {
-            _loadError = ex.Message;
-            try { await Notifier.NotifyAsync(Loc.Settings["Could not load notification settings. Please try again."], Severity.Error); } catch (Exception) { /* Best-effort toast. Fallback UI already indicates the failure. */ }
-        }
-        finally
-        {
-            _loading = false;
-        }
+        await LoadAsync();
     }
 
     private async Task RetryLoadAsync()
@@ -70,6 +57,11 @@ public partial class NotificationSettingsSection : IDisposable
         _loading = true;
         _loadError = null;
         StateHasChanged();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
         try
         {
             var loaded = await NotificationSettingsService.GetAsync();
@@ -130,7 +122,6 @@ public partial class NotificationSettingsSection : IDisposable
         _model = Clone(s);
         _dailyReminderTime = s.DailyReminderTime ?? TimeSpan.FromHours(7);
 
-        // Convert UTC times to local for display
         _quietStart = s.QuietHoursStartUtc.HasValue
             ? TimeZoneService.ConvertUtcTimeToLocal(s.QuietHoursStartUtc.Value)
             : TimeSpan.FromHours(22);
@@ -144,93 +135,22 @@ public partial class NotificationSettingsSection : IDisposable
         return NotificationSettingsJson.DeserializeOrDefault(NotificationSettingsJson.Serialize(s));
     }
 
-    private Task OnInAppChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.InAppMessagesEnabled = v);
-    }
-
-    private Task OnShowSuccessToastsChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.ShowSuccessToasts = v);
-    }
-
-    private Task OnShowWarningToastsChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.ShowWarningToasts = v);
-    }
-
-    private Task OnShowErrorToastsChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.ShowErrorToasts = v);
-    }
-
-    private Task OnToastDurationChanged(NotificationToastDuration v)
-    {
-        return SetAndSaveAsync(m => m.ToastDuration = v);
-    }
-
-    private Task OnDailyReminderEnabledChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.DailyReminderEnabled = v);
-    }
-
     private Task OnDailyReminderTimeChanged(TimeSpan? t)
     {
-        if (_model is null)
-        {
-            return Task.CompletedTask;
-        }
-
         _dailyReminderTime = t;
-        return SetAndSaveAsync(m => m.DailyReminderTime = t);
-    }
-
-    private Task OnQuietHoursEnabledChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.QuietHoursEnabled = v);
-    }
-
-    private Task OnFocusTimerAlertsEnabledChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.FocusTimerAlertsEnabled = v);
-    }
-
-    private Task OnSyncFailureAlertsEnabledChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.SyncFailureAlertsEnabled = v);
-    }
-
-    private Task OnSoundEnabledForDeviceNotificationsChanged(bool v)
-    {
-        return SetAndSaveAsync(m => m.SoundEnabledForDeviceNotifications = v);
+        return AutoSaveAsync();
     }
 
     private Task OnQuietStartChanged(TimeSpan? t)
     {
-        if (_model is null)
-        {
-            return Task.CompletedTask;
-        }
-
         _quietStart = t;
-        // Convert local time to UTC for storage
-        return SetAndSaveAsync(m => m.QuietHoursStartUtc = t.HasValue
-            ? TimeZoneService.ConvertLocalTimeToUtc(t.Value)
-            : null);
+        return AutoSaveAsync();
     }
 
     private Task OnQuietEndChanged(TimeSpan? t)
     {
-        if (_model is null)
-        {
-            return Task.CompletedTask;
-        }
-
         _quietEnd = t;
-        // Convert local time to UTC for storage
-        return SetAndSaveAsync(m => m.QuietHoursEndUtc = t.HasValue
-            ? TimeZoneService.ConvertLocalTimeToUtc(t.Value)
-            : null);
+        return AutoSaveAsync();
     }
 
     private Task SetAndSaveAsync(Action<NotificationSettings> mutate)
@@ -272,7 +192,6 @@ public partial class NotificationSettingsSection : IDisposable
         _model.DailyReminderTime = _model.DailyReminderEnabled ? _dailyReminderTime : null;
         if (_model.QuietHoursEnabled)
         {
-            // Convert local times to UTC for storage
             _model.QuietHoursStartUtc = _quietStart.HasValue
                 ? TimeZoneService.ConvertLocalTimeToUtc(_quietStart.Value)
                 : null;

@@ -1,4 +1,4 @@
-#pragma warning disable S4487, S2325, S3459, S8949, S6966 // Razor markup reads and assigns the flagged fields through @if bindings and @ref. The flagged methods call injected services and ComponentBase members. Sonar analyzes this code-behind file in isolation.
+#pragma warning disable S4487, S2325, S3459, S8949, S6966, IDE0028 // Razor markup reads and assigns the flagged fields through @if bindings and @ref. The flagged methods call injected services and ComponentBase members. Sonar analyzes this code-behind file in isolation.
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
@@ -13,50 +13,38 @@ namespace App.Shared.RCL.Components;
 
 public partial class MainBoard
 {
-    private IReadOnlyList<HabitItem> _filteredHabits = [];
     private IReadOnlyList<DailyItem> _filteredDailies = [];
     private IReadOnlyList<TodoItem> _filteredTodos = [];
     private string _searchText = string.Empty;
     private string _appliedSearchText = string.Empty;
-    private readonly HashSet<string> _selectedFilterTags = [];
+    private readonly HashSet<string> _selectedFilterTags = new(StringComparer.OrdinalIgnoreCase);
     private bool _requireAllFilterTags;
     private BoardQuickFilter _quickFilter = BoardQuickFilter.All;
     private int _mobileSectionIndex;
     private readonly HashSet<int> _mountedMobileSections = [];
-    private ColumnSpec[] _cachedBoardColumns = [];
-    private List<string> _cachedTagMenu = [];
-    private IReadOnlyList<HabitItem>? _lastTagMenuHabits;
-    private IReadOnlyList<DailyItem>? _lastTagMenuDailies;
-    private IReadOnlyList<TodoItem>? _lastTagMenuTodos;
     private IReadOnlyList<HabitItem>? _lastFilteredHabitsSource;
     private IReadOnlyList<DailyItem>? _lastFilteredDailiesSource;
     private IReadOnlyList<TodoItem>? _lastFilteredTodosSource;
     private string? _lastFilterSignature;
     private DateOnly _lastFilterDay;
-    private string _cachedTagsTriggerTitle = Loc.Board["Filter by tags"];
-    private int _cachedDailiesDueOpenCount;
-    private int _cachedOpenTodoCount;
     private CancellationTokenSource? _searchDebounceCts;
     private MudMenu? _tagsMenu;
 
-    private IReadOnlyList<HabitItem> FilteredHabits => _filteredHabits;
-    private IReadOnlyList<DailyItem> FilteredDailies => _filteredDailies;
+    private IReadOnlyList<HabitItem> FilteredHabits { get; set; } = [];
 
-    private int DailiesDueOpenCount => _cachedDailiesDueOpenCount;
+    private int DailiesDueOpenCount { get; set; }
 
-    private IReadOnlyList<TodoItem> FilteredTodos => _filteredTodos;
-
-    private int OpenTodoCount => _cachedOpenTodoCount;
+    private int OpenTodoCount { get; set; }
 
     private sealed record ColumnSpec(BoardSection Section, IReadOnlyList<BoardItem> Items, bool IsExcluded);
 
-    private ColumnSpec[] BoardColumns => _cachedBoardColumns;
+    private ColumnSpec[] BoardColumns { get; set; } = [];
 
     private bool IsFilteredOut(BoardSection section) => section switch
     {
         BoardSection.Habit => Habits.Count > 0 && FilteredHabits.Count == 0,
-        BoardSection.Daily => Dailies.Count > 0 && FilteredDailies.Count == 0,
-        _ => Todos.Count > 0 && FilteredTodos.Count == 0
+        BoardSection.Daily => Dailies.Count > 0 && _filteredDailies.Count == 0,
+        _ => Todos.Count > 0 && _filteredTodos.Count == 0
     };
 
     private string GetSectionSwitcherClass(int index) =>
@@ -81,7 +69,10 @@ public partial class MainBoard
             ? "board-trigger-btn board-trigger-btn--active"
             : "board-trigger-btn";
 
-    private string GetTagsTriggerTitle() => _cachedTagsTriggerTitle;
+    private string GetTagsTriggerTitle() =>
+        _selectedFilterTags.Count == 0
+            ? Loc.Board["Filter by tags"]
+            : Loc.Board["Tags: {0}", string.Join(", ", _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))];
 
     private Origin TagsMenuAnchor => _isPhoneViewport == true ? Origin.TopRight : Origin.BottomRight;
 
@@ -204,13 +195,17 @@ public partial class MainBoard
     // each daily. Count them once when the rows or filters change.
     private int _todayDailyScheduled;
     private int _todayTodoTotal;
-    private int _todayOverdueCount;
 
-    private int TodayOverdueCount => _todayOverdueCount;
+    private int TodayOverdueCount { get; set; }
 
-    private bool HasTodayWork => _todayDailyScheduled > 0 || _todayTodoTotal > 0 || _todayOverdueCount > 0;
+    private bool HasTodayWork => _todayDailyScheduled > 0 || _todayTodoTotal > 0 || TodayOverdueCount > 0;
 
-    private List<string> GetAllTagNamesForMenu() => _cachedTagMenu;
+    private List<string> GetAllTagNamesForMenu() =>
+        Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
+            .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private int SelectedFilterTagCount => _selectedFilterTags.Count;
 
@@ -229,7 +224,7 @@ public partial class MainBoard
             // No filter is active. Reuse the source lists so a mutation in one
             // section keeps the other columns' item references and skips their
             // cache rebuild.
-            _filteredHabits = Habits;
+            FilteredHabits = Habits;
             _filteredDailies = Dailies;
             _filteredTodos = Todos;
             _lastFilteredHabitsSource = null;
@@ -244,7 +239,7 @@ public partial class MainBoard
                 || _lastFilterDay != today;
             if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredHabitsSource, Habits))
             {
-                _filteredHabits = FilterItems(Habits, BoardSection.Habit);
+                FilteredHabits = FilterItems(Habits, BoardSection.Habit);
                 _lastFilteredHabitsSource = Habits;
             }
             if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredDailiesSource, Dailies))
@@ -261,33 +256,17 @@ public partial class MainBoard
             _lastFilterDay = today;
         }
 
-        _cachedDailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
-        _cachedOpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
+        DailiesDueOpenCount = _filteredDailies.Count(d => DailySchedule.IsDueOnDate(d, today));
+        OpenTodoCount = _filteredTodos.Count(t => !t.IsCompleted);
         _todayDailyScheduled = Dailies.Count(d =>
             DailySchedule.IsScheduledOrPostponedOn(d, today) && !DailySchedule.IsSkippedOn(d, today));
         _todayTodoTotal = Todos.Count(t => t.TodoDueDate == today);
-        _todayOverdueCount =
+        TodayOverdueCount =
             Dailies.Count(d => !d.IsCompleted && DailyRollover.GetOldestMiss(d, today, TimeZoneService) is not null)
             + Todos.Count(t => !t.IsCompleted && t.TodoDueDate is { } due && due < today);
-        if (!ReferenceEquals(_lastTagMenuHabits, Habits)
-            || !ReferenceEquals(_lastTagMenuDailies, Dailies)
-            || !ReferenceEquals(_lastTagMenuTodos, Todos))
-        {
-            _lastTagMenuHabits = Habits;
-            _lastTagMenuDailies = Dailies;
-            _lastTagMenuTodos = Todos;
-            _cachedTagMenu = Habits.Cast<BoardItem>().Concat(Dailies).Concat(Todos)
-                .SelectMany(i => BoardTagUtil.ParseTags(i.Tags))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        _cachedTagsTriggerTitle = SelectedFilterTagCount == 0
-            ? Loc.Board["Filter by tags"]
-            : Loc.Board["Tags: {0}", string.Join(", ", _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))];
-        _cachedBoardColumns =
+        BoardColumns =
         [
-            new ColumnSpec(BoardSection.Habit, _filteredHabits, IsFilteredOut(BoardSection.Habit)),
+            new ColumnSpec(BoardSection.Habit, FilteredHabits, IsFilteredOut(BoardSection.Habit)),
             new ColumnSpec(BoardSection.Daily, _filteredDailies, IsFilteredOut(BoardSection.Daily)),
             new ColumnSpec(BoardSection.Todo, _filteredTodos, IsFilteredOut(BoardSection.Todo))
         ];

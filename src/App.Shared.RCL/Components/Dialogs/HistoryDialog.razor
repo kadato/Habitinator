@@ -34,32 +34,14 @@
                                 @if (_undoEntries.Count > 40)
                                 {
                                     <Virtualize Items="@AsVirtualizeEntries(_undoEntries)" Context="entry" ItemSize="48" OverscanCount="6">
-                                        <li class="history-row" @key="entry.Id">
-                                            <span class="history-row__label">@entry.Description</span>
-                                            <MudButton Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       Color="Color.Default"
-                                                       Disabled="_busy"
-                                                       OnClick="() => UndoEntryAsync(entry.Id)">
-                                                @Loc.Dialogs["Undo"]
-                                            </MudButton>
-                                        </li>
+                                        @HistoryRow(entry, UndoEntryAsync, Loc.Dialogs["Undo"])
                                     </Virtualize>
                                 }
                                 else
                                 {
                                     @foreach (var entry in _undoEntries)
                                     {
-                                        <li class="history-row" @key="entry.Id">
-                                            <span class="history-row__label">@entry.Description</span>
-                                            <MudButton Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       Color="Color.Default"
-                                                       Disabled="_busy"
-                                                       OnClick="() => UndoEntryAsync(entry.Id)">
-                                                @Loc.Dialogs["Undo"]
-                                            </MudButton>
-                                        </li>
+                                        @HistoryRow(entry, UndoEntryAsync, Loc.Dialogs["Undo"])
                                     }
                                 }
                             </ul>
@@ -73,32 +55,14 @@
                                 @if (_redoEntries.Count > 40)
                                 {
                                     <Virtualize Items="@AsVirtualizeEntries(_redoEntries)" Context="entry" ItemSize="48" OverscanCount="6">
-                                        <li class="history-row" @key="entry.Id">
-                                            <span class="history-row__label">@entry.Description</span>
-                                            <MudButton Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       Color="Color.Default"
-                                                       Disabled="_busy"
-                                                       OnClick="() => RedoEntryAsync(entry.Id)">
-                                                @Loc.Dialogs["Redo"]
-                                            </MudButton>
-                                        </li>
+                                        @HistoryRow(entry, RedoEntryAsync, Loc.Dialogs["Redo"])
                                     </Virtualize>
                                 }
                                 else
                                 {
                                     @foreach (var entry in _redoEntries)
                                     {
-                                        <li class="history-row" @key="entry.Id">
-                                            <span class="history-row__label">@entry.Description</span>
-                                            <MudButton Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       Color="Color.Default"
-                                                       Disabled="_busy"
-                                                       OnClick="() => RedoEntryAsync(entry.Id)">
-                                                @Loc.Dialogs["Redo"]
-                                            </MudButton>
-                                        </li>
+                                        @HistoryRow(entry, RedoEntryAsync, Loc.Dialogs["Redo"])
                                     }
                                 }
                             </ul>
@@ -138,6 +102,20 @@
 
     private static ICollection<UndoHistoryEntry> AsVirtualizeEntries(IReadOnlyList<UndoHistoryEntry> entries) =>
         entries as ICollection<UndoHistoryEntry> ?? [.. entries];
+
+    private RenderFragment HistoryRow(UndoHistoryEntry entry, Func<Guid, Task> action, string label) => __builder =>
+    {
+        <li class="history-row" @key="entry.Id">
+            <span class="history-row__label">@entry.Description</span>
+            <MudButton Size="Size.Small"
+                       Variant="Variant.Text"
+                       Color="Color.Default"
+                       Disabled="_busy"
+                       OnClick="() => action(entry.Id)">
+                @label
+            </MudButton>
+        </li>
+    };
 
     private bool _disposed;
 

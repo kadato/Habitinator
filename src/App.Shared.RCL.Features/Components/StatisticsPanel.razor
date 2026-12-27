@@ -84,7 +84,7 @@
                                IsTodayFunc="_isTodayFunc"
                                CellClassFunc="_activityCellClassFunc"
                                CellTitleFunc="_activityCellTitleFunc"
-                               OnCellClick="@((r, c) => OpenDayDetailAsync(_cellIndex[(r, c)].Date))"/>
+                               OnCellClick="@OpenHeatmapDayDetailAsync"/>
 
             <div class="stats-heatmap-legend" aria-hidden="true">
                 <span class="stats-heatmap-legend__label">@Loc.Stats["Less"]</span>
@@ -507,6 +507,11 @@
                                OnCellClick="@((r, c) => OpenHabitDayDetailAsync(habit, r, c))"/>
         </div>
     };
+
+    private Task OpenHeatmapDayDetailAsync(int row, int col) =>
+        _cellIndex.TryGetValue((row, col), out var cell)
+            ? OpenDayDetailAsync(cell.Date)
+            : Task.CompletedTask;
 
     private async Task ResetConsistencyFiltersAsync()
     {

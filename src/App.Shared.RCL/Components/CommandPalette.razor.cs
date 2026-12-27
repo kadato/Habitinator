@@ -246,39 +246,37 @@ public partial class CommandPalette : IDisposable
 
     private static string GetHighlightedHtml(string text, string query)
     {
-        var encoded = System.Net.WebUtility.HtmlEncode(text);
         var q = query.Trim().TrimStart('>');
         if (string.IsNullOrWhiteSpace(q) || q.StartsWith("add ", StringComparison.OrdinalIgnoreCase))
         {
-            return encoded;
+            return System.Net.WebUtility.HtmlEncode(text);
         }
 
-        var idx = encoded.IndexOf(System.Net.WebUtility.HtmlEncode(q), StringComparison.OrdinalIgnoreCase);
+        var idx = text.IndexOf(q, StringComparison.OrdinalIgnoreCase);
         if (idx < 0)
         {
             // Fall back to first-word highlight for fuzzy matches.
             var first = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             if (string.IsNullOrWhiteSpace(first))
             {
-                return encoded;
+                return System.Net.WebUtility.HtmlEncode(text);
             }
 
-            idx = encoded.IndexOf(System.Net.WebUtility.HtmlEncode(first), StringComparison.OrdinalIgnoreCase);
+            idx = text.IndexOf(first, StringComparison.OrdinalIgnoreCase);
             if (idx < 0)
             {
-                return encoded;
+                return System.Net.WebUtility.HtmlEncode(text);
             }
 
             q = first;
         }
 
-        var encodedQ = System.Net.WebUtility.HtmlEncode(q);
         return string.Concat(
-            encoded.AsSpan(0, idx).ToString(),
+            System.Net.WebUtility.HtmlEncode(text[..idx]),
             "<mark class=\"cmd-palette-mark\">",
-            encoded[idx..(idx + encodedQ.Length)],
+            System.Net.WebUtility.HtmlEncode(text[idx..(idx + q.Length)]),
             "</mark>",
-            encoded[(idx + encodedQ.Length)..]);
+            System.Net.WebUtility.HtmlEncode(text[(idx + q.Length)..]));
     }
 
     public void Dispose()

@@ -164,7 +164,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
             () => cut.Markup.Should().Contain("Local habit"),
             TimeSpan.FromSeconds(5));
 
-        answer.SetResult(BuildOverviewWithHabit(Guid.NewGuid(), today));
+        answer.SetResult(BuildOverview(Guid.NewGuid(), today));
         await cut.WaitForAssertionAsync(
             () => cut.Markup.Should().Contain("Meditate"),
             TimeSpan.FromSeconds(5));
@@ -174,7 +174,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
     public async Task Uses_cached_grids_beside_the_fresh_persisted_dashboard()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var overview = BuildOverviewWithHabit(Guid.NewGuid(), today);
+        var overview = BuildOverview(Guid.NewGuid(), today);
         var answer = new TaskCompletionSource<ActivityOverviewDto>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -232,7 +232,7 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
     {
         var itemId = Guid.NewGuid();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var overview = BuildOverviewWithHabit(itemId, today);
+        var overview = BuildOverview(itemId, today);
         _stats.GetOverviewAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(overview));
         _dialogs.ShowAsync<HabitHeatmapDialog>(
@@ -268,8 +268,9 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
     private static StatisticsDashboardState PersistedState(ActivityOverviewDto overview)
         => new(overview.Dashboard, overview.DailyContributions.PeriodOptions);
 
-    private static ActivityOverviewDto BuildOverviewWithHabit(Guid itemId, DateOnly today)
+    private static ActivityOverviewDto BuildOverview(Guid? habitId = null, DateOnly? today = null)
     {
+        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var dashboard = new ActivityDashboardDto(
             DailyGraphPeriods.Rolling370Days,
             WeekBars: [],
@@ -279,72 +280,41 @@ public sealed class StatisticsPanelTests : IAsyncDisposable
             TotalFocusMinutes: 0,
             MaxDayCount: 0,
             BusiestDay: null,
-            RangeStart: today.AddDays(-1),
-            RangeEnd: today,
+            RangeStart: day.AddDays(-1),
+            RangeEnd: day,
             HeatmapDataDayCount: 1,
-            WeekBarsRangeStart: today,
-            WeekBarsRangeEnd: today,
+            WeekBarsRangeStart: day,
+            WeekBarsRangeEnd: day,
             AvailableTags: []);
         var daily = new DailyContributionsViewDto(
             DailyGraphPeriods.Rolling370Days,
             [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
             Graphs: [],
-            RangeStart: today.AddDays(-1),
-            RangeEnd: today);
-        var habitGraph = new HabitContributionGraphDto(
-            itemId,
-            "Meditate",
-            [new ActivityHeatmapCellDto(0, 0, today, 2, 2, true)],
-            GridWeekColumns: 1,
-            ActiveDayCount: 1,
-            PeriodDayCount: 7,
-            MaxDayCountInRange: 2,
-            TargetCount: 2,
-            ResetPeriod: HabitResetPeriod.Weekly,
-            CurrentStreak: 4,
-            PreviousStreak: 2,
-            LongestStreak: 9,
-            PeriodsMet: 6,
-            PeriodsElapsed: 8);
+            RangeStart: day.AddDays(-1),
+            RangeEnd: day);
+        IReadOnlyList<HabitContributionGraphDto> habitGraphs = habitId is { } id
+            ? [new HabitContributionGraphDto(
+                id,
+                "Meditate",
+                [new ActivityHeatmapCellDto(0, 0, day, 2, 2, true)],
+                GridWeekColumns: 1,
+                ActiveDayCount: 1,
+                PeriodDayCount: 7,
+                MaxDayCountInRange: 2,
+                TargetCount: 2,
+                ResetPeriod: HabitResetPeriod.Weekly,
+                CurrentStreak: 4,
+                PreviousStreak: 2,
+                LongestStreak: 9,
+                PeriodsMet: 6,
+                PeriodsElapsed: 8)]
+            : [];
         var habit = new HabitContributionsViewDto(
             DailyGraphPeriods.Rolling370Days,
             [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
-            [habitGraph],
-            RangeStart: today.AddDays(-6),
-            RangeEnd: today);
-        return new ActivityOverviewDto(dashboard, daily, habit);
-    }
-
-    private static ActivityOverviewDto BuildOverview()
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var dashboard = new ActivityDashboardDto(
-            DailyGraphPeriods.Rolling370Days,
-            WeekBars: [],
-            Heatmap: [],
-            GridWeekColumns: 1,
-            TotalEvents: 0,
-            TotalFocusMinutes: 0,
-            MaxDayCount: 0,
-            BusiestDay: null,
-            RangeStart: today.AddDays(-1),
-            RangeEnd: today,
-            HeatmapDataDayCount: 1,
-            WeekBarsRangeStart: today,
-            WeekBarsRangeEnd: today,
-            AvailableTags: []);
-        var daily = new DailyContributionsViewDto(
-            DailyGraphPeriods.Rolling370Days,
-            [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
-            Graphs: [],
-            RangeStart: today.AddDays(-1),
-            RangeEnd: today);
-        var habit = new HabitContributionsViewDto(
-            DailyGraphPeriods.Rolling370Days,
-            [new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days")],
-            Graphs: [],
-            RangeStart: today.AddDays(-1),
-            RangeEnd: today);
+            habitGraphs,
+            RangeStart: habitId is null ? day.AddDays(-1) : day.AddDays(-6),
+            RangeEnd: day);
         return new ActivityOverviewDto(dashboard, daily, habit);
     }
 }

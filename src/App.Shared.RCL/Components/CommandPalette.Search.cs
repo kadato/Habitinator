@@ -1,4 +1,3 @@
-#pragma warning disable S8949, S6966, S2325, IDE0028
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.CommandPalette;
 
@@ -93,7 +92,7 @@ public partial class CommandPalette
             return BuildBrowseItems();
         }
 
-        var items = new List<CommandItem>();
+        List<CommandItem> items = [];
         if (modes.IncludesRootCommands)
         {
             AddRootCommandMatches(items, modes.Effective);
@@ -157,6 +156,10 @@ public partial class CommandPalette
                 targetSection = parts[0].ToLowerInvariant();
                 effective = parts.Length > 1 ? parts[1].Trim() : string.Empty;
             }
+            else
+            {
+                effective = string.Empty;
+            }
         }
 
         return new PaletteQuery(effective, commandOnly, isAiMode, isTagMode, isUrgentMode, isSectionMode, targetSection);
@@ -164,7 +167,7 @@ public partial class CommandPalette
 
     private List<CommandItem> BuildAiModeItems(string q)
     {
-        var items = new List<CommandItem>();
+        List<CommandItem> items = [];
         if (PaletteService.BuildAskAiCommand(string.IsNullOrWhiteSpace(q) ? Loc.Board["Help me plan today"] : q) is { } askAiCmd)
         {
             items.Add(askAiCmd);
@@ -200,7 +203,7 @@ public partial class CommandPalette
     private void AddRootCommandMatches(List<CommandItem> items, string q)
     {
         // 1. Matching root commands with fuzzy ranking.
-        items.AddRange(FindMatchingRootCommands(q));
+        items.AddRange(RankByScore(_rootItems, q));
 
         // 2. Quick-add: "add <section> <title> #tag".
         items.AddRange(PaletteService.BuildQuickAddCommands(q));
@@ -233,11 +236,15 @@ public partial class CommandPalette
     }
 
     private static bool MatchesTag(CommandItem item, string q) =>
-        item.Subtitle?.Contains('#', StringComparison.Ordinal) == true
-        || item.Title.Contains(q, StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrWhiteSpace(q)
+            ? item.Tags?.Any(tag => tag.Contains(q, StringComparison.OrdinalIgnoreCase)) == true
+            : item.Tags is { Count: > 0 };
 
     private static bool MatchesUrgent(CommandItem item, string q) =>
-        item.IsUrgent || item.Title.Contains(q, StringComparison.OrdinalIgnoreCase);
+        item.IsUrgent
+        && (string.IsNullOrWhiteSpace(q)
+            || item.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.Subtitle?.Contains(q, StringComparison.OrdinalIgnoreCase) == true);
 
     private static bool MatchesSection(CommandItem item, string targetSection) =>
         (targetSection.StartsWith("habit", StringComparison.Ordinal) && item.Category == "Habits")
@@ -255,20 +262,10 @@ public partial class CommandPalette
     {
         // Show recent first, then every category capped with totals in the group header.
         var recent = PaletteService.BuildRecentGroup(_rootItems);
-        var ordered = new List<CommandItem>();
+        List<CommandItem> ordered = [];
         ordered.AddRange(recent);
         ordered.AddRange(_rootItems);
         return ordered;
-    }
-
-    private List<CommandItem> FindMatchingRootCommands(string q)
-    {
-        return _rootItems
-            .Select(i => (Item: i, Score: CommandPaletteScoring.ScoreItem(i, q)))
-            .Where(x => x.Score > 0)
-            .OrderByDescending(x => x.Score)
-            .Select(x => x.Item)
-            .ToList();
     }
 
     private async Task<List<CommandItem>?> SearchBoardItemsSafeAsync(string query, CancellationToken token)
@@ -309,6 +306,6 @@ public partial class CommandPalette
 
         public bool IncludesRootCommands => !IsTagMode && !IsUrgentMode && !IsSectionMode;
 
-        public string BoardSearchQuery => IsTagMode ? $"#{Effective}" : Effective;
+        public string BoardSearchQuery => Effective;
     }
 }

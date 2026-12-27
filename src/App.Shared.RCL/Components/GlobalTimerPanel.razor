@@ -7,7 +7,7 @@
          class="@MobileHeaderClass"
          @onclick="ToggleExpanded"
          aria-label="@Loc.Board["Toggle timer panel"]"
-         @attributes="MobileHeaderAttributes">
+         aria-expanded="@(_expanded ? "true" : "false")">
         <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="w-100 px-3 py-2">
             <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="min-w-0 flex-grow-1">
                 <span class="timer-mobile-header-lead" aria-hidden="true">
@@ -22,35 +22,29 @@
                 </span>
                 @if (IsSessionActive)
                 {
+                    var runningTargetLabel = GetRunningTargetLabel();
+                    var hasRunningTarget = !string.IsNullOrWhiteSpace(runningTargetLabel);
                     <span class="timer-mobile-header-text">
-                        @if (_expanded)
-                        {
-                            @* Expanded state. The big timer below already shows the time. The header shows only the target. *@
-                            @if (!string.IsNullOrWhiteSpace(GetRunningTargetLabel()))
-                            {
-                                <span class="timer-mobile-header-target" title="@GetRunningTargetLabel()">@GetRunningTargetLabel()</span>
-                                <span class="timer-mobile-header-mode-badge timer-mobile-header-mode-badge--target-fallback">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
-                            }
-                            else
-                            {
-                                <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
-                            }
-                        }
-                        else
+                        @* Expanded hides the header time because the big timer below shows it. *@
+                        @if (!_expanded)
                         {
                             <span class="timer-mobile-header-time"><GlobalTimerTime /></span>
-                            @if (!string.IsNullOrWhiteSpace(GetRunningTargetLabel()))
-                            {
-                                <span class="timer-mobile-header-target" title="@GetRunningTargetLabel()">@GetRunningTargetLabel()</span>
-                                <span class="timer-mobile-header-mode-badge timer-mobile-header-mode-badge--target-fallback">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
-                            }
+                        }
+                        @if (hasRunningTarget)
+                        {
+                            <span class="timer-mobile-header-target" title="@runningTargetLabel">@runningTargetLabel</span>
+                            <span class="timer-mobile-header-mode-badge timer-mobile-header-mode-badge--target-fallback">@ModeLabel</span>
+                        }
+                        else if (_expanded)
+                        {
+                            <span class="timer-mobile-header-mode-badge">@ModeLabel</span>
                         }
                     </span>
                 }
                 else
                 {
                     <span class="timer-mobile-header-text">
-                        <span class="timer-mobile-header-mode-badge">@(TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"])</span>
+                        <span class="timer-mobile-header-mode-badge">@ModeLabel</span>
                     </span>
                 }
             </MudStack>
@@ -80,7 +74,7 @@
                             <button type="button"
                                     class="@StopwatchToggleClass"
                                     @onclick="() => OnPomodoroModeToggleChanged(false)"
-                                    @attributes="GetModeToggleAttributes(false)"
+                                    aria-pressed="@(TimerService.PomodoroModeEnabled ? "false" : "true")"
                                     aria-label="@Loc.Board["Stopwatch mode"]">
                                 <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Small" aria-hidden="true" />
                                 <span class="toggle-btn-label">@Loc.Board["Stopwatch"]</span>
@@ -88,7 +82,7 @@
                             <button type="button"
                                     class="@PomodoroToggleClass"
                                     @onclick="() => OnPomodoroModeToggleChanged(true)"
-                                    @attributes="GetModeToggleAttributes(true)"
+                                    aria-pressed="@(TimerService.PomodoroModeEnabled ? "true" : "false")"
                                     aria-label="@Loc.Board["Pomodoro mode"]">
                                 <PomodoroIcon Size="Size.Small" Plain="true" />
                                 <span class="toggle-btn-label">@Loc.Board["Pomodoro"]</span>
@@ -178,16 +172,6 @@
 
 @code {
 #pragma warning disable S3459, S2933 // _expanded and _sessionTargetText are assigned from the code-behind part; Sonar sees this Razor part in isolation.
-    private Dictionary<string, object> MobileHeaderAttributes => new()
-    {
-        ["aria-expanded"] = _expanded ? "true" : "false",
-    };
-
-    private Dictionary<string, object> GetModeToggleAttributes(bool isPomodoro) => new()
-    {
-        ["aria-pressed"] = TimerService.PomodoroModeEnabled == isPomodoro ? "true" : "false",
-    };
-
     [Parameter] public EventCallback<TimeSpan> OnLogSaved { get; set; }
 
     [Parameter] public IReadOnlyList<BoardItem> Habits { get; set; } = [];
@@ -218,6 +202,7 @@
     private string MobileHeaderClass => _expanded ? "timer-mobile-header timer-mobile-header--expanded" : "timer-mobile-header timer-mobile-header--collapsed";
     private string StopwatchToggleClass => !TimerService.PomodoroModeEnabled ? "toggle-btn active" : "toggle-btn";
     private string PomodoroToggleClass => TimerService.PomodoroModeEnabled ? "toggle-btn active" : "toggle-btn";
+    private string ModeLabel => TimerService.PomodoroModeEnabled ? Loc.Board["Pomodoro"] : Loc.Board["Stopwatch"];
 
     private string FocusDurationText
     {

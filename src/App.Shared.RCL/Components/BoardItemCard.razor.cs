@@ -30,9 +30,6 @@ public partial class BoardItemCard
     /// <summary>True when the focus timer is running on this item.</summary>
     [Parameter] public bool IsFocusTarget { get; set; }
 
-    /// <summary>True while a habit log or toggle is saving. Shows the pending state. Blocks double-tap.</summary>
-    [Parameter] public bool IsBusy { get; set; }
-
     /// <summary>Oldest missed scheduled day. Set for dailies with past misses in the catch-up window.</summary>
     [Parameter] public DateOnly? OverdueSince { get; set; }
 
@@ -93,11 +90,9 @@ public partial class BoardItemCard
                || _lastRenderedIsFocusTarget != IsFocusTarget
                || _lastRenderedSelectionMode != SelectionMode
                || _lastRenderedIsSelected != IsSelected
-               || _lastRenderedIsBusy != IsBusy
                || _lastRenderedMenuLoaded != _menuLoaded;
     }
 
-    private bool? _lastRenderedIsBusy;
     private bool? _lastRenderedSelectionMode;
     private bool? _lastRenderedIsSelected;
     private bool? _lastRenderedMenuLoaded;
@@ -115,7 +110,6 @@ public partial class BoardItemCard
         _lastRenderedIsFocusTarget = IsFocusTarget;
         _lastRenderedSelectionMode = SelectionMode;
         _lastRenderedIsSelected = IsSelected;
-        _lastRenderedIsBusy = IsBusy;
         _lastRenderedMenuLoaded = _menuLoaded;
     }
 
@@ -367,7 +361,7 @@ public partial class BoardItemCard
     private async Task OnTitleKeyDown(KeyboardEventArgs e)
     {
         // Native <button> already activates on Enter or Space. Only handle habit shortcuts here.
-        if (SelectionMode || Section != BoardSection.Habit || IsBusy)
+        if (SelectionMode || Section != BoardSection.Habit)
         {
             return;
         }

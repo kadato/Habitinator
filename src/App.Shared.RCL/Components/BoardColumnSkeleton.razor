@@ -1,12 +1,12 @@
 @namespace App.Shared.RCL.Components
 
-<MudCard Class="@($"board-column {GetAccentClass()}")" Elevation="0" Outlined="false">
+<MudCard Class="@($"board-column {BoardColumn.GetSectionAccentClass(Section)}")" Elevation="0" Outlined="false">
     <MudCardHeader Class="pb-1">
         <CardHeaderContent>
             <div class="board-column-header-row">
                 <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="board-title-stack">
                     <MudSkeleton Width="30px" Height="24px" SkeletonType="SkeletonType.Rectangle" Class="board-skel-badge" />
-                    <MudText Typo="Typo.subtitle1" Class="board-title">@GetTitle()</MudText>
+                    <MudText Typo="Typo.subtitle1" Class="board-title">@BoardColumn.GetSectionTitle(Section)</MudText>
                     <MudSkeleton Width="20px" Height="20px" SkeletonType="SkeletonType.Circle" Class="board-skel-info" />
                 </MudStack>
             </div>
@@ -89,35 +89,14 @@
             }
         </div>
     </MudCardContent>
-
-    <MudCardActions Class="board-col-foot px-4 pb-3 pt-0">
-        <MudSkeleton Width="70%" Height="14px" />
-    </MudCardActions>
 </MudCard>
 
 @code {
     [Parameter]
     public BoardSection Section { get; set; }
 
-    private string GetAccentClass() => Section switch
-    {
-        BoardSection.Habit => "board-column--habit",
-        BoardSection.Daily => "board-column--daily",
-        BoardSection.Todo => "board-column--todo",
-        _ => string.Empty
-    };
-
-    private string GetTitle() => Section switch
-    {
-        BoardSection.Habit => Loc.Board["Habits"],
-        BoardSection.Daily => Loc.Board["Dailies"],
-        BoardSection.Todo => Loc.Board["To-dos"],
-        _ => Loc.Board["Board"]
-    };
-
     private string GetRowClass() => Section switch
     {
-        BoardSection.Habit => "board-row--habit",
         BoardSection.Daily => "board-row--daily-open",
         BoardSection.Todo => "board-row--todo-open",
         _ => string.Empty

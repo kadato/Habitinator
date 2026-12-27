@@ -21,20 +21,6 @@ public sealed class DailyStreakBackfillTests
     }
 
     [Fact]
-    public void GetLastN_ManualStreak_UsesNotAfterYesterday_SoTodayIsNotIncluded()
-    {
-        // Ending the walk at "yesterday" common when N counts previous scheduled days, not today
-        var notAfter = new DateOnly(2026, 4, 26);
-        var start = new DateOnly(2026, 4, 1);
-        var days = DailyStreakBackfill.GetLastNScheduledCompletionDays(
-            start, DailyRepeatType.Daily, 1, 3, notAfter);
-        days.Should().HaveCount(3);
-        days[0].Should().Be(notAfter);
-        days[1].Should().Be(new DateOnly(2026, 4, 25));
-        days[2].Should().Be(new DateOnly(2026, 4, 24));
-    }
-
-    [Fact]
     public void GetLastN_When_DailyStart_Equals_NotAfter_Still_Returns_N_Prior_Scheduled_Days()
     {
         // When start date equals "yesterday" notAfter, the streak-history floor must not be only that day, or

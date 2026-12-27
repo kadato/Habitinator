@@ -9,6 +9,61 @@ public partial class TimerSettingsSection
     [Parameter]
     public bool ShowTitle { get; set; } = true;
 
+    private sealed record PomodoroField(
+        string LabelKey,
+        string? UnitKey,
+        string ValueAriaLabelKey,
+        string DecreaseAriaLabelKey,
+        string IncreaseAriaLabelKey,
+        int Min,
+        int Max,
+        Func<UserPreferences, int> Get,
+        Action<UserPreferences, int> Set);
+
+    private static readonly PomodoroField[] PomodoroFields =
+    [
+        new(
+            "Work duration",
+            "minutes",
+            "Work duration in minutes",
+            "Decrease work duration",
+            "Increase work duration",
+            1,
+            180,
+            preferences => preferences.PomodoroWorkDurationMinutes,
+            (preferences, value) => preferences.PomodoroWorkDurationMinutes = value),
+        new(
+            "Short break",
+            "minutes",
+            "Short break in minutes",
+            "Decrease short break",
+            "Increase short break",
+            1,
+            60,
+            preferences => preferences.PomodoroShortBreakMinutes,
+            (preferences, value) => preferences.PomodoroShortBreakMinutes = value),
+        new(
+            "Long break",
+            "minutes",
+            "Long break in minutes",
+            "Decrease long break",
+            "Increase long break",
+            1,
+            120,
+            preferences => preferences.PomodoroLongBreakMinutes,
+            (preferences, value) => preferences.PomodoroLongBreakMinutes = value),
+        new(
+            "Sessions before long break",
+            null,
+            "Sessions before long break",
+            "Decrease sessions before long break",
+            "Increase sessions before long break",
+            1,
+            12,
+            preferences => preferences.PomodoroCyclesBeforeLongBreak,
+            (preferences, value) => preferences.PomodoroCyclesBeforeLongBreak = value)
+    ];
+
     protected override void ApplyModel(UserPreferences preferences)
     {
         Model = Clone(preferences);
@@ -20,72 +75,25 @@ public partial class TimerSettingsSection
         return true;
     }
 
-    private void OnWorkDurationChanged(int value)
-    {
-        var model = Model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroWorkDurationMinutes = v, 1, 180, value);
-    }
-
-    private void OnShortBreakChanged(int value)
-    {
-        var model = Model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroShortBreakMinutes = v, 1, 60, value);
-    }
-
-    private void OnLongBreakChanged(int value)
-    {
-        var model = Model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroLongBreakMinutes = v, 1, 120, value);
-    }
-
-    private void OnCyclesChanged(int value)
-    {
-        var model = Model;
-        if (model is null)
-        {
-            return;
-        }
-        ClampPomodoroValue(v => model.PomodoroCyclesBeforeLongBreak = v, 1, 12, value);
-    }
-
-    private void ClampPomodoroValue(Action<int> set, int min, int max, int value)
+    private void OnPomodoroValueChanged(PomodoroField field, int value)
     {
         if (Model is null)
         {
             return;
         }
-        set(Math.Clamp(value, min, max));
+
+        field.Set(Model, Math.Clamp(value, field.Min, field.Max));
     }
 
-    private Task StepPomodoroAsync(Func<UserPreferences, int> get, Action<UserPreferences, int> set, int min, int max, int delta)
+    private Task StepPomodoroAsync(PomodoroField field, int delta)
     {
         var model = Model;
         if (model is null)
         {
             return Task.CompletedTask;
         }
-        set(model, Math.Clamp(get(model) + delta, min, max));
+
+        field.Set(model, Math.Clamp(field.Get(model) + delta, field.Min, field.Max));
         return AutoSaveAsync();
     }
-
-    private Task IncrementWorkDurationAsync() => StepPomodoroAsync(m => m.PomodoroWorkDurationMinutes, (m, v) => m.PomodoroWorkDurationMinutes = v, 1, 180, 1);
-    private Task DecrementWorkDurationAsync() => StepPomodoroAsync(m => m.PomodoroWorkDurationMinutes, (m, v) => m.PomodoroWorkDurationMinutes = v, 1, 180, -1);
-    private Task IncrementShortBreakAsync() => StepPomodoroAsync(m => m.PomodoroShortBreakMinutes, (m, v) => m.PomodoroShortBreakMinutes = v, 1, 60, 1);
-    private Task DecrementShortBreakAsync() => StepPomodoroAsync(m => m.PomodoroShortBreakMinutes, (m, v) => m.PomodoroShortBreakMinutes = v, 1, 60, -1);
-    private Task IncrementLongBreakAsync() => StepPomodoroAsync(m => m.PomodoroLongBreakMinutes, (m, v) => m.PomodoroLongBreakMinutes = v, 1, 120, 1);
-    private Task DecrementLongBreakAsync() => StepPomodoroAsync(m => m.PomodoroLongBreakMinutes, (m, v) => m.PomodoroLongBreakMinutes = v, 1, 120, -1);
-    private Task IncrementCyclesAsync() => StepPomodoroAsync(m => m.PomodoroCyclesBeforeLongBreak, (m, v) => m.PomodoroCyclesBeforeLongBreak = v, 1, 12, 1);
-    private Task DecrementCyclesAsync() => StepPomodoroAsync(m => m.PomodoroCyclesBeforeLongBreak, (m, v) => m.PomodoroCyclesBeforeLongBreak = v, 1, 12, -1);
 }

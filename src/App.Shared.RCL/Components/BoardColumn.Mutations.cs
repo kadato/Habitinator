@@ -356,14 +356,12 @@ public partial class BoardColumn
 
     private Task OpenItemEditorAsync(BoardItem item)
     {
-        _editor ??= new BoardItemEditor(DialogService, ArchiveItemAsync, DeleteItemAsync, () => OnChanged.InvokeAsync());
+        _editor ??= new BoardItemEditor(DialogService, ArchiveItemAsync, item => DeleteAsync(item.Id, item.Title), () => OnChanged.InvokeAsync());
         return _editor.OpenAsync(item);
     }
 
     private Task ArchiveItemAsync(BoardItem item) =>
         ApplyDeletionAsync(item.Id, () => BoardData.ArchiveItemAsync(Section, item.Id), item.Title);
-
-    private Task DeleteItemAsync(BoardItem item) => DeleteAsync(item.Id, item.Title);
 
     private async Task DeleteAsync(Guid id, string? title = null)
     {

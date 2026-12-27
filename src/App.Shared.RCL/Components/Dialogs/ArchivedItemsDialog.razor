@@ -1,5 +1,6 @@
 @using App.Shared.RCL.Models
 @using App.Shared.RCL.Services
+@using App.Shared.RCL.Services.Js
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
 @inject IBoardDataService BoardData
@@ -10,7 +11,7 @@
 @inject IServiceProvider Services
 @implements IAsyncDisposable
 
-<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content">
+<MudDialog Class="hab-modal-dialog" ContentClass="hab-modal-content" OnBackdropClick="Close" OnKeyDown="OnDialogKeyDown" OnKeyUp="OnDialogKeyUp">
     <DialogContent>
         <div class="hab-modal hab-modal--neutral hab-modal--wide" data-dialog-label="Archive" aria-label="@Loc.Dialogs["Archive"]" role="group">
             <div class="hab-modal__grabber" aria-hidden="true"></div>
@@ -21,9 +22,9 @@
                 <div class="archived-title">
                     <div class="archived-title__label">
                         <span>@Loc.Dialogs["Archive"]</span>
-                        @if (!_loading && TotalCount > 0)
+                        @if (!_loading && _totalCount > 0)
                         {
-                            <span class="archived-title-count">@TotalCount</span>
+                            <span class="archived-title-count">@_totalCount</span>
                         }
                     </div>
                 </div>
@@ -44,7 +45,7 @@
         else
         {
             <div class="dialog-body">
-                @if (TotalCount > 0)
+                @if (_totalCount > 0)
                 {
                     <div class="search-container">
                         <MudTextField @ref="_searchField" @bind-Value="_searchQuery"
@@ -61,16 +62,16 @@
 
                     <div class="filter-tabs" role="group" aria-label="@Loc.Dialogs["Filter archived items"]">
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == null)" class="@FilterTabClass(null)" @onclick="() => SetFilter(null)">
-                            @Loc.Dialogs["All"] <span class="filter-tab-count">@TotalCount</span>
+                            @Loc.Dialogs["All"] <span class="filter-tab-count">@_totalCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Habit)" class="@FilterTabClass(BoardSection.Habit)" @onclick="() => SetFilter(BoardSection.Habit)">
-                            @Loc.Dialogs["Habits"] <span class="filter-tab-count">@HabitsCount</span>
+                            @Loc.Dialogs["Habits"] <span class="filter-tab-count">@_habitsCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Daily)" class="@FilterTabClass(BoardSection.Daily)" @onclick="() => SetFilter(BoardSection.Daily)">
-                            @Loc.Dialogs["Dailies"] <span class="filter-tab-count">@DailiesCount</span>
+                            @Loc.Dialogs["Dailies"] <span class="filter-tab-count">@_dailiesCount</span>
                         </button>
                         <button type="button" aria-pressed="@AriaPressed(_selectedSection == BoardSection.Todo)" class="@FilterTabClass(BoardSection.Todo)" @onclick="() => SetFilter(BoardSection.Todo)">
-                            @Loc.Dialogs["To-dos"] <span class="filter-tab-count">@TodosCount</span>
+                            @Loc.Dialogs["To-dos"] <span class="filter-tab-count">@_todosCount</span>
                         </button>
                     </div>
                 }
@@ -116,10 +117,6 @@
     private string _searchQuery = "";
     private BoardSection? _selectedSection = null;
 
-    private int TotalCount => _totalCount;
-    private int HabitsCount => _habitsCount;
-    private int DailiesCount => _dailiesCount;
-    private int TodosCount => _todosCount;
     private List<ArchivedItemEntry> _filteredCache = [];
     private string _filteredCacheKey = "\0";
 
@@ -197,7 +194,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_loading && !_searchFocused && _searchField is not null && TotalCount > 0)
+        if (!_loading && !_searchFocused && _searchField is not null && _totalCount > 0)
         {
             _searchFocused = true;
             if (await ShouldAutoFocusAsync())
@@ -216,19 +213,9 @@
         if (firstRender && !_swipeStarted)
         {
             _swipeStarted = true;
-            try
-            {
-                _swipeRef = DotNetObjectReference.Create(this);
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/modalSwipe.js");
-                await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _headerRef, _swipeRef,
-                    ModalSwipeOptions.DismissDown());
-                await JS.InvokeVoidAsync("HabitinatorModalSwipe.init", _listRef, _swipeRef,
-                    ModalSwipeOptions.Horizontal());
-            }
-            catch
-            {
-                // Swipe gestures are a touch enhancement. Tabs and buttons always work.
-            }
+            _swipeRef = DotNetObjectReference.Create(this);
+            await ModalSwipeJs.SafeInitAsync(JS, _headerRef, _swipeRef, ModalSwipeOptions.DismissDown());
+            await ModalSwipeJs.SafeInitAsync(JS, _listRef, _swipeRef, ModalSwipeOptions.Horizontal());
         }
     }
 
@@ -276,15 +263,8 @@
             _undoService.OnUndoPerformed -= HandleHistoryPerformed;
             _undoService.OnRedoPerformed -= HandleHistoryPerformed;
         }
-        try
-        {
-            await JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _headerRef);
-            await JS.InvokeVoidAsync("HabitinatorModalSwipe.destroy", _listRef);
-        }
-        catch
-        {
-            // Ignored during disposal.
-        }
+        await ModalSwipeJs.SafeDestroyAsync(JS, _headerRef);
+        await ModalSwipeJs.SafeDestroyAsync(JS, _listRef);
 
         _swipeRef?.Dispose();
         _swipeRef = null;
@@ -308,6 +288,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await MudDialog.SetOptionsAsync(MudDialog.Options with { CloseOnEscapeKey = false });
         _undoService = Services.GetService(typeof(IUndoService)) as IUndoService;
         if (_undoService is not null)
         {
@@ -316,6 +297,13 @@
         }
         await LoadArchivedItemsAsync();
     }
+
+    private Task OnDialogKeyDown(KeyboardEventArgs e) => OnDialogKey(e);
+
+    private Task OnDialogKeyUp(KeyboardEventArgs e) => OnDialogKey(e);
+
+    private Task OnDialogKey(KeyboardEventArgs e) =>
+        e.Key is "Escape" or "Esc" ? Close() : Task.CompletedTask;
 
     private void HandleHistoryPerformed(object? sender, EventArgs e)
     {
@@ -350,32 +338,12 @@
         _allEntries.Clear();
         _filteredCache = [];
         _filteredCacheKey = "\0";
-        
-        foreach (var item in _snapshot.Habits)
+
+        foreach (var item in _snapshot.Habits.Cast<BoardItem>().Concat(_snapshot.Dailies).Concat(_snapshot.Todos))
         {
-            _allEntries.Add(new ArchivedItemEntry 
-            { 
-                Section = BoardSection.Habit, 
-                Item = item,
-                Date = item.ServerUpdatedAtUtc ?? item.CreatedAtUtc ?? DateTimeOffset.MinValue
-            });
-        }
-        
-        foreach (var item in _snapshot.Dailies)
-        {
-            _allEntries.Add(new ArchivedItemEntry 
-            { 
-                Section = BoardSection.Daily, 
-                Item = item,
-                Date = item.ServerUpdatedAtUtc ?? item.CreatedAtUtc ?? DateTimeOffset.MinValue
-            });
-        }
-        
-        foreach (var item in _snapshot.Todos)
-        {
-            _allEntries.Add(new ArchivedItemEntry 
-            { 
-                Section = BoardSection.Todo, 
+            _allEntries.Add(new ArchivedItemEntry
+            {
+                Section = item.Section,
                 Item = item,
                 Date = item.ServerUpdatedAtUtc ?? item.CreatedAtUtc ?? DateTimeOffset.MinValue
             });

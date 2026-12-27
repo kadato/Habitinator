@@ -8,14 +8,8 @@
 @using Microsoft.AspNetCore.WebUtilities
 @inherits ThemeLayoutBase
 @inject IClientSessionProvider SessionProvider
-@inject AuthenticationStateProvider AuthStateProvider
-@inject IActivityStatisticsReader StatsReader
-@inject IActivityEventStore ActivityEvents
-@inject IUserActivityLogService ActivityLog
-@inject IBoardReadService BoardData
-@inject IBoardLocalStoreLifecycle LocalBoardLifecycle
 @inject IBoardSyncRequestor BoardSyncRequestor
-@inject IDialogService DialogService
+@inject ClientSessionActions SessionActions
 
 <PageTitle>@SeoDefaults.DefaultTitle</PageTitle>
 
@@ -62,13 +56,13 @@
                             <SyncStatusIndicator IconOnly="false" />
                             @if (SessionProvider.IsLocalOnly)
                             {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Login" IconColor="Color.Primary" OnClick="SignInToSyncAsync">
+                                <MudMenuItem Icon="@Icons.Material.Filled.Login" IconColor="Color.Primary" OnClick="SessionActions.SignInToSyncAsync">
                                     <MudText Color="Color.Primary" Class="font-weight-semibold">@Loc.Settings["Sign in to sync"]</MudText>
                                 </MudMenuItem>
                             }
                             else
                             {
-                                <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" Class="text-danger" OnClick="TriggerLogout">
+                                <MudMenuItem Icon="@Icons.Material.Filled.Logout" IconColor="Color.Error" Class="text-danger" OnClick="SessionActions.LogoutAsync">
                                     <MudText Color="Color.Error" Class="font-weight-semibold">@Loc.Common["Log out"]</MudText>
                                 </MudMenuItem>
                             }
@@ -139,103 +133,10 @@
 
     protected override bool UseHistoryBack => true;
 
-    private async Task TriggerLogout()
-    {
-        if (!await LocalLogoutConfirmation.ConfirmAsync(DialogService, BoardData))
-        {
-            return;
-        }
-
-        await ClearLocalBoardAsync();
-        await ClearAiChatAsync();
-        await JS.InvokeVoidAsync("habitinatorSubmitForm", "globalLogoutForm");
-    }
-
-    private async Task SignInToSyncAsync()
-    {
-        if (AuthStateProvider is WasmAuthenticationStateProvider wasmAuth)
-        {
-            await wasmAuth.ExitLocalOnlyModeAsync();
-        }
-
-        Nav.NavigateTo("/auth/login", forceLoad: true);
-    }
-
-    private async Task ClearLocalBoardAsync()
-    {
-        // Clear activity while the session still names the user. The keys are
-        // user-scoped, so this removes only this account's data.
-        try
-        {
-            await ActivityLog.ClearLocalAsync();
-        }
-        catch
-        {
-            // Never block logout on a local activity queue wipe failure.
-        }
-
-        try
-        {
-            await ActivityEvents.ClearAsync();
-        }
-        catch
-        {
-            // Never block logout on a local event log wipe failure.
-        }
-
-        try
-        {
-            StatsReader.InvalidateCache();
-        }
-        catch
-        {
-            // The next stats read rebuilds its cache.
-        }
-
-        try
-        {
-            await JS.InvokeVoidAsync("habitinatorAuthIdentity.clear");
-        }
-        catch
-        {
-            // Never block logout on a local identity wipe failure.
-        }
-
-        try
-        {
-            if (LocalBoardLifecycle is LocalFirstBoardDataService localFirst)
-            {
-                await localFirst.ClearConflictJournalAsync();
-            }
-
-            await LocalBoardLifecycle.ClearAllLocalStateAsync();
-        }
-        catch
-        {
-            // Never block logout on a local wipe failure.
-        }
-    }
-
-    private async Task ClearAiChatAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/aiChat.js");
-            await JS.InvokeVoidAsync(
-                "habitinatorClearAiChatStorage",
-                AiChatStorage.StorageKey(SessionProvider.Email));
-        }
-        catch
-        {
-            // Never block logout on a chat history wipe failure.
-        }
-    }
-
     [CascadingParameter(Name = "IsDarkMode")]
     private bool CascadedIsDarkMode { get; set; } = true;
 
     private ErrorBoundary? _errorBoundary;
-    private int _warmUpStarted;
 
     protected override void OnInitialized()
     {
@@ -253,11 +154,24 @@
     {
         if (SessionProvider.IsLoggedIn)
         {
-            WarmUpCaches();
+            StartBoardSync();
         }
-        else
+    }
+
+    private void StartBoardSync()
+    {
+        if (!SessionProvider.IsLoggedIn || SessionProvider.IsLocalOnly)
         {
-            Interlocked.Exchange(ref _warmUpStarted, 0);
+            return;
+        }
+
+        try
+        {
+            BoardSyncRequestor.Start();
+        }
+        catch
+        {
+            // Background sync startup is best-effort.
         }
     }
 
@@ -302,47 +216,7 @@
             // Ignore early JS interop failures
         }
 
-        if (!SessionProvider.IsLocalOnly)
-        {
-            BoardSyncRequestor.Start();
-        }
-        WarmUpCaches();
-    }
-
-    private void WarmUpCaches()
-    {
-        if (!SessionProvider.IsLoggedIn || SessionProvider.IsLocalOnly || Interlocked.CompareExchange(ref _warmUpStarted, 1, 0) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            // The loop was waiting for an explicit start, not the constructor.
-            // Statistics and streak maps load lazily when the user hovers or touches
-            // the Statistics link, or opens /stats. That avoids a 370-day query
-            // after every "/" load.
-            BoardSyncRequestor.Start();
-        }
-        catch
-        {
-            // Background warmup is best-effort
-            Interlocked.Exchange(ref _warmUpStarted, 0);
-        }
-    }
-
-    private string GetFullIdentity(AuthenticationState auth)
-    {
-        var email = auth.User.FindFirst(ClaimTypes.Email)?.Value
-                    ?? auth.User.Identity?.Name
-                    ?? Loc.Common["User"];
-        var displayName = Preferences?.DisplayName;
-        if (string.IsNullOrWhiteSpace(displayName))
-        {
-            return email;
-        }
-
-        return $"{displayName} ({email})";
+        StartBoardSync();
     }
 
     private string GetDisplayName(AuthenticationState auth)
@@ -358,9 +232,11 @@
             return Loc.Board["Local only"];
         }
 
-        var full = GetFullIdentity(auth);
-        var at = full.IndexOf('@');
-        return at > 0 ? full[..at] : full;
+        var email = auth.User.FindFirst(ClaimTypes.Email)?.Value
+                    ?? auth.User.Identity?.Name
+                    ?? Loc.Common["User"];
+        var at = email.IndexOf('@');
+        return at > 0 ? email[..at] : email;
     }
 
     private bool GetInitialDarkMode()

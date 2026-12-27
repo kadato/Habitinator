@@ -93,24 +93,24 @@
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.InAppMessagesEnabled"
-                           ValueChanged="OnInAppChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.InAppMessagesEnabled = v))"
                            Label="@Loc.Settings["All messages"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowSuccessToasts"
-                           ValueChanged="OnShowSuccessToastsChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.ShowSuccessToasts = v))"
                            Disabled="!_model.InAppMessagesEnabled"
                            Label="@Loc.Settings["Show success messages"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowWarningToasts"
-                           ValueChanged="OnShowWarningToastsChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.ShowWarningToasts = v))"
                            Disabled="!_model.InAppMessagesEnabled"
                            Label="@Loc.Settings["Show warnings"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.ShowErrorToasts"
-                           ValueChanged="OnShowErrorToastsChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.ShowErrorToasts = v))"
                            Disabled="!_model.InAppMessagesEnabled"
                            Label="@Loc.Settings["Show errors"]"/>
                 <MudSelect T="NotificationToastDuration"
@@ -118,7 +118,7 @@
                            Variant="Variant.Outlined"
                            Dense="true"
                            Value="_model.ToastDuration"
-                           ValueChanged="OnToastDurationChanged"
+                           ValueChanged="@((NotificationToastDuration v) => SetAndSaveAsync(m => m.ToastDuration = v))"
                            Disabled="!_model.InAppMessagesEnabled">
                     <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Short">@Loc.Settings["Short"]</MudSelectItem>
                     <MudSelectItem T="NotificationToastDuration" Value="NotificationToastDuration.Normal">@Loc.Settings["Default"]</MudSelectItem>
@@ -135,7 +135,7 @@
                     <MudSwitch T="bool"
                                Color="Color.Primary"
                                Value="_model.DailyReminderEnabled"
-                               ValueChanged="OnDailyReminderEnabledChanged"
+                               ValueChanged="@((bool v) => SetAndSaveAsync(m => m.DailyReminderEnabled = v))"
                                Label="@Loc.Settings["Daily reminder"]"/>
                     <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
                         @Loc.Settings["Only when dailies are still open."]
@@ -165,23 +165,23 @@
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.FocusTimerAlertsEnabled"
-                           ValueChanged="OnFocusTimerAlertsEnabledChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.FocusTimerAlertsEnabled = v))"
                            Label="@Loc.Settings["Focus timer alerts"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SyncFailureAlertsEnabled"
-                           ValueChanged="OnSyncFailureAlertsEnabledChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.SyncFailureAlertsEnabled = v))"
                            Label="@Loc.Settings["Sync issue alerts"]"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.SoundEnabledForDeviceNotifications"
-                           ValueChanged="OnSoundEnabledForDeviceNotificationsChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.SoundEnabledForDeviceNotifications = v))"
                            Label="@Loc.Settings["Notification sound"]"/>
                 <MudDivider Class="my-2"/>
                 <MudSwitch T="bool"
                            Color="Color.Primary"
                            Value="_model.QuietHoursEnabled"
-                           ValueChanged="OnQuietHoursEnabledChanged"
+                           ValueChanged="@((bool v) => SetAndSaveAsync(m => m.QuietHoursEnabled = v))"
                            Label="@Loc.Settings["Quiet hours"]"/>
                 <MudText Typo="Typo.caption" Color="Color.Secondary">
                     @Loc.Settings["Success and warning toasts are muted here. Errors still show. Times use {0}.", GetTimeZoneDisplay()]

@@ -327,7 +327,7 @@ public partial class MainBoard
         // scripts load. A script fetch or viewport setup delay then cannot hold
         // up the prompt.
         _dailyRetroClientReady = true;
-        _ = InvokeAsync(OpenRetroPromptAsync);
+        _ = InvokeAsync(TryOpenDailyYesterdayRetroIfNeededAsync);
         // The server prerender snapshot already carries freshly calculated streaks.
         if (!_loadedFromPrerender)
         {
@@ -378,17 +378,6 @@ public partial class MainBoard
         }
     }
 
-    private async Task OpenRetroPromptAsync()
-    {
-        try
-        {
-            await TryOpenDailyYesterdayRetroIfNeededAsync();
-        }
-        catch
-        {
-            // Best effort post-paint dialog. Retry happens on next load.
-        }
-    }
 
     /// <summary>
     ///     Called by <c>HabitinatorBoardViewport</c> when the viewport crosses the mobile breakpoint.

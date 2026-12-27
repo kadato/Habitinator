@@ -1,11 +1,6 @@
-#pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
-using System.Globalization;
-
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
-
-using Microsoft.AspNetCore.Components.Web;
 
 using MudBlazor;
 
@@ -131,8 +126,6 @@ public partial class UpcomingPanel
         await MoveTodoToDateAsync(todo, todo.TodoDueDate.Value.AddDays(days));
     }
 
-    private async Task MoveTodoToTodayAsync(TodoItem todo) => await MoveTodoToDateAsync(todo, _today);
-
     private async Task MoveTodoToDateAsync(TodoItem todo, DateOnly date)
     {
         if (!_busy.Add(todo.Id))
@@ -251,45 +244,39 @@ public partial class UpcomingPanel
         }
     }
 
-    private async Task OpenTodoEditorAsync(TodoItem todo)
+    private Task OpenTodoEditorAsync(TodoItem todo) =>
+        OpenEditorAsync<EditTodoDialogResult>(
+            () => Dialogs.ShowAsync<EditTodoDialog>(
+                string.Empty,
+                new DialogParameters<EditTodoDialog> { { x => x.Item, todo } },
+                DialogDefaults.SmallEditor),
+            edit => edit.Action,
+            snapshot => snapshot with { Todos = [.. snapshot.Todos.Where(t => t.Id != todo.Id)] });
+
+    private Task OpenDailyEditorAsync(DailyItem daily) =>
+        OpenEditorAsync<EditDailyDialogResult>(
+            () => Dialogs.ShowAsync<EditDailyDialog>(
+                string.Empty,
+                new DialogParameters<EditDailyDialog> { { x => x.Item, daily } },
+                DialogDefaults.SmallEditor),
+            edit => edit.Action,
+            snapshot => snapshot with { Dailies = [.. snapshot.Dailies.Where(d => d.Id != daily.Id)] });
+
+    private async Task OpenEditorAsync<TResult>(
+        Func<Task<IDialogReference>> openDialog,
+        Func<TResult, EditDialogAction> getAction,
+        Func<BoardSnapshot, BoardSnapshot> removeItem)
+        where TResult : class
     {
         try
         {
-            var parameters = new DialogParameters<EditTodoDialog> { { x => x.Item, todo } };
-            var dialog = await Dialogs.ShowAsync<EditTodoDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
+            var dialog = await openDialog();
             var result = await dialog.Result;
-            if (result is { Canceled: false, Data: EditTodoDialogResult edit }
-                && edit.Action is EditDialogAction.Delete or EditDialogAction.Archive
+            if (result is { Canceled: false, Data: TResult edit }
+                && getAction(edit) is EditDialogAction.Delete or EditDialogAction.Archive
                 && _snapshot is not null)
             {
-                ApplySnapshot(_snapshot with { Todos = [.. _snapshot.Todos.Where(t => t.Id != todo.Id)] });
-                await RefreshAsync();
-                return;
-            }
-
-            if (!BoardData.TryGetCachedSnapshot(out var cached) || !ReferenceEquals(cached, _snapshot))
-            {
-                await RefreshAsync();
-            }
-        }
-        catch (Exception)
-        {
-            await Notifier.NotifyAsync(Loc.Stats["Couldn't open editor."], Severity.Error);
-        }
-    }
-
-    private async Task OpenDailyEditorAsync(DailyItem daily)
-    {
-        try
-        {
-            var parameters = new DialogParameters<EditDailyDialog> { { x => x.Item, daily } };
-            var dialog = await Dialogs.ShowAsync<EditDailyDialog>(string.Empty, parameters, DialogDefaults.SmallEditor);
-            var result = await dialog.Result;
-            if (result is { Canceled: false, Data: EditDailyDialogResult edit }
-                && edit.Action is EditDialogAction.Delete or EditDialogAction.Archive
-                && _snapshot is not null)
-            {
-                ApplySnapshot(_snapshot with { Dailies = [.. _snapshot.Dailies.Where(d => d.Id != daily.Id)] });
+                ApplySnapshot(removeItem(_snapshot));
                 await RefreshAsync();
                 return;
             }

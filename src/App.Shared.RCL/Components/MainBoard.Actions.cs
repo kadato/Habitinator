@@ -31,11 +31,6 @@ public partial class MainBoard
         });
     }
 
-    private async Task HandleUndoAsync()
-    {
-        await UndoService.UndoAsync();
-    }
-
     [JSInvokable]
     public Task OnSwipeSectionAsync(int direction)
     {
@@ -52,7 +47,7 @@ public partial class MainBoard
     {
         if (UndoService.CanUndo)
         {
-            await HandleUndoAsync();
+            await UndoService.UndoAsync();
         }
     }
 
@@ -92,11 +87,22 @@ public partial class MainBoard
         }
     }
 
-    private async Task OpenTagManagerAsync()
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2111",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    private Task OpenTagManagerAsync() => OpenWideDialogAndReloadAsync<TagManagerDialog>();
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2111",
+        Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
+    private async Task OpenWideDialogAndReloadAsync<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All)] TDialog>()
+        where TDialog : IComponent
     {
         await CloseTagsMenuAsync();
 
-        var dialog = await DialogService.ShowAsync<TagManagerDialog>(string.Empty, DialogDefaults.Wide);
+        var dialog = await DialogService.ShowAsync<TDialog>(string.Empty, DialogDefaults.Wide);
         var result = await dialog.Result;
         if (result is { Canceled: false, Data: true })
         {
@@ -109,18 +115,7 @@ public partial class MainBoard
         Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2111",
         Justification = "MudBlazor creates the dialog from its Type. Every dialog class is rooted in TrimmerRoots.xml.")]
-    private async Task OpenArchivedItemsDialogAsync()
-    {
-        await CloseTagsMenuAsync();
-
-        var dialog = await DialogService.ShowAsync<ArchivedItemsDialog>(string.Empty, DialogDefaults.Wide);
-        var result = await dialog.Result;
-        if (result is { Canceled: false, Data: true })
-        {
-            _lastLocalMutationTime = DateTimeOffset.UtcNow;
-            await LoadBoardAsync();
-        }
-    }
+    private Task OpenArchivedItemsDialogAsync() => OpenWideDialogAndReloadAsync<ArchivedItemsDialog>();
 
     private async Task CloseTagsMenuAsync()
     {

@@ -17,10 +17,10 @@
                      PopoverClass="ai-model-dropdown-popover">
                 <ActivatorContent Context="modelMenu">
                     <span class="ai-model-pill"
-                          title="@(Loc.Ai["Switch AI model: {0}", GetModelFullName(ActiveModel)])"
+                          title="@(Loc.Ai["Switch AI model: {0}", AiModelCatalog.GetModelFullName(ActiveModel)])"
                           @onclick="@(e => modelMenu.ToggleAsync(e))">
                         <span class="hab-visually-hidden">@Loc.Ai["Select AI model:"] </span>
-                        <span class="ai-model-pill__name">@GetActiveModelShortName()</span>
+                        <span class="ai-model-pill__name">@AiModelCatalog.GetModelShortName(ActiveModel)</span>
                         <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" Class="ai-model-pill__chevron" aria-hidden="true" />
                     </span>
                 </ActivatorContent>
@@ -229,8 +229,4 @@
         ModelOptions.Count > 0
             ? ModelOptions
             : AiModelCatalog.GetModelsForProvider(Preferences?.Ai.Provider);
-
-    private string GetActiveModelShortName() => AiModelCatalog.GetModelShortName(ActiveModel);
-
-    private static string GetModelFullName(string? modelId) => AiModelCatalog.GetModelFullName(modelId);
 }

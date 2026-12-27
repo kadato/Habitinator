@@ -57,11 +57,8 @@ public partial class StatisticsPanel
             }
         }
 
-        var percent = total <= 0 ? 0 : (int)Math.Round(100.0 * active / total);
-        var label = Loc.Stats["{0} of {1} days, {2}%", active, total, percent];
-        var tooltip = active == 1
-            ? Loc.Stats["{0} active day of {1} in this period", active, total]
-            : Loc.Stats["{0} active days of {1} in this period", active, total];
+        var label = HabitActiveRatioLabel(active, total);
+        var tooltip = FormatHabitRatioTooltip(active, total);
         var result = (label, tooltip);
         _dailyRatioCache[daily.BoardItemId] = result;
         return result;

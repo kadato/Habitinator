@@ -26,36 +26,7 @@ public sealed class RemoteActivityStatisticsReaderTests
     [Fact]
     public async Task GetOverviewAsync_ReturnsExpectedData_AndCachesSubsequentCall()
     {
-        var overview = new ActivityOverviewDto(
-            new ActivityDashboardDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                53,
-                10,
-                30,
-                5,
-                new DateOnly(2026, 8, 1),
-                new DateOnly(2025, 8, 1),
-                new DateOnly(2026, 8, 17),
-                370,
-                new DateOnly(2025, 8, 1),
-                new DateOnly(2026, 8, 17),
-                ["tag1"]),
-            new DailyContributionsViewDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                new DateOnly(2025, 8, 1),
-                new DateOnly(2026, 8, 17)),
-            new HabitContributionsViewDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                new DateOnly(2025, 8, 1),
-                new DateOnly(2026, 8, 17)));
-
-        var json = JsonSerializer.Serialize(overview, JsonDefaults.Api);
+        var json = OverviewJson(totalEvents: 10);
 
         var handler = new MockHttpMessageHandler(req =>
         {
@@ -306,39 +277,9 @@ public sealed class RemoteActivityStatisticsReaderTests
     [Fact]
     public void Cache_stays_bounded_when_tag_filters_accumulate()
     {
-        var overview = new ActivityOverviewDto(
-            new ActivityDashboardDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                53,
-                0,
-                0,
-                0,
-                null,
-                new DateOnly(2025, 1, 1),
-                new DateOnly(2026, 1, 1),
-                370,
-                new DateOnly(2025, 1, 1),
-                new DateOnly(2026, 1, 1),
-                []),
-            new DailyContributionsViewDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                new DateOnly(2025, 1, 1),
-                new DateOnly(2026, 1, 1)),
-            new HabitContributionsViewDto(
-                DailyGraphPeriods.Rolling370Days,
-                [],
-                [],
-                new DateOnly(2025, 1, 1),
-                new DateOnly(2026, 1, 1)));
-
-        var json = JsonSerializer.Serialize(overview, JsonDefaults.Api);
         var reader = new RemoteActivityStatisticsReader(
             Substitute.For<IHttpClientFactory>(),
-            new AnyKeySettingsStore(json));
+            new AnyKeySettingsStore(OverviewJson(totalEvents: 0)));
 
         for (var i = 0; i < 220; i++)
         {

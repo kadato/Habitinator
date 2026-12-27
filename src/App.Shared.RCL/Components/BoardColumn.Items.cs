@@ -1,4 +1,4 @@
-#pragma warning disable S8949, S6966, IDE0028, IDE0042, CA1859
+#pragma warning disable IDE0028, CA1859
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
@@ -16,7 +16,7 @@ public partial class BoardColumn
     private readonly Dictionary<Guid, BoardItem> _optimisticOverrides = [];
     private readonly HashSet<Guid> _optimisticDeletions = [];
     private readonly Dictionary<Guid, BoardItem> _optimisticCreations = [];
-    private readonly Dictionary<Guid, int> _itemMutationVersions = [];
+    private readonly Dictionary<(OptimisticMutationKind Kind, Guid ItemId), int> _itemMutationVersions = [];
     private IReadOnlyList<BoardItem> _visibleCache = [];
     private List<BoardItem> _effectiveCache = [];
     private bool _cachesBuilt;
@@ -334,15 +334,24 @@ public partial class BoardColumn
     private bool IsItemDraggable() =>
         Section != BoardSection.Todo || _todoFilter == TodoListFilter.Active;
 
-    private int NextItemMutationVersion(Guid itemId)
+    private enum OptimisticMutationKind
     {
-        var next = _itemMutationVersions.TryGetValue(itemId, out var current) ? current + 1 : 1;
-        _itemMutationVersions[itemId] = next;
+        Override,
+        Deletion,
+        Creation,
+        SortOrder
+    }
+
+    private int NextItemMutationVersion(OptimisticMutationKind kind, Guid itemId)
+    {
+        var key = (kind, itemId);
+        var next = _itemMutationVersions.TryGetValue(key, out var current) ? current + 1 : 1;
+        _itemMutationVersions[key] = next;
         return next;
     }
 
-    private bool IsCurrentMutationVersion(Guid itemId, int version) =>
-        _itemMutationVersions.TryGetValue(itemId, out var current) && current == version;
+    private bool IsCurrentMutationVersion(OptimisticMutationKind kind, Guid itemId, int version) =>
+        _itemMutationVersions.TryGetValue((kind, itemId), out var current) && current == version;
 
     private async Task<bool> TryMutateAsync(Func<Task> work, string failureMessage)
     {
@@ -366,6 +375,7 @@ public partial class BoardColumn
     ///     optimistic state stays consistent.
     /// </summary>
     private async Task<bool> ApplyMutationAsync(
+        OptimisticMutationKind kind,
         Guid itemId,
         Action apply,
         Func<bool> onSuccess,
@@ -373,14 +383,14 @@ public partial class BoardColumn
         Func<Task> mutation,
         string failureMessage)
     {
-        var version = NextItemMutationVersion(itemId);
+        var version = NextItemMutationVersion(kind, itemId);
         apply();
         InvalidateVisibleCache();
         _needRefresh = true;
         StateHasChanged();
 
         var ok = await TryMutateAsync(mutation, failureMessage);
-        if (!IsCurrentMutationVersion(itemId, version))
+        if (!IsCurrentMutationVersion(kind, itemId, version))
         {
             return ok;
         }
@@ -410,6 +420,7 @@ public partial class BoardColumn
     {
         var hadPrevious = _optimisticOverrides.TryGetValue(itemId, out var previous);
         return ApplyMutationAsync(
+            OptimisticMutationKind.Override,
             itemId,
             () => _optimisticOverrides[itemId] = optimistic,
             () => _optimisticOverrides.Remove(itemId),
@@ -430,6 +441,7 @@ public partial class BoardColumn
 
     private Task ApplyDeletionAsync(Guid itemId, Func<Task> mutation, string? subject = null) =>
         ApplyMutationAsync(
+            OptimisticMutationKind.Deletion,
             itemId,
             () => _optimisticDeletions.Add(itemId),
             () => _optimisticDeletions.Remove(itemId),
@@ -441,6 +453,7 @@ public partial class BoardColumn
 
     private Task ApplyCreationAsync(Guid itemId, BoardItem optimistic, Func<Task> mutation) =>
         ApplyMutationAsync(
+            OptimisticMutationKind.Creation,
             itemId,
             () => _optimisticCreations[itemId] = optimistic,
             () => _optimisticCreations.Remove(itemId),
@@ -452,6 +465,7 @@ public partial class BoardColumn
     {
         var hadPrevious = _sortOrderOverrides.TryGetValue(itemId, out var previous);
         return ApplyMutationAsync(
+            OptimisticMutationKind.SortOrder,
             itemId,
             () => _sortOrderOverrides[itemId] = sortOrder,
             () => _sortOrderOverrides.Remove(itemId),

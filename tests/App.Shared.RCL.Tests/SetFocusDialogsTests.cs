@@ -66,21 +66,15 @@ public sealed class SetFocusDialogsTests : IAsyncDisposable
         provider.Markup.Should().Contain("45 min");
 
         // Submit
-        var submitButton = provider.FindAll("button").FirstOrDefault(b => b.TextContent.Contains("Start session"));
+        var submitButton = provider.FindAll("button").FirstOrDefault(b => b.TextContent.Contains("Start session"))!;
         submitButton.Should().NotBeNull();
-        submitButton?.GetAttribute("tabindex").Should().BeNull();
-        if (submitButton is not null)
-        {
-            await submitButton.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-        }
+        submitButton.GetAttribute("tabindex").Should().BeNull();
+        await submitButton.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        var result = await dialogReference.Result;
+        var result = (await dialogReference.Result)!;
         result.Should().NotBeNull();
-        if (result is not null)
-        {
-            result.Canceled.Should().BeFalse();
-            result.Data.Should().Be(TimeSpan.FromMinutes(45));
-        }
+        result.Canceled.Should().BeFalse();
+        result.Data.Should().Be(TimeSpan.FromMinutes(45));
     }
 
     [Fact]
@@ -106,20 +100,14 @@ public sealed class SetFocusDialogsTests : IAsyncDisposable
 
         await provider.InvokeAsync(() => textField.Instance.ValueChanged.InvokeAsync("New Objective"));
 
-        var submitButton = provider.FindAll("button").FirstOrDefault(b => b.TextContent.Contains("Set target"));
+        var submitButton = provider.FindAll("button").FirstOrDefault(b => b.TextContent.Contains("Set target"))!;
         submitButton.Should().NotBeNull();
-        submitButton?.GetAttribute("tabindex").Should().BeNull();
-        if (submitButton is not null)
-        {
-            await submitButton.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
-        }
+        submitButton.GetAttribute("tabindex").Should().BeNull();
+        await submitButton.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        var result = await dialogReference.Result;
+        var result = (await dialogReference.Result)!;
         result.Should().NotBeNull();
-        if (result is not null)
-        {
-            result.Canceled.Should().BeFalse();
-            result.Data.Should().Be("New Objective");
-        }
+        result.Canceled.Should().BeFalse();
+        result.Data.Should().Be("New Objective");
     }
 }

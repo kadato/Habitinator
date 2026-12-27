@@ -51,7 +51,7 @@
         : Description.Trim();
 
     private string CanonicalUrl =>
-        new Uri(Site.PublicBaseUri, SeoDefaults.CanonicalPathFor(CanonicalPath)).ToString();
+        new Uri(Site.PublicBaseUrl, SeoDefaults.CanonicalPathFor(CanonicalPath)).ToString();
 
-    private string OgImageUrl => new Uri(Site.PublicBaseUri, OgImagePath.TrimStart('/')).ToString();
+    private string OgImageUrl => new Uri(Site.PublicBaseUrl, OgImagePath.TrimStart('/')).ToString();
 }

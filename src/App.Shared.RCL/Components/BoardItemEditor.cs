@@ -13,14 +13,6 @@ internal sealed class BoardItemEditor(
     Func<BoardItem, Task> delete,
     Func<Task> refresh)
 {
-    internal static string GetDefaultTitle(BoardSection section) => section switch
-    {
-        BoardSection.Habit => Loc.Board["New habit"],
-        BoardSection.Daily => Loc.Board["New daily"],
-        BoardSection.Todo => Loc.Board["New to-do"],
-        _ => Loc.Board["New Item"]
-    };
-
     public async Task OpenAsync(BoardItem item)
     {
         var result = await ShowForItemAsync(dialogs, item);
@@ -64,37 +56,6 @@ internal sealed class BoardItemEditor(
         }
 
         return await boardData.GetItemAsync(draftId) is not null;
-    }
-
-    internal static async Task EditAndPruneCreatedAsync(
-        IDialogService dialogs,
-        IBoardDataService boardData,
-        BoardItem item,
-        bool pruneUnchanged = true)
-    {
-        var result = await ShowForItemAsync(dialogs, item);
-        if (result is { Canceled: false, Data: not null })
-        {
-            var action = ExtractAction(result.Data);
-            if (action == EditDialogAction.Archive)
-            {
-                await boardData.ArchiveItemAsync(item.Section, item.Id);
-            }
-            else if (action == EditDialogAction.Delete
-                     && await ConfirmDeleteAsync(dialogs, item.Title))
-            {
-                await boardData.DeleteItemAsync(item.Section, item.Id);
-            }
-        }
-
-        if (pruneUnchanged)
-        {
-            var current = await boardData.GetItemAsync(item.Id);
-            if (current is not null && current == item)
-            {
-                await boardData.DeleteItemAsync(item.Section, item.Id);
-            }
-        }
     }
 
     private static async Task<DialogResult?> ShowForItemAsync(

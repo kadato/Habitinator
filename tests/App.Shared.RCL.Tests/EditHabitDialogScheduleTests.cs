@@ -1,6 +1,5 @@
 #pragma warning disable MUD0012
 
-using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
@@ -10,7 +9,6 @@ using FluentAssertions;
 
 using Microsoft.Extensions.DependencyInjection;
 
-using MudBlazor;
 using MudBlazor.Services;
 
 using NSubstitute;
@@ -50,7 +48,7 @@ public sealed class EditHabitDialogScheduleTests : IAsyncDisposable
             HabitWeekdays = HabitSchedule.EveryDay,
         };
 
-        var provider = await ShowDialogAsync(item);
+        var provider = await EditDialogTestHelper.ShowEditHabitDialogAsync(_ctx, _boardData, item);
 
         foreach (var day in HabitSchedule.AllDays)
         {
@@ -67,7 +65,7 @@ public sealed class EditHabitDialogScheduleTests : IAsyncDisposable
             Title = "Read",
             HabitWeekdays = HabitSchedule.EveryDay,
         };
-        var provider = await ShowDialogAsync(item);
+        var provider = await EditDialogTestHelper.ShowEditHabitDialogAsync(_ctx, _boardData, item);
         var expected = HabitSchedule.Normalize(DailyWeekdays.All & ~(1 << (int)DayOfWeek.Monday));
 
         await provider.InvokeAsync(() => provider.Find("button[aria-label='Monday']").Click());
@@ -88,7 +86,7 @@ public sealed class EditHabitDialogScheduleTests : IAsyncDisposable
             Title = "Read",
             HabitWeekdays = mask,
         };
-        var provider = await ShowDialogAsync(item);
+        var provider = await EditDialogTestHelper.ShowEditHabitDialogAsync(_ctx, _boardData, item);
 
         provider.Find("button[aria-label='Monday']").GetAttribute("aria-pressed").Should().Be("true");
         provider.Find("button[aria-label='Tuesday']").GetAttribute("aria-pressed").Should().Be("false");
@@ -99,19 +97,5 @@ public sealed class EditHabitDialogScheduleTests : IAsyncDisposable
             item.Id,
             Arg.Is<UpdateHabitArgs>(args => args.Weekdays == (mask | (1 << (int)DayOfWeek.Tuesday))),
             Arg.Any<CancellationToken>());
-    }
-
-    private async Task<IRenderedComponent<MudDialogProvider>> ShowDialogAsync(HabitItem item)
-    {
-        _boardData.UpdateHabitAsync(Arg.Any<Guid>(), Arg.Any<UpdateHabitArgs>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<BoardItem?>(item));
-
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogs = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<EditHabitDialog> { { x => x.Item, item } };
-
-        await provider.InvokeAsync(async () => await dialogs.ShowAsync<EditHabitDialog>(string.Empty, parameters));
-        await provider.WaitForStateAsync(() => provider.Markup.Contains("Due days"), TimeSpan.FromSeconds(5));
-        return provider;
     }
 }

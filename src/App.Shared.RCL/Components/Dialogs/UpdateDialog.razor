@@ -67,12 +67,6 @@
                 @Loc.Dialogs["Update Now"]
             </MudButton>
         }
-        else if (!string.IsNullOrEmpty(_errorMessage))
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Class="hab-primary-btn" OnClick="StartUpdate" StartIcon="@Icons.Material.Filled.Refresh">
-                @Loc.Dialogs["Retry"]
-            </MudButton>
-        }
             </div>
         </div>
     </DialogContent>
@@ -129,7 +123,6 @@
         {
             _isDownloading = false;
             _errorMessage = Loc.Dialogs["Failed to install update: {0}", ex.Message];
-            _statusText = Loc.Dialogs["Update failed."];
             try { await Notifier.NotifyAsync(_errorMessage, MudBlazor.Severity.Error); } catch (Exception) { /* Showing the toast is best effort. Inline fallback already shows the error. */ }
             StateHasChanged();
         }

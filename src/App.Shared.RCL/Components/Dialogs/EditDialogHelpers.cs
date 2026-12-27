@@ -11,9 +11,7 @@ public static class EditDialogHelpers
 
     public static int CountTags(string? rawTags)
     {
-        return string.IsNullOrWhiteSpace(rawTags)
-            ? 0
-            : FormatTags(rawTags).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+        return BoardTagUtil.ParseTags(rawTags).Count();
     }
 
     public static string WeekdayShort(DayOfWeek day) => day switch

@@ -4,6 +4,7 @@ using App.Shared.RCL.Components;
 using App.Shared.RCL.Components.Dialogs;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.RCL.Services.Board.Local;
 
 using Bunit;
 
@@ -24,8 +25,8 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     private readonly IUserDateFormatService _dateFormatService = Substitute.For<IUserDateFormatService>();
     private readonly IBoardDataService _boardDataService = Substitute.For<IBoardDataService>();
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
-    private readonly App.Shared.RCL.Services.Board.Local.IBoardSyncRequestor _syncRequestor = Substitute.For<App.Shared.RCL.Services.Board.Local.IBoardSyncRequestor>();
-    private readonly TestBoardSyncStatus _boardSync = new();
+    private readonly IBoardSyncRequestor _syncRequestor = Substitute.For<IBoardSyncRequestor>();
+    private readonly BoardSyncStatus _boardSync = new();
 
     public DailyYesterdayRetroDialogTests()
     {
@@ -54,16 +55,8 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var daily2 = new DailyItem { Id = Guid.NewGuid(), Title = "Read 20 pages", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1, daily2 } }
-        };
-
         // Act
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters));
+        var (provider, _) = await OpenDialogAsync([daily1, daily2], yesterday);
 
         // Assert
         provider.Markup.Should().Contain("Yesterday");
@@ -83,28 +76,15 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
             .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday);
 
         // Act
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters);
-        });
-
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
 
         var saveBtn = provider.Find(".hab-modal__footer button");
         await provider.InvokeAsync(() => saveBtn.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         // Assert
@@ -124,22 +104,9 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
             .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday, DialogDefaults.SmallEditorNoEscape);
 
         // Act
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(
-                string.Empty, parameters, DialogDefaults.SmallEditorNoEscape);
-        });
-
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
 
@@ -151,7 +118,6 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var discard = provider.FindAll(".daily-yesterday-discard button")[1];
         await provider.InvokeAsync(() => discard.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         // Assert: the confirmation discards without saving. Only Save commits.
@@ -171,22 +137,9 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
             .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday, DialogDefaults.SmallEditorNoEscape);
 
         // Act
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(
-                string.Empty, parameters, DialogDefaults.SmallEditorNoEscape);
-        });
-
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
 
@@ -198,7 +151,6 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var discard = provider.FindAll(".daily-yesterday-discard button")[1];
         await provider.InvokeAsync(() => discard.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         // Assert: the close button asks, then discards without saving.
@@ -213,17 +165,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
-
-        await provider.InvokeAsync(async () =>
-            await dialogService.ShowAsync<DailyYesterdayRetroDialog>(
-                string.Empty, parameters, DialogDefaults.SmallEditorNoEscape));
+        var (provider, _) = await OpenDialogAsync([daily1], yesterday, DialogDefaults.SmallEditorNoEscape);
 
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
@@ -245,17 +187,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
-
-        await provider.InvokeAsync(async () =>
-            await dialogService.ShowAsync<DailyYesterdayRetroDialog>(
-                string.Empty, parameters, DialogDefaults.SmallEditorNoEscape));
+        var (provider, _) = await OpenDialogAsync([daily1], yesterday, DialogDefaults.SmallEditorNoEscape);
 
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
@@ -273,25 +205,11 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var daily1 = new DailyItem { Id = Guid.NewGuid(), Title = "Evening Walk", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
-
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(
-                string.Empty, parameters, DialogDefaults.SmallEditorNoEscape);
-        });
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday, DialogDefaults.SmallEditorNoEscape);
 
         var closeBtn = provider.Find(".hab-modal__close");
         await provider.InvokeAsync(() => closeBtn.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         result.Should().NotBeNull();
@@ -310,28 +228,15 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
             .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday);
 
         // Act
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters);
-        });
-
         var row = provider.Find(".daily-yesterday-row");
         await provider.InvokeAsync(() => row.Click());
 
         var saveBtn = provider.Find(".hab-modal__footer button");
         await provider.InvokeAsync(() => saveBtn.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         // Assert
@@ -349,25 +254,12 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         var daily1 = new DailyItem { Id = daily1Id, Title = "Stretch", IsCompleted = false, Counter = 0 };
         var yesterday = new DateOnly(2026, 8, 11);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-        {
-            { x => x.DueOn, yesterday },
-            { x => x.Items, new List<DailyItem> { daily1 } }
-        };
+        var (provider, reference) = await OpenDialogAsync([daily1], yesterday);
 
         // Act
-        IDialogReference? dialogRef = null;
-        await provider.InvokeAsync(async () =>
-        {
-            dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters);
-        });
-
         var saveBtn = provider.Find(".hab-modal__footer button");
         await provider.InvokeAsync(() => saveBtn.Click());
 
-        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
         var result = await reference.Result;
 
         // Assert
@@ -380,7 +272,7 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
     public async Task Checking_Item_And_Saving_Does_Not_Drain_When_Sync_Paused()
     {
         // Arrange
-        _boardSync.IsPaused = true;
+        _boardSync.SetPaused(true);
         try
         {
             var daily1Id = Guid.NewGuid();
@@ -390,28 +282,15 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
             _boardDataService.CompleteDailyForDateAsync(daily1Id, yesterday)
                 .Returns(Task.FromResult<DailyItem?>(daily1 with { Counter = 1, DailyLastCompletedOn = yesterday }));
 
-            var provider = _ctx.Render<MudDialogProvider>();
-            var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-            var parameters = new DialogParameters<DailyYesterdayRetroDialog>
-            {
-                { x => x.DueOn, yesterday },
-                { x => x.Items, new List<DailyItem> { daily1 } }
-            };
+            var (provider, reference) = await OpenDialogAsync([daily1], yesterday);
 
             // Act
-            IDialogReference? dialogRef = null;
-            await provider.InvokeAsync(async () =>
-            {
-                dialogRef = await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters);
-            });
-
             var row = provider.Find(".daily-yesterday-row");
             await provider.InvokeAsync(() => row.Click());
 
             var saveBtn = provider.Find(".hab-modal__footer button");
             await provider.InvokeAsync(() => saveBtn.Click());
 
-            var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
             var result = await reference.Result;
 
             // Assert
@@ -422,25 +301,32 @@ public sealed class DailyYesterdayRetroDialogTests : IAsyncDisposable
         }
         finally
         {
-            _boardSync.IsPaused = false;
+            _boardSync.SetPaused(false);
         }
     }
 
-    private sealed class TestBoardSyncStatus : IBoardSyncStatus
+    private async Task<(IRenderedComponent<MudDialogProvider> Provider, IDialogReference Reference)> OpenDialogAsync(
+        IReadOnlyList<DailyItem> items,
+        DateOnly dueOn,
+        DialogOptions? options = null)
     {
-        public bool IsOffline { get; set; }
-        public bool IsSyncing { get; set; }
-        public bool IsPaused { get; set; }
-        public DateTimeOffset? LastSyncedUtc { get; set; }
-        public int PendingCount { get; set; }
-        public string? SyncProblemMessage { get; set; }
-        public string? LocalStoreProblem { get; set; }
-        public IReadOnlyList<App.Shared.RCL.Services.Board.Local.BoardSyncConflict> RecentConflicts { get; set; } = [];
+        var provider = _ctx.Render<MudDialogProvider>();
+        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
+        var parameters = new DialogParameters<DailyYesterdayRetroDialog>
+        {
+            { x => x.DueOn, dueOn },
+            { x => x.Items, items }
+        };
 
-        public IReadOnlyList<App.Shared.RCL.Services.Board.Local.BoardSyncConflict> GetRecentConflicts() => RecentConflicts;
+        IDialogReference? dialogRef = null;
+        await provider.InvokeAsync(async () =>
+        {
+            dialogRef = options is null
+                ? await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters)
+                : await dialogService.ShowAsync<DailyYesterdayRetroDialog>(string.Empty, parameters, options);
+        });
 
-#pragma warning disable CS0067
-        public event EventHandler? Changed;
-#pragma warning restore CS0067
+        var reference = dialogRef ?? throw new InvalidOperationException("DialogRef was null");
+        return (provider, reference);
     }
 }

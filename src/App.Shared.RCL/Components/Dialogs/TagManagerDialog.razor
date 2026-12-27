@@ -100,7 +100,7 @@
 @code {
     [CascadingParameter] public required IMudDialogInstance MudDialog { get; set; }
 
-    private readonly List<ManagedItem> _items = [];
+    private readonly Dictionary<Guid, BoardItem> _items = [];
     private readonly List<TagUsage> _tags = [];
 
     private bool _loading = true;
@@ -115,11 +115,6 @@
     private ElementReference _renameInput;
     private bool _renameFocusPending;
     private bool _mutated;
-
-    private sealed class ManagedItem(BoardItem item)
-    {
-        public BoardItem Item { get; set; } = item;
-    }
 
     private sealed record TagUsage(string Name, int Count);
 
@@ -331,7 +326,6 @@
     private void BuildItems(BoardSnapshot active, BoardSnapshot archived)
     {
         _items.Clear();
-        var seen = new HashSet<Guid>();
         AddItems(active.Habits);
         AddItems(active.Dailies);
         AddItems(active.Todos);
@@ -341,9 +335,9 @@
 
         void AddItems(IReadOnlyList<BoardItem> items)
         {
-            foreach (var item in items.Where(item => seen.Add(item.Id)))
+            foreach (var item in items)
             {
-                _items.Add(new ManagedItem(item));
+                _items.TryAdd(item.Id, item);
             }
         }
     }
@@ -352,9 +346,9 @@
     {
         _tags.Clear();
         var counts = new Dictionary<string, (string Name, int Count)>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in _items)
+        foreach (var item in _items.Values)
         {
-            foreach (var tag in BoardTagUtil.ParseTags(entry.Item.Tags))
+            foreach (var tag in BoardTagUtil.ParseTags(item.Tags))
             {
                 if (counts.TryGetValue(tag, out var existing))
                 {
@@ -455,20 +449,7 @@
             item => ReplaceTag(item.Tags, oldTag, newTag),
             Loc.Dialogs["Rename tag \"{0}\"", oldTag]);
         _busy = false;
-
-        if (updated > 0)
-        {
-            _mutated = true;
-        }
-
-        if (failed > 0)
-        {
-            await LoadAsync(showLoading: false);
-        }
-        else if (updated > 0)
-        {
-            BuildTags();
-        }
+        await ApplyBatchOutcomeAsync(updated, failed);
 
         if (updated == 0)
         {
@@ -533,20 +514,7 @@
             item => RemoveTag(item.Tags, tag),
             Loc.Dialogs["Delete tag \"{0}\"", tag]);
         _busy = false;
-
-        if (updated > 0)
-        {
-            _mutated = true;
-        }
-
-        if (failed > 0)
-        {
-            await LoadAsync(showLoading: false);
-        }
-        else if (updated > 0)
-        {
-            BuildTags();
-        }
+        await ApplyBatchOutcomeAsync(updated, failed);
 
         if (updated == 0)
         {
@@ -560,13 +528,30 @@
             : Loc.Dialogs["Removed \"{0}\" from {1} of {2} items. Retry the rest.", tag, updated, affected.Count];
     }
 
-    private List<ManagedItem> ItemsWithTag(string tag) =>
-        _items
-            .Where(i => BoardTagUtil.ParseTags(i.Item.Tags).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)))
+    private async Task ApplyBatchOutcomeAsync(int updated, int failed)
+    {
+        if (updated > 0)
+        {
+            _mutated = true;
+        }
+
+        if (failed > 0)
+        {
+            await LoadAsync(showLoading: false);
+        }
+        else if (updated > 0)
+        {
+            BuildTags();
+        }
+    }
+
+    private List<BoardItem> ItemsWithTag(string tag) =>
+        _items.Values
+            .Where(item => BoardTagUtil.ParseTags(item.Tags).Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
     private async Task<(int Updated, int Failed)> ApplyToItemsAsync(
-        IReadOnlyList<ManagedItem> affected,
+        IReadOnlyList<BoardItem> affected,
         Func<BoardItem, string?> buildTags,
         string undoDescription)
     {
@@ -574,9 +559,9 @@
         var failed = 0;
         using (UndoService.BeginBatch(undoDescription))
         {
-            foreach (var entry in affected)
+            foreach (var item in affected)
             {
-                if (await TryApplyTagsAsync(entry, buildTags(entry.Item)))
+                if (await TryApplyTagsAsync(item, buildTags(item)))
                 {
                     updated++;
                 }
@@ -590,9 +575,8 @@
         return (updated, failed);
     }
 
-    private async Task<bool> TryApplyTagsAsync(ManagedItem entry, string? tags)
+    private async Task<bool> TryApplyTagsAsync(BoardItem item, string? tags)
     {
-        var item = entry.Item;
         if (string.Equals(item.Tags, tags, StringComparison.Ordinal))
         {
             return true;
@@ -629,7 +613,7 @@
                 return false;
             }
 
-            entry.Item = nextItem;
+            _items[item.Id] = nextItem;
             return true;
         }
         catch (Exception ex)
@@ -643,7 +627,7 @@
         MapTags(rawTags, tag => string.Equals(tag, oldTag, StringComparison.OrdinalIgnoreCase) ? newTag : tag);
 
     private static string? RemoveTag(string? rawTags, string removedTag) =>
-        MapTags(rawTags, tag => string.Equals(tag, removedTag, StringComparison.OrdinalIgnoreCase) ? null : tag);
+        BoardTagUtil.Remove(rawTags, [removedTag]);
 
     private static string? MapTags(string? rawTags, Func<string, string?> map)
     {

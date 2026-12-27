@@ -2,16 +2,13 @@
 @inject IJSRuntime JS
 
 @code {
-    private bool _loaded;
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || _loaded)
+        if (!firstRender)
         {
             return;
         }
 
-        _loaded = true;
         try
         {
             await JS.InvokeVoidAsync(

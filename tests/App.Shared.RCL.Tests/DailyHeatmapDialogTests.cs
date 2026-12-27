@@ -56,38 +56,13 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Renders_HeatmapDialog_With_Daily_Graph_Data()
     {
-        // Arrange
         var itemId = Guid.NewGuid();
         var today = new DateOnly(2026, 8, 12);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, today, 1, 1, true)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Morning Run", cells, 52, 1, ["r370"])
-        };
-        var periodOptions = new List<DailyGraphPeriodOption>
-        {
-            new("r370", "Last 370 days")
-        };
-        var dto = new DailyContributionsViewDto("r370", periodOptions, graphs, today.AddDays(-30), today);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(dto));
+        var cell = new ActivityHeatmapCellDto(0, 0, today, 1, 1, true);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyHeatmapDialog>
-        {
-            { x => x.BoardItemId, itemId },
-            { x => x.Title, "Morning Run" }
-        };
-
-        // Act
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
+        var provider = await OpenDialogAsync(itemId, "Morning Run", cell, maxDayCount: 1);
         await provider.WaitForStateAsync(() => provider.Markup.Contains("1 of 1"), TimeSpan.FromSeconds(5));
 
-        // Assert
         provider.Markup.Should().Contain("Morning Run");
         provider.Markup.Should().Contain("1 of 1");
         provider.Markup.Should().Contain("stats-cell");
@@ -97,40 +72,18 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Hides_Period_Options_Without_Recorded_Data()
     {
-        // Arrange
-        var itemId = Guid.NewGuid();
         var today = new DateOnly(2026, 8, 12);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, today, 1, 1, true)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Morning Run", cells, 52, 1, ["r370", "y2026"])
-        };
-        var periodOptions = new List<DailyGraphPeriodOption>
-        {
-            new("r370", "Last 370 days"),
-            new("y2026", "2026"),
-            new("y2025", "2025")
-        };
-        var dto = new DailyContributionsViewDto("r370", periodOptions, graphs, today.AddDays(-30), today);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(dto));
+        var cell = new ActivityHeatmapCellDto(0, 0, today, 1, 1, true);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyHeatmapDialog>
-        {
-            { x => x.BoardItemId, itemId },
-            { x => x.Title, "Morning Run" }
-        };
-
-        // Act
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
+        var provider = await OpenDialogAsync(
+            Guid.NewGuid(),
+            "Morning Run",
+            cell,
+            maxDayCount: 1,
+            availablePeriodKeys: ["r370", "y2026"],
+            periodOptions: [new("r370", "Last 370 days"), new("y2026", "2026"), new("y2025", "2025")]);
         await provider.WaitForStateAsync(() => provider.Markup.Contains("2026"), TimeSpan.FromSeconds(5));
 
-        // Assert
         provider.Markup.Should().Contain("2026");
         provider.Markup.Should().NotContain("2025");
     }
@@ -138,29 +91,10 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Marks_due_open_days_as_missed()
     {
-        var itemId = Guid.NewGuid();
         var date = new DateOnly(2026, 8, 11);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, date, 0, 0, true, Due: true)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Morning Run", cells, 52, 0, ["r370"])
-        };
-        var dto = new DailyContributionsViewDto("r370", [new("r370", "Last 370 days")], graphs, date.AddDays(-30), date);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(dto));
+        var cell = new ActivityHeatmapCellDto(0, 0, date, 0, 0, true, Due: true);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyHeatmapDialog>
-        {
-            { x => x.BoardItemId, itemId },
-            { x => x.Title, "Morning Run" }
-        };
-
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
+        var provider = await OpenDialogAsync(Guid.NewGuid(), "Morning Run", cell);
         await provider.WaitForStateAsync(() => provider.Markup.Contains("stats-daily-due"), TimeSpan.FromSeconds(5));
 
         provider.Markup.Should().Contain("Due, not done");
@@ -170,29 +104,10 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Leaves_non_due_days_plain()
     {
-        var itemId = Guid.NewGuid();
         var date = new DateOnly(2026, 8, 11);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, date, 0, 0, true, Due: false)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Monthly review", cells, 52, 0, ["r370"])
-        };
-        var dto = new DailyContributionsViewDto("r370", [new("r370", "Last 370 days")], graphs, date.AddDays(-30), date);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(dto));
+        var cell = new ActivityHeatmapCellDto(0, 0, date, 0, 0, true, Due: false);
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyHeatmapDialog>
-        {
-            { x => x.BoardItemId, itemId },
-            { x => x.Title, "Monthly review" }
-        };
-
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
+        var provider = await OpenDialogAsync(Guid.NewGuid(), "Monthly review", cell);
         await provider.WaitForStateAsync(() => provider.Markup.Contains("Monthly review"), TimeSpan.FromSeconds(5));
         provider.Render();
 
@@ -204,19 +119,8 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Labels_non_due_days_with_repeat_cadence()
     {
-        var itemId = Guid.NewGuid();
         var date = new DateOnly(2026, 8, 11);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, date, 0, 0, true, Due: false)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Gym", cells, 52, 0, ["r370"])
-        };
-        var dto = new DailyContributionsViewDto("r370", [new("r370", "Last 370 days")], graphs, date.AddDays(-30), date);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(dto));
+        var itemId = Guid.NewGuid();
         _boardData.GetItemAsync(itemId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(new DailyItem
             {
@@ -226,15 +130,8 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
                 DailyRepeat = DailyRepeatType.Weekly,
             }));
 
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<DailyHeatmapDialog>
-        {
-            { x => x.BoardItemId, itemId },
-            { x => x.Title, "Gym" }
-        };
-
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
+        var cell = new ActivityHeatmapCellDto(0, 0, date, 0, 0, true, Due: false);
+        var provider = await OpenDialogAsync(itemId, "Gym", cell);
         await provider.WaitForStateAsync(() => provider.Markup.Contains("Not scheduled (weekly)"), TimeSpan.FromSeconds(5));
 
         provider.Markup.Should().Contain("Not scheduled");
@@ -244,18 +141,39 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
     [Fact]
     public async Task Marks_completed_due_days()
     {
-        var itemId = Guid.NewGuid();
         var date = new DateOnly(2026, 8, 11);
-        var cells = new List<ActivityHeatmapCellDto>
-        {
-            new(0, 0, date, 1, 2, true, Due: true)
-        };
-        var graphs = new List<DailyContributionGraphDto>
-        {
-            new(itemId, "Morning Run", cells, 52, 1, ["r370"])
-        };
-        var dto = new DailyContributionsViewDto("r370", [new("r370", "Last 370 days")], graphs, date.AddDays(-30), date);
-        _stats.GetDailyContributionsAsync("r370", Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        var cell = new ActivityHeatmapCellDto(0, 0, date, 1, 2, true, Due: true);
+
+        var provider = await OpenDialogAsync(Guid.NewGuid(), "Morning Run", cell, maxDayCount: 1);
+        await provider.WaitForStateAsync(() => provider.Markup.Contains("stats-daily-due"), TimeSpan.FromSeconds(5));
+
+        provider.Markup.Should().Contain("Done");
+    }
+
+    private async Task<IRenderedComponent<MudDialogProvider>> OpenDialogAsync(
+        Guid itemId,
+        string title,
+        ActivityHeatmapCellDto cell,
+        int maxDayCount = 0,
+        IReadOnlyList<string>? availablePeriodKeys = null,
+        IReadOnlyList<DailyGraphPeriodOption>? periodOptions = null)
+    {
+        var dto = new DailyContributionsViewDto(
+            DailyGraphPeriods.Rolling370Days,
+            periodOptions ?? new[] { new DailyGraphPeriodOption(DailyGraphPeriods.Rolling370Days, "Last 370 days") },
+            new[]
+            {
+                new DailyContributionGraphDto(
+                    itemId,
+                    title,
+                    new[] { cell },
+                    52,
+                    maxDayCount,
+                    availablePeriodKeys ?? new[] { DailyGraphPeriods.Rolling370Days })
+            },
+            cell.Date.AddDays(-30),
+            cell.Date);
+        _stats.GetDailyContributionsAsync(DailyGraphPeriods.Rolling370Days, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(dto));
 
         var provider = _ctx.Render<MudDialogProvider>();
@@ -263,12 +181,9 @@ public sealed class DailyHeatmapDialogTests : IAsyncDisposable
         var parameters = new DialogParameters<DailyHeatmapDialog>
         {
             { x => x.BoardItemId, itemId },
-            { x => x.Title, "Morning Run" }
+            { x => x.Title, title }
         };
-
         await provider.InvokeAsync(async () => await dialogService.ShowAsync<DailyHeatmapDialog>(string.Empty, parameters));
-        await provider.WaitForStateAsync(() => provider.Markup.Contains("stats-daily-due"), TimeSpan.FromSeconds(5));
-
-        provider.Markup.Should().Contain("Done");
+        return provider;
     }
 }

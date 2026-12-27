@@ -18,6 +18,7 @@ public partial class StatisticsPanel
         var loadToken = _loadCts.Token;
         var tag = PrepareLoadState();
         var streaksTask = BoardData.GetStreakMapAsync(loadToken);
+        ObserveFaults(streaksTask);
 
         var paintedFromCache = await PaintCachedStateIfAvailableAsync(periodKey, tag, streaksTask);
         if (!paintedFromCache && _data is null)
@@ -32,7 +33,6 @@ public partial class StatisticsPanel
         catch (OperationCanceledException) when (loadToken.IsCancellationRequested || version != _loadVersion)
         {
             // Superseded by a newer load or disposal. Ignore.
-            ObserveFaults(streaksTask);
         }
         catch (Exception dex)
         {
@@ -160,16 +160,10 @@ public partial class StatisticsPanel
         await RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey));
     }
 
-    private async Task RefreshAsync(Func<Task> load, bool force = false)
+    private async Task RefreshAsync(Func<Task> load)
     {
-        if (_loading && !force)
-        {
-            return;
-        }
-
         _periodBusy = true;
         _error = null;
-        _dailyError = null;
         try
         {
             await load();
@@ -224,7 +218,7 @@ public partial class StatisticsPanel
             // Best-effort cleanup. The forced reload already reads fresh data.
         }
 
-        await RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey), force: true);
+        await RefreshAsync(() => LoadStatisticsAsync(_selectedPeriodKey));
     }
 
     /// <summary>

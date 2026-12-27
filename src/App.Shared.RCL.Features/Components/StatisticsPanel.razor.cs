@@ -1,4 +1,4 @@
-#pragma warning disable S1144, S4487, S2325, IDE0051, IDE0052, S8949, S6966, IDE0011, CA1859 // Unused/private members are used by the Razor markup part. Flagged methods use services injected there.
+#pragma warning disable S1144, IDE0051, IDE0052, CA1859 // Private members are referenced by the Razor markup part.
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 
@@ -79,8 +79,8 @@ public partial class StatisticsPanel : IDisposable
                 // Ensure the helper exists first. On cold load this render can win the race
                 // against the page script loader, and a missed snap is never retried.
                 // The loader dedupes, so this call is free once loaded.
-                await JSRuntime.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/statisticsScrolling.js");
-                await JSRuntime.InvokeVoidAsync("scrollHeatmapsToEnd");
+                await JSRuntime.InvokeVoidAsync("habitinatorLoadScript", CancellationToken.None, "_content/App.Shared.RCL/js/statisticsScrolling.js");
+                await JSRuntime.InvokeVoidAsync("scrollHeatmapsToEnd", CancellationToken.None);
             }
             catch (Exception)
             {
@@ -100,7 +100,7 @@ public partial class StatisticsPanel : IDisposable
         _habitCellTitleFunc = c => HabitHeatmapDayTitle(c.Date, c.Count);
 
         _subscription = ApplicationState.RegisterOnPersisting(PersistStatisticsData);
-        await UserDay.InitializeAsync();
+        await UserDay.InitializeAsync(CancellationToken.None);
         try
         {
             _lastBoardOffline = BoardSync.IsOffline;
@@ -125,7 +125,7 @@ public partial class StatisticsPanel : IDisposable
 
         try
         {
-            await DateFormatService.InitializeAsync();
+            await DateFormatService.InitializeAsync(CancellationToken.None);
             await LoadStatisticsAsync(_selectedPeriodKey);
         }
         catch (Exception ex)
@@ -220,14 +220,26 @@ public partial class StatisticsPanel : IDisposable
     {
         _ = InvokeAsync(async () =>
         {
-            var today = UserDay.Today;
-            if (_heatmapToday != default && today != _heatmapToday)
+            if (_disposed)
             {
-                Stats.InvalidateCache();
-                await LoadStatisticsAsync(_selectedPeriodKey);
+                return;
             }
 
-            StateHasChanged();
+            try
+            {
+                var today = UserDay.Today;
+                if (_heatmapToday != default && today != _heatmapToday)
+                {
+                    Stats.InvalidateCache();
+                    await LoadStatisticsAsync(_selectedPeriodKey);
+                }
+
+                StateHasChanged();
+            }
+            catch
+            {
+                // Keep the current view if refresh fails.
+            }
         });
     }
 

@@ -1,11 +1,9 @@
-#pragma warning disable S8949, S6966, S2325, IDE0028, IDE0042, CA1859
+#pragma warning disable S8949, S6966, S2325, CA1859 // Partial component: members read fields declared in the Razor part.
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Js;
 
-using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.JSInterop;
 
 using MudBlazor;
 
@@ -28,7 +26,7 @@ public partial class AiAssistantDrawer
             return;
         }
         var query = _inputText[(atIndex + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        if (query.Length < 1 && !_inputText.EndsWith('@') && string.IsNullOrEmpty(query))
+        if (query.Length < 1 && !_inputText.EndsWith('@'))
         {
             return;
         }
@@ -136,10 +134,7 @@ public partial class AiAssistantDrawer
         {
             entries.RemoveAt(failedIndex);
         }
-        _inputText = lastUser.Message.Content ?? string.Empty;
-        entries.Remove(lastUser);
-        await ThreadStore.PersistAsync(_threadsStorageKey);
-        await SendMessageAsync();
+        await RestoreAndResendAsync(entries, lastUser);
     }
 
     private async Task RegenerateAsync()
@@ -160,6 +155,11 @@ public partial class AiAssistantDrawer
             return;
         }
         entries.RemoveAt(lastAssistantIndex);
+        await RestoreAndResendAsync(entries, lastUser);
+    }
+
+    private async Task RestoreAndResendAsync(List<AiChatEntry> entries, AiChatEntry lastUser)
+    {
         _inputText = lastUser.Message.Content ?? string.Empty;
         entries.Remove(lastUser);
         await ThreadStore.PersistAsync(_threadsStorageKey);
@@ -206,14 +206,15 @@ public partial class AiAssistantDrawer
         }
 
         var assistantEntry = BeginReply(thread, raw);
+        var requestToken = await ResetStreamTokenAsync();
         StateHasChanged();
 
         await ScrollToBottomAsync();
         await ThreadStore.PersistAsync(_threadsStorageKey);
 
-        var requestToken = await ResetStreamTokenAsync();
         try
         {
+            requestToken.ThrowIfCancellationRequested();
             await StreamReplyAsync(thread, assistantEntry, requestToken);
         }
         catch (OperationCanceledException)
@@ -268,13 +269,15 @@ public partial class AiAssistantDrawer
 
     private async Task<CancellationToken> ResetStreamTokenAsync()
     {
-        if (_streamCts is not null)
+        var previous = _streamCts;
+        var current = new CancellationTokenSource();
+        _streamCts = current;
+        if (previous is not null)
         {
-            await _streamCts.CancelAsync();
-            _streamCts.Dispose();
+            await previous.CancelAsync();
+            previous.Dispose();
         }
-        _streamCts = new CancellationTokenSource();
-        return _streamCts.Token;
+        return current.Token;
     }
 
     private async Task StreamReplyAsync(AiChatThread thread, AiChatEntry assistantEntry, CancellationToken requestToken)
@@ -384,7 +387,7 @@ public partial class AiAssistantDrawer
     private static List<AiChatMessage> PruneContextMessages(List<AiChatEntry> entries)
     {
         var recent = entries.TakeLast(14).ToList();
-        var pruned = new List<AiChatMessage>();
+        List<AiChatMessage> pruned = [];
 
         for (var i = 0; i < recent.Count; i++)
         {
@@ -497,6 +500,7 @@ public partial class AiAssistantDrawer
 
     private async Task CoalesceStreamRenderAsync()
     {
+        var pending = true;
         try
         {
             await Task.Delay(StreamRenderIntervalMs, _disposeCts.Token);
@@ -505,13 +509,25 @@ public partial class AiAssistantDrawer
                 return;
             }
 
+            pending = false;
             Interlocked.Exchange(ref _streamRenderScheduled, 0);
             await InvokeAsync(StateHasChanged);
             await ScrollToBottomIfNearAsync();
         }
-        catch
+        catch (OperationCanceledException)
         {
             // The drawer closed before the render ran.
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+        {
+            // The drawer or renderer shut down before the render ran.
+        }
+        finally
+        {
+            if (pending)
+            {
+                Interlocked.Exchange(ref _streamRenderScheduled, 0);
+            }
         }
     }
 

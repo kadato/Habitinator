@@ -119,7 +119,7 @@ public partial class MainBoard
             _ = RefreshStreaksAsync();
             if (!_dailyRetroSessionOffered && _dailyRetroClientReady && Dailies.Count > 0)
             {
-                _ = InvokeAsync(OpenRetroPromptAsync);
+                _ = InvokeAsync(TryOpenDailyYesterdayRetroIfNeededAsync);
             }
         }
         catch

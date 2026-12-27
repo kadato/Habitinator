@@ -1,10 +1,12 @@
-#pragma warning disable S8949, S6966, S2325, IDE0028, IDE0042, CA1859
+#pragma warning disable S8949, CA1859 // Partial component: fire-and-forget interop tasks and collection fields read by the Razor markup.
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Js;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 using MudBlazor;
@@ -13,6 +15,12 @@ namespace App.Shared.RCL.Components;
 
 public partial class AiAssistantDrawer
 {
+    [Inject]
+    private IServiceProvider Services { get; set; } = default!;
+
+    private ILogger<AiAssistantDrawer>? Logger =>
+        Services?.GetService<ILogger<AiAssistantDrawer>>();
+
     private readonly List<AiChatQuickPrompt> _quickPrompts =
     [
         new(Loc.Ai["Plan my day"], "Plan my day based on today dailies and active todos", Icons.Material.Filled.WbSunny),
@@ -333,8 +341,9 @@ public partial class AiAssistantDrawer
             _preferences.Ai ??= new AiPreferences();
             _activeModel = _preferences.Ai.Model;
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.LogDebug(ex, "AI drawer preferences load failed. Using defaults.");
             _preferences = UserPreferences.CreateDefault();
             _activeModel = _preferences.Ai.Model;
         }
@@ -372,8 +381,9 @@ public partial class AiAssistantDrawer
                 ? available
                 : AiModelCatalog.GetModelsForProvider(provider);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger?.LogDebug(ex, "AI model catalog load failed. Using the built-in list.");
             _modelOptions = [.. AiModelCatalog.GetModelsForProvider(provider)];
         }
     }
@@ -389,9 +399,13 @@ public partial class AiAssistantDrawer
                 await PreferencesService.SaveAsync(_preferences);
                 Snackbar.Add(Loc.Ai["Switched model to {0}", modelId], Severity.Info, o => o.VisibleStateDuration = 1500);
             }
-            catch
+            catch (Exception ex)
             {
-                // Ignore save failures. Chat works without saved preferences.
+                Logger?.LogWarning(ex, "Could not save the selected AI model.");
+                Snackbar.Add(
+                    Loc.Ai["Failed to save preferences: {0}", ex.Message],
+                    Severity.Warning,
+                    o => o.VisibleStateDuration = 1500);
             }
         }
         StateHasChanged();
@@ -424,7 +438,7 @@ public partial class AiAssistantDrawer
             _boardSnapshot = await BoardData.GetSnapshotAsync();
             var today = UserDay.Today;
             var overdue = _boardSnapshot.Todos.Count(t => !t.IsCompleted && t.TodoDueDate.HasValue && t.TodoDueDate.Value < today);
-            var pendingDailies = _boardSnapshot.Dailies.Count(d => !d.IsCompleted);
+            var pendingDailies = _boardSnapshot.Dailies.Count(d => DailySchedule.IsDueOnDate(d, today));
             _quickPrompts.Clear();
             if (overdue > 0)
             {
@@ -445,9 +459,9 @@ public partial class AiAssistantDrawer
                 _quickPrompts.RemoveAt(_quickPrompts.Count - 1);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore load failures. Chat stays usable without local history.
+            Logger?.LogDebug(ex, "AI quick prompt refresh failed.");
         }
     }
 
@@ -476,9 +490,11 @@ public partial class AiAssistantDrawer
         _disposed = true;
         UiSessionState.OnAiDrawerChanged -= HandleDrawerChanged;
         Session.Changed -= OnSessionChanged;
+#pragma warning disable S6966 // IDisposable.Dispose cannot await CancelAsync.
         _disposeCts.Cancel();
-        _disposeCts.Dispose();
         _streamCts?.Cancel();
+#pragma warning restore S6966
+        _disposeCts.Dispose();
         _streamCts?.Dispose();
         _streamCts = null;
         if (_headerComponent is not null)

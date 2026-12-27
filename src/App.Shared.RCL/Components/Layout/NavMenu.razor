@@ -11,17 +11,15 @@
 
 @{
     var navClass = MobileTopBar ? "app-mobile-nav" : "app-header-nav d-flex flex-nowrap align-center";
+    var items = NavItems.Where(item => !item.RequiresLogin || Session.IsLoggedIn);
 }
 
 @if (MobileTopBar)
 {
     <nav class="@navClass" role="navigation" aria-label="@Loc.Common["Main navigation"]">
-        @MobileNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
-        @if (Session.IsLoggedIn)
+        @foreach (var item in items)
         {
-            @MobileNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
-            @MobileNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
-            @MobileNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
+            @MobileNavItem(item.Href, item.Path, item.Match, item.Icon, Loc.Common[item.LabelKey])
         }
     </nav>
 }
@@ -32,27 +30,40 @@ else if (BottomBar)
     @if (Session.IsLoggedIn)
     {
     <nav class="app-bottom-nav" role="navigation" aria-label="@Loc.Common["Main navigation"]">
-        @BottomNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
-        @BottomNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
-        @BottomNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
-        @BottomNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
+        @foreach (var item in items)
+        {
+            @BottomNavItem(item.Href, item.Path, item.Match, item.Icon, Loc.Common[item.LabelKey])
+        }
     </nav>
     }
 }
 else
 {
     <div class="@navClass">
-        @HeaderNavItem("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, Loc.Common["Board"])
-        @if (Session.IsLoggedIn)
+        @foreach (var item in items)
         {
-            @HeaderNavItem("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, Loc.Common["Upcoming"])
-            @HeaderNavItem("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, Loc.Common["Statistics"])
-            @HeaderNavItem("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, Loc.Common["Settings"])
+            @HeaderNavItem(item.Href, item.Path, item.Match, item.Icon, Loc.Common[item.LabelKey])
         }
     </div>
 }
 
 @code {
+    private sealed record NavItem(
+        string Href,
+        string Path,
+        NavLinkMatch Match,
+        string Icon,
+        string LabelKey,
+        bool RequiresLogin);
+
+    private static readonly NavItem[] NavItems =
+    [
+        new("/", "", NavLinkMatch.All, Icons.Material.Filled.SpaceDashboard, "Board", RequiresLogin: false),
+        new("/upcoming", "upcoming", NavLinkMatch.Prefix, Icons.Material.Filled.CalendarMonth, "Upcoming", RequiresLogin: true),
+        new("/stats", "stats", NavLinkMatch.Prefix, Icons.Material.Filled.BarChart, "Statistics", RequiresLogin: true),
+        new("/settings", "settings", NavLinkMatch.Prefix, Icons.Material.Filled.Settings, "Settings", RequiresLogin: true),
+    ];
+
     [Parameter] public bool MobileTopBar { get; set; }
 
     [Parameter] public bool BottomBar { get; set; }
@@ -110,35 +121,33 @@ else
         _lastPrefetchPath = path;
         _lastPrefetchTick = now;
 
+        if (path is "stats" or "upcoming" or "settings")
+        {
+            PrefetchFeatureAssembly();
+        }
+
         if (path == "stats")
         {
-            _ = Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader
-                ? preloader.EnsureLoadedAsync()
-                : Task.CompletedTask;
             _ = JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/statisticsScrolling.js");
             _ = StatsReader.GetOverviewAsync(DailyGraphPeriods.Rolling370Days, null);
             _ = BoardData.GetStreakMapAsync();
         }
         else if (path == "upcoming")
         {
-            if (Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader)
-            {
-                _ = preloader.EnsureLoadedAsync();
-            }
             _ = BoardData.GetSnapshotAsync();
-        }
-        else if (path == "settings")
-        {
-            if (Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader)
-            {
-                _ = preloader.EnsureLoadedAsync();
-            }
         }
         else if (string.IsNullOrEmpty(path))
         {
             _ = BoardData.GetSnapshotAsync();
             _ = BoardData.GetStreakMapAsync();
         }
+    }
+
+    private void PrefetchFeatureAssembly()
+    {
+        _ = Services.GetService(typeof(IFeatureAssemblyPreloader)) is IFeatureAssemblyPreloader preloader
+            ? preloader.EnsureLoadedAsync()
+            : Task.CompletedTask;
     }
 
     private RenderFragment MobileNavItem(string href, string path, NavLinkMatch match, string icon, string label) => __builder =>

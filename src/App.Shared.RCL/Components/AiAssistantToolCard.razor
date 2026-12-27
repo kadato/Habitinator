@@ -22,12 +22,12 @@
         <div class="d-flex flex-column gap-2">
             @foreach (var tool in Tools)
             {
-                var pending = !string.IsNullOrWhiteSpace(tool.ConfirmationToken);
+                var status = GetStatus(tool);
                 <div class="ai-tool-item d-flex align-center justify-space-between pa-2 rounded">
                     <div class="d-flex align-center gap-2 min-w-0">
                         <MudIcon Icon="@GetToolIcon(tool.ToolName)"
                                  Size="Size.Small"
-                                 Color="@StatusColor(tool)" />
+                                 Color="@status.Color" />
                         <div class="min-w-0">
                             <div class="d-flex align-center gap-1 flex-wrap">
                                 <code class="ai-tool-name-code">@tool.ToolName</code>
@@ -40,11 +40,11 @@
                             </MudText>
                         </div>
                     </div>
-                    <span class="ai-status-pill @StatusClass(tool)">
-                        @StatusLabel(tool)
+                    <span class="ai-status-pill @status.StatusClass">
+                        @status.StatusLabel
                     </span>
                 </div>
-                @if (pending)
+                @if (status.Pending)
                 {
                     <div class="ai-tool-confirm d-flex align-center justify-space-between flex-wrap gap-2 pa-2 rounded">
                         <MudText Typo="Typo.caption" Class="font-weight-bold">
@@ -77,34 +77,16 @@
 
     [Parameter] public EventCallback<AiToolExecution> OnConfirmArchive { get; set; }
 
-    private static Color StatusColor(AiToolExecution tool)
+    private static (bool Pending, Color Color, string StatusClass, string StatusLabel) GetStatus(AiToolExecution tool)
     {
         if (!string.IsNullOrWhiteSpace(tool.ConfirmationToken))
         {
-            return Color.Warning;
+            return (true, Color.Warning, "ai-status-pill--pending", Loc.Ai["Confirm"]);
         }
 
-        return tool.IsSuccess ? Color.Success : Color.Error;
-    }
-
-    private static string StatusClass(AiToolExecution tool)
-    {
-        if (!string.IsNullOrWhiteSpace(tool.ConfirmationToken))
-        {
-            return "ai-status-pill--pending";
-        }
-
-        return tool.IsSuccess ? "ai-status-pill--success" : "ai-status-pill--error";
-    }
-
-    private static string StatusLabel(AiToolExecution tool)
-    {
-        if (!string.IsNullOrWhiteSpace(tool.ConfirmationToken))
-        {
-            return Loc.Ai["Confirm"];
-        }
-
-        return tool.IsSuccess ? Loc.Ai["Success"] : Loc.Ai["Failed"];
+        return tool.IsSuccess
+            ? (false, Color.Success, "ai-status-pill--success", Loc.Ai["Success"])
+            : (false, Color.Error, "ai-status-pill--error", Loc.Ai["Failed"]);
     }
 
     private static string GetFriendlyToolTitle(string toolName) => toolName switch    {

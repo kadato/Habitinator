@@ -35,8 +35,8 @@ public sealed class EditDialogNotesTests : IAsyncDisposable
             .Add(p => p.Notes, notes));
 
         cut.Find("textarea").GetAttribute("value").Should().Be(notes);
-        cut.Find(".hab-modal__notes-field").Should().NotBeNull();
-        cut.Find(".hab-modal__notes").Should().NotBeNull();
+        _ = cut.Find(".hab-modal__notes-field");
+        _ = cut.Find(".hab-modal__notes");
     }
 
     [Fact]

@@ -218,14 +218,7 @@ public partial class MainBoard : IAsyncDisposable
         }
 
         await dayInitTask;
-        try
-        {
-            await prefsTask;
-        }
-        catch
-        {
-            // Best effort. Board renders with defaults.
-        }
+        await prefsTask;
 
         // LoadInitialBoardAsync already read the local mirror when the board was
         // not loaded yet. When starting from a prerendered snapshot, overlay the
@@ -293,6 +286,9 @@ public partial class MainBoard : IAsyncDisposable
             Dailies = snapshot.Dailies;
             Todos = snapshot.Todos;
             MarkBoardListsChanged();
+            PruneStaleFilterTags();
+            RecomputeFilters();
+            PruneSelection();
             return true;
         }
         catch
@@ -344,17 +340,8 @@ public partial class MainBoard : IAsyncDisposable
             // Read the local mirror first without waiting on session auth.
             // LocalFirstBoardDataService falls back to the stored BoundUserKey.
             await LoadAsync(() => LoadBoardAsync());
-            if (_loadError is not null)
+            if (_loadError is not null || HasBoardItems())
             {
-                _initialLoadComplete = true;
-                InitialBoardLoad.MarkComplete();
-                return;
-            }
-
-            if (HasBoardItems())
-            {
-                _initialLoadComplete = true;
-                InitialBoardLoad.MarkComplete();
                 return;
             }
 
@@ -367,8 +354,6 @@ public partial class MainBoard : IAsyncDisposable
                 await LoadAsync(() => LoadBoardAsync());
                 if (_loadError is not null || HasBoardItems())
                 {
-                    _initialLoadComplete = true;
-                    InitialBoardLoad.MarkComplete();
                     return;
                 }
             }
@@ -392,11 +377,8 @@ public partial class MainBoard : IAsyncDisposable
             {
                 // Offline or remote failed. The empty state below is real.
             }
-
-            _initialLoadComplete = true;
-            InitialBoardLoad.MarkComplete();
         }
-        catch
+        finally
         {
             _initialLoadComplete = true;
             InitialBoardLoad.MarkComplete();
@@ -555,21 +537,13 @@ public partial class MainBoard : IAsyncDisposable
 
     private async Task LoadBoardAsync(bool usePrerenderedState = true)
     {
+        // Prerendered snapshots are consumed in OnInitializedAsync before this runs.
+        _ = usePrerenderedState;
         Interlocked.Increment(ref _boardLoadVersion);
-        if (usePrerenderedState
-            && TakeRestoredSnapshot() is { } restored)
-        {
-            Habits = restored.Habits;
-            Dailies = restored.Dailies;
-            Todos = restored.Todos;
-        }
-        else
-        {
-            var snapshot = await BoardDataService.GetSnapshotAsync();
-            Habits = snapshot.Habits;
-            Dailies = snapshot.Dailies;
-            Todos = snapshot.Todos;
-        }
+        var snapshot = await BoardDataService.GetSnapshotAsync();
+        Habits = snapshot.Habits;
+        Dailies = snapshot.Dailies;
+        Todos = snapshot.Todos;
         MarkBoardListsChanged();
         PruneStaleFilterTags();
         RecomputeFilters();

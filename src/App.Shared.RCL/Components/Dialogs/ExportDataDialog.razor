@@ -49,15 +49,7 @@
         _copying = true;
         try
         {
-            try
-            {
-                await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
-            }
-            catch (Exception)
-            {
-                // Ignored. The copy call below will fail and be caught too
-            }
-
+            await JS.InvokeVoidAsync("habitinatorLoadScript", "_content/App.Shared.RCL/js/boardUiState.js");
             var copied = await JS.InvokeAsync<bool>("habitinatorCopyText", JsonText);
             await Notifier.NotifyAsync(
                 copied ? Loc.Dialogs["Copied to clipboard."] : Loc.Dialogs["Copying failed. Select the text manually."],

@@ -24,7 +24,7 @@
                 <ul class="sync-conflict-list">
                     @foreach (var conflict in Conflicts)
                     {
-                        <li class="sync-conflict-row" @key="conflict.ItemId">
+                        <li class="sync-conflict-row" @key="(conflict.ConflictId, conflict.ItemId)">
                             <MudText Typo="Typo.body2" Class="font-weight-bold">@conflict.Title</MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@DateFormatService.Format(conflict.OccurredAtUtc.LocalDateTime)</MudText>
                             <MudText Typo="Typo.caption">@OutcomeText(conflict.Outcome)</MudText>

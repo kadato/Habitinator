@@ -18,7 +18,7 @@
     <div class="ai-input-row d-flex align-stretch gap-2">
         <MudTextField T="string"
                       Value="@InputText"
-                      ValueChanged="OnInputTextChanged"
+                      ValueChanged="InputTextChanged"
                       Placeholder="@Placeholder"
                       Variant="Variant.Outlined"
                       dense="true"
@@ -59,8 +59,6 @@
         <span class="ai-hint-shortcuts">
             <kbd class="ai-kbd">Enter</kbd>
             <span class="ai-hint-sep">@Loc.Ai["send"]</span>
-            <span class="ai-hint-dot">,</span>
-            
         </span>
         <span class="ai-capability-note" title="@Loc.Ai["The assistant reads your board and changes items you mention. It has no delete tool."]">
             <MudIcon Icon="@Icons.Material.Filled.Shield" Size="Size.Small" Class="ai-capability-icon" />
@@ -115,6 +113,4 @@
             return IsSending ? Loc.Ai["Sending message…"] : Loc.Ai["Send message"];
         }
     }
-
-    private Task OnInputTextChanged(string value) => InputTextChanged.InvokeAsync(value);
 }

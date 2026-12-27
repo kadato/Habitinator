@@ -422,17 +422,6 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
     {
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-2);
-        var itemId = Guid.NewGuid();
-        var daily = new DailyItem
-        {
-            Id = itemId,
-            Title = "Workout",
-            DailyStartDate = today.AddDays(-10),
-            DailyRepeat = DailyRepeatType.Daily,
-            DailyRepeatInterval = 1,
-        };
-        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));
 
@@ -447,40 +436,7 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         await provider.WaitForStateAsync(() => provider.Markup.Contains("Nothing here"), TimeSpan.FromSeconds(5));
 
         provider.Markup.Should().NotContain("Dailies this day");
-        provider.Markup.Should().NotContain("Workout");
         await _boardData.DidNotReceive().CompleteDailyForDateAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Shows_no_day_section_actions_without_item_selected()
-    {
-        var today = DailySchedule.LocalToday(_timeZoneService);
-        var past = today.AddDays(-3);
-        var itemId = Guid.NewGuid();
-        var daily = new DailyItem
-        {
-            Id = itemId,
-            Title = "Workout",
-            DailyStartDate = today.AddDays(-10),
-            DailyRepeat = DailyRepeatType.Daily,
-            DailyRepeatInterval = 1,
-        };
-        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
-        _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
-            .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));
-
-        var provider = _ctx.Render<MudDialogProvider>();
-        var dialogService = _ctx.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<ActivityDayDetailDialog>
-        {
-            { x => x.Date, past }
-        };
-
-        await provider.InvokeAsync(async () => await dialogService.ShowAsync<ActivityDayDetailDialog>(string.Empty, parameters));
-        await provider.WaitForStateAsync(() => provider.Markup.Contains("Nothing here"), TimeSpan.FromSeconds(5));
-
-        provider.Markup.Should().NotContain("Dailies this day");
         await _boardData.DidNotReceive().SkipDailyForDateAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
     }
 
@@ -537,17 +493,7 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         var today = DailySchedule.LocalToday(_timeZoneService);
         var past = today.AddDays(-4);
         var missingId = Guid.NewGuid();
-        var daily = new DailyItem
-        {
-            Id = Guid.NewGuid(),
-            Title = "Workout",
-            DailyStartDate = today.AddDays(-10),
-            DailyRepeat = DailyRepeatType.Daily,
-            DailyRepeatInterval = 1,
-        };
         _boardData.GetItemAsync(missingId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<BoardItem?>(null));
-        _boardData.GetSnapshotAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new BoardSnapshot([], [daily], [])));
         _stats.GetActivityDayDetailAsync(Arg.Any<DateOnly>(), Arg.Any<string?>())
             .Returns(Task.FromResult(new ActivityDayDetailDto(past, [], 0)));
 
@@ -563,7 +509,6 @@ public sealed class ActivityDayDetailDialogTests : IAsyncDisposable
         await provider.WaitForStateAsync(() => provider.Markup.Contains("Nothing here"), TimeSpan.FromSeconds(5));
 
         provider.Markup.Should().NotContain("Dailies this day");
-        provider.Markup.Should().NotContain("Workout");
     }
 
     [Fact]

@@ -34,7 +34,7 @@
         <div class="board-card__habit-btns board-card__left">
             @if (TrackPlus)
             {
-                <button type="button" class="@($"board-sq board-sq--good{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@(IsBusy ? Loc.Board["Log positive for {0}, saving", Item.Title] : Loc.Board["Log positive for {0}", Item.Title])" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitUp)" @onclick:stopPropagation="true">
+                <button type="button" class="board-sq board-sq--good" aria-label="@Loc.Board["Log positive for {0}", Item.Title]" aria-busy="false" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitUp)" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -44,7 +44,7 @@
             }
             @if (TrackMinus)
             {
-                <button type="button" class="@($"board-sq board-sq--bad{(IsBusy ? " board-sq--pending" : string.Empty)}")" aria-label="@(IsBusy ? Loc.Board["Log negative for {0}, saving", Item.Title] : Loc.Board["Log negative for {0}", Item.Title])" aria-busy="@(IsBusy ? "true" : "false")" disabled="@IsBusy" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitDown)" @onclick:stopPropagation="true">
+                <button type="button" class="board-sq board-sq--bad" aria-label="@Loc.Board["Log negative for {0}", Item.Title]" aria-busy="false" draggable="false" @onclick="() => OnAction.InvokeAsync(BoardItemAction.HabitDown)" @onclick:stopPropagation="true">
                     <svg aria-hidden="true" class="board-habit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>

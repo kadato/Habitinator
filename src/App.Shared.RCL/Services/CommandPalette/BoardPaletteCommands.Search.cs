@@ -101,7 +101,7 @@ internal sealed partial class BoardPaletteCommands
                 await _notifyRefresh();
                 await _notifier.NotifyAsync(Loc.Board["Logged '{0}'.", h.Title], Severity.Success);
             }
-            : null;
+        : null;
 
         return new CommandItem(
             Id: $"{idPrefix}-{h.Id}",
@@ -125,7 +125,7 @@ internal sealed partial class BoardPaletteCommands
                 await _notifyRefresh();
                 await _notifier.NotifyAsync(isDone ? Loc.Board["Reopened '{0}'.", d.Title] : Loc.Board["Completed '{0}'.", d.Title], Severity.Success);
             }
-            : null;
+        : null;
 
         return new CommandItem(
             Id: $"{idPrefix}-{d.Id}",
@@ -149,7 +149,7 @@ internal sealed partial class BoardPaletteCommands
                 await _notifyRefresh();
                 await _notifier.NotifyAsync(t.IsCompleted ? Loc.Board["Reopened '{0}'.", t.Title] : Loc.Board["Completed '{0}'.", t.Title], Severity.Success);
             }
-            : null;
+        : null;
 
         return new CommandItem(
             Id: $"{idPrefix}-{t.Id}",

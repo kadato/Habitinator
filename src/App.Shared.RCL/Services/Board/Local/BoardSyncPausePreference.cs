@@ -20,7 +20,6 @@ public enum BoardSyncMode
 /// </summary>
 public sealed class BoardSyncPausePreference
 {
-    public const string StoreKey = "habitinator.sync.paused.v1";
     public const string ModeStoreKey = "habitinator.sync.mode.v1";
 
     private readonly BoardSyncStatus _status;
@@ -34,8 +33,6 @@ public sealed class BoardSyncPausePreference
         _mode = ReadPersistedMode();
         _status.SetPaused(_mode == BoardSyncMode.Paused);
     }
-
-    public event EventHandler<bool>? PausedChanged;
 
     public event EventHandler<BoardSyncMode>? ModeChanged;
 
@@ -56,19 +53,17 @@ public sealed class BoardSyncPausePreference
         try
         {
             var rawMode = store.Read(ModeStoreKey);
-            if (!string.IsNullOrWhiteSpace(rawMode))
+            if (string.IsNullOrWhiteSpace(rawMode))
             {
-                return rawMode switch
-                {
-                    "on-demand" => BoardSyncMode.OnDemand,
-                    "paused" => BoardSyncMode.Paused,
-                    _ => BoardSyncMode.Automatic
-                };
+                return BoardSyncMode.Automatic;
             }
 
-            return string.Equals(store.Read(StoreKey, "0"), "1", StringComparison.Ordinal)
-                ? BoardSyncMode.Paused
-                : BoardSyncMode.Automatic;
+            return rawMode switch
+            {
+                "on-demand" => BoardSyncMode.OnDemand,
+                "paused" => BoardSyncMode.Paused,
+                _ => BoardSyncMode.Automatic
+            };
         }
         catch
         {
@@ -79,9 +74,6 @@ public sealed class BoardSyncPausePreference
     /// <summary>Reads the persisted choice without needing the status singleton. A null store reads as unpaused.</summary>
     public static bool IsPausedIn(ILocalSettingsStore? store) =>
         GetModeIn(store) == BoardSyncMode.Paused;
-
-    public void SetPaused(bool paused) =>
-        SetMode(paused ? BoardSyncMode.Paused : BoardSyncMode.Automatic);
 
     public void SetMode(BoardSyncMode mode)
     {
@@ -97,7 +89,6 @@ public sealed class BoardSyncPausePreference
         try
         {
             _store.Write(ModeStoreKey, SerializeMode(mode));
-            _store.Write(StoreKey, isPaused ? "1" : "0");
         }
         catch
         {
@@ -108,11 +99,6 @@ public sealed class BoardSyncPausePreference
         if (!isPaused)
         {
             _status.SetProblem(null);
-        }
-
-        if (wasPaused != isPaused)
-        {
-            PausedChanged?.Invoke(this, isPaused);
         }
 
         if (previousMode != mode)

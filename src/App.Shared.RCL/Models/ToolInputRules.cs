@@ -15,9 +15,6 @@ public static class ToolInputRules
     public const int MaxChecklistLength = 8000;
     public const int MaxCustomLabelLength = 500;
 
-    public static bool TryParseItemId(string? value, out Guid itemId) =>
-        Guid.TryParse(value, out itemId);
-
     public static bool TryParseSection(string? value, out BoardSection section)
     {
         switch (value?.Trim().ToLowerInvariant())

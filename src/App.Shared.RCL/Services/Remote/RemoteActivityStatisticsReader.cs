@@ -46,21 +46,7 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
 
     // Resolved lazily. The MAUI session provider reaches back to the board store, and
     // the board store sits behind this reader through RemoteBoardDataService.
-    private IClientSessionProvider? Session
-    {
-        get
-        {
-            try
-            {
-                return _services?.GetService<IClientSessionProvider>();
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogDebug(ex, "Could not resolve the session for stats cache keys.");
-                return null;
-            }
-        }
-    }
+    private IClientSessionProvider? Session => TryGetSession(out var session) ? session : null;
 
     private string? ActiveUserKey => Session?.Email;
 
@@ -68,21 +54,33 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
     {
         get
         {
-            if (_services is null)
+            if (!TryGetSession(out var session))
             {
-                return true;
-            }
-
-            try
-            {
-                var session = _services.GetService<IClientSessionProvider>();
-                return session is null || !string.IsNullOrWhiteSpace(session.Email);
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogDebug(ex, "Could not resolve the session for stats cache keys.");
                 return false;
             }
+
+            return session is null || !string.IsNullOrWhiteSpace(session.Email);
+        }
+    }
+
+    private bool TryGetSession(out IClientSessionProvider? session)
+    {
+        if (_services is null)
+        {
+            session = null;
+            return true;
+        }
+
+        try
+        {
+            session = _services.GetService<IClientSessionProvider>();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "Could not resolve the session for stats cache keys.");
+            session = null;
+            return false;
         }
     }
 
@@ -187,53 +185,48 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         return result;
     }
 
-    public async Task<ActivityDashboardDto> GetDashboardAsync(string? periodKey, string? tag = null,
+    public Task<ActivityDashboardDto> GetDashboardAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/dashboard" + BuildActivityQuery(periodKey, tag);
-        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDashboardDto>(), cancellationToken);
-        if (fromNetwork)
-        {
-            WritePersistent(path, result, SharedJson.Info<ActivityDashboardDto>());
-        }
-        return result;
+        return GetJsonWithPersistentCacheAsync(path, SharedJson.Info<ActivityDashboardDto>(), cancellationToken);
     }
 
-    public async Task<DailyContributionsViewDto> GetDailyContributionsAsync(string? periodKey, string? tag = null,
+    public Task<DailyContributionsViewDto> GetDailyContributionsAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/daily-contributions" + BuildActivityQuery(periodKey, tag);
-        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<DailyContributionsViewDto>(), cancellationToken);
-        if (fromNetwork)
-        {
-            WritePersistent(path, result, SharedJson.Info<DailyContributionsViewDto>());
-        }
-        return result;
+        return GetJsonWithPersistentCacheAsync(path, SharedJson.Info<DailyContributionsViewDto>(), cancellationToken);
     }
 
-    public async Task<HabitContributionsViewDto> GetHabitContributionsAsync(string? periodKey, string? tag = null,
+    public Task<HabitContributionsViewDto> GetHabitContributionsAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default)
     {
         var path = "api/activity/habit-contributions" + BuildActivityQuery(periodKey, tag);
-        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<HabitContributionsViewDto>(), cancellationToken);
-        if (fromNetwork)
-        {
-            WritePersistent(path, result, SharedJson.Info<HabitContributionsViewDto>());
-        }
-        return result;
+        return GetJsonWithPersistentCacheAsync(path, SharedJson.Info<HabitContributionsViewDto>(), cancellationToken);
     }
 
-    public async Task<ActivityDayDetailDto> GetActivityDayDetailAsync(DateOnly day, string? tag = null,
+    public Task<ActivityDayDetailDto> GetActivityDayDetailAsync(DateOnly day, string? tag = null,
         CancellationToken cancellationToken = default)
     {
         var s = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var path = "api/activity/day?date=" + Uri.EscapeDataString(s) +
                    (string.IsNullOrEmpty(tag) ? string.Empty : "&tag=" + Uri.EscapeDataString(tag));
-        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, SharedJson.Info<ActivityDayDetailDto>(), cancellationToken);
+        return GetJsonWithPersistentCacheAsync(path, SharedJson.Info<ActivityDayDetailDto>(), cancellationToken);
+    }
+
+    private async Task<T> GetJsonWithPersistentCacheAsync<T>(
+        string path,
+        JsonTypeInfo<T> jsonTypeInfo,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        var (result, fromNetwork) = await GetJsonCachedOrThrowAsync(path, DefaultCacheTtl, jsonTypeInfo, cancellationToken);
         if (fromNetwork)
         {
-            WritePersistent(path, result, SharedJson.Info<ActivityDayDetailDto>());
+            WritePersistent(path, result, jsonTypeInfo);
         }
+
         return result;
     }
 
@@ -560,10 +553,28 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
             return;
         }
 
+        ClearPersistentEntries(OverviewKey, IndexKey, "Stats index reset write failed; continuing without persisting.");
+
+        // The pre-scoping entries belong to no account and must not survive a wipe.
+        ClearLegacyPersistentEntries();
+    }
+
+    /// <summary>Removes the global cache written before keys carried a user.</summary>
+    private void ClearLegacyPersistentEntries()
+    {
+        if (_localStore == null)
+        {
+            return;
+        }
+
+        ClearPersistentEntries(StatsOverviewCacheKeyPrefix, StatsIndexKey, "Legacy stats cache reset failed; continuing without persisting.");
+    }
+
+    private void ClearPersistentEntries(string overviewKey, string indexKey, string logMessage)
+    {
         try
         {
-            _localStore.Write(OverviewKey, "");
-            var indexKey = IndexKey;
+            _localStore!.Write(overviewKey, "");
             var indexRaw = _localStore.Read(indexKey);
             if (!string.IsNullOrEmpty(indexRaw))
             {
@@ -575,48 +586,13 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
                         SafeWriteStore(k, "");
                     }
                 }
-
-                _localStore.Write(indexKey, "");
             }
 
-            // The pre-scoping entries belong to no account and must not survive a wipe.
-            ClearLegacyPersistentEntries();
+            _localStore.Write(indexKey, "");
         }
         catch (Exception ex)
         {
-            _logger?.LogDebug(ex, "Stats index reset write failed; continuing without persisting.");
-        }
-    }
-
-    /// <summary>Removes the global cache written before keys carried a user.</summary>
-    private void ClearLegacyPersistentEntries()
-    {
-        if (_localStore == null)
-        {
-            return;
-        }
-
-        try
-        {
-            _localStore.Write(StatsOverviewCacheKeyPrefix, "");
-            var indexRaw = _localStore.Read(StatsIndexKey);
-            if (!string.IsNullOrEmpty(indexRaw))
-            {
-                var keys = SharedJson.Deserialize<HashSet<string>>(indexRaw);
-                if (keys != null)
-                {
-                    foreach (var k in keys)
-                    {
-                        SafeWriteStore(k, "");
-                    }
-                }
-            }
-
-            _localStore.Write(StatsIndexKey, "");
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogDebug(ex, "Legacy stats cache reset failed; continuing without persisting.");
+            _logger?.LogDebug(ex, "{Message}", logMessage);
         }
     }
 
@@ -757,83 +733,63 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
     public bool TryGetCachedDashboard(string? periodKey, string? tag, out ActivityDashboardDto? dashboard)
     {
         var path = "api/activity/dashboard" + BuildActivityQuery(periodKey, tag);
-        if (_cache.TryGetValue(path, out var entry) && entry.Value is ActivityDashboardDto cached)
-        {
-            dashboard = cached;
-            return true;
-        }
-
-        if (TryReadPersistent(path, out ActivityDashboardDto? persisted, SharedJson.Info<ActivityDashboardDto>()) && persisted != null)
-        {
-            dashboard = persisted;
-            SetCache(path, persisted, DateTime.MinValue);
-            return true;
-        }
-
-        // A cached overview already holds the dashboard.
-        // The method reuses it for the hero heatmap.
-        if (TryGetCachedOverview(periodKey, tag, out var overview) && overview?.Dashboard is not null)
-        {
-            dashboard = overview.Dashboard;
-            SetCache(path, dashboard, DateTime.MinValue);
-            return true;
-        }
-
-        dashboard = null;
-        return false;
+        return TryGetCachedValue(
+            path,
+            SharedJson.Info<ActivityDashboardDto>(),
+            () => TryGetCachedOverview(periodKey, tag, out var overview) ? overview?.Dashboard : null,
+            out dashboard);
     }
 
     public bool TryGetCachedDailyContributions(string? periodKey, string? tag, out DailyContributionsViewDto? view)
     {
         var path = "api/activity/daily-contributions" + BuildActivityQuery(periodKey, tag);
-        if (_cache.TryGetValue(path, out var entry) && entry.Value is DailyContributionsViewDto cached)
-        {
-            view = cached;
-            return true;
-        }
-
-        if (TryReadPersistent(path, out DailyContributionsViewDto? persisted, SharedJson.Info<DailyContributionsViewDto>()) && persisted != null)
-        {
-            view = persisted;
-            SetCache(path, persisted, DateTime.MinValue);
-            return true;
-        }
-
-        if (TryGetCachedOverview(periodKey, tag, out var overview) && overview?.DailyContributions is not null)
-        {
-            view = overview.DailyContributions;
-            SetCache(path, view, DateTime.MinValue);
-            return true;
-        }
-
-        view = null;
-        return false;
+        return TryGetCachedValue(
+            path,
+            SharedJson.Info<DailyContributionsViewDto>(),
+            () => TryGetCachedOverview(periodKey, tag, out var overview) ? overview?.DailyContributions : null,
+            out view);
     }
 
     public bool TryGetCachedHabitContributions(string? periodKey, string? tag, out HabitContributionsViewDto? view)
     {
         var path = "api/activity/habit-contributions" + BuildActivityQuery(periodKey, tag);
-        if (_cache.TryGetValue(path, out var entry) && entry.Value is HabitContributionsViewDto cached)
+        return TryGetCachedValue(
+            path,
+            SharedJson.Info<HabitContributionsViewDto>(),
+            () => TryGetCachedOverview(periodKey, tag, out var overview) ? overview?.HabitContributions : null,
+            out view);
+    }
+
+    private bool TryGetCachedValue<T>(
+        string path,
+        JsonTypeInfo<T> jsonTypeInfo,
+        Func<T?> fromOverview,
+        out T? value)
+        where T : class
+    {
+        if (_cache.TryGetValue(path, out var entry) && entry.Value is T cached)
         {
-            view = cached;
+            value = cached;
             return true;
         }
 
-        if (TryReadPersistent(path, out HabitContributionsViewDto? persisted, SharedJson.Info<HabitContributionsViewDto>()) && persisted != null)
+        if (TryReadPersistent(path, out T? persisted, jsonTypeInfo) && persisted != null)
         {
-            view = persisted;
+            value = persisted;
             SetCache(path, persisted, DateTime.MinValue);
             return true;
         }
 
-        if (TryGetCachedOverview(periodKey, tag, out var overview) && overview?.HabitContributions is not null)
+        // A cached overview already holds these slices.
+        var overviewValue = fromOverview();
+        if (overviewValue is not null)
         {
-            view = overview.HabitContributions;
-            SetCache(path, view, DateTime.MinValue);
+            value = overviewValue;
+            SetCache(path, overviewValue, DateTime.MinValue);
             return true;
         }
 
-        view = null;
+        value = null;
         return false;
     }
 
@@ -906,25 +862,20 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         return false;
     }
 
-    private static bool IsOfflineException(Exception ex)
+    private static bool IsOfflineException(Exception ex, CancellationToken cancellationToken)
     {
-        if (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        if (ex is HttpRequestException or OperationCanceledException)
         {
             return true;
         }
 
-        if (ex is InvalidOperationException ioe && ioe.InnerException is HttpRequestException)
-        {
-            return true;
-        }
-
-        // Treat any InvalidOperationException that is not auth-related as offline
-        if (ex is InvalidOperationException ioe2 && ioe2 is not SignInRequiredException)
-        {
-            return true;
-        }
-
-        return false;
+        // Treat any InvalidOperationException that is not auth-related as offline.
+        return ex is InvalidOperationException and not SignInRequiredException;
     }
 
     private static string BuildActivityQuery(string? periodKey, string? tag)
@@ -989,14 +940,8 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
             SetCache(requestUri, result, now.Add(ttl));
             return (result, true);
         }
-        catch (Exception ex) when (IsOfflineException(ex))
+        catch (Exception ex) when (IsOfflineException(ex, cancellationToken))
         {
-            // Do not fallback for auth failures
-            if (ex is SignInRequiredException)
-            {
-                throw;
-            }
-
             if (_cache.TryGetValue(requestUri, out var stale) && stale.Value is T staleVal)
             {
                 return (staleVal, false);

@@ -2,6 +2,8 @@ using App.Shared.RCL.Services;
 
 using FluentAssertions;
 
+using NSubstitute;
+
 namespace App.Shared.Tests;
 
 public sealed class JsDailyRetroPromptStoreTests
@@ -9,21 +11,21 @@ public sealed class JsDailyRetroPromptStoreTests
     [Fact]
     public async Task SetPromptResolvedForTodayAsync_WritesTheEffectiveUserDay()
     {
-        var store = new MemorySettingsStore();
-        var service = new JsDailyRetroPromptStore(store, new FixedSession(), new FixedUserDay(new DateOnly(2026, 11, 21)));
+        var (store, values) = CreateSettingsStore();
+        var service = new JsDailyRetroPromptStore(store, new FixedSession(), new TestUserDayService { Today = new DateOnly(2026, 11, 21) });
 
         await service.SetPromptResolvedForTodayAsync();
 
-        store.Values.Values.Should().ContainSingle().Which.Should().Be("2026-11-21");
+        values.Values.Should().ContainSingle().Which.Should().Be("2026-11-21");
     }
 
     [Fact]
     public async Task GetLastPromptResolvedLocalDateAsync_WaitsForSessionReadyBeforeReadingUserKey()
     {
-        var store = new MemorySettingsStore();
+        var (store, _) = CreateSettingsStore();
         store.Write("habitinator.dailyRetro.ymd", "2026-11-21");
         var session = new DelayedSession();
-        var service = new JsDailyRetroPromptStore(store, session, new FixedUserDay(new DateOnly(2026, 11, 21)));
+        var service = new JsDailyRetroPromptStore(store, session, new TestUserDayService { Today = new DateOnly(2026, 11, 21) });
 
         var readTask = service.GetLastPromptResolvedLocalDateAsync();
         readTask.IsCompleted.Should().BeFalse();
@@ -56,23 +58,6 @@ public sealed class JsDailyRetroPromptStoreTests
         }
     }
 
-    private sealed class FixedUserDay(DateOnly today) : IUserDayService
-    {
-#pragma warning disable CS0067 // Interface event is not raised by this test double.
-        public event EventHandler? DayChanged;
-#pragma warning restore CS0067
-
-        public DateOnly Today => today;
-
-        public TimeSpan DayStartLocalTime => TimeSpan.Zero;
-
-        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public void CheckForDayChange()
-        {
-        }
-    }
-
     private sealed class FixedSession : IClientSessionProvider
     {
         public bool IsLoggedIn => true;
@@ -84,13 +69,14 @@ public sealed class JsDailyRetroPromptStoreTests
 #pragma warning restore CS0067
     }
 
-    private sealed class MemorySettingsStore : ILocalSettingsStore
+    private static (ILocalSettingsStore Store, Dictionary<string, string> Values) CreateSettingsStore()
     {
-        public Dictionary<string, string> Values { get; } = [];
-
-        public string? Read(string key, string? defaultValue = null) =>
-            Values.TryGetValue(key, out var value) ? value : defaultValue;
-
-        public void Write(string key, string value) => Values[key] = value;
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        var store = Substitute.For<ILocalSettingsStore>();
+        store.Read(Arg.Any<string>(), Arg.Any<string?>())
+            .Returns(call => values.TryGetValue(call.ArgAt<string>(0), out var value) ? value : call.ArgAt<string?>(1));
+        store.When(s => s.Write(Arg.Any<string>(), Arg.Any<string>()))
+            .Do(call => values[call.ArgAt<string>(0)] = call.ArgAt<string>(1));
+        return (store, values);
     }
 }

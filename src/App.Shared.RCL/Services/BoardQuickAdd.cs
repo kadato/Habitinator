@@ -60,9 +60,14 @@ public static class BoardQuickAdd
                     break;
             }
         }
-        catch
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
         {
             // The item exists. Tag, due-date, and priority enrichment is best effort.
+            System.Diagnostics.Debug.WriteLine($"Board quick-add enrichment failed: {ex}");
         }
 
         return created;

@@ -48,10 +48,16 @@ globalThis.HabitinatorModalSwipe = {
             tracking = true;
         };
 
+        var invoke = function (method, args) {
+            if (!dotNetRef) return;
+            try {
+                Promise.resolve(dotNetRef.invokeMethodAsync(method, ...args)).catch(function () {});
+            } catch (err) { /* ignore disposed refs */ }
+        };
+
         var onEnd = function (e) {
             if (!tracking || !e.changedTouches || e.changedTouches.length === 0) return;
             tracking = false;
-            if (!dotNetRef) return;
             var touch = e.changedTouches[0];
             var dx = touch.clientX - startX;
             var dy = touch.clientY - startY;
@@ -59,15 +65,11 @@ globalThis.HabitinatorModalSwipe = {
             var slowDrag = dy > 70 && dy > Math.abs(dx) * 1.2;
             var fastFlick = dt < 350 && dy > 30 && dy > Math.abs(dx) * 2;
             if (allowDismissDown && (slowDrag || fastFlick)) {
-                try {
-                    Promise.resolve(dotNetRef.invokeMethodAsync(downMethod)).catch(function () {});
-                } catch (err) { /* ignore disposed refs */ }
+                invoke(downMethod, []);
                 return;
             }
             if (allowHorizontal && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-                try {
-                    Promise.resolve(dotNetRef.invokeMethodAsync(horizontalMethod, dx < 0 ? 1 : -1)).catch(function () {});
-                } catch (err) { /* ignore disposed refs */ }
+                invoke(horizontalMethod, [dx < 0 ? 1 : -1]);
             }
         };
 

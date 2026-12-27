@@ -31,7 +31,7 @@ public sealed class AiPreferencesTests
         var normalized = prefs.Normalize();
 
         Assert.Equal(AiPreferences.DefaultProvider, normalized.Provider);
-        Assert.Equal(AiPreferences.DefaultOpenCodeEndpoint, normalized.Endpoint);
+        Assert.Equal(AiPreferences.DefaultOpenCodeGoEndpoint, normalized.Endpoint);
         Assert.Equal(AiPreferences.DefaultModel, normalized.Model);
         Assert.Equal("sk-test-key", normalized.ApiKey);
         Assert.Equal(2000, normalized.CustomInstructions?.Length);
@@ -71,22 +71,12 @@ public sealed class AiPreferencesTests
     {
         var user = AiChatMessage.User("Hello");
         var assistant = AiChatMessage.Assistant("World");
-        var system = AiChatMessage.System("Instructions");
-        var tool = AiChatMessage.Tool("call_123", "get_board_summary", "Summary output");
 
         Assert.Equal("user", user.Role);
         Assert.Equal("Hello", user.Content);
 
         Assert.Equal("assistant", assistant.Role);
         Assert.Equal("World", assistant.Content);
-
-        Assert.Equal("system", system.Role);
-        Assert.Equal("Instructions", system.Content);
-
-        Assert.Equal("tool", tool.Role);
-        Assert.Equal("call_123", tool.ToolCallId);
-        Assert.Equal("get_board_summary", tool.Name);
-        Assert.Equal("Summary output", tool.Content);
 
         var assistantWithModel = AiChatMessage.Assistant("Response text", "muse-spark-1.3-contributor");
         Assert.Equal("assistant", assistantWithModel.Role);

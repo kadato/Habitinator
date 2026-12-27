@@ -1,6 +1,7 @@
 using App.Shared.RCL.Services.Board.Local;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace App.Shared.RCL.Services;
@@ -9,7 +10,10 @@ namespace App.Shared.RCL.Services;
 ///     Public JS-invokable target for board refresh over SignalR and visibility changes. DotNetObjectReference requires a public
 ///     type.
 /// </summary>
-public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, IServiceProvider services)
+public sealed class BoardRemoteNotifyBridge(
+    IRemoteBoardRefreshService refresh,
+    IServiceProvider services,
+    ILogger<BoardRemoteNotifyBridge>? logger = null)
 {
     /// <summary>Raised when the tab or WebView changes visibility. Passes <c>true</c> when visible and <c>false</c> when hidden.</summary>
     public event EventHandler<bool>? VisibilityChanged;
@@ -23,14 +27,7 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
     [JSInvokable]
     public async Task OnBecameVisible()
     {
-        try
-        {
-            VisibilityChanged?.Invoke(this, true);
-        }
-        catch
-        {
-            // Best effort. Refresh below still runs.
-        }
+        RaiseVisibilityChanged(true);
 
         try
         {
@@ -45,9 +42,10 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
                 requestor?.RequestSync();
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Best effort. Refresh below still runs.
+            logger?.LogDebug(ex, "Could not update sync request state on visibility change.");
         }
 
         await refresh.NotifyFromRemoteAsync();
@@ -56,22 +54,16 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
     [JSInvokable]
     public void OnBecameHidden()
     {
-        try
-        {
-            VisibilityChanged?.Invoke(this, false);
-        }
-        catch
-        {
-            // Best effort.
-        }
+        RaiseVisibilityChanged(false);
 
         try
         {
             services.GetService<IBoardSyncRequestor>()?.SetActive(false);
         }
-        catch
+        catch (Exception ex)
         {
             // Best effort. The next visibility event corrects the state.
+            logger?.LogDebug(ex, "Could not update sync request state when hidden.");
         }
     }
 
@@ -90,11 +82,25 @@ public sealed class BoardRemoteNotifyBridge(IRemoteBoardRefreshService refresh, 
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
             // Best effort. Coordinator probe corrects state on next tick.
+            logger?.LogDebug(ex, "Could not mark the board offline.");
         }
 
         return Task.CompletedTask;
+    }
+
+    private void RaiseVisibilityChanged(bool visible)
+    {
+        try
+        {
+            VisibilityChanged?.Invoke(this, visible);
+        }
+        catch (Exception ex)
+        {
+            // Best effort. Refresh below still runs.
+            logger?.LogDebug(ex, "A visibility subscriber failed.");
+        }
     }
 }

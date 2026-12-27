@@ -40,10 +40,20 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
     [Fact]
     public async Task EnsureReady_IsIdempotent()
     {
+        var id = Guid.NewGuid();
+        await Store.SetMetaAsync(new BoardStoreMeta
+        {
+            BoundUserKey = "alice",
+            LastSyncCursorUtc = "cursor-1"
+        });
+        await Store.UpsertItemAsync(Row("alice", id));
+        await Store.FlushAsync();
+
         await Store.EnsureReadyAsync();
         await Store.EnsureReadyAsync();
 
-        (await Store.GetMetaAsync()).Should().NotBeNull();
+        (await Store.GetMetaAsync()).BoundUserKey.Should().Be("alice");
+        (await Store.FindItemAsync("alice", id)).Should().NotBeNull();
     }
 
     [Fact]
@@ -475,31 +485,6 @@ public abstract class BoardLocalStoreContract : IAsyncLifetime
 
         (await Store.FindOutboxAsync(first.OperationId)).Should().BeEquivalentTo(first);
         (await Store.FindOutboxAsync(second.OperationId)).Should().BeEquivalentTo(second);
-    }
-
-    [Fact]
-    public async Task ApplyItemMutation_WritesItemAndOutbox()
-    {
-        var id = Guid.NewGuid();
-        var entry = Entry("alice");
-
-        await Store.ApplyItemMutationAsync(Row("alice", id), deleteItem: false, entry);
-
-        (await Store.FindItemAsync("alice", id)).Should().NotBeNull();
-        (await Store.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task ApplyItemMutation_DeletesItemAndWritesOutbox()
-    {
-        var id = Guid.NewGuid();
-        await Store.UpsertItemAsync(Row("alice", id));
-        var entry = Entry("alice");
-
-        await Store.ApplyItemMutationAsync(Row("alice", id), deleteItem: true, entry);
-
-        (await Store.FindItemAsync("alice", id)).Should().BeNull();
-        (await Store.FindOutboxAsync(entry.OperationId)).Should().NotBeNull();
     }
 
     [Fact]

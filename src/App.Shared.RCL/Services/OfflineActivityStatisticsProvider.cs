@@ -40,11 +40,25 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         // Invalidate every cached overview. The range check that this replaced needed a synchronous
         // preference read on the event thread, which could deadlock the UI in WASM and MAUI. A
         // recompute is cheap next to serving statistics that no longer match the event log.
+        ClearOverviewCache();
+    }
+
+    private void ClearOverviewCache()
+    {
         _overviewCache.Clear();
         _overviewEventCount.Clear();
         _overviewEventVersion.Clear();
         _overviewBoardHash.Clear();
         _overviewDay.Clear();
+    }
+
+    private void RemoveOverviewEntry(string key)
+    {
+        _overviewCache.TryRemove(key, out _);
+        _overviewEventCount.TryRemove(key, out _);
+        _overviewEventVersion.TryRemove(key, out _);
+        _overviewBoardHash.TryRemove(key, out _);
+        _overviewDay.TryRemove(key, out _);
     }
 
     public async Task<ActivityOverviewDto> BuildOverviewAsync(string? periodKey, string? tag, CancellationToken cancellationToken = default)
@@ -219,54 +233,41 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
         // creating a child scope or a second IndexedDbBoardLocalStore.
         if (TryGetDirectService<LocalFirstBoardDataService>(out var localBoard) && localBoard is not null)
         {
-            if (localBoard.TryGetCachedSnapshot(out var warm) && warm is not null)
-            {
-                return warm;
-            }
-
-            try
-            {
-                return await localBoard.GetSnapshotAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
-                return new BoardSnapshot([], [], []);
-            }
+            return await GetBoardSnapshotCoreAsync(localBoard, cancellationToken);
         }
 
         if (TryGetDirectService<IBoardReadService>(out var directBoard) && directBoard is not null)
         {
-            if (directBoard.TryGetCachedSnapshot(out var warm) && warm is not null)
-            {
-                return warm;
-            }
-
-            try
-            {
-                return await directBoard.GetSnapshotAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
-                return new BoardSnapshot([], [], []);
-            }
+            return await GetBoardSnapshotCoreAsync(directBoard, cancellationToken);
         }
 
         try
         {
             await using var scope = _serviceProvider.CreateAsyncScope();
             var boardData = scope.ServiceProvider.GetRequiredService<IBoardReadService>();
-            if (boardData.TryGetCachedSnapshot(out var cached) && cached is not null)
-            {
-                return cached;
-            }
-
-            return await boardData.GetSnapshotAsync(cancellationToken);
+            return await GetBoardSnapshotCoreAsync(boardData, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Snapshot failed, serve an empty board rather than failing the statistics page.
+            _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
+            return new BoardSnapshot([], [], []);
+        }
+    }
+
+    private async Task<BoardSnapshot> GetBoardSnapshotCoreAsync(IBoardReadService board, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (board.TryGetCachedSnapshot(out var warm) && warm is not null)
+            {
+                return warm;
+            }
+
+            return await board.GetSnapshotAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
             _logger.LogWarning(ex, "Could not load the board snapshot for offline statistics.");
             return new BoardSnapshot([], [], []);
         }
@@ -285,7 +286,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             var users = scope.ServiceProvider.GetService<ICurrentUserKeyProvider>();
             return users is null ? null : await users.GetUserKeyAsync(cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogDebug(ex, "Could not resolve the activity user key for the offline statistics cache.");
             return null;
@@ -309,7 +310,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             var prefsService = scope.ServiceProvider.GetService<IUserPreferencesService>();
             return await ResolveTodayAndDayStartAsync(timeZone, userDay, prefsService, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Fall back to the UTC day when preferences or the timezone are unavailable.
             _logger.LogDebug(ex, "Could not load user preferences for offline statistics day boundaries.");
@@ -447,6 +448,21 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
                 });
                 hash = hash * 31 + (b is HabitItem { } habitItem ? habitItem.NegativeCounter : 0);
                 hash = hash * 31 + (b is DailyItem { } dailyItem ? dailyItem.DailyLastCompletedOn?.DayNumber ?? 0 : 0);
+                hash = hash * 31 + (b.CreatedAtUtc?.ToUniversalTime().Ticks).GetHashCode();
+                switch (b)
+                {
+                    case HabitItem habit:
+                        hash = hash * 31 + habit.TargetCount.GetHashCode();
+                        hash = hash * 31 + (int)habit.ResetPeriod;
+                        hash = hash * 31 + HabitSchedule.Normalize(habit.HabitWeekdays);
+                        break;
+                    case DailyItem daily:
+                        hash = hash * 31 + (daily.DailyStartDate?.DayNumber ?? 0);
+                        hash = hash * 31 + (int)daily.DailyRepeat;
+                        hash = hash * 31 + daily.DailyRepeatInterval;
+                        hash = hash * 31 + DailyWeekdays.Normalize(daily.DailyWeekdays);
+                        break;
+                }
             }
 
             return hash;
@@ -457,10 +473,7 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
     {
         if (tags == null || !tags.Any())
         {
-            _overviewCache.Clear();
-            _overviewEventCount.Clear();
-            _overviewBoardHash.Clear();
-            _overviewDay.Clear();
+            ClearOverviewCache();
             return;
         }
 
@@ -471,20 +484,14 @@ public sealed class OfflineActivityStatisticsProvider : IOfflineStatisticsProvid
             var cachedTag = parts.Length > 2 ? parts[2] : null;
             if (string.IsNullOrEmpty(cachedTag))
             {
-                _overviewCache.TryRemove(key, out _);
-                _overviewEventCount.TryRemove(key, out _);
-                _overviewBoardHash.TryRemove(key, out _);
-                _overviewDay.TryRemove(key, out _);
+                RemoveOverviewEntry(key);
             }
             else
             {
                 var cachedTags = new HashSet<string>(BoardTagUtil.ParseTags(cachedTag), StringComparer.OrdinalIgnoreCase);
                 if (cachedTags.Overlaps(tagSet))
                 {
-                    _overviewCache.TryRemove(key, out _);
-                    _overviewEventCount.TryRemove(key, out _);
-                    _overviewBoardHash.TryRemove(key, out _);
-                    _overviewDay.TryRemove(key, out _);
+                    RemoveOverviewEntry(key);
                 }
             }
         }

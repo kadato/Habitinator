@@ -27,6 +27,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     private readonly Lock _migratedGate = new();
     private readonly Lock _cacheGate = new();
     private readonly SemaphoreSlim _migrationLock = new(1, 1);
+    private readonly SemaphoreSlim _storeGate = new(1, 1);
     private long _lastPruneTicks;
     private long _version;
     private bool _disposed;
@@ -52,17 +53,25 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     {
         var key = await GetActiveKeyAsync(cancellationToken);
         await EnsureLegacyMigratedAsync(key, cancellationToken);
-        await _store.AppendAsync(key, record, cancellationToken);
-        await PruneIfDueAsync(key);
-
-        lock (_cacheGate)
+        await _storeGate.WaitAsync(cancellationToken);
+        try
         {
-            if (_memoryCache.TryGetValue(key, out var cached))
+            await _store.AppendAsync(key, record, cancellationToken);
+            await PruneIfDueAsync(key);
+
+            lock (_cacheGate)
             {
-                cached.Add(record);
+                if (_memoryCache.TryGetValue(key, out var cached))
+                {
+                    cached.Add(record);
+                }
+                Interlocked.Increment(ref _version);
             }
         }
-        Interlocked.Increment(ref _version);
+        finally
+        {
+            _storeGate.Release();
+        }
 
         try
         {
@@ -86,13 +95,29 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
             }
         }
 
-        var loaded = await _store.ReadAllAsync(key, cancellationToken);
-        lock (_cacheGate)
+        await _storeGate.WaitAsync(cancellationToken);
+        try
         {
-            _memoryCache[key] = [.. loaded];
-        }
+            lock (_cacheGate)
+            {
+                if (_memoryCache.TryGetValue(key, out var cached))
+                {
+                    return [.. cached];
+                }
+            }
 
-        return loaded;
+            var loaded = await _store.ReadAllAsync(key, cancellationToken);
+            lock (_cacheGate)
+            {
+                _memoryCache[key] = [.. loaded];
+            }
+
+            return loaded;
+        }
+        finally
+        {
+            _storeGate.Release();
+        }
     }
 
     public async Task<IReadOnlyList<UserActivityEventRecord>> GetInRangeAsync(
@@ -116,13 +141,21 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
     public async Task ClearAsync(CancellationToken cancellationToken = default)
     {
         var key = await GetActiveKeyAsync(cancellationToken);
-        await _store.ClearAsync(key, cancellationToken);
-
-        lock (_cacheGate)
+        await _storeGate.WaitAsync(cancellationToken);
+        try
         {
-            _memoryCache.Remove(key);
+            await _store.ClearAsync(key, cancellationToken);
+
+            lock (_cacheGate)
+            {
+                _memoryCache.Remove(key);
+                Interlocked.Increment(ref _version);
+            }
         }
-        Interlocked.Increment(ref _version);
+        finally
+        {
+            _storeGate.Release();
+        }
 
         lock (_migratedGate)
         {
@@ -157,6 +190,7 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
 
         _disposed = true;
         _migrationLock.Dispose();
+        _storeGate.Dispose();
         if (_ownsStore && _store is IDisposable disposable)
         {
             disposable.Dispose();
@@ -203,8 +237,16 @@ public sealed class LocalActivityEventStore : IActivityEventStore, IDisposable
 
             foreach (var (sourceKey, events) in batches)
             {
-                await _store.AppendManyAsync(key, events, cancellationToken);
-                await PruneIfDueAsync(key);
+                await _storeGate.WaitAsync(cancellationToken);
+                try
+                {
+                    await _store.AppendManyAsync(key, events, cancellationToken);
+                    await PruneIfDueAsync(key);
+                }
+                finally
+                {
+                    _storeGate.Release();
+                }
 
                 try
                 {

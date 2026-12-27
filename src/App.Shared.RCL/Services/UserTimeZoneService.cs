@@ -10,6 +10,9 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
     private string? _overrideTimeZoneId;
     private int _utcOffsetMinutes;
     private TimeZoneInfo? _timeZoneInfo;
+    private string? _detectedTimeZoneId;
+    private int _detectedUtcOffsetMinutes;
+    private TimeZoneInfo? _detectedTimeZoneInfo;
     private bool _browserDetected;
 
     public string? TimeZoneId => _timeZoneId;
@@ -125,6 +128,9 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
             _utcOffsetMinutes = 0;
         }
 
+        _detectedTimeZoneInfo = _timeZoneInfo;
+        _detectedTimeZoneId = _timeZoneId;
+        _detectedUtcOffsetMinutes = _utcOffsetMinutes;
         ApplyOverrideIfNeeded();
     }
 
@@ -200,6 +206,9 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
             _timeZoneId = _timeZoneInfo?.Id;
         }
 
+        _detectedTimeZoneInfo = _timeZoneInfo;
+        _detectedTimeZoneId = _timeZoneId;
+        _detectedUtcOffsetMinutes = _utcOffsetMinutes;
         _browserDetected = true;
         ApplyOverrideIfNeeded();
     }
@@ -223,21 +232,29 @@ public sealed class UserTimeZoneService(IJSRuntime jsRuntime, IClock clock) : IU
 
     private void ApplyOverrideIfNeeded()
     {
-        if (string.IsNullOrWhiteSpace(_overrideTimeZoneId))
+        if (!string.IsNullOrWhiteSpace(_overrideTimeZoneId))
         {
-            return;
+            try
+            {
+                var overridden = TimeZoneInfo.FindSystemTimeZoneById(_overrideTimeZoneId);
+                _timeZoneInfo = overridden;
+                _timeZoneId = _overrideTimeZoneId;
+                _utcOffsetMinutes = (int)overridden.BaseUtcOffset.TotalMinutes;
+                return;
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                // Invalid override: fall back to the detected timezone.
+            }
+            catch (InvalidTimeZoneException)
+            {
+                // Invalid override: fall back to the detected timezone.
+            }
         }
 
-        try
-        {
-            _timeZoneInfo = TimeZoneInfo.FindSystemTimeZoneById(_overrideTimeZoneId);
-            _timeZoneId = _overrideTimeZoneId;
-            _utcOffsetMinutes = (int)_timeZoneInfo.BaseUtcOffset.TotalMinutes;
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            // Ignore invalid override and keep detected timezone.
-        }
+        _timeZoneInfo = _detectedTimeZoneInfo;
+        _timeZoneId = _detectedTimeZoneId;
+        _utcOffsetMinutes = _detectedUtcOffsetMinutes;
     }
 
     /// <summary>

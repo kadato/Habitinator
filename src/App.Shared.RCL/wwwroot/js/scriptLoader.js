@@ -24,6 +24,7 @@ globalThis.habitinatorLoadScript = function (src) {
             resolve();
         };
         s.onerror = function () {
+            s.remove();
             reject(new Error('Failed to load ' + src));
         };
         document.body.appendChild(s);

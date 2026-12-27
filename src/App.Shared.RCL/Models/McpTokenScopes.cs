@@ -7,8 +7,6 @@ public static class McpTokenScopes
     public const string ReadOnly = "read_only";
     public const string TrackingOnly = "tracking_only";
 
-    public static readonly string[] All = [Full, TrackingOnly, ReadOnly];
-
     public static string Normalize(string? scope)
     {
         if (string.IsNullOrWhiteSpace(scope))

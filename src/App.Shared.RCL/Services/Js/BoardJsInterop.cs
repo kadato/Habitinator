@@ -25,6 +25,29 @@ public static class ScriptLoaderJs
 
     public static Task SafeLoadAsync(IJSRuntime js, string path, CancellationToken cancellationToken = default) =>
         JsInvokeSafe.InvokeVoidAsync(js, LoadFunction, cancellationToken, path);
+
+    internal static async Task<bool> TryLoadAndInvokeVoidAsync(
+        IJSRuntime js,
+        string[] scripts,
+        string identifier,
+        CancellationToken cancellationToken,
+        params object?[] args)
+    {
+        try
+        {
+            foreach (var script in scripts)
+            {
+                await LoadAsync(js, script, cancellationToken);
+            }
+
+            await js.InvokeVoidAsync(identifier, cancellationToken, args);
+            return true;
+        }
+        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>Typed JS interop wrapper for <c>HabitinatorBoardViewport</c>.</summary>
@@ -84,23 +107,13 @@ public static class KeyboardShortcutsJs
 /// <summary>Typed JS interop wrapper for <c>HabitinatorModalSwipe</c>.</summary>
 public static class ModalSwipeJs
 {
-    public static async Task SafeInitAsync<T>(
+    public static Task SafeInitAsync<T>(
         IJSRuntime js,
         ElementReference handle,
         DotNetObjectReference<T>? dotNetRef,
         Dictionary<string, object> options)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.ModalSwipe);
-            await InitAsync(js, handle, dotNetRef, options);
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            // Swipe gestures are a touch enhancement.
-        }
-    }
+        where T : class =>
+        InitWithScriptAsync(js, "HabitinatorModalSwipe.init", handle, dotNetRef, options);
 
     public static ValueTask InitAsync<T>(
         IJSRuntime js,
@@ -114,23 +127,29 @@ public static class ModalSwipeJs
     public static Task SafeDestroyAsync(IJSRuntime js, ElementReference handle) =>
         JsInvokeSafe.InvokeVoidAsync(js, "HabitinatorModalSwipe.destroy", handle);
 
-    public static async Task SafeInitSheetAsync<T>(
+    public static Task SafeInitSheetAsync<T>(
         IJSRuntime js,
         ElementReference header,
         DotNetObjectReference<T>? dotNetRef,
         Dictionary<string, object> options)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.ModalSwipe);
-            await js.InvokeVoidAsync("HabitinatorModalSwipe.initSheet", header, dotNetRef, options);
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            // Swipe gestures are a touch enhancement.
-        }
-    }
+        where T : class =>
+        InitWithScriptAsync(js, "HabitinatorModalSwipe.initSheet", header, dotNetRef, options);
+
+    private static Task<bool> InitWithScriptAsync<T>(
+        IJSRuntime js,
+        string identifier,
+        ElementReference handle,
+        DotNetObjectReference<T>? dotNetRef,
+        Dictionary<string, object> options)
+        where T : class =>
+        ScriptLoaderJs.TryLoadAndInvokeVoidAsync(
+            js,
+            [ScriptLoaderJs.ModalSwipe],
+            identifier,
+            CancellationToken.None,
+            handle,
+            dotNetRef,
+            options);
 
     public static Task SafeDestroySheetAsync(IJSRuntime js, ElementReference header) =>
         JsInvokeSafe.InvokeVoidAsync(js, "HabitinatorModalSwipe.destroySheet", header);
@@ -139,23 +158,18 @@ public static class ModalSwipeJs
 /// <summary>Typed JS interop wrapper for <c>HabitinatorBoardSwipe</c>.</summary>
 public static class BoardSwipeJs
 {
-    public static async Task<bool> TryInitAsync<T>(
+    public static Task<bool> TryInitAsync<T>(
         IJSRuntime js,
         ElementReference swipeArea,
         DotNetObjectReference<T> dotNetRef)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.BoardSwipe);
-            await js.InvokeVoidAsync("HabitinatorBoardSwipe.init", swipeArea, dotNetRef);
-            return true;
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            return false;
-        }
-    }
+        where T : class =>
+        ScriptLoaderJs.TryLoadAndInvokeVoidAsync(
+            js,
+            [ScriptLoaderJs.BoardSwipe],
+            "HabitinatorBoardSwipe.init",
+            CancellationToken.None,
+            swipeArea,
+            dotNetRef);
 
     public static Task SafeDestroyAsync(IJSRuntime js, ElementReference swipeArea) =>
         JsInvokeSafe.InvokeVoidAsync(js, "HabitinatorBoardSwipe.destroy", swipeArea);
@@ -164,24 +178,20 @@ public static class BoardSwipeJs
 /// <summary>Typed JS interop wrapper for <c>HabitinatorSortable</c>.</summary>
 public static class BoardSortableJs
 {
-    public static async Task SafeInitAsync<T>(
+    public static Task SafeInitAsync<T>(
         IJSRuntime js,
         string columnInstanceId,
         ElementReference container,
         DotNetObjectReference<T> dotNetRef)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.SortableMin);
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.BoardSortable);
-            await js.InvokeVoidAsync("HabitinatorSortable.init", columnInstanceId, container, dotNetRef);
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            // Ignored during navigation or hot reload.
-        }
-    }
+        where T : class =>
+        ScriptLoaderJs.TryLoadAndInvokeVoidAsync(
+            js,
+            [ScriptLoaderJs.SortableMin, ScriptLoaderJs.BoardSortable],
+            "HabitinatorSortable.init",
+            CancellationToken.None,
+            columnInstanceId,
+            container,
+            dotNetRef);
 
     public static Task SafeDestroyAsync(IJSRuntime js, string columnInstanceId) =>
         JsInvokeSafe.InvokeVoidAsync(js, "HabitinatorSortable.destroy", columnInstanceId);
@@ -228,23 +238,17 @@ public static class AiChatJs
 /// <summary>Typed JS interop wrapper for <c>HabitinatorCommandPalette</c>.</summary>
 public static class CommandPaletteJs
 {
-    public static async Task<bool> TryInitGlobalAsync<T>(
+    public static Task<bool> TryInitGlobalAsync<T>(
         IJSRuntime js,
         DotNetObjectReference<T> dotNetRef,
         CancellationToken cancellationToken = default)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.CommandPalette, cancellationToken);
-            await js.InvokeVoidAsync("HabitinatorCommandPalette.initGlobal", cancellationToken, dotNetRef);
-            return true;
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            return false;
-        }
-    }
+        where T : class =>
+        ScriptLoaderJs.TryLoadAndInvokeVoidAsync(
+            js,
+            [ScriptLoaderJs.CommandPalette],
+            "HabitinatorCommandPalette.initGlobal",
+            cancellationToken,
+            dotNetRef);
 
     public static Task SafeOnOpenAsync(IJSRuntime js) =>
         SafeInvokeWithScriptAsync(js, "HabitinatorCommandPalette.onOpen");
@@ -280,21 +284,16 @@ public static class CommandPaletteJs
 /// <summary>Typed JS interop wrapper for <c>habBoardStore</c>.</summary>
 public static class BoardStoreJs
 {
-    public static async Task SafeRegisterOnHiddenAsync<T>(
+    public static Task SafeRegisterOnHiddenAsync<T>(
         IJSRuntime js,
         DotNetObjectReference<T> dotNetRef)
-        where T : class
-    {
-        try
-        {
-            await ScriptLoaderJs.LoadAsync(js, ScriptLoaderJs.BoardLocalStore);
-            await js.InvokeVoidAsync("habBoardStore.onHidden", dotNetRef);
-        }
-        catch (Exception ex) when (JsInvokeSafe.IsBenignJsFailure(ex))
-        {
-            // Ignored during navigation or hot reload.
-        }
-    }
+        where T : class =>
+        ScriptLoaderJs.TryLoadAndInvokeVoidAsync(
+            js,
+            [ScriptLoaderJs.BoardLocalStore],
+            "habBoardStore.onHidden",
+            CancellationToken.None,
+            dotNetRef);
 
     public static Task SafeClearHiddenAsync(IJSRuntime js) =>
         JsInvokeSafe.InvokeVoidAsync(js, "habBoardStore.clearHidden");

@@ -1143,7 +1143,6 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task Delete_then_Edit_Undo_sequence_should_preserve_original_guid()
     {
-        // Arrange
         var itemId = Guid.NewGuid();
         var originalItem = new HabitItem
         {
@@ -1156,14 +1155,12 @@ public sealed class UndoableBoardDataServiceTests
             Title = "Edited Name",
         };
 
-        // Mock item lookup to return our items when requested
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult<BoardItem?>(originalItem), // For the rename call
                 Task.FromResult<BoardItem?>(editedItem)    // For the delete call
             );
 
-        // Track registered callbacks
         Func<Task>? renameUndoCallback = null;
         Func<Task>? deleteUndoCallback = null;
 
@@ -1183,13 +1180,11 @@ public sealed class UndoableBoardDataServiceTests
                 return Guid.NewGuid();
             });
 
-        // 1. Rename item from "Original Name" to "Edited Name"
         _inner.RenameItemAsync(BoardSection.Habit, itemId, "Edited Name", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardItem?>(editedItem));
 
         await _undoableService.RenameItemAsync(BoardSection.Habit, itemId, "Edited Name");
 
-        // 2. Delete item
         _inner.DeleteItemAsync(BoardSection.Habit, itemId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(true));
         _inner.CreateItemAsync(BoardSection.Habit, "Edited Name", itemId, Arg.Any<CancellationToken>())
@@ -1197,24 +1192,19 @@ public sealed class UndoableBoardDataServiceTests
 
         await _undoableService.DeleteItemAsync(BoardSection.Habit, itemId);
 
-        // Assert: We captured both callbacks
         renameUndoCallback.Should().NotBeNull();
         deleteUndoCallback.Should().NotBeNull();
 
-        // 3. Simulate undoing delete first, which should recreate the item using its original Guid
         await deleteUndoCallback();
 
-        // Verify that CreateItemAsync was called with the original itemId
         await _inner.Received(1).CreateItemAsync(
             BoardSection.Habit,
             "Edited Name",
             itemId,
             Arg.Any<CancellationToken>());
 
-        // 4. Simulate undoing the edit, the rename, second. This should rename the restored item using the original Guid.
         await renameUndoCallback();
 
-        // Verify that RenameItemAsync was called on the original itemId to restore the original name
         await _inner.Received(1).RenameItemAsync(
             BoardSection.Habit,
             itemId,
@@ -1225,7 +1215,6 @@ public sealed class UndoableBoardDataServiceTests
     [Fact]
     public async Task IncrementHabitPlusAsync_undo_should_perform_relative_decrement()
     {
-        // Arrange
         var itemId = Guid.NewGuid();
         var initialItem = new HabitItem
         {
@@ -1246,7 +1235,6 @@ public sealed class UndoableBoardDataServiceTests
             Counter = 5,
         };
 
-        // Item lookup and Increment setup
         _inner.GetItemAsync(itemId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult<BoardItem?>(initialItem),                 // First find before increment
@@ -1279,17 +1267,13 @@ public sealed class UndoableBoardDataServiceTests
                 return Guid.NewGuid();
             });
 
-        // 1. Perform first increment. Counter goes from 3 to 4
         await _undoableService.IncrementHabitPlusAsync(itemId);
 
-        // 2. Perform second increment. Counter goes from 4 to 5
         await _undoableService.IncrementHabitPlusAsync(itemId);
 
         firstUndoCallback.Should().NotBeNull();
         secondUndoCallback.Should().NotBeNull();
 
-        // 3. Simulate undoing the first increment first, out of order.
-        // The current state is Counter = 5. Undoing first increment should decrement Counter to 4.
         await firstUndoCallback();
 
         await _inner.Received(1).UpdateHabitAsync(
@@ -1307,8 +1291,6 @@ public sealed class UndoableBoardDataServiceTests
                 && args.ChecklistJson == null),
             Arg.Any<CancellationToken>());
 
-        // 4. Simulate undoing the second increment.
-        // The current state in this scenario is Counter = 4. Undoing second increment should decrement Counter to 3.
         await secondUndoCallback();
 
         await _inner.Received(1).UpdateHabitAsync(
@@ -1438,15 +1420,8 @@ public sealed class UndoableBoardDataServiceTests
                 });
             });
 
-        var snackbar = Substitute.For<ISnackbar>();
-        var settingsService = Substitute.For<INotificationSettingsService>();
-        var notificationRules = Substitute.For<INotificationSettingsRules>();
-        settingsService.GetAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new NotificationSettings()));
-        notificationRules.UndoVisibleStateDurationMs(Arg.Any<NotificationToastDuration>())
-            .Returns(12_000);
-
-        var recording = new RecordingUndoService(new UndoService(snackbar, settingsService, notificationRules, NullLogger<UndoService>.Instance));
+        using var realUndoService = CreateRealUndoService();
+        var recording = new RecordingUndoService(realUndoService);
         var undoableService = new UndoableBoardDataService(_inner, recording);
 
         await undoableService.UpdateTodoAsync(itemId, new UpdateTodoArgs("Task", null, null, jsonAChecked, null));
@@ -1638,15 +1613,7 @@ public sealed class UndoableBoardDataServiceTests
                 return Task.FromResult<BoardItem?>(item);
             });
 
-        var snackbar = Substitute.For<ISnackbar>();
-        var settingsService = Substitute.For<INotificationSettingsService>();
-        var notificationRules = Substitute.For<INotificationSettingsRules>();
-        settingsService.GetAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new NotificationSettings()));
-        notificationRules.UndoVisibleStateDurationMs(Arg.Any<NotificationToastDuration>())
-            .Returns(12_000);
-
-        var realUndoService = new UndoService(snackbar, settingsService, notificationRules, NullLogger<UndoService>.Instance);
+        using var realUndoService = CreateRealUndoService();
         var undoableService = new UndoableBoardDataService(_inner, realUndoService);
 
         // Act
@@ -1699,14 +1666,7 @@ public sealed class UndoableBoardDataServiceTests
                 return Task.FromResult<BoardItem?>(current);
             });
 
-        var snackbar = Substitute.For<ISnackbar>();
-        var settingsService = Substitute.For<INotificationSettingsService>();
-        var notificationRules = Substitute.For<INotificationSettingsRules>();
-        settingsService.GetAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new NotificationSettings()));
-        notificationRules.UndoVisibleStateDurationMs(Arg.Any<NotificationToastDuration>())
-            .Returns(12_000);
-        using var realUndoService = new UndoService(snackbar, settingsService, notificationRules, NullLogger<UndoService>.Instance);
+        using var realUndoService = CreateRealUndoService();
         var undoable = new UndoableBoardDataService(_inner, realUndoService);
         var updatedArgs = new UpdateTodoArgs(
             current.Title,

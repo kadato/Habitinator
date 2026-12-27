@@ -47,17 +47,6 @@ public sealed class ZalgoSanitizerFuzzTests
     }
 
     [Property]
-    public void SanitizeAndTrim_Matches_SanitizeThenTrim(string? input)
-    {
-        var direct = ZalgoSanitizer.SanitizeAndTrim(input);
-        var indirect = string.IsNullOrWhiteSpace(input)
-            ? string.Empty
-            : (ZalgoSanitizer.Sanitize(input.Trim()) ?? string.Empty);
-
-        Assert.Equal(direct, indirect);
-    }
-
-    [Property]
     public void Sanitize_GenerativeZalgo_StripsExcessCombining(string baseText, int combiningCount)
     {
         if (string.IsNullOrEmpty(baseText))
@@ -66,7 +55,7 @@ public sealed class ZalgoSanitizerFuzzTests
         }
 
         // Normalize combiningCount to a reasonable positive range to prevent huge string sizes
-        var count = Math.Min(Math.Abs(combiningCount) % 100, 50);
+        var count = (int)Math.Min(Math.Abs((long)combiningCount) % 100, 50);
 
         var sb = new StringBuilder();
         foreach (var c in baseText)
@@ -85,14 +74,11 @@ public sealed class ZalgoSanitizerFuzzTests
 
         if (count > ZalgoSanitizer.MaxCombiningPerBase)
         {
-            // If the stacked count exceeds MaxCombiningPerBase, IsZalgo must be true
             Assert.True(ZalgoSanitizer.IsZalgo(input));
-            // And once sanitized, the output must no longer be Zalgo
             Assert.False(ZalgoSanitizer.IsZalgo(sanitized));
         }
         else
         {
-            // If it is clean, within limits, it shouldn't be Zalgo unless baseText itself was Zalgo
             if (!ZalgoSanitizer.IsZalgo(baseText))
             {
                 Assert.False(ZalgoSanitizer.IsZalgo(input));

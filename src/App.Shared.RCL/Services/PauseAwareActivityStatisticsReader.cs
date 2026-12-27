@@ -58,7 +58,10 @@ public sealed class PauseAwareActivityStatisticsReader : IActivityStatisticsRead
         || (_users?.IsLocalOnly ?? false)
         || (_session?.IsLocalOnly ?? false);
 
-    private async Task<T> ReadWithFallbackAsync<T>(Func<Task<T>> remoteCall, Func<Task<T>> offlineCall)
+    private async Task<T> ReadWithFallbackAsync<T>(
+        Func<Task<T>> remoteCall,
+        Func<Task<T>> offlineCall,
+        CancellationToken cancellationToken)
     {
         if (ShouldUseOfflineProvider)
         {
@@ -68,6 +71,14 @@ public sealed class PauseAwareActivityStatisticsReader : IActivityStatisticsRead
         try
         {
             return await remoteCall();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SignInRequiredException)
+        {
+            throw;
         }
         catch (Exception)
         {
@@ -79,31 +90,36 @@ public sealed class PauseAwareActivityStatisticsReader : IActivityStatisticsRead
         CancellationToken cancellationToken = default) =>
         ReadWithFallbackAsync(
             () => _remote.GetDashboardAsync(periodKey, tag, cancellationToken),
-            () => _offline.BuildDashboardAsync(periodKey, tag, cancellationToken));
+            () => _offline.BuildDashboardAsync(periodKey, tag, cancellationToken),
+            cancellationToken);
 
     public Task<DailyContributionsViewDto> GetDailyContributionsAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default) =>
         ReadWithFallbackAsync(
             () => _remote.GetDailyContributionsAsync(periodKey, tag, cancellationToken),
-            () => _offline.BuildDailyContributionsAsync(periodKey, tag, cancellationToken));
+            () => _offline.BuildDailyContributionsAsync(periodKey, tag, cancellationToken),
+            cancellationToken);
 
     public Task<HabitContributionsViewDto> GetHabitContributionsAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default) =>
         ReadWithFallbackAsync(
             () => _remote.GetHabitContributionsAsync(periodKey, tag, cancellationToken),
-            () => _offline.BuildHabitContributionsAsync(periodKey, tag, cancellationToken));
+            () => _offline.BuildHabitContributionsAsync(periodKey, tag, cancellationToken),
+            cancellationToken);
 
     public Task<ActivityOverviewDto> GetOverviewAsync(string? periodKey, string? tag = null,
         CancellationToken cancellationToken = default) =>
         ReadWithFallbackAsync(
             () => _remote.GetOverviewAsync(periodKey, tag, cancellationToken),
-            () => _offline.BuildOverviewAsync(periodKey, tag, cancellationToken));
+            () => _offline.BuildOverviewAsync(periodKey, tag, cancellationToken),
+            cancellationToken);
 
     public Task<ActivityDayDetailDto> GetActivityDayDetailAsync(DateOnly day, string? tag = null,
         CancellationToken cancellationToken = default) =>
         ReadWithFallbackAsync(
             () => _remote.GetActivityDayDetailAsync(day, tag, cancellationToken),
-            () => _offline.BuildDayDetailAsync(day, tag, cancellationToken));
+            () => _offline.BuildDayDetailAsync(day, tag, cancellationToken),
+            cancellationToken);
 
     public bool TryGetCachedOverview(string? periodKey, string? tag, out ActivityOverviewDto? overview) =>
         _remote.TryGetCachedOverview(periodKey, tag, out overview);

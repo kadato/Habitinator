@@ -10,10 +10,3 @@ public interface IFeatureAssemblyPreloader
 
     Task EnsureLoadedAsync();
 }
-
-public sealed class NoOpFeatureAssemblyPreloader : IFeatureAssemblyPreloader
-{
-    public bool IsLoaded => true;
-
-    public Task EnsureLoadedAsync() => Task.CompletedTask;
-}

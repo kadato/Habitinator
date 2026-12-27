@@ -89,27 +89,7 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
             return;
         }
 
-        var record = new UserActivityEventRecord(
-            _clock?.UtcNow ?? DateTimeOffset.UtcNow,
-            ActivityEventType.TimerSession,
-            boardItemId,
-            sec,
-            customLabel);
-
-        if (_eventStore != null)
-        {
-            try
-            {
-                await _eventStore.AppendAsync(record, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogDebug(ex, "Best-effort local activity store failed; remote will be attempted anyway.");
-            }
-        }
-
-        await PostBestEffortAsync(
-            new ActivityLogRequest(ActivityEventType.TimerSession, boardItemId, sec, customLabel, Guid.NewGuid()));
+        await LogActivityAsync(ActivityEventType.TimerSession, boardItemId, sec, customLabel, cancellationToken);
         _statsReader?.ApplyOptimisticActivity(
             ActivityEventType.TimerSession,
             boardItemId,
@@ -435,11 +415,19 @@ public sealed class RemoteUserActivityLogService : IUserActivityLogService, IDis
         await _flushGate.WaitAsync(cancellationToken);
         try
         {
-            var key = await GetPendingKeyAsync(cancellationToken);
-            _localStore.Write(key, "");
-            if (!string.Equals(key, ActivityLocalKeys.LegacyPending, StringComparison.Ordinal))
+            await _queueGate.WaitAsync(cancellationToken);
+            try
             {
-                _localStore.Write(ActivityLocalKeys.LegacyPending, "");
+                var key = await GetPendingKeyAsync(cancellationToken);
+                _localStore.Write(key, "");
+                if (!string.Equals(key, ActivityLocalKeys.LegacyPending, StringComparison.Ordinal))
+                {
+                    _localStore.Write(ActivityLocalKeys.LegacyPending, "");
+                }
+            }
+            finally
+            {
+                _queueGate.Release();
             }
         }
         catch (Exception ex)

@@ -30,53 +30,29 @@ public sealed class LocalOnlyModeTests
     [Fact]
     public async Task Board_mutations_in_local_only_mode_persist_without_outbox_or_network_calls()
     {
-        var server = new CountingHandler();
-        var store = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var users = new LocalOnlyUserKeyProvider();
-        var remote = new RemoteBoardDataService(new StubHttpFactory(server));
-        var board = new LocalFirstBoardDataService(
-            store,
-            users,
-            remote,
-            new EmptyServices(),
-            new TestUserDayService(),
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
+        using var h = new Harness();
 
         var id = Guid.NewGuid();
-        var created = await board.CreateItemAsync(BoardSection.Habit, "Drink water", id);
-        await board.RenameItemAsync(BoardSection.Habit, id, "Drink 2L water");
-        var snapshot = await board.GetSnapshotAsync();
+        var created = await h.Board.CreateItemAsync(BoardSection.Habit, "Drink water", id);
+        await h.Board.RenameItemAsync(BoardSection.Habit, id, "Drink 2L water");
+        var snapshot = await h.Board.GetSnapshotAsync();
 
         created.Id.Should().Be(id);
         snapshot.Habits.Should().ContainSingle().Which.Title.Should().Be("Drink 2L water");
-        (await store.ListOutboxAsync(LocalOnlyMode.UserKey)).Should().BeEmpty(
+        (await h.BoardStore.ListOutboxAsync(LocalOnlyMode.UserKey)).Should().BeEmpty(
             "local-only mode must not accumulate outbox rows that will never sync");
-        server.HitCount.Should().Be(0);
+        h.Server.HitCount.Should().Be(0);
     }
 
     [Fact]
     public async Task SyncCoordinator_in_local_only_mode_makes_no_network_calls_and_sets_no_problem()
     {
-        var server = new CountingHandler();
-        var store = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var users = new LocalOnlyUserKeyProvider();
-        var remote = new RemoteBoardDataService(new StubHttpFactory(server));
-        var board = new LocalFirstBoardDataService(
-            store,
-            users,
-            remote,
-            new EmptyServices(),
-            new TestUserDayService(),
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
+        using var h = new Harness();
         using var coordinator = new BoardSyncCoordinator(
-            board,
-            users,
-            status,
-            new BoardSyncPausePreference(status, new StubSettingsStore([])),
+            h.Board,
+            h.Users,
+            h.Status,
+            new BoardSyncPausePreference(h.Status, h.SettingsStore),
             new BoardInitialLoadSignal(),
             new RemoteBoardRefreshService(),
             NullLogger<BoardSyncCoordinator>.Instance,
@@ -85,8 +61,8 @@ public sealed class LocalOnlyModeTests
         await coordinator.RunPullAndDrainAsync(notifyOnProgress: true, CancellationToken.None);
         await coordinator.SyncNowAsync(CancellationToken.None);
 
-        server.HitCount.Should().Be(0);
-        status.SyncProblemMessage.Should().BeNull();
+        h.Server.HitCount.Should().Be(0);
+        h.Status.SyncProblemMessage.Should().BeNull();
     }
 
     [Fact]
@@ -115,225 +91,165 @@ public sealed class LocalOnlyModeTests
     [Fact]
     public async Task Activity_log_and_stats_in_local_only_mode_stay_completely_local()
     {
-        var server = new CountingHandler();
-        var settingsStore = new StubSettingsStore([]);
-        var users = new LocalOnlyUserKeyProvider();
-        var session = new LocalOnlySession();
-        using var eventStore = new LocalActivityEventStore(services: null);
+        using var h = new Harness();
         using var activityLog = new RemoteUserActivityLogService(
-            new StubHttpFactory(server),
-            eventStore: eventStore,
-            localStore: settingsStore,
-            users: users);
+            h.HttpFactory,
+            eventStore: h.EventStore,
+            localStore: h.SettingsStore,
+            users: h.Users);
 
         await activityLog.LogActivityAsync(ActivityEventType.HabitPlus, Guid.NewGuid(), itemTitleSnapshot: "Stretch");
 
-        (await eventStore.GetAllAsync()).Should().ContainSingle();
+        (await h.EventStore.GetAllAsync()).Should().ContainSingle();
         (await activityLog.GetPendingCountAsync()).Should().Be(0);
-        server.HitCount.Should().Be(0);
+        h.Server.HitCount.Should().Be(0);
 
-        var boardStore = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var board = new LocalFirstBoardDataService(
-            boardStore,
-            users,
-            new RemoteBoardDataService(new StubHttpFactory(server)),
-            new EmptyServices(),
-            new TestUserDayService(),
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
         var provider = new ServiceCollection()
-            .AddSingleton<IBoardReadService>(board)
+            .AddSingleton<IBoardReadService>(h.Board)
             .BuildServiceProvider();
         using var offlineStats = new OfflineActivityStatisticsProvider(
             provider,
-            eventStore,
+            h.EventStore,
             NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var remoteStats = new RemoteActivityStatisticsReader(new StubHttpFactory(server), settingsStore);
-        var statsReader = new PauseAwareActivityStatisticsReader(remoteStats, offlineStats, settingsStore, status, session);
+        var remoteStats = new RemoteActivityStatisticsReader(h.HttpFactory, h.SettingsStore);
+        var statsReader = new PauseAwareActivityStatisticsReader(remoteStats, offlineStats, h.SettingsStore, h.Status, h.Session);
 
         var overview = await statsReader.GetOverviewAsync(null, null);
 
         overview.Should().NotBeNull();
-        server.HitCount.Should().Be(0);
+        h.Server.HitCount.Should().Be(0);
     }
 
     [Fact]
     public async Task LocalUserDataImportService_restores_exported_backup_into_local_stores()
     {
-        var server = new CountingHandler();
-        var boardStore = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var users = new LocalOnlyUserKeyProvider();
-        var session = new LocalOnlySession();
-        var settingsStore = new StubSettingsStore([]);
-        var userDay = new TestUserDayService();
-        var board = new LocalFirstBoardDataService(
-            boardStore,
-            users,
-            new RemoteBoardDataService(new StubHttpFactory(server)),
-            new EmptyServices(),
-            userDay,
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
-        using var eventStore = new LocalActivityEventStore(services: null);
-        var prefs = new LocalFirstUserPreferencesService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<LocalFirstUserPreferencesService>.Instance);
-        var notifications = new RemoteNotificationSettingsService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<RemoteNotificationSettingsService>.Instance);
+        using var h = new Harness();
 
         var habitId = Guid.NewGuid();
-        await board.CreateItemAsync(BoardSection.Habit, "Meditate", habitId);
-        await eventStore.AppendAsync(new UserActivityEventRecord(
+        await h.Board.CreateItemAsync(BoardSection.Habit, "Meditate", habitId);
+        await h.EventStore.AppendAsync(new UserActivityEventRecord(
             DateTimeOffset.UtcNow,
             ActivityEventType.HabitPlus,
             habitId,
             null,
             "Meditate"));
-        await prefs.SaveAsync(new UserPreferences { DisplayName = "Karoly" });
-        await notifications.SaveAsync(new NotificationSettings { DailyReminderEnabled = false });
+        await h.Preferences.SaveAsync(new UserPreferences { DisplayName = "Karoly" });
+        await h.Notifications.SaveAsync(new NotificationSettings { DailyReminderEnabled = false });
 
-        var exporter = new LocalUserDataExportService(board, eventStore, prefs, notifications, userDay);
+        var exporter = new LocalUserDataExportService(h.Board, h.EventStore, h.Preferences, h.Notifications, h.UserDay);
         var exported = await exporter.ExportAsync();
         var json = SharedJson.Serialize(exported);
 
-        // Wipe local state before restoring.
-        await board.ClearAllLocalStateAsync();
-        await eventStore.ClearAsync();
-        await prefs.SaveAsync(new UserPreferences { DisplayName = "Reset" });
+        await h.Board.ClearAllLocalStateAsync();
+        await h.EventStore.ClearAsync();
+        await h.Preferences.SaveAsync(new UserPreferences { DisplayName = "Reset" });
 
-        var importer = new LocalUserDataImportService(
-            boardStore,
-            users,
-            board,
-            eventStore,
-            prefs,
-            notifications,
-            new RemoteBoardRefreshService());
+        var importer = h.CreateImporter();
 
         var result = await importer.ImportAsync(json);
 
         result.Items.Should().Be(1);
         result.Events.Should().Be(1);
-        (await board.GetSnapshotAsync()).Habits.Should().ContainSingle().Which.Title.Should().Be("Meditate");
-        (await eventStore.GetAllAsync()).Should().ContainSingle();
-        (await prefs.GetAsync()).DisplayName.Should().Be("Karoly");
-        (await notifications.GetAsync()).DailyReminderEnabled.Should().BeFalse();
-        server.HitCount.Should().Be(0);
+        (await h.Board.GetSnapshotAsync()).Habits.Should().ContainSingle().Which.Title.Should().Be("Meditate");
+        (await h.EventStore.GetAllAsync()).Should().ContainSingle();
+        (await h.Preferences.GetAsync()).DisplayName.Should().Be("Karoly");
+        (await h.Notifications.GetAsync()).DailyReminderEnabled.Should().BeFalse();
+        h.Server.HitCount.Should().Be(0);
     }
 
     [Fact]
     public async Task LocalUserDataImportService_rejects_invalid_json_without_wiping_existing_items()
     {
-        var server = new CountingHandler();
-        var boardStore = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var users = new LocalOnlyUserKeyProvider();
-        var session = new LocalOnlySession();
-        var settingsStore = new StubSettingsStore([]);
-        var board = new LocalFirstBoardDataService(
-            boardStore,
-            users,
-            new RemoteBoardDataService(new StubHttpFactory(server)),
-            new EmptyServices(),
-            new TestUserDayService(),
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
-        using var eventStore = new LocalActivityEventStore(services: null);
-        var prefs = new LocalFirstUserPreferencesService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<LocalFirstUserPreferencesService>.Instance);
-        var notifications = new RemoteNotificationSettingsService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<RemoteNotificationSettingsService>.Instance);
+        using var h = new Harness();
 
-        await board.CreateItemAsync(BoardSection.Todo, "Keep me");
+        await h.Board.CreateItemAsync(BoardSection.Todo, "Keep me");
 
-        var importer = new LocalUserDataImportService(
-            boardStore,
-            users,
-            board,
-            eventStore,
-            prefs,
-            notifications,
-            new RemoteBoardRefreshService());
+        var importer = h.CreateImporter();
 
         Func<Task> act = () => importer.ImportAsync("{ not valid json");
 
         await act.Should().ThrowAsync<InvalidOperationException>();
-        (await board.GetSnapshotAsync()).Todos.Should().ContainSingle().Which.Title.Should().Be("Keep me");
+        (await h.Board.GetSnapshotAsync()).Todos.Should().ContainSingle().Which.Title.Should().Be("Keep me");
     }
 
     [Fact]
     public async Task RemoteExportAndImportServices_delegate_locally_in_local_only_mode()
     {
-        var server = new CountingHandler();
-        var boardStore = new InMemoryBoardLocalStore();
-        var status = new BoardSyncStatus();
-        var users = new LocalOnlyUserKeyProvider();
-        var session = new LocalOnlySession();
-        var settingsStore = new StubSettingsStore([]);
-        var userDay = new TestUserDayService();
-        var board = new LocalFirstBoardDataService(
-            boardStore,
-            users,
-            new RemoteBoardDataService(new StubHttpFactory(server)),
-            new EmptyServices(),
-            userDay,
-            status,
-            NullLogger<LocalFirstBoardDataService>.Instance);
-        using var eventStore = new LocalActivityEventStore(services: null);
-        var prefs = new LocalFirstUserPreferencesService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<LocalFirstUserPreferencesService>.Instance);
-        var notifications = new RemoteNotificationSettingsService(
-            new StubHttpFactory(server),
-            session,
-            settingsStore,
-            NullLogger<RemoteNotificationSettingsService>.Instance);
-        var localExport = new LocalUserDataExportService(board, eventStore, prefs, notifications, userDay);
-        var localImport = new LocalUserDataImportService(
-            boardStore,
-            users,
-            board,
-            eventStore,
-            prefs,
-            notifications,
-            new RemoteBoardRefreshService());
+        using var h = new Harness();
+        var localExport = new LocalUserDataExportService(h.Board, h.EventStore, h.Preferences, h.Notifications, h.UserDay);
+        var localImport = h.CreateImporter();
         using var services = new ServiceCollection()
             .AddSingleton(localExport)
             .BuildServiceProvider();
 
-        await board.CreateItemAsync(BoardSection.Daily, "Walk");
-        var remoteExport = new RemoteUserDataExportService(new StubHttpFactory(server), settingsStore, session, services);
+        await h.Board.CreateItemAsync(BoardSection.Daily, "Walk");
+        var remoteExport = new RemoteUserDataExportService(h.HttpFactory, h.SettingsStore, h.Session, services);
         var remoteImport = new RemoteUserDataImportService(
-            new StubHttpFactory(server),
-            board,
+            h.HttpFactory,
+            h.Board,
             new NoOpBoardSyncRequestor(),
-            settingsStore,
-            session,
+            h.SettingsStore,
+            h.Session,
             localImport);
 
         var exported = await remoteExport.ExportAsync();
-        await board.ClearAllLocalStateAsync();
+        await h.Board.ClearAllLocalStateAsync();
         var importResult = await remoteImport.ImportAsync(SharedJson.Serialize(exported));
 
         exported.Items.Should().ContainSingle();
         importResult.Items.Should().Be(1);
-        (await board.GetSnapshotAsync()).Dailies.Should().ContainSingle().Which.Title.Should().Be("Walk");
-        server.HitCount.Should().Be(0);
+        (await h.Board.GetSnapshotAsync()).Dailies.Should().ContainSingle().Which.Title.Should().Be("Walk");
+        h.Server.HitCount.Should().Be(0);
+    }
+
+    private sealed class Harness : IDisposable
+    {
+        public Harness()
+        {
+            HttpFactory = new StubHttpFactory(Server);
+            Board = new LocalFirstBoardDataService(
+                BoardStore,
+                Users,
+                new RemoteBoardDataService(HttpFactory),
+                new EmptyServices(),
+                UserDay,
+                Status,
+                NullLogger<LocalFirstBoardDataService>.Instance);
+            Preferences = new LocalFirstUserPreferencesService(
+                HttpFactory,
+                Session,
+                SettingsStore,
+                NullLogger<LocalFirstUserPreferencesService>.Instance);
+            Notifications = new RemoteNotificationSettingsService(
+                HttpFactory,
+                Session,
+                SettingsStore,
+                NullLogger<RemoteNotificationSettingsService>.Instance);
+        }
+
+        public CountingHandler Server { get; } = new();
+        public InMemoryBoardLocalStore BoardStore { get; } = new();
+        public BoardSyncStatus Status { get; } = new();
+        public LocalOnlyUserKeyProvider Users { get; } = new();
+        public LocalOnlySession Session { get; } = new();
+        public StubSettingsStore SettingsStore { get; } = new StubSettingsStore([]);
+        public TestUserDayService UserDay { get; } = new();
+        public StubHttpFactory HttpFactory { get; }
+        public LocalFirstBoardDataService Board { get; }
+        public LocalActivityEventStore EventStore { get; } = new(services: null);
+        public LocalFirstUserPreferencesService Preferences { get; }
+        public RemoteNotificationSettingsService Notifications { get; }
+
+        public LocalUserDataImportService CreateImporter() => new(
+            BoardStore,
+            Users,
+            Board,
+            EventStore,
+            Preferences,
+            Notifications,
+            new RemoteBoardRefreshService());
+
+        public void Dispose() => EventStore.Dispose();
     }
 
     private sealed class LocalOnlyUserKeyProvider : ICurrentUserKeyProvider

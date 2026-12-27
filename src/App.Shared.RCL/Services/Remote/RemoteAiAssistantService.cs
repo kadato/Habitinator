@@ -36,89 +36,53 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         };
     }
 
-    public async Task<AiTestConnectionResponse> TestConnectionAsync(
+    public Task<AiTestConnectionResponse> TestConnectionAsync(
         AiTestConnectionRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            using var response = await Client.PostAsJsonAsync("api/ai/test", request, SharedJson.Info<AiTestConnectionRequest>(), cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
-                return new AiTestConnectionResponse
-                {
-                    Success = false,
-                    Message = string.IsNullOrWhiteSpace(errorText) ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}" : errorText
-                };
-            }
+        CancellationToken cancellationToken = default) =>
+        PostAsync(
+            "api/ai/test",
+            request,
+            message => new AiTestConnectionResponse { Success = false, Message = message },
+            cancellationToken);
 
-            var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiTestConnectionResponse>(), cancellationToken);
-            return result ?? new AiTestConnectionResponse { Success = false, Message = Loc.System["Empty response from server."] };
-        }
-        catch (Exception ex)
-        {
-            return new AiTestConnectionResponse { Success = false, Message = ex.Message };
-        }
-    }
-
-    public async Task<AiChatResponse> SendChatAsync(
+    public Task<AiChatResponse> SendChatAsync(
         AiChatRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            using var response = await Client.PostAsJsonAsync("api/ai/chat", request, SharedJson.Info<AiChatRequest>(), cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
-                return new AiChatResponse
-                {
-                    Success = false,
-                    Error = string.IsNullOrWhiteSpace(errorText) ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}" : errorText
-                };
-            }
+        CancellationToken cancellationToken = default) =>
+        PostAsync(
+            "api/ai/chat",
+            request,
+            error => new AiChatResponse { Success = false, Error = error },
+            cancellationToken);
 
-            var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<AiChatResponse>(), cancellationToken);
-            return result ?? new AiChatResponse { Success = false, Error = Loc.System["Empty response from server."] };
-        }
-        catch (Exception ex)
-        {
-            return new AiChatResponse { Success = false, Error = ex.Message };
-        }
-    }
-
-    public async Task<AiBulkArchiveConfirmResponse> ConfirmBulkArchiveAsync(
+    public Task<AiBulkArchiveConfirmResponse> ConfirmBulkArchiveAsync(
         AiBulkArchiveConfirmRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        PostAsync(
+            "api/ai/bulk-archive/confirm",
+            request,
+            error => new AiBulkArchiveConfirmResponse { Success = false, Error = error },
+            cancellationToken);
+
+    private async Task<TResponse> PostAsync<TRequest, TResponse>(
+        string path,
+        TRequest request,
+        Func<string, TResponse> failure,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await Client.PostAsJsonAsync(
-                "api/ai/bulk-archive/confirm",
-                request,
-                SharedJson.Info<AiBulkArchiveConfirmRequest>(),
-                cancellationToken);
+            using var response = await Client.PostAsJsonAsync(path, request, SharedJson.Info<TRequest>(), cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
-                return new AiBulkArchiveConfirmResponse
-                {
-                    Success = false,
-                    Error = string.IsNullOrWhiteSpace(errorText)
-                        ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}"
-                        : errorText
-                };
+                return failure(await ReadHttpErrorAsync(response, cancellationToken));
             }
 
-            var result = await response.Content.ReadFromJsonAsync(
-                SharedJson.Info<AiBulkArchiveConfirmResponse>(),
-                cancellationToken);
-            return result ?? new AiBulkArchiveConfirmResponse { Success = false, Error = Loc.System["Empty response from server."] };
+            var result = await response.Content.ReadFromJsonAsync(SharedJson.Info<TResponse>(), cancellationToken);
+            return result ?? failure(Loc.System["Empty response from server."]);
         }
         catch (Exception ex)
         {
-            return new AiBulkArchiveConfirmResponse { Success = false, Error = ex.Message };
+            return failure(ex.Message);
         }
     }
 
@@ -158,7 +122,7 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
             using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
             await ReadStreamEventsAsync(reader, writer, emission, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Cancelled
         }
@@ -177,16 +141,26 @@ public sealed class RemoteAiAssistantService(IHttpClientFactory http) : IAiAssis
         public bool EmittedAny { get; set; }
     }
 
+    private static async Task<string> ReadHttpErrorAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
+        return string.IsNullOrWhiteSpace(errorText)
+            ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}"
+            : errorText;
+    }
+
     private static async Task WriteHttpErrorAsync(
         HttpResponseMessage response,
         System.Threading.Channels.ChannelWriter<AiChatStreamEvent> writer,
         CancellationToken cancellationToken)
     {
-        var errorText = await response.Content.ReadAsStringAsync(cancellationToken);
+        var errorText = await ReadHttpErrorAsync(response, cancellationToken);
         writer.TryWrite(new AiChatStreamEvent
         {
             Type = "error",
-            Error = string.IsNullOrWhiteSpace(errorText) ? $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}" : errorText
+            Error = errorText
         });
     }
 

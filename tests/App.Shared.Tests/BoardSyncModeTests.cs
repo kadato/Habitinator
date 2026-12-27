@@ -22,19 +22,19 @@ public sealed class BoardSyncModeTests
     }
 
     [Fact]
-    public void SyncMode_defaults_to_automatic_and_migrates_legacy_paused_flag()
+    public void SyncMode_defaults_to_automatic_and_reads_persisted_mode()
     {
         var emptyStore = new StubSettingsStore([]);
         BoardSyncPausePreference.GetModeIn(emptyStore).Should().Be(BoardSyncMode.Automatic);
 
-        var legacyPausedStore = new StubSettingsStore(new Dictionary<string, string>
+        var pausedStore = new StubSettingsStore(new Dictionary<string, string>
         {
-            [BoardSyncPausePreference.StoreKey] = "1"
+            [BoardSyncPausePreference.ModeStoreKey] = "paused"
         });
-        BoardSyncPausePreference.GetModeIn(legacyPausedStore).Should().Be(BoardSyncMode.Paused);
+        BoardSyncPausePreference.GetModeIn(pausedStore).Should().Be(BoardSyncMode.Paused);
 
         var status = new BoardSyncStatus();
-        var pref = new BoardSyncPausePreference(status, legacyPausedStore);
+        var pref = new BoardSyncPausePreference(status, pausedStore);
         pref.Mode.Should().Be(BoardSyncMode.Paused);
         pref.IsPaused.Should().BeTrue();
         pref.AllowsLiveHub.Should().BeFalse();
@@ -59,13 +59,13 @@ public sealed class BoardSyncModeTests
         pref.Mode.Should().Be(BoardSyncMode.Paused);
         pref.IsPaused.Should().BeTrue();
         pref.AllowsLiveHub.Should().BeFalse();
-        store.Values[BoardSyncPausePreference.StoreKey].Should().Be("1");
+        store.Values[BoardSyncPausePreference.ModeStoreKey].Should().Be("paused");
 
         pref.SetMode(BoardSyncMode.Automatic);
         pref.Mode.Should().Be(BoardSyncMode.Automatic);
         pref.IsPaused.Should().BeFalse();
         pref.AllowsLiveHub.Should().BeTrue();
-        store.Values[BoardSyncPausePreference.StoreKey].Should().Be("0");
+        store.Values[BoardSyncPausePreference.ModeStoreKey].Should().Be("automatic");
 
         seenModes.Should().Equal(BoardSyncMode.OnDemand, BoardSyncMode.Paused, BoardSyncMode.Automatic);
     }

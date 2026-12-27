@@ -59,11 +59,7 @@ public sealed partial class LocalFirstBoardDataService
                 local,
                 userKey,
                 new RowUpdateOp(itemId, null, BoardOutboxOperationKind.Rename, (row, expected) => new RenameOutboxPayload(section, itemId, row.Title, expected)),
-                row =>
-                {
-                    row.Title = ZalgoSanitizer.SanitizeAndTrim(title);
-                    return Task.CompletedTask;
-                },
+                row => row.Title = ZalgoSanitizer.SanitizeAndTrim(title),
                 cancellationToken),
             cancellationToken);
 
@@ -82,11 +78,7 @@ public sealed partial class LocalFirstBoardDataService
                     local,
                     userKey,
                     new RowUpdateOp(itemId, null, BoardOutboxOperationKind.Delete, (row, expected) => new SectionItemOutboxPayload(section, itemId, expected)),
-                    row =>
-                    {
-                        row.IsArchived = true;
-                        return Task.CompletedTask;
-                    },
+                    row => row.IsArchived = true,
                     cancellationToken,
                     deleteAfterSave: true) is not null;
                 if (deleted)
@@ -109,7 +101,6 @@ public sealed partial class LocalFirstBoardDataService
                 {
                     row.IsArchived = true;
                     row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
-                    return Task.CompletedTask;
                 },
                 cancellationToken),
             cancellationToken);
@@ -125,7 +116,6 @@ public sealed partial class LocalFirstBoardDataService
                 {
                     row.IsArchived = false;
                     row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
-                    return Task.CompletedTask;
                 },
                 cancellationToken),
             cancellationToken);
@@ -149,7 +139,6 @@ public sealed partial class LocalFirstBoardDataService
                         }
 
                         row.ServerUpdatedAtUtc = DateTimeOffset.UtcNow;
-                        return Task.CompletedTask;
                     },
                     cancellationToken);
             },
@@ -165,14 +154,7 @@ public sealed partial class LocalFirstBoardDataService
             var userKey = await users.GetUserKeyAsync(cancellationToken);
             if (string.IsNullOrWhiteSpace(userKey))
             {
-                try
-                {
-                    userKey = (await store.GetMetaAsync(cancellationToken)).BoundUserKey;
-                }
-                catch
-                {
-                    userKey = null;
-                }
+                userKey = (await store.GetMetaAsync(cancellationToken)).BoundUserKey;
             }
 
             if (string.IsNullOrWhiteSpace(userKey))
@@ -204,11 +186,7 @@ public sealed partial class LocalFirstBoardDataService
                     local,
                     userKey,
                     new RowUpdateOp(itemId, null, BoardOutboxOperationKind.Toggle, (row, expected) => new SectionItemOutboxPayload(section, itemId, expected)),
-                    row =>
-                    {
-                        ApplyLocalToggle(row, today);
-                        return Task.CompletedTask;
-                    },
+                    row => ApplyLocalToggle(row, today),
                     cancellationToken);
 
                 if (result != null && ResolveToggleActivityEvent(result, today) is { } evt)
@@ -240,11 +218,7 @@ public sealed partial class LocalFirstBoardDataService
                     local,
                     userKey,
                     new RowUpdateOp(itemId, BoardSection.Daily, BoardOutboxOperationKind.Toggle, (row, expected) => new SectionItemOutboxPayload(BoardSection.Daily, itemId, expected)),
-                    row =>
-                    {
-                        ApplyLocalToggle(row, today);
-                        return Task.CompletedTask;
-                    },
+                    row => ApplyLocalToggle(row, today),
                     cancellationToken,
                     row => !DailySchedule.IsCompletedForToday(row.DailyLastCompletedOn, row.IsCompleted, today));
 
@@ -278,10 +252,9 @@ public sealed partial class LocalFirstBoardDataService
                         }
 
                         row.Counter = Math.Max(1, row.Counter + 1);
-                        return Task.CompletedTask;
                     },
                     cancellationToken,
-                    row => CanCompleteDailyForDate(row, completedOn, today));
+                    row => DailySchedule.CanCompleteForDate(row.DailyLastCompletedOn, completedOn, today));
 
                 if (result != null)
                 {
@@ -312,8 +285,6 @@ public sealed partial class LocalFirstBoardDataService
                         {
                             row.DailySkippedOn = today;
                         }
-
-                        return Task.CompletedTask;
                     },
                     cancellationToken,
                     row => CanSkipForDate(row, skippedOn, today));
@@ -328,9 +299,6 @@ public sealed partial class LocalFirstBoardDataService
             },
             cancellationToken);
     }
-
-    private static bool CanCompleteDailyForDate(BoardLocalRow row, DateOnly completedOn, DateOnly today) =>
-        DailySchedule.CanCompleteForDate(row.DailyLastCompletedOn, completedOn, today);
 
     private static bool CanSkipForDate(BoardLocalRow row, DateOnly skippedOn, DateOnly today) =>
         skippedOn <= today
@@ -355,7 +323,6 @@ public sealed partial class LocalFirstBoardDataService
                         row.DailyPostponedFrom = from;
                         row.DailyPostponedUntil = until;
                         row.IsCompleted = false;
-                        return Task.CompletedTask;
                     },
                     cancellationToken,
                     row => CanPostponeDaily(row, today, until));
@@ -392,8 +359,6 @@ public sealed partial class LocalFirstBoardDataService
                         {
                             row.Counter++;
                         }
-
-                        return Task.CompletedTask;
                     },
                     cancellationToken);
 
@@ -422,8 +387,6 @@ public sealed partial class LocalFirstBoardDataService
                         {
                             row.NegativeCounter++;
                         }
-
-                        return Task.CompletedTask;
                     },
                     cancellationToken);
 
@@ -455,7 +418,7 @@ public sealed partial class LocalFirstBoardDataService
         IBoardLocalStore local,
         string userKey,
         RowUpdateOp op,
-        Func<BoardLocalRow, Task> mutate,
+        Action<BoardLocalRow> mutate,
         CancellationToken cancellationToken,
         Func<BoardLocalRow, bool>? canMutate = null,
         bool deleteAfterSave = false)
@@ -475,7 +438,7 @@ public sealed partial class LocalFirstBoardDataService
         // Capture the row before the edit so a conflict can merge field by field
         // instead of letting one side overwrite the other wholesale.
         var baseRow = row.Clone();
-        await mutate(row);
+        mutate(row);
         var collateral = await CollectSortOrderRebalanceAsync(local, userKey, row, baseRow, op.Kind, cancellationToken);
         var entry = BuildOutboxEntry(userKey, op.Kind, op.PayloadFactory(row, expected), baseRow);
         var (coalesced, superseded) = await PrepareCoalescedOutboxEntryAsync(local, userKey, entry, cancellationToken);
@@ -607,28 +570,10 @@ public sealed partial class LocalFirstBoardDataService
                 return await UpdateRowAsync(
                     local,
                     userKey,
-                    new RowUpdateOp(itemId, BoardSection.Habit, BoardOutboxOperationKind.UpdateHabit, (row, expected) => new UpdateHabitOutboxPayload(
-                        itemId,
-                        row.Title,
-                        row.Notes,
-                        row.Tags,
-                        row.TrackPlus,
-                        row.TrackMinus,
-                        row.ResetPeriod,
-                        row.Counter,
-                        row.NegativeCounter,
-                        row.ChecklistJson,
-                        expected,
-                        row.SortOrder,
-                        row.TargetCount,
-                        HabitSchedule.Normalize(args.Weekdays),
-                        row.Priority)),
-                    async row =>
+                    new RowUpdateOp(itemId, BoardSection.Habit, BoardOutboxOperationKind.UpdateHabit, (row, expected) => BuildUpdatePayload(row, expected).Payload),
+                    row =>
                     {
-                        row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
-                        row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
-                        row.Tags = CanonicalTags(args.Tags);
-                        row.Priority = BoardPriorityRules.Normalize(args.Priority);
+                        ApplyCommonUpdateFields(row, args.Title, args.Notes, args.Tags, args.Priority);
                         row.TrackPlus = args.TrackPlus;
                         row.TrackMinus = args.TrackMinus;
                         row.ResetPeriod = args.ResetPeriod;
@@ -652,26 +597,10 @@ public sealed partial class LocalFirstBoardDataService
             async (local, userKey) => await UpdateRowAsync(
                 local,
                 userKey,
-                new RowUpdateOp(itemId, BoardSection.Todo, BoardOutboxOperationKind.UpdateTodo, (row, expected) => new UpdateTodoOutboxPayload(
-                    itemId,
-                    row.Title,
-                    row.Notes,
-                    row.Tags,
-                    row.ChecklistJson,
-                    row.TodoDueDate,
-                    expected,
-                    row.SortOrder,
-                    row.TodoRepeat,
-                    row.TodoRepeatInterval,
-                    row.TodoRepeatEndDate,
-                    row.TodoRepeatAnchorDay,
-                    row.Priority)),
-                async row =>
+                new RowUpdateOp(itemId, BoardSection.Todo, BoardOutboxOperationKind.UpdateTodo, (row, expected) => BuildUpdatePayload(row, expected).Payload),
+                row =>
                 {
-                    row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
-                    row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
-                    row.Tags = CanonicalTags(args.Tags);
-                    row.Priority = BoardPriorityRules.Normalize(args.Priority);
+                    ApplyCommonUpdateFields(row, args.Title, args.Notes, args.Tags, args.Priority);
                     row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                     row.TodoDueDate = args.DueDate;
                     row.TodoRepeat = TodoRepeatSchedule.EffectiveRepeat(args.Repeat, args.DueDate);
@@ -693,30 +622,10 @@ public sealed partial class LocalFirstBoardDataService
             async (local, userKey) => await UpdateRowAsync(
                 local,
                 userKey,
-                new RowUpdateOp(itemId, BoardSection.Daily, BoardOutboxOperationKind.UpdateDaily, (row, expected) => new UpdateDailyOutboxPayload(
-                    itemId,
-                    row.Title,
-                    row.Notes,
-                    row.Tags,
-                    args.StartDate,
-                    args.Repeat,
-                    Math.Max(1, Math.Min(999, args.RepeatInterval)),
-                    row.ChecklistJson,
-                    args.Counter,
-                    expected,
-                    row.SortOrder,
-                    DailyWeekdays.Normalize(args.Weekdays),
-                    row.Priority,
-                    args.RestoreOccurrenceState,
-                    row.DailyPostponedUntil,
-                    row.DailyPostponedFrom,
-                    row.DailySkippedOn)),
-                async row =>
+                new RowUpdateOp(itemId, BoardSection.Daily, BoardOutboxOperationKind.UpdateDaily, (row, expected) => BuildUpdatePayload(row, expected, args.RestoreOccurrenceState).Payload),
+                row =>
                 {
-                    row.Title = ZalgoSanitizer.SanitizeAndTrim(args.Title);
-                    row.Notes = string.IsNullOrWhiteSpace(args.Notes) ? null : ZalgoSanitizer.SanitizeAndTrim(args.Notes);
-                    row.Tags = CanonicalTags(args.Tags);
-                    row.Priority = BoardPriorityRules.Normalize(args.Priority);
+                    ApplyCommonUpdateFields(row, args.Title, args.Notes, args.Tags, args.Priority);
                     row.DailyStartDate = args.StartDate;
                     row.DailyRepeat = args.Repeat;
                     row.DailyRepeatInterval = Math.Max(1, Math.Min(999, args.RepeatInterval));
@@ -734,21 +643,22 @@ public sealed partial class LocalFirstBoardDataService
                 cancellationToken),
             cancellationToken);
 
-    public Task<int> DeleteItemsAsync(
+    public async Task<int> DeleteItemsAsync(
         IReadOnlyList<BulkItemRef> items,
         CancellationToken cancellationToken = default)
     {
         if (items.Count == 0)
         {
-            return Task.FromResult(0);
+            return 0;
         }
 
         if (items.Count == 1)
         {
-            return DeleteSingleAsCountAsync(items[0], cancellationToken);
+            var item = items[0];
+            return await DeleteItemAsync(item.Section, item.Id, cancellationToken) ? 1 : 0;
         }
 
-        return MutateWithSyncAsync(
+        return await MutateWithSyncAsync(
             async (local, userKey) =>
             {
                 var pending = await local.ListOutboxAsync(userKey, cancellationToken);
@@ -811,15 +721,12 @@ public sealed partial class LocalFirstBoardDataService
             cancellationToken);
     }
 
-    private async Task<int> DeleteSingleAsCountAsync(BulkItemRef item, CancellationToken cancellationToken) =>
-        await DeleteItemAsync(item.Section, item.Id, cancellationToken) ? 1 : 0;
-
     public Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
         IReadOnlyList<BulkItemRef> items,
         CancellationToken cancellationToken = default) =>
         RunBatchRowUpdatesAsync(
             items.Select(i => i.Id).ToList(),
-            async (local, userKey, row) =>
+            (local, userKey, row) =>
             {
                 var baseRow = row.Clone();
                 var expected = row.ServerUpdatedAtUtc;
@@ -830,7 +737,7 @@ public sealed partial class LocalFirstBoardDataService
                     BoardOutboxOperationKind.Archive,
                     new SectionItemOutboxPayload(row.Section, row.Id, expected),
                     baseRow);
-                return (row, entry, (List<Guid>?)null);
+                return Task.FromResult<(BoardLocalRow Row, BoardOutboxEntry Entry, List<Guid>? Superseded)?>((row, entry, null));
             },
             cancellationToken);
 
@@ -912,7 +819,7 @@ public sealed partial class LocalFirstBoardDataService
                             ? null
                             : TodoRepeatSchedule.AnchorDayFor(r.TodoRepeat, dueDate);
                     },
-                    cancellationToken)!;
+                    cancellationToken);
             },
             cancellationToken);
     }
@@ -981,31 +888,55 @@ public sealed partial class LocalFirstBoardDataService
         var expected = row.ServerUpdatedAtUtc;
         mutate(row);
 
-        var (kind, payload) = row.Section switch
-        {
-            BoardSection.Habit => (
-                BoardOutboxOperationKind.UpdateHabit,
-                (object)new UpdateHabitOutboxPayload(
-                    row.Id, row.Title, row.Notes, row.Tags, row.TrackPlus, row.TrackMinus,
-                    row.ResetPeriod, row.Counter, row.NegativeCounter, row.ChecklistJson,
-                    expected, row.SortOrder, row.TargetCount, row.HabitWeekdays, row.Priority)),
-            BoardSection.Daily => (
-                BoardOutboxOperationKind.UpdateDaily,
-                (object)new UpdateDailyOutboxPayload(
-                    row.Id, row.Title, row.Notes, row.Tags, row.DailyStartDate, row.DailyRepeat,
-                    Math.Max(1, Math.Min(999, row.DailyRepeatInterval)), row.ChecklistJson,
-                    row.Counter, expected, row.SortOrder, row.DailyWeekdays, row.Priority)),
-            _ => (
-                BoardOutboxOperationKind.UpdateTodo,
-                (object)new UpdateTodoOutboxPayload(
-                    row.Id, row.Title, row.Notes, row.Tags, row.ChecklistJson, row.TodoDueDate,
-                    expected, row.SortOrder, row.TodoRepeat, row.TodoRepeatInterval,
-                    row.TodoRepeatEndDate, row.TodoRepeatAnchorDay, row.Priority))
-        };
-
+        var (kind, payload) = BuildUpdatePayload(row, expected);
         var entry = BuildOutboxEntry(userKey, kind, payload, baseRow);
         var (coalesced, superseded) = await PrepareCoalescedOutboxEntryAsync(local, userKey, entry, cancellationToken);
         return (row, coalesced, superseded);
+    }
+
+    private static (BoardOutboxOperationKind Kind, object Payload) BuildUpdatePayload(
+        BoardLocalRow row,
+        DateTimeOffset? expectedVersion,
+        bool restoreOccurrenceState = false)
+    {
+        object payload = row.Section switch
+        {
+            BoardSection.Habit => new UpdateHabitOutboxPayload(
+                row.Id, row.Title, row.Notes, row.Tags, row.TrackPlus, row.TrackMinus,
+                row.ResetPeriod, row.Counter, row.NegativeCounter, row.ChecklistJson,
+                expectedVersion, row.SortOrder, row.TargetCount, row.HabitWeekdays, row.Priority),
+            BoardSection.Daily => new UpdateDailyOutboxPayload(
+                row.Id, row.Title, row.Notes, row.Tags, row.DailyStartDate, row.DailyRepeat,
+                Math.Max(1, Math.Min(999, row.DailyRepeatInterval)), row.ChecklistJson,
+                row.Counter, expectedVersion, row.SortOrder, row.DailyWeekdays, row.Priority,
+                restoreOccurrenceState, row.DailyPostponedUntil, row.DailyPostponedFrom, row.DailySkippedOn),
+            _ => new UpdateTodoOutboxPayload(
+                row.Id, row.Title, row.Notes, row.Tags, row.ChecklistJson, row.TodoDueDate,
+                expectedVersion, row.SortOrder, row.TodoRepeat, row.TodoRepeatInterval,
+                row.TodoRepeatEndDate, row.TodoRepeatAnchorDay, row.Priority)
+        };
+
+        var kind = row.Section switch
+        {
+            BoardSection.Habit => BoardOutboxOperationKind.UpdateHabit,
+            BoardSection.Daily => BoardOutboxOperationKind.UpdateDaily,
+            _ => BoardOutboxOperationKind.UpdateTodo
+        };
+
+        return (kind, payload);
+    }
+
+    private static void ApplyCommonUpdateFields(
+        BoardLocalRow row,
+        string title,
+        string? notes,
+        string? tags,
+        BoardPriority priority)
+    {
+        row.Title = ZalgoSanitizer.SanitizeAndTrim(title);
+        row.Notes = string.IsNullOrWhiteSpace(notes) ? null : ZalgoSanitizer.SanitizeAndTrim(notes);
+        row.Tags = CanonicalTags(tags);
+        row.Priority = BoardPriorityRules.Normalize(priority);
     }
 
     private static string? CanonicalTags(string? raw)
@@ -1128,9 +1059,10 @@ public sealed partial class LocalFirstBoardDataService
                 stats.ApplyOptimisticActivity(type, boardItemId, localDay);
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Best-effort local activity log for offline stats
+            logger.LogDebug(ex, "Could not append local activity event.");
         }
     }
 
@@ -1162,36 +1094,32 @@ public sealed partial class LocalFirstBoardDataService
 
     private async Task<T> MutateWithSyncAsync<T>(Func<IBoardLocalStore, string, Task<T>> action, CancellationToken cancellationToken)
     {
+        var result = await MutateAsync(action, cancellationToken);
+        if (result is BoardItem bi)
+        {
+            InvalidateStatsCache(bi);
+        }
+        else if (result is not null)
+        {
+            InvalidateStatsCache();
+        }
+
         try
         {
-            var result = await MutateAsync(action, cancellationToken);
-            if (result is BoardItem bi)
-            {
-                InvalidateStatsCache(bi);
-            }
-            else if (result is not null)
-            {
-                InvalidateStatsCache();
-            }
-
-            try
-            {
-                Mutated?.Invoke(this, EventArgs.Empty);
-            }
-            catch
-            {
-                // Mutation event subscribers are best effort.
-            }
-
-            return result;
+            Mutated?.Invoke(this, EventArgs.Empty);
         }
-        finally
+        catch (Exception ex)
         {
-            if (!users.IsLocalOnly)
-            {
-                RequestSyncSoon();
-            }
+            // Mutation event subscribers are best effort.
+            logger.LogTrace(ex, "A mutation subscriber failed.");
         }
+
+        if (!users.IsLocalOnly)
+        {
+            RequestSyncSoon();
+        }
+
+        return result;
     }
 
     private void InvalidateStatsCache(BoardItem? item = null)

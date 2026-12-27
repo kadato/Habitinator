@@ -192,7 +192,17 @@ public sealed class RemoteUserActivityLogServiceTests
             CancellationToken cancellationToken)
         {
             var current = Interlocked.Increment(ref _inFlight);
-            Interlocked.Exchange(ref _peakInFlight, Math.Max(Volatile.Read(ref _peakInFlight), current));
+            var peak = Volatile.Read(ref _peakInFlight);
+            while (current > peak)
+            {
+                var observed = Interlocked.CompareExchange(ref _peakInFlight, current, peak);
+                if (observed == peak)
+                {
+                    break;
+                }
+
+                peak = observed;
+            }
             if (current >= expectedRequests)
             {
                 AllStarted.TrySetResult();

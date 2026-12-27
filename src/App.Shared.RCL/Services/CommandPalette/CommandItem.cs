@@ -15,4 +15,5 @@ public sealed record CommandItem(
     IReadOnlyList<string>? Keywords = null,
     bool IsDanger = false,
     Func<Task>? PrimaryAction = null,
-    bool IsUrgent = false);
+    bool IsUrgent = false,
+    IReadOnlyList<string>? Tags = null);

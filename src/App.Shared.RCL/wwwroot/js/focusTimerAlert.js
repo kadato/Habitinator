@@ -23,46 +23,15 @@ globalThis.habitinatorBreakTimeUp = function (title, body, playSound, showSystem
 };
 
 function playChime() {
-    try {
-        const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
-        if (Ctx) {
-            if (!globalThis._habitinatorAudioCtx) {
-                globalThis._habitinatorAudioCtx = new Ctx();
-            }
-            const ctx = globalThis._habitinatorAudioCtx;
-            if (ctx.state === "suspended") {
-                ctx.resume();
-            }
-            const t0 = ctx.currentTime;
-            for (let i = 0; i < 3; i++) {
-                const o = ctx.createOscillator();
-                const g = ctx.createGain();
-                o.type = "sine";
-                o.frequency.value = 880;
-                o.connect(g);
-                g.connect(ctx.destination);
-                const start = t0 + i * 0.22;
-                g.gain.setValueAtTime(0.0001, start);
-                g.gain.exponentialRampToValueAtTime(0.18, start + 0.01);
-                g.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
-                o.start(start);
-                o.stop(start + 0.15);
-            }
-        }
-    } catch (e) {
-        console.warn("Audio Context playback failed:", e);
-    }
-
-    try {
-        if (typeof navigator.vibrate === "function") {
-            navigator.vibrate([120, 80, 120]);
-        }
-    } catch (e) {
-        console.warn("Vibration failed:", e);
-    }
+    playTones([880, 880, 880], { spacing: 0.22, peak: 0.18, peakAt: 0.01, decayAt: 0.14, stopAt: 0.15 }, [120, 80, 120]);
 }
 
 function playBreakChime() {
+    // A gentle two-tone chime, C5 then E5.
+    playTones([523.25, 659.25], { spacing: 0.3, peak: 0.15, peakAt: 0.02, decayAt: 0.25, stopAt: 0.28 }, [150, 100, 150]);
+}
+
+function playTones(tones, timings, vibrationPattern) {
     try {
         const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
         if (Ctx) {
@@ -74,8 +43,6 @@ function playBreakChime() {
                 ctx.resume();
             }
             const t0 = ctx.currentTime;
-            // Play a gentle two-tone chime, C5 then E5
-            const tones = [523.25, 659.25];
             for (let i = 0; i < tones.length; i++) {
                 const o = ctx.createOscillator();
                 const g = ctx.createGain();
@@ -83,12 +50,12 @@ function playBreakChime() {
                 o.frequency.value = tones[i];
                 o.connect(g);
                 g.connect(ctx.destination);
-                const start = t0 + i * 0.3;
+                const start = t0 + i * timings.spacing;
                 g.gain.setValueAtTime(0.0001, start);
-                g.gain.exponentialRampToValueAtTime(0.15, start + 0.02);
-                g.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
+                g.gain.exponentialRampToValueAtTime(timings.peak, start + timings.peakAt);
+                g.gain.exponentialRampToValueAtTime(0.0001, start + timings.decayAt);
                 o.start(start);
-                o.stop(start + 0.28);
+                o.stop(start + timings.stopAt);
             }
         }
     } catch (e) {
@@ -97,7 +64,7 @@ function playBreakChime() {
 
     try {
         if (typeof navigator.vibrate === "function") {
-            navigator.vibrate([150, 100, 150]);
+            navigator.vibrate(vibrationPattern);
         }
     } catch (e) {
         console.warn("Vibration failed:", e);

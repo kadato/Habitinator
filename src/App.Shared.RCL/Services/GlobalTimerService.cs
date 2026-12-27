@@ -62,10 +62,7 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
                 _pomodoroModeEnabled = value;
                 if (value)
                 {
-                    ResetCore();
-                    _currentPomodoroState = PomodoroState.Idle;
-                    _completedWorkIntervalsCount = 0;
-                    SetFocusAlertAfterCore(null);
+                    ResetPomodoroStateCore();
                 }
                 else
                 {
@@ -73,9 +70,7 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
                 }
             }
 
-            StopHeartbeat();
-            Ticked?.Invoke();
-            NotifyStateChanged();
+            NotifySessionReset();
         }
     }
 
@@ -352,10 +347,12 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
                 _boardItemId = snapshot.BoardItemId;
             }
 
-            SetFocusAlertAfterCore(
-                snapshot.FocusAlertAfterTicks is { } ticks && ticks > 0
-                    ? TimeSpan.FromTicks(ticks)
-                    : null);
+            _focusAlertAfter = snapshot.FocusAlertAfterTicks is { } ticks && ticks > 0
+                ? TimeSpan.FromTicks(ticks)
+                : null;
+            _nextFocusMilestoneAtElapsed = _focusAlertAfter is { } focusAlert && focusAlert > TimeSpan.Zero
+                ? focusAlert
+                : null;
         }
 
         NotifyStateChanged();
@@ -700,15 +697,10 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
     {
         lock (_sync)
         {
-            ResetCore();
-            _currentPomodoroState = PomodoroState.Idle;
-            _completedWorkIntervalsCount = 0;
-            SetFocusAlertAfterCore(null);
+            ResetPomodoroStateCore();
         }
 
-        StopHeartbeat();
-        Ticked?.Invoke();
-        NotifyStateChanged();
+        NotifySessionReset();
     }
 
     public void ResetSession()
@@ -717,10 +709,7 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
         {
             if (_pomodoroModeEnabled)
             {
-                ResetCore();
-                _currentPomodoroState = PomodoroState.Idle;
-                _completedWorkIntervalsCount = 0;
-                SetFocusAlertAfterCore(null);
+                ResetPomodoroStateCore();
             }
             else
             {
@@ -728,6 +717,20 @@ public sealed class GlobalTimerService(IClock clock, ILogger<GlobalTimerService>
             }
         }
 
+        NotifySessionReset();
+    }
+
+    /// <summary>Clears the session and returns Pomodoro state to idle. Caller must hold <see cref="_sync" />.</summary>
+    private void ResetPomodoroStateCore()
+    {
+        ResetCore();
+        _currentPomodoroState = PomodoroState.Idle;
+        _completedWorkIntervalsCount = 0;
+        SetFocusAlertAfterCore(null);
+    }
+
+    private void NotifySessionReset()
+    {
         StopHeartbeat();
         Ticked?.Invoke();
         NotifyStateChanged();

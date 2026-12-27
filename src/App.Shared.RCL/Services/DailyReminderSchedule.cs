@@ -22,11 +22,6 @@ public static class DailyReminderSchedule
         return t;
     }
 
-    public static DateOnly ResolveToday(DateTimeOffset utcNow, IUserTimeZoneService? tz, TimeSpan? dayStartLocalTime)
-    {
-        return DailySchedule.LocalDay(utcNow, tz, dayStartLocalTime);
-    }
-
     /// <summary>
     /// Next reminder in the user's local time. Today if still ahead, else tomorrow.
     /// When the candidate falls inside quiet hours, the schedule moves it to the end of the window.

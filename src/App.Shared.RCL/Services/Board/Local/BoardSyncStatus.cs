@@ -20,7 +20,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _isOffline;
             }
         }
-        private set => SetBool(ref _isOffline, value);
+        private set => SetField(ref _isOffline, value);
     }
 
     public bool IsPaused
@@ -32,7 +32,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _isPaused;
             }
         }
-        private set => SetBool(ref _isPaused, value);
+        private set => SetField(ref _isPaused, value);
     }
 
     public bool IsSyncing
@@ -44,7 +44,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _isSyncing;
             }
         }
-        private set => SetBool(ref _isSyncing, value);
+        private set => SetField(ref _isSyncing, value);
     }
 
     public DateTimeOffset? LastSyncedUtc
@@ -56,23 +56,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _lastSyncedUtc;
             }
         }
-        private set
-        {
-            var changed = false;
-            lock (_stateLock)
-            {
-                if (_lastSyncedUtc != value)
-                {
-                    _lastSyncedUtc = value;
-                    changed = true;
-                }
-            }
-
-            if (changed)
-            {
-                OnChanged();
-            }
-        }
+        private set => SetField(ref _lastSyncedUtc, value);
     }
 
     public string? SyncProblemMessage
@@ -84,23 +68,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _syncProblemMessage;
             }
         }
-        private set
-        {
-            var changed = false;
-            lock (_stateLock)
-            {
-                if (!string.Equals(_syncProblemMessage, value, StringComparison.Ordinal))
-                {
-                    _syncProblemMessage = value;
-                    changed = true;
-                }
-            }
-
-            if (changed)
-            {
-                OnChanged();
-            }
-        }
+        private set => SetField(ref _syncProblemMessage, value);
     }
 
     public string? LocalStoreProblem
@@ -112,23 +80,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _localStoreProblem;
             }
         }
-        private set
-        {
-            var changed = false;
-            lock (_stateLock)
-            {
-                if (!string.Equals(_localStoreProblem, value, StringComparison.Ordinal))
-                {
-                    _localStoreProblem = value;
-                    changed = true;
-                }
-            }
-
-            if (changed)
-            {
-                OnChanged();
-            }
-        }
+        private set => SetField(ref _localStoreProblem, value);
     }
 
     public int PendingCount
@@ -140,23 +92,7 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
                 return _pendingCount;
             }
         }
-        private set
-        {
-            var changed = false;
-            lock (_stateLock)
-            {
-                if (_pendingCount != value)
-                {
-                    _pendingCount = value;
-                    changed = true;
-                }
-            }
-
-            if (changed)
-            {
-                OnChanged();
-            }
-        }
+        private set => SetField(ref _pendingCount, value);
     }
 
     private const int MaxConflicts = 20;
@@ -267,12 +203,12 @@ public sealed class BoardSyncStatus : IBoardSyncStatus
         }
     }
 
-    private void SetBool(ref bool field, bool value)
+    private void SetField<T>(ref T field, T value)
     {
         var changed = false;
         lock (_stateLock)
         {
-            if (field != value)
+            if (!EqualityComparer<T>.Default.Equals(field, value))
             {
                 field = value;
                 changed = true;

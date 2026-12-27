@@ -119,8 +119,9 @@ internal static class BoardSectionJson
             }
 
             var match = element.EnumerateObject()
+                .Where(property => string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
                 .Select(property => (JsonProperty?)property)
-                .FirstOrDefault(property => string.Equals(property!.Value.Name, name, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault();
             if (match is { } found)
             {
                 value = found.Value;

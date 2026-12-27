@@ -27,7 +27,17 @@ public static class BoardItemMapper
         ChecklistJson = DailyChecklistJson.ResetDoneForCycle(daily.ChecklistJson, daily, today),
     };
 
-    public static HabitItem WithLocalDay(HabitItem habit, DateOnly today) => ApplyHabitDay(habit, today);
+    public static HabitItem WithLocalDay(HabitItem habit, DateOnly today)
+    {
+        var (counter, negative) = HabitResetSchedule.EffectiveCounters(
+            habit.Counter, habit.NegativeCounter, habit.HabitPeriodStart, today, habit.ResetPeriod);
+        return habit with
+        {
+            Counter = counter,
+            NegativeCounter = negative,
+            HabitPeriodStart = HabitResetSchedule.PeriodStartFor(today, habit.ResetPeriod),
+        };
+    }
 
     /// <summary>
     ///     Reopens a completed repeating to-do on its next occurrence. The stored row keeps the old
@@ -53,17 +63,5 @@ public static class BoardItemMapper
                 TodoLastCompletedOn = null
             }
             : todo;
-    }
-
-    private static HabitItem ApplyHabitDay(HabitItem habit, DateOnly today)
-    {
-        var (counter, negative) = HabitResetSchedule.EffectiveCounters(
-            habit.Counter, habit.NegativeCounter, habit.HabitPeriodStart, today, habit.ResetPeriod);
-        return habit with
-        {
-            Counter = counter,
-            NegativeCounter = negative,
-            HabitPeriodStart = HabitResetSchedule.EffectiveAnchor(habit.HabitPeriodStart, today, habit.ResetPeriod),
-        };
     }
 }

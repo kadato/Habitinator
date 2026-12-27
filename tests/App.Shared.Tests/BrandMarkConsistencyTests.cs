@@ -15,10 +15,10 @@ namespace App.Shared.Tests;
 /// </summary>
 public sealed partial class BrandMarkConsistencyTests
 {
-    [GeneratedRegex(@"translate((-?[d.]+) (-?[d.]+))")]
+    [GeneratedRegex(@"translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)")]
     private static partial Regex TranslatePattern();
 
-    [GeneratedRegex(@"scale((-?[d.]+))")]
+    [GeneratedRegex(@"scale\(\s*(-?[\d.]+)\s*\)")]
     private static partial Regex ScalePattern();
 
     private static readonly string[] DerivedMarkFiles =

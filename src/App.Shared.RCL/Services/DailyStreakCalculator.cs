@@ -77,26 +77,23 @@ public static class DailyStreakCalculator
         DateOnly? dailyLastCompletedOn,
         int weekdays = 0)
     {
-        var effectiveWeekdays = DailyWeekdays.Normalize(weekdays);
-        var effectiveRepeat = dailyStart is null ? DailyRepeatType.Daily : repeat;
-        var effectiveInterval = dailyStart is null ? 1 : repeatInterval;
-        if (dailyStart is null)
-        {
-            effectiveWeekdays = DailyWeekdays.None;
-        }
+        var schedule = ResolveEffectiveSchedule(dailyStart, repeat, repeatInterval, weekdays);
+        var end = ResolveStreakEnd(dailyStart, today, eventsByDay, dailyLastCompletedOn, schedule);
+        return CountStreakBackward(dailyStart, end, eventsByDay, dailyLastCompletedOn, schedule);
+    }
 
-        var todayOnSchedule = DailySchedule.IsScheduledOn(dailyStart, effectiveRepeat, effectiveInterval, today, effectiveWeekdays);
-        var todayDone = todayOnSchedule &&
-            IsCalendarDayNetCompleted(today, GetDayListOrNull(eventsByDay, today), dailyLastCompletedOn);
-
-        // Do not count today until today is done. When today is not done, count only through yesterday.
-        var end = todayDone ? today : today.AddDays(-1);
-
+    private static int CountStreakBackward(
+        DateOnly? dailyStart,
+        DateOnly end,
+        IReadOnlyDictionary<DateOnly, List<(DateTimeOffset OccurredAtUtc, ActivityEventType Type)>> eventsByDay,
+        DateOnly? dailyLastCompletedOn,
+        EffectiveSchedule schedule)
+    {
         var historyStart =
-            DailySchedule.StreakHistoryScheduleStart(dailyStart, end, effectiveRepeat, effectiveInterval, MaxStreak);
+            DailySchedule.StreakHistoryScheduleStart(dailyStart, end, schedule.Repeat, schedule.Interval, MaxStreak);
 
         var n = 0;
-        foreach (var d in DailySchedule.WalkScheduledDaysBackward(end, historyStart, effectiveRepeat, effectiveInterval, DailySchedule.MaxScheduledStepCap, effectiveWeekdays))
+        foreach (var d in DailySchedule.WalkScheduledDaysBackward(end, historyStart, schedule.Repeat, schedule.Interval, DailySchedule.MaxScheduledStepCap, schedule.Weekdays))
         {
             var dayEvents = GetDayListOrNull(eventsByDay, d);
             if (IsCalendarDaySkipped(dayEvents))
@@ -147,8 +144,7 @@ public static class DailyStreakCalculator
         var (streakLengths, trailingActive) = BuildStreakLengths(scheduledForward, eventsByDay, dailyLastCompletedOn);
         var longest = streakLengths.Count == 0 ? 0 : streakLengths.Max();
         var previous = ResolvePreviousStreak(streakLengths, trailingActive);
-
-        var current = ComputeStreak(dailyStart, repeat, repeatInterval, today, eventsByDay, dailyLastCompletedOn, weekdays);
+        var current = trailingActive ? streakLengths[^1] : 0;
 
         return new DailyStreakDetails(
             Math.Min(MaxStreak, current),

@@ -37,19 +37,4 @@ public static class BoardOrdering
             .ThenBy(sortOrder)
             .ThenBy(createdAt)
             .ThenBy(id);
-
-    public static IOrderedEnumerable<T> SortTodos<T>(
-        IEnumerable<T> items,
-        Func<T, bool> isCompleted,
-        Func<T, DateTime?> dueDateUtc,
-        Func<T, double> sortOrder,
-        Func<T, DateTimeOffset> createdAt,
-        Func<T, Guid> id) =>
-        SortTodos(
-            items,
-            isCompleted,
-            x => dueDateUtc(x) is { } d ? DateOnly.FromDateTime(d) : null,
-            sortOrder,
-            createdAt,
-            id);
 }

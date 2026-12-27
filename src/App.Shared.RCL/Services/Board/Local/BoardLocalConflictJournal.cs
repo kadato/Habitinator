@@ -36,43 +36,45 @@ internal sealed class BoardLocalConflictJournal(IServiceProvider services, Board
 
     public BoardItem? FindLosingItem(string? userKey, Guid conflictId)
     {
-        if (conflictId == Guid.Empty || string.IsNullOrWhiteSpace(userKey))
+        if (conflictId == Guid.Empty)
         {
             return null;
         }
 
         var settings = services.GetService<ILocalSettingsStore>();
-        if (settings is null)
+        if (settings is not null && !string.IsNullOrWhiteSpace(userKey))
         {
-            return null;
+            return Read(settings, userKey)
+                       .FirstOrDefault(c => c.ConflictId == conflictId)
+                       ?.LosingItem?.Item
+                   ?? syncStatus.GetRecentConflicts()
+                       .FirstOrDefault(c => c.ConflictId == conflictId)
+                       ?.LosingItem?.Item;
         }
 
-        return Read(settings, userKey)
+        return syncStatus.GetRecentConflicts()
             .FirstOrDefault(c => c.ConflictId == conflictId)
             ?.LosingItem?.Item;
     }
 
     public void RemoveConflict(string userKey, Guid conflictId)
     {
-        var settings = services.GetService<ILocalSettingsStore>();
-        if (settings is null)
+        if (services.GetService<ILocalSettingsStore>() is { } settings && !string.IsNullOrWhiteSpace(userKey))
         {
-            return;
+            var remaining = Read(settings, userKey).Where(c => c.ConflictId != conflictId).ToList();
+            Write(settings, userKey, remaining);
         }
 
-        var remaining = Read(settings, userKey).Where(c => c.ConflictId != conflictId).ToList();
-        Write(settings, userKey, remaining);
         syncStatus.RemoveConflict(conflictId);
     }
 
     public void Clear(string? userKey)
     {
-        if (string.IsNullOrWhiteSpace(userKey) || services.GetService<ILocalSettingsStore>() is not { } settings)
+        if (!string.IsNullOrWhiteSpace(userKey) && services.GetService<ILocalSettingsStore>() is { } settings)
         {
-            return;
+            Write(settings, userKey, []);
         }
 
-        Write(settings, userKey, []);
         syncStatus.ClearConflicts();
     }
 
@@ -84,18 +86,29 @@ internal sealed class BoardLocalConflictJournal(IServiceProvider services, Board
         BoardSyncConflictOutcome outcome,
         string changedFields)
     {
+        var localItem = localRow is null ? null : new BoardSyncItem(localRow.Section, localRow.ToModel());
+        var serverConflictItem = new BoardSyncItem(serverItem.Section, serverItem);
+        var (losingItem, winningItem) = outcome switch
+        {
+            BoardSyncConflictOutcome.KeptDevice => (serverConflictItem, localItem),
+            BoardSyncConflictOutcome.KeptServer => (localItem, serverConflictItem),
+            _ => ((BoardSyncItem?)null, localItem ?? serverConflictItem)
+        };
         var conflict = new BoardSyncConflict(
             DateTimeOffset.UtcNow,
             serverItem.Id,
             title,
             outcome,
             changedFields,
-            Guid.NewGuid(),
-            localRow is null ? null : new BoardSyncItem(localRow.Section, localRow.ToModel()),
-            new BoardSyncItem(serverItem.Section, serverItem));
+            outcome == BoardSyncConflictOutcome.KeptServer && localItem is not null ? Guid.NewGuid() : Guid.Empty,
+            losingItem,
+            winningItem);
         syncStatus.RecordConflict(conflict);
 
-        if (conflict.LosingItem is null || services.GetService<ILocalSettingsStore>() is not { } settings)
+        if (outcome != BoardSyncConflictOutcome.KeptServer
+            || losingItem is null
+            || string.IsNullOrWhiteSpace(userKey)
+            || services.GetService<ILocalSettingsStore>() is not { } settings)
         {
             return;
         }

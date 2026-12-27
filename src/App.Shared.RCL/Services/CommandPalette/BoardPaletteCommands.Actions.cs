@@ -80,98 +80,64 @@ internal sealed partial class BoardPaletteCommands
     public async Task DeleteCompletedTodosAsync()
     {
         _close();
-        await TryNotifyAsync(DeleteCompletedTodosCoreAsync, Loc.Board["Couldn't delete to-dos."]);
-    }
-
-    private async Task DeleteCompletedTodosCoreAsync()
-    {
-        var completed = await GetCompletedTodosAsync(Loc.Board["No completed to-dos to delete."]);
-        if (completed is null)
-        {
-            return;
-        }
-
-        var deleted = await DeleteEachTodoAsync(completed);
-        await _notifyRefresh();
-        await NotifyDeletedTodosAsync(deleted, completed.Count);
-    }
-
-    private async Task<int> DeleteEachTodoAsync(List<TodoItem> todos)
-    {
-        var deleted = 0;
-        using (_undo.BeginBatch(Loc.Board["Delete {0} done to-dos", todos.Count]))
-        {
-            foreach (var todo in todos)
-            {
-                var success = await _boardData.DeleteItemAsync(BoardSection.Todo, todo.Id);
-                if (success)
-                {
-                    deleted++;
-                }
-            }
-        }
-
-        return deleted;
-    }
-
-    private async Task NotifyDeletedTodosAsync(int deleted, int total)
-    {
-        if (deleted < total)
-        {
-            var itemWord = total == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-            await _notifier.NotifyAsync(Loc.Board["Removed {0} of {1} {2}. Some could not be deleted.", deleted, total, itemWord], Severity.Warning);
-            return;
-        }
-
-        var completedWord = deleted == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-        await _notifier.NotifyAsync(Loc.Board["Deleted {0} completed {1}.", deleted, completedWord], Severity.Success);
+        await TryNotifyAsync(
+            () => CompleteTodosAsync(
+                Loc.Board["No completed to-dos to delete."],
+                "Delete {0} done to-dos",
+                todo => _boardData.DeleteItemAsync(BoardSection.Todo, todo.Id),
+                "Removed {0} of {1} {2}. Some could not be deleted.",
+                "Deleted {0} completed {1}."),
+            Loc.Board["Couldn't delete to-dos."]);
     }
 
     public async Task ArchiveCompletedTodosAsync()
     {
         _close();
-        await TryNotifyAsync(ArchiveCompletedTodosCoreAsync, Loc.Board["Couldn't archive."]);
+        await TryNotifyAsync(
+            () => CompleteTodosAsync(
+                Loc.Board["No completed to-dos to archive."],
+                "Archive {0} done to-dos",
+                async todo => await _boardData.ArchiveItemAsync(BoardSection.Todo, todo.Id) is not null,
+                "Archived {0} of {1} {2}. Some could not be archived.",
+                "Archived {0} completed {1}."),
+            Loc.Board["Couldn't archive."]);
     }
 
-    private async Task ArchiveCompletedTodosCoreAsync()
+    private async Task CompleteTodosAsync(
+        string emptyMessage,
+        string batchKey,
+        Func<TodoItem, Task<bool>> process,
+        string partialKey,
+        string successKey)
     {
-        var completed = await GetCompletedTodosAsync(Loc.Board["No completed to-dos to archive."]);
+        var completed = await GetCompletedTodosAsync(emptyMessage);
         if (completed is null)
         {
             return;
         }
 
-        var archived = await ArchiveEachTodoAsync(completed);
-        await _notifyRefresh();
-        await NotifyArchivedTodosAsync(archived, completed.Count);
-    }
-
-    private async Task<int> ArchiveEachTodoAsync(List<TodoItem> todos)
-    {
-        var archived = 0;
-        using (_undo.BeginBatch(Loc.Board["Archive {0} done to-dos", todos.Count]))
+        var done = 0;
+        using (_undo.BeginBatch(Loc.Board[batchKey, completed.Count]))
         {
-            foreach (var todo in todos)
+            foreach (var todo in completed)
             {
-                var result = await _boardData.ArchiveItemAsync(BoardSection.Todo, todo.Id);
-                archived += result is not null ? 1 : 0;
+                if (await process(todo))
+                {
+                    done++;
+                }
             }
         }
 
-        return archived;
-    }
-
-    private async Task NotifyArchivedTodosAsync(int archived, int total)
-    {
-        if (archived < total)
+        await _notifyRefresh();
+        if (done < completed.Count)
         {
-            var itemWord = total == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-            await _notifier.NotifyAsync(Loc.Board["Archived {0} of {1} {2}. Some could not be archived.", archived, total, itemWord], Severity.Warning);
+            var itemWord = completed.Count == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
+            await _notifier.NotifyAsync(Loc.Board[partialKey, done, completed.Count, itemWord], Severity.Warning);
             return;
         }
 
-        var completedWord = archived == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
-        await _notifier.NotifyAsync(Loc.Board["Archived {0} completed {1}.", archived, completedWord], Severity.Success);
+        var completedWord = done == 1 ? Loc.Common[TodoSingular] : Loc.Common[TodoPlural];
+        await _notifier.NotifyAsync(Loc.Board[successKey, done, completedWord], Severity.Success);
     }
 
     /// <summary>Returns the completed to-dos and notifies the user when there are none.</summary>

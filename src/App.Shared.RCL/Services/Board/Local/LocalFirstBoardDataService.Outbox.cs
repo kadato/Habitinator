@@ -3,7 +3,6 @@ using System.Text.Json;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.Remote;
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services.Board.Local;
@@ -48,20 +47,8 @@ public sealed partial class LocalFirstBoardDataService
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
-            if (userKey is null)
-            {
-                return (OutboxDrainResult.None, false);
-            }
-
-            await EnsureUserScopeAsync(userKey, cancellationToken);
-
-            var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
-                .OrderBy(o => o.CreatedAtUtc)
-                .ThenBy(o => o.OperationId)
-                .ToList();
-
-            if (ordered.Count == 0)
+            var ordered = await ListOrderedOutboxAsync(cancellationToken);
+            if (ordered is null || ordered.Count == 0)
             {
                 return (OutboxDrainResult.None, false);
             }
@@ -145,24 +132,29 @@ public sealed partial class LocalFirstBoardDataService
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
-            if (userKey is null)
-            {
-                return [];
-            }
-
-            await EnsureUserScopeAsync(userKey, cancellationToken);
-            var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
-                .OrderBy(o => o.CreatedAtUtc)
-                .ThenBy(o => o.OperationId)
-                .ToList();
-
-            return SelectRetroCompletionBatch(ordered, maxBatchSize);
+            var ordered = await ListOrderedOutboxAsync(cancellationToken);
+            return ordered is null ? [] : SelectRetroCompletionBatch(ordered, maxBatchSize);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    // Caller holds _gate.
+    private async Task<List<BoardOutboxEntry>?> ListOrderedOutboxAsync(CancellationToken cancellationToken)
+    {
+        var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
+        if (userKey is null)
+        {
+            return null;
+        }
+
+        await EnsureUserScopeAsync(userKey, cancellationToken);
+        return (await store.ListOutboxAsync(userKey, cancellationToken))
+            .OrderBy(o => o.CreatedAtUtc)
+            .ThenBy(o => o.OperationId)
+            .ToList();
     }
 
     private static List<Guid> SelectRetroCompletionBatch(IReadOnlyList<BoardOutboxEntry> ordered, int maxBatchSize)
@@ -237,58 +229,7 @@ public sealed partial class LocalFirstBoardDataService
         maxBatchSize = Math.Min(maxBatchSize, IndependentBatchMaxSize);
         await store.EnsureReadyAsync(cancellationToken);
 
-        List<Guid> batch;
-        BoardOutboxOperationKind? batchKind = null;
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
-            if (userKey is null)
-            {
-                return 0;
-            }
-
-            await EnsureUserScopeAsync(userKey, cancellationToken);
-            var ordered = (await store.ListOutboxAsync(userKey, cancellationToken))
-                .OrderBy(o => o.CreatedAtUtc)
-                .ThenBy(o => o.OperationId)
-                .ToList();
-
-            batch = [];
-            var itemIds = new HashSet<Guid>();
-            foreach (var entry in ordered)
-            {
-                if (batch.Count >= maxBatchSize
-                    || IsQuarantined(entry)
-                    || !IsDue(entry)
-                    || entry.Kind == BoardOutboxOperationKind.Create)
-                {
-                    break;
-                }
-
-                if (batchKind is null)
-                {
-                    batchKind = entry.Kind;
-                }
-                else if (entry.Kind != batchKind)
-                {
-                    break;
-                }
-
-                var itemId = BoardOutboxReferencedIds.ExtractItemId(entry.Kind, entry.PayloadJson);
-                if (itemId is null || !itemIds.Add(itemId.Value))
-                {
-                    break;
-                }
-
-                batch.Add(entry.OperationId);
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
-
+        var (batch, batchKind) = await CollectIndependentBatchAsync(maxBatchSize, cancellationToken);
         if (batch.Count < 2)
         {
             return 0;
@@ -306,6 +247,65 @@ public sealed partial class LocalFirstBoardDataService
         var results = await Task.WhenAll(
             batch.Select(operationId => DrainOneForBatchAsync(operationId, cancellationToken)));
         return results.Count(success => success);
+    }
+
+    private async Task<(List<Guid> Batch, BoardOutboxOperationKind? Kind)> CollectIndependentBatchAsync(
+        int maxBatchSize,
+        CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var ordered = await ListOrderedOutboxAsync(cancellationToken);
+            if (ordered is null)
+            {
+                return ([], null);
+            }
+
+            return SelectIndependentBatch(ordered, maxBatchSize);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private static (List<Guid> Batch, BoardOutboxOperationKind? Kind) SelectIndependentBatch(
+        IReadOnlyList<BoardOutboxEntry> ordered,
+        int maxBatchSize)
+    {
+        List<Guid> batch = [];
+        BoardOutboxOperationKind? batchKind = null;
+        var itemIds = new HashSet<Guid>();
+        foreach (var entry in ordered)
+        {
+            if (batch.Count >= maxBatchSize
+                || IsQuarantined(entry)
+                || !IsDue(entry)
+                || entry.Kind == BoardOutboxOperationKind.Create)
+            {
+                break;
+            }
+
+            if (batchKind is null)
+            {
+                batchKind = entry.Kind;
+            }
+            else if (entry.Kind != batchKind)
+            {
+                break;
+            }
+
+            var itemId = BoardOutboxReferencedIds.ExtractItemId(entry.Kind, entry.PayloadJson);
+            if (itemId is null || !itemIds.Add(itemId.Value))
+            {
+                break;
+            }
+
+            batch.Add(entry.OperationId);
+        }
+
+        return (batch, batchKind);
     }
 
     private async Task<int> TryDrainBulkDeleteOrArchiveAsync(
@@ -339,18 +339,21 @@ public sealed partial class LocalFirstBoardDataService
                 }
 
                 ops.Add((opId, new BulkItemRef(payload.Section, payload.ItemId)));
-                _inFlightOutboxOperations.Add(opId);
+            }
+
+            if (ops.Count < 2)
+            {
+                return 0;
+            }
+
+            foreach (var op in ops)
+            {
+                _inFlightOutboxOperations.Add(op.OpId);
             }
         }
         finally
         {
             _gate.Release();
-        }
-
-        if (ops.Count < 2)
-        {
-            await RemoveInFlightOperationsAsync(ops.Select(o => o.OpId));
-            return 0;
         }
 
         try

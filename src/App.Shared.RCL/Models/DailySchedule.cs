@@ -54,12 +54,6 @@ public static class DailySchedule
         return DateOnly.FromDateTime(localDateTime);
     }
 
-    /// <summary>When no start is stored, treat the fallback date as the anchor so a new item is due immediately.</summary>
-    private static DateOnly ResolveStartDateOrToday(DateOnly? dailyStart, DateOnly fallback)
-    {
-        return dailyStart ?? fallback;
-    }
-
     /// <summary>
     ///     First calendar day used as the schedule anchor when walking streak history. When
     ///     <paramref name="dailyStart" /> is set and before <paramref name="notAfter" />, it is the real
@@ -228,7 +222,7 @@ public static class DailySchedule
         int weekdays = 0)
     {
         var interval = Math.Max(1, Math.Min(999, rawInterval < 1 ? 1 : rawInterval));
-        var start = ResolveStartDateOrToday(dailyStart, on);
+        var start = dailyStart ?? on;
         if (on < start)
         {
             return false;
@@ -532,34 +526,18 @@ public static class DailySchedule
             return false;
         }
 
-        var local = tz is { IsDetected: true } ? tz.ConvertToLocal(createdUtc) : createdUtc;
-        return DateOnly.FromDateTime(local.DateTime) >= today;
+        return LocalDay(createdUtc, tz) >= today;
     }
 
     private static bool IsEveryNDaysFrom(DateOnly start, DateOnly on, int n)
     {
         var d = (on.ToDateTime(TimeOnly.MinValue) - start.ToDateTime(TimeOnly.MinValue)).Days;
-        if (d < 0)
-        {
-            return false;
-        }
-
         return d % n == 0;
     }
 
     private static bool IsEveryNWeeksOnSameDowFrom(DateOnly start, DateOnly on, int n)
     {
         var d = (on.ToDateTime(TimeOnly.MinValue) - start.ToDateTime(TimeOnly.MinValue)).Days;
-        if (d < 0)
-        {
-            return false;
-        }
-
-        if (on.DayOfWeek != start.DayOfWeek)
-        {
-            return false;
-        }
-
         if (d % 7 != 0)
         {
             return false;
@@ -571,11 +549,6 @@ public static class DailySchedule
 
     private static bool IsEveryNMonthsSameDayFrom(DateOnly start, DateOnly on, int n)
     {
-        if (on < start)
-        {
-            return false;
-        }
-
         var dueDay = Math.Min(start.Day, DateTime.DaysInMonth(on.Year, on.Month));
         if (on.Day != dueDay)
         {
@@ -585,21 +558,11 @@ public static class DailySchedule
         var m0 = start.Year * 12 + (start.Month - 1);
         var m1 = on.Year * 12 + (on.Month - 1);
         var monthDiff = m1 - m0;
-        if (monthDiff < 0)
-        {
-            return false;
-        }
-
         return monthDiff % n == 0;
     }
 
     private static bool IsEveryNYearsSameDayFrom(DateOnly start, DateOnly on, int n)
     {
-        if (on < start)
-        {
-            return false;
-        }
-
         var dueDay = Math.Min(start.Day, DateTime.DaysInMonth(on.Year, on.Month));
         if (on.Month != start.Month || on.Day != dueDay)
         {
@@ -607,6 +570,6 @@ public static class DailySchedule
         }
 
         var yDiff = on.Year - start.Year;
-        return yDiff >= 0 && yDiff % n == 0;
+        return yDiff % n == 0;
     }
 }

@@ -1,5 +1,6 @@
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services;
+using App.Shared.Tests.TestDoubles;
 
 using FluentAssertions;
 
@@ -46,7 +47,7 @@ public sealed class UserDayServiceTests
     {
         var clock = new MutableClock(new DateTimeOffset(2026, 11, 22, 2, 0, 0, TimeSpan.Zero));
         var preferences = new MutablePreferences(TimeSpan.Zero);
-        var service = new UserDayService(clock, new FixedTimeZone(), ProviderFor(preferences), NullLogger<UserDayService>.Instance);
+        var service = new UserDayService(clock, new FixedOffsetTimeZoneService(TimeSpan.Zero), ProviderFor(preferences), NullLogger<UserDayService>.Instance);
         await service.InitializeAsync();
         service.Today.Should().Be(new DateOnly(2026, 11, 22));
 
@@ -60,7 +61,7 @@ public sealed class UserDayServiceTests
     }
 
     private static UserDayService NewService(MutableClock clock, TimeSpan dayStart) =>
-        new(clock, new FixedTimeZone(), ProviderFor(new FixedPreferences(dayStart)), NullLogger<UserDayService>.Instance);
+        new(clock, new FixedOffsetTimeZoneService(TimeSpan.Zero), ProviderFor(new FixedPreferences(dayStart)), NullLogger<UserDayService>.Instance);
 
     private static ServiceProvider ProviderFor(IUserPreferencesService preferences)
     {
@@ -74,31 +75,6 @@ public sealed class UserDayServiceTests
         public DateTimeOffset UtcNow { get; private set; } = utcNow;
 
         public void Advance(TimeSpan duration) => UtcNow = UtcNow.Add(duration);
-    }
-
-    private sealed class FixedTimeZone : IUserTimeZoneService
-    {
-        public string? TimeZoneId => "UTC";
-
-        public bool IsDetected => true;
-
-        public DateOnly LocalToday => DateOnly.FromDateTime(DateTime.UtcNow);
-
-        public void SetOverride(string? timeZoneId)
-        {
-        }
-
-        public Task InitializeAsync() => Task.CompletedTask;
-
-        public DateTimeOffset ConvertToLocal(DateTimeOffset utcTime) => utcTime;
-
-        public DateTimeOffset ConvertToUtc(DateTimeOffset localTime) => localTime;
-
-        public TimeSpan ConvertLocalTimeToUtc(TimeSpan localTime) => localTime;
-
-        public TimeSpan ConvertUtcTimeToLocal(TimeSpan utcTime) => utcTime;
-
-        public string GetTimeZoneAbbreviation() => "UTC";
     }
 
     private sealed class FixedPreferences(TimeSpan dayStart) : IUserPreferencesService

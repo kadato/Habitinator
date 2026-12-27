@@ -1,4 +1,4 @@
-#pragma warning disable S4158 // existingById fills from a chunked database query. The analyzer cannot track adds through Chunk plus awaited ToDictionaryAsync. The else branch handles new items.
+#pragma warning disable S4158 // existingById fills from a chunked database query. The analyzer cannot track adds through chunked loading. The else branch handles new items.
 using App.LocalBoard.Sqlite.Data;
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.Board.Local;
@@ -131,64 +131,15 @@ public sealed class SqliteBoardLocalStore(
             return;
         }
 
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
             var ids = rows.Select(r => r.Id).Distinct().ToList();
-            var existingById = new Dictionary<Guid, LocalBoardItemRow>(ids.Count);
-            foreach (var idChunk in Chunk(ids, 500))
-            {
-                var found = await db.BoardItems
-                    .Where(x => idChunk.Contains(x.Id))
-                    .ToListAsync(cancellationToken);
-                foreach (var entity in found)
-                {
-                    existingById[entity.Id] = entity;
-                }
-            }
-
+            var existingById = await LoadItemsByIdAsync(db, userKey: null, ids, ct);
             foreach (var row in rows)
             {
-                if (existingById.TryGetValue(row.Id, out var existing))
-                {
-                    if (!string.Equals(existing.UserKey, row.UserKey, StringComparison.Ordinal))
-                    {
-                        db.BoardItems.Remove(existing);
-                        var created = LocalBoardItemRow.From(row);
-                        db.BoardItems.Add(created);
-                        existingById[row.Id] = created;
-                    }
-                    else
-                    {
-                        existing.CopyFrom(row);
-                        existing.AwaitingServerCreate = row.AwaitingServerCreate;
-                    }
-                }
-                else
-                {
-                    var created = LocalBoardItemRow.From(row);
-                    db.BoardItems.Add(created);
-                    existingById[row.Id] = created;
-                }
+                UpsertRow(db, row, existingById);
             }
-
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            try
-            {
-                await transaction.RollbackAsync(cancellationToken);
-            }
-            catch
-            {
-                // Keep the original failure. The transaction still rolls back when disposed.
-            }
-
-            throw;
-        }
+        }, cancellationToken);
     }
 
     private static async Task UpsertItemCoreAsync(
@@ -215,6 +166,34 @@ public sealed class SqliteBoardLocalStore(
         }
     }
 
+    private static void UpsertRow(
+        LocalBoardDbContext db,
+        BoardLocalRow row,
+        Dictionary<Guid, LocalBoardItemRow> existingById)
+    {
+        if (existingById.TryGetValue(row.Id, out var existing))
+        {
+            if (!string.Equals(existing.UserKey, row.UserKey, StringComparison.Ordinal))
+            {
+                db.BoardItems.Remove(existing);
+                var created = LocalBoardItemRow.From(row);
+                db.BoardItems.Add(created);
+                existingById[row.Id] = created;
+            }
+            else
+            {
+                existing.CopyFrom(row);
+                existing.AwaitingServerCreate = row.AwaitingServerCreate;
+            }
+        }
+        else
+        {
+            var created = LocalBoardItemRow.From(row);
+            db.BoardItems.Add(created);
+            existingById[row.Id] = created;
+        }
+    }
+
     public async Task DeleteItemAsync(string userKey, Guid id, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -229,20 +208,26 @@ public sealed class SqliteBoardLocalStore(
 
     public async Task ReplaceAllItemsAsync(string userKey, IReadOnlyList<BoardLocalRow> rows, string? cursor, CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
-            await db.BoardItems.Where(x => x.UserKey == userKey).ExecuteDeleteAsync(cancellationToken);
-            const int chunkSize = 500;
-            for (var i = 0; i < rows.Count; i += chunkSize)
+            await db.BoardItems.Where(x => x.UserKey == userKey).ExecuteDeleteAsync(ct);
+            // BoardItems has Id as its sole primary key, so rows another user left
+            // with a replacement id must be deleted before the new rows are inserted.
+            var ids = rows.Select(r => r.Id).Distinct().ToList();
+            foreach (var idChunk in ids.Chunk(500))
             {
-                var chunk = rows.Skip(i).Take(chunkSize).Select(LocalBoardItemRow.From).ToList();
-                db.BoardItems.AddRange(chunk);
-                await db.SaveChangesAsync(cancellationToken);
+                await db.BoardItems
+                    .Where(x => idChunk.Contains(x.Id))
+                    .ExecuteDeleteAsync(ct);
             }
 
-            var meta = await db.Meta.SingleOrDefaultAsync(m => m.Id == 1, cancellationToken);
+            foreach (var chunk in rows.Chunk(500))
+            {
+                db.BoardItems.AddRange(chunk.Select(LocalBoardItemRow.From));
+                await db.SaveChangesAsync(ct);
+            }
+
+            var meta = await db.Meta.SingleOrDefaultAsync(m => m.Id == 1, ct);
             if (meta is null)
             {
                 db.Meta.Add(new LocalBoardStoreMetaRow { Id = 1, LastSyncCursorUtc = cursor });
@@ -251,15 +236,7 @@ public sealed class SqliteBoardLocalStore(
             {
                 meta.LastSyncCursorUtc = cursor;
             }
-
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+        }, cancellationToken);
     }
 
     public async Task ApplyDeltaAsync(
@@ -268,24 +245,14 @@ public sealed class SqliteBoardLocalStore(
         IReadOnlyList<Guid> deletedIds,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
-            await DeleteDeltaItemsAsync(db, userKey, deletedIds, cancellationToken);
+            await DeleteDeltaItemsAsync(db, userKey, deletedIds, ct);
             if (upserts.Count > 0)
             {
-                await UpsertDeltaItemsAsync(db, userKey, upserts, cancellationToken);
+                await UpsertDeltaItemsAsync(db, userKey, upserts, ct);
             }
-
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            throw;
-        }
+        }, cancellationToken);
     }
 
     private static async Task DeleteDeltaItemsAsync(
@@ -294,7 +261,7 @@ public sealed class SqliteBoardLocalStore(
         IReadOnlyList<Guid> deletedIds,
         CancellationToken cancellationToken)
     {
-        foreach (var idChunk in Chunk(deletedIds, 500))
+        foreach (var idChunk in deletedIds.Chunk(500))
         {
             await db.BoardItems
                 .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
@@ -325,25 +292,53 @@ public sealed class SqliteBoardLocalStore(
         }
     }
 
-    private static async Task<Dictionary<Guid, LocalBoardItemRow>> LoadItemsByIdAsync(
+    private static Task<Dictionary<Guid, LocalBoardItemRow>> LoadItemsByIdAsync(
         LocalBoardDbContext db,
-        string userKey,
+        string? userKey,
         IReadOnlyList<Guid> ids,
         CancellationToken cancellationToken)
     {
-        var existingById = new Dictionary<Guid, LocalBoardItemRow>();
-        foreach (var idChunk in Chunk(ids, 500))
-        {
-            var chunkRows = await db.BoardItems
-                .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, cancellationToken);
-            foreach (var kv in chunkRows)
+        return LoadByIdChunksAsync(
+            ids,
+            chunk =>
             {
-                existingById[kv.Key] = kv.Value;
+                var query = db.BoardItems.Where(x => chunk.Contains(x.Id));
+                if (userKey is not null)
+                {
+                    query = query.Where(x => x.UserKey == userKey);
+                }
+
+                return query.ToListAsync(cancellationToken);
+            },
+            row => row.Id);
+    }
+
+    private static Task<Dictionary<Guid, BoardOutboxRow>> LoadOutboxByIdAsync(
+        LocalBoardDbContext db,
+        IReadOnlyList<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        return LoadByIdChunksAsync(
+            ids,
+            chunk => db.Outbox.Where(o => chunk.Contains(o.OperationId)).ToListAsync(cancellationToken),
+            row => row.OperationId);
+    }
+
+    private static async Task<Dictionary<Guid, T>> LoadByIdChunksAsync<T>(
+        IReadOnlyList<Guid> ids,
+        Func<Guid[], Task<List<T>>> loadChunk,
+        Func<T, Guid> keySelector)
+    {
+        var byId = new Dictionary<Guid, T>(ids.Count);
+        foreach (var chunk in ids.Chunk(500))
+        {
+            foreach (var item in await loadChunk(chunk))
+            {
+                byId[keySelector(item)] = item;
             }
         }
 
-        return existingById;
+        return byId;
     }
 
     public async Task<IReadOnlyList<BoardOutboxEntry>> ListOutboxAsync(string userKey, CancellationToken cancellationToken = default)
@@ -375,38 +370,21 @@ public sealed class SqliteBoardLocalStore(
         BoardOutboxEntry entry,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
             if (deleteItem)
             {
                 await db.BoardItems
                     .Where(x => x.UserKey == row.UserKey && x.Id == row.Id)
-                    .ExecuteDeleteAsync(cancellationToken);
+                    .ExecuteDeleteAsync(ct);
             }
             else
             {
-                await UpsertItemCoreAsync(db, row, cancellationToken);
+                await UpsertItemCoreAsync(db, row, ct);
             }
 
             db.Outbox.Add(ToRow(entry));
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            try
-            {
-                await transaction.RollbackAsync(cancellationToken);
-            }
-            catch
-            {
-                // Keep the original failure. The transaction still rolls back when disposed.
-            }
-
-            throw;
-        }
+        }, cancellationToken);
     }
 
     public async Task ApplyItemMutationBatchAsync(
@@ -414,32 +392,15 @@ public sealed class SqliteBoardLocalStore(
         BoardOutboxEntry entry,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
             foreach (var row in rows)
             {
-                await UpsertItemCoreAsync(db, row, cancellationToken);
+                await UpsertItemCoreAsync(db, row, ct);
             }
 
             db.Outbox.Add(ToRow(entry));
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            try
-            {
-                await transaction.RollbackAsync(cancellationToken);
-            }
-            catch
-            {
-                // Keep the original failure. The transaction still rolls back when disposed.
-            }
-
-            throw;
-        }
+        }, cancellationToken);
     }
 
     public async Task ApplyBulkItemMutationsAsync(
@@ -450,46 +411,25 @@ public sealed class SqliteBoardLocalStore(
         IReadOnlyList<Guid>? supersededOutboxIds = null,
         CancellationToken cancellationToken = default)
     {
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
+        await RunInTransactionAsync(async (db, ct) =>
         {
             if (upsertRows.Count > 0)
             {
                 var upsertIds = upsertRows.Select(r => r.Id).Distinct().ToList();
-                var existingById = new Dictionary<Guid, LocalBoardItemRow>(upsertIds.Count);
-                foreach (var idChunk in Chunk(upsertIds, 500))
-                {
-                    var found = await db.BoardItems
-                        .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                        .ToListAsync(cancellationToken);
-                    foreach (var entity in found)
-                    {
-                        existingById[entity.Id] = entity;
-                    }
-                }
-
+                var existingById = await LoadItemsByIdAsync(db, userKey: null, upsertIds, ct);
                 foreach (var row in upsertRows)
                 {
-                    if (existingById.TryGetValue(row.Id, out var existing))
-                    {
-                        existing.CopyFrom(row);
-                        existing.AwaitingServerCreate = row.AwaitingServerCreate;
-                    }
-                    else
-                    {
-                        db.BoardItems.Add(LocalBoardItemRow.From(row));
-                    }
+                    UpsertRow(db, row, existingById);
                 }
             }
 
             if (deleteItemIds.Count > 0)
             {
-                foreach (var idChunk in Chunk(deleteItemIds, 500))
+                foreach (var idChunk in deleteItemIds.Chunk(500))
                 {
                     var toRemove = await db.BoardItems
                         .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                        .ToListAsync(cancellationToken);
+                        .ToListAsync(ct);
                     if (toRemove.Count > 0)
                     {
                         db.BoardItems.RemoveRange(toRemove);
@@ -504,34 +444,18 @@ public sealed class SqliteBoardLocalStore(
 
             if (supersededOutboxIds is { Count: > 0 })
             {
-                foreach (var idChunk in Chunk(supersededOutboxIds, 500))
+                foreach (var idChunk in supersededOutboxIds.Chunk(500))
                 {
                     var dead = await db.Outbox
                         .Where(x => idChunk.Contains(x.OperationId))
-                        .ToListAsync(cancellationToken);
+                        .ToListAsync(ct);
                     if (dead.Count > 0)
                     {
                         db.Outbox.RemoveRange(dead);
                     }
                 }
             }
-
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch
-        {
-            try
-            {
-                await transaction.RollbackAsync(cancellationToken);
-            }
-            catch
-            {
-                // Keep the original failure. The transaction still rolls back when disposed.
-            }
-
-            throw;
-        }
+        }, cancellationToken);
     }
 
     public async Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
@@ -559,17 +483,7 @@ public sealed class SqliteBoardLocalStore(
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var ids = entries.Select(e => e.OperationId).Distinct().ToList();
-        var existingById = new Dictionary<Guid, BoardOutboxRow>();
-        foreach (var idChunk in Chunk(ids, 500))
-        {
-            var rows = await db.Outbox
-                .Where(o => idChunk.Contains(o.OperationId))
-                .ToListAsync(cancellationToken);
-            foreach (var row in rows)
-            {
-                existingById[row.OperationId] = row;
-            }
-        }
+        var existingById = await LoadOutboxByIdAsync(db, ids, cancellationToken);
 
         foreach (var entry in entries)
         {
@@ -685,6 +599,33 @@ public sealed class SqliteBoardLocalStore(
         LastError = entry.LastError,
         LastFailureWasTransient = entry.LastFailureWasTransient
     };
+
+    private async Task RunInTransactionAsync(
+        Func<LocalBoardDbContext, CancellationToken, Task> operation,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await operation(db, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            catch
+            {
+                // Keep the original failure. The transaction still rolls back when disposed.
+            }
+
+            throw;
+        }
+    }
 
     private static async Task EnsureSqliteBoardColumnsAsync(
         LocalBoardDbContext db,
@@ -839,14 +780,6 @@ public sealed class SqliteBoardLocalStore(
 
         var value = await cmd.ExecuteScalarAsync(cancellationToken);
         return value is null ? 0 : Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    private static IEnumerable<IReadOnlyList<T>> Chunk<T>(IReadOnlyList<T> source, int size)
-    {
-        for (var i = 0; i < source.Count; i += size)
-        {
-            yield return source.Skip(i).Take(Math.Min(size, source.Count - i)).ToList();
-        }
     }
 
     private static async Task<HashSet<string>> GetTableColumnsAsync(

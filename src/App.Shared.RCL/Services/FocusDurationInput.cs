@@ -185,7 +185,7 @@ public static partial class FocusDurationInput
             return false;
         }
 
-        return Assign(ref duration, TryFromTotalSeconds(sec, out var d) ? d : null);
+        return TryFromTotalSeconds(sec, out duration);
     }
 
     private static bool TryParseMinutesAndSeconds(Match m, ref TimeSpan? duration)
@@ -201,7 +201,7 @@ public static partial class FocusDurationInput
             return false;
         }
 
-        return Assign(ref duration, TryFromTotalSeconds(min * 60L + sec, out var d) ? d : null);
+        return TryFromTotalSeconds(min * 60L + sec, out duration);
     }
 
     private static bool TryParseMinutesOnly(Match m, ref TimeSpan? duration)
@@ -211,7 +211,7 @@ public static partial class FocusDurationInput
             return false;
         }
 
-        return Assign(ref duration, TryFromTotalSeconds(mins * 60L, out var d) ? d : null);
+        return TryFromTotalSeconds(mins * 60L, out duration);
     }
 
     private static bool TryParseSuffixedHours(Match m, ref TimeSpan? duration)
@@ -231,7 +231,7 @@ public static partial class FocusDurationInput
             return false;
         }
 
-        return Assign(ref duration, TryFromTotalSeconds(plainMins * 60L, out var plainDuration) ? plainDuration : null);
+        return TryFromTotalSeconds(plainMins * 60L, out duration);
     }
 
     private static bool TryParseHms(Match m, string hGroup, string? minGroup, string? secGroup, ref TimeSpan? duration)
@@ -256,18 +256,6 @@ public static partial class FocusDurationInput
         }
 
         return TryValidateAndCreate(h, min, sec, out duration);
-    }
-
-    private static bool Assign(ref TimeSpan? slot, TimeSpan? value)
-    {
-        if (value is not { } v || v <= TimeSpan.Zero)
-        {
-            return false;
-        }
-
-        v = Clamp(v);
-        slot = v;
-        return true;
     }
 
     private static bool TryValidateAndCreate(int h, int m, int sec, out TimeSpan? duration)

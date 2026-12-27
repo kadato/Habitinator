@@ -21,13 +21,15 @@ public sealed class LocalFirstRemoteStore<T>(
     Func<string, T> readLocal,
     Action<string, T> writeLocal,
     Func<T, string> serialize,
-    ILogger logger) : IDisposable
+    ILogger logger,
+    Func<string, string?>? readLocalRaw = null) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Func<string, T> _readLocal = readLocal;
     private readonly Action<string, T> _writeLocal = writeLocal;
     private readonly Func<T, string> _serialize = serialize;
     private readonly ILogger _logger = logger;
+    private readonly Func<string, string?>? _readLocalRaw = readLocalRaw;
 
     public T GetLocal(string key)
     {
@@ -41,6 +43,29 @@ public sealed class LocalFirstRemoteStore<T>(
         try
         {
             _writeLocal(key, value);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Persists locally only when the local raw value still matches <paramref name="expectedRaw"/>.</summary>
+    public async Task<bool> WriteLocalIfUnchangedAsync(string key, string? expectedRaw, T value, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var unchanged = _readLocalRaw is not null
+                ? string.Equals(_readLocalRaw(key), expectedRaw, StringComparison.Ordinal)
+                : expectedRaw is not null && string.Equals(_serialize(_readLocal(key)), expectedRaw, StringComparison.Ordinal);
+            if (!unchanged)
+            {
+                return false;
+            }
+
+            _writeLocal(key, value);
+            return true;
         }
         finally
         {

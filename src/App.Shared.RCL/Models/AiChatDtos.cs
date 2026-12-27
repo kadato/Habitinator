@@ -19,16 +19,6 @@ public sealed class AiChatMessage
     public static AiChatMessage User(string content) => new() { Role = "user", Content = content };
 
     public static AiChatMessage Assistant(string content, string? model = null) => new() { Role = "assistant", Content = content, Model = model };
-
-    public static AiChatMessage System(string content) => new() { Role = "system", Content = content };
-
-    public static AiChatMessage Tool(string toolCallId, string name, string content) => new()
-    {
-        Role = "tool",
-        ToolCallId = toolCallId,
-        Name = name,
-        Content = content
-    };
 }
 
 public sealed class AiToolCall

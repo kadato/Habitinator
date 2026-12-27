@@ -171,10 +171,22 @@ internal sealed partial class TimerPaletteCommands
                 Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"])
         };
 
+        App.Shared.RCL.Models.BoardSnapshot? snapshot = null;
         try
         {
-            var snapshot = await _boardData.GetSnapshotAsync();
+            snapshot = await _boardData.GetSnapshotAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            await _notifier.NotifyAsync(Loc.Board["Couldn't load board. Try again."], Severity.Warning);
+        }
 
+        if (snapshot is not null)
+        {
             foreach (var h in snapshot.Habits)
             {
                 targets.Add(new CommandItem(
@@ -213,10 +225,6 @@ internal sealed partial class TimerPaletteCommands
                     ChildrenProvider: () => Task.FromResult(GetDurationsForTargetAndMode(isPomodoro, "Todo", t.Title, t.Id, t.Title)),
                     Keywords: [KwTodo, t.Title]));
             }
-        }
-        catch
-        {
-            // Best effort.
         }
 
         return targets;
@@ -334,6 +342,8 @@ internal sealed partial class TimerPaletteCommands
 
     private void ApplyTarget(string? targetType, string? targetTitle, Guid? boardItemId, string displayLabel)
     {
+        // Starting a new session from the wizard replaces any active or paused one.
+        _timer.ResetSession();
         if (targetType is not null && targetTitle is not null)
         {
             _timer.SelectTarget(targetType, targetTitle, boardItemId);

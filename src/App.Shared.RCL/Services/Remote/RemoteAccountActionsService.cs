@@ -24,34 +24,15 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
             return;
         }
 
-        var detail = Loc.System["Password change failed. Check your current password."];
-        try
-        {
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
-            var root = doc.RootElement;
-            if (root.TryGetProperty("detail", out var element)
-                && element.ValueKind == JsonValueKind.String
-                && element.GetString() is { Length: > 0 } serverDetail)
-            {
-                detail = serverDetail;
-            }
-            else if (root.TryGetProperty("errors", out var errors)
-                && errors.ValueKind == JsonValueKind.Object
-                && errors.TryGetProperty("NewPassword", out var newPasswordErrors)
-                && newPasswordErrors.ValueKind == JsonValueKind.Array
-                && newPasswordErrors.GetArrayLength() > 0)
-            {
-                // Model validation runs before the endpoint, so a short new password
-                // never reaches Identity. Give the user a plain sentence instead of
-                // the framework's field-name message.
-                detail = Loc.System["New password must be at least 8 characters."];
-            }
-        }
-        catch
-        {
-            // Keep the default message when the body is missing or malformed.
-        }
-
+        // Model validation runs before the endpoint, so a short new password
+        // never reaches Identity. Give the user a plain sentence instead of
+        // the framework's field-name message.
+        var detail = await ReadErrorDetailAsync(
+            res,
+            Loc.System["Password change failed. Check your current password."],
+            "NewPassword",
+            Loc.System["New password must be at least 8 characters."],
+            cancellationToken);
         throw new InvalidOperationException(detail);
     }
 
@@ -67,10 +48,26 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
             return;
         }
 
-        var detail = Loc.System["Account deletion failed. Check your current password."];
+        var detail = await ReadErrorDetailAsync(
+            res,
+            Loc.System["Account deletion failed. Check your current password."],
+            "Password",
+            Loc.System["Enter your current password."],
+            cancellationToken);
+        throw new InvalidOperationException(detail);
+    }
+
+    private static async Task<string> ReadErrorDetailAsync(
+        HttpResponseMessage response,
+        string defaultMessage,
+        string fieldKey,
+        string fieldMessage,
+        CancellationToken cancellationToken)
+    {
+        var detail = defaultMessage;
         try
         {
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(cancellationToken));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             var root = doc.RootElement;
             if (root.TryGetProperty("detail", out var element)
                 && element.ValueKind == JsonValueKind.String
@@ -80,19 +77,23 @@ public sealed class RemoteAccountActionsService : IAccountActionsService
             }
             else if (root.TryGetProperty("errors", out var errors)
                 && errors.ValueKind == JsonValueKind.Object
-                && errors.TryGetProperty("Password", out var passwordErrors)
-                && passwordErrors.ValueKind == JsonValueKind.Array
-                && passwordErrors.GetArrayLength() > 0)
+                && errors.TryGetProperty(fieldKey, out var fieldErrors)
+                && fieldErrors.ValueKind == JsonValueKind.Array
+                && fieldErrors.GetArrayLength() > 0)
             {
-                detail = Loc.System["Enter your current password."];
+                detail = fieldMessage;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
             // Keep the default message when the body is missing or malformed.
         }
 
-        throw new InvalidOperationException(detail);
+        return detail;
     }
 
     public async Task<CreateMcpTokenResponse> CreateMcpTokenAsync(CreateMcpTokenRequest? request = null, CancellationToken cancellationToken = default)

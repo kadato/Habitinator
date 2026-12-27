@@ -124,22 +124,22 @@ public sealed partial class LocalFirstBoardDataService(
         // Another tab changed IndexedDB. Drop the warm snapshot so the next read reloads
         // the mirror, then ask the board to repaint through the existing refresh path.
         _cache.Invalidate();
-        _ = NotifyExternalStoreChangeAsync();
+        _ = NotifyBoardRefreshAsync("Refreshing the board after another tab's change failed.");
     }
 
-    private async Task NotifyExternalStoreChangeAsync()
+    private async Task NotifyBoardRefreshAsync(string failureMessage, CancellationToken cancellationToken = default)
     {
         try
         {
             var refresh = services.GetService<RemoteBoardRefreshService>();
             if (refresh is not null)
             {
-                await refresh.NotifyFromRemoteAsync();
+                await refresh.NotifyFromRemoteAsync(cancellationToken);
             }
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Refreshing the board after another tab's change failed.");
+            logger.LogDebug(ex, "{Message}", failureMessage);
         }
     }
 
@@ -327,28 +327,24 @@ public sealed partial class LocalFirstBoardDataService(
     {
         await store.EnsureReadyAsync(cancellationToken);
         var userKey = await users.GetUserKeyAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(userKey))
+
+        IReadOnlyList<BoardLocalRow> items;
+        string resolvedUserKey;
+        await _gate.WaitAsync(cancellationToken);
+        try
         {
-            try
+            if (string.IsNullOrWhiteSpace(userKey))
             {
                 userKey = (await store.GetMetaAsync(cancellationToken)).BoundUserKey;
-            }
-            catch
-            {
-                userKey = null;
             }
 
             if (string.IsNullOrWhiteSpace(userKey))
             {
                 return [];
             }
-        }
 
-        IReadOnlyList<BoardLocalRow> items;
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            items = await store.ListItemsAsync(userKey, includeArchived: false, cancellationToken);
+            resolvedUserKey = userKey;
+            items = await store.ListItemsAsync(resolvedUserKey, includeArchived: false, cancellationToken);
         }
         finally
         {
@@ -362,7 +358,7 @@ public sealed partial class LocalFirstBoardDataService(
 
         if (!users.IsLocalOnly && !syncStatus.IsPaused && !syncStatus.IsOffline)
         {
-            RequestStreakRefresh(userKey);
+            RequestStreakRefresh(resolvedUserKey);
         }
 
         return local;
@@ -413,10 +409,12 @@ public sealed partial class LocalFirstBoardDataService(
             }
 
             var pendingIds = await CollectPendingStreakIdsAsync(userKey, CancellationToken.None);
-            var (_, changedRows) = ComputeMergedStreakMap(items, remoteMap, pendingIds);
+            var changedRows = ComputeMergedStreakMap(items, remoteMap, pendingIds);
             if (await PersistStreakCorrectionsAsync(changedRows))
             {
-                await NotifyStreaksRefreshedAsync();
+                await NotifyBoardRefreshAsync(
+                    "Notifying the board after a streak refresh failed.",
+                    CancellationToken.None);
             }
         }
         catch (OperationCanceledException)
@@ -430,22 +428,6 @@ public sealed partial class LocalFirstBoardDataService(
         finally
         {
             Interlocked.Exchange(ref _streakRefreshRunning, 0);
-        }
-    }
-
-    private async Task NotifyStreaksRefreshedAsync()
-    {
-        try
-        {
-            var refresh = services.GetService<RemoteBoardRefreshService>();
-            if (refresh is not null)
-            {
-                await refresh.NotifyFromRemoteAsync(CancellationToken.None);
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Notifying the board after a streak refresh failed.");
         }
     }
 
@@ -469,7 +451,7 @@ public sealed partial class LocalFirstBoardDataService(
         }
     }
 
-    private static (Dictionary<Guid, int> Merged, List<BoardLocalRow> Changed) ComputeMergedStreakMap(
+    private static List<BoardLocalRow> ComputeMergedStreakMap(
         IReadOnlyList<BoardLocalRow> items,
         Dictionary<Guid, int> remoteMap,
         HashSet<Guid> pendingIds)
@@ -477,37 +459,22 @@ public sealed partial class LocalFirstBoardDataService(
         // Pending outbox ops mean the server has not seen our latest optimistic
         // streak yet. Keep the local Counter for those items so a retro check-in
         // does not flicker back to the pre-sync value.
-        var merged = new Dictionary<Guid, int>(remoteMap.Count);
         List<BoardLocalRow> changed = [];
         foreach (var row in items.Where(x => x.Section == BoardSection.Daily))
         {
             if (pendingIds.Contains(row.Id))
             {
-                merged[row.Id] = row.Counter;
                 continue;
             }
 
-            if (remoteMap.TryGetValue(row.Id, out var streak))
+            if (remoteMap.TryGetValue(row.Id, out var streak) && row.Counter != streak)
             {
-                merged[row.Id] = streak;
-                if (row.Counter != streak)
-                {
-                    row.Counter = streak;
-                    changed.Add(row);
-                }
-            }
-            else
-            {
-                merged[row.Id] = row.Counter;
+                row.Counter = streak;
+                changed.Add(row);
             }
         }
 
-        foreach (var kvp in remoteMap.Where(kvp => !merged.ContainsKey(kvp.Key)))
-        {
-            merged[kvp.Key] = kvp.Value;
-        }
-
-        return (merged, changed);
+        return changed;
     }
 
     private async Task<bool> PersistStreakCorrectionsAsync(List<BoardLocalRow> changedRows)

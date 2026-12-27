@@ -33,9 +33,6 @@ internal sealed class FakeJsRuntime : IJSRuntime
         object? result = null;
         switch (identifier)
         {
-            case "habBoardStore.save" when args is { Length: > 0 } && args[0] is string raw:
-                ApplySave(raw);
-                break;
             case "habBoardStore.saveParts" when args is { Length: >= 10 }:
                 ApplySaveParts(args);
                 break;
@@ -123,14 +120,6 @@ internal sealed class FakeJsRuntime : IJSRuntime
         }
 
         return ValueTask.FromResult((TValue)result!);
-    }
-
-    private void ApplySave(string raw)
-    {
-        var payload = SharedJson.Deserialize<BoardLocalPersist>(raw)
-            ?? throw new InvalidOperationException("The save payload did not parse.");
-
-        ApplyPersist(payload);
     }
 
     private void ApplySaveParts(object?[] args)
@@ -221,7 +210,8 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 {
                     BoundUserKey = meta.BoundUserKey,
                     LastSyncCursorUtc = meta.LastSyncCursorUtc,
-                    LastFullMirrorUtc = meta.LastFullMirrorUtc
+                    LastFullMirrorUtc = meta.LastFullMirrorUtc,
+                    LastSyncedUtc = meta.LastSyncedUtc
                 };
             }
         }
@@ -265,7 +255,8 @@ internal sealed class FakeJsRuntime : IJSRuntime
                 {
                     BoundUserKey = _meta.BoundUserKey,
                     LastSyncCursorUtc = _meta.LastSyncCursorUtc,
-                    LastFullMirrorUtc = _meta.LastFullMirrorUtc
+                    LastFullMirrorUtc = _meta.LastFullMirrorUtc,
+                    LastSyncedUtc = _meta.LastSyncedUtc
                 }));
         }
     }

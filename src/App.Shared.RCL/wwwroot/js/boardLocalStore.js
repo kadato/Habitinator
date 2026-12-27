@@ -47,6 +47,9 @@ globalThis.habBoardStore = (function () {
       } catch (err) {
         reject(err);
       }
+    }).catch(function (err) {
+      dbPromise = null;
+      throw err;
     });
 
     return dbPromise;
@@ -375,7 +378,9 @@ globalThis.habBoardStore = (function () {
             items.delete(id);
           }
         });
-        opts.writeItems(items);
+        if (opts.writeItems) {
+          opts.writeItems(items);
+        }
 
         if (opts.replaceOutbox) {
           outbox.clear();
@@ -386,10 +391,14 @@ globalThis.habBoardStore = (function () {
             outbox.delete(id);
           }
         });
-        opts.writeOutbox(outbox);
+        if (opts.writeOutbox) {
+          opts.writeOutbox(outbox);
+        }
 
         if (kv) {
-          opts.writeMeta(kv);
+          if (opts.writeMeta) {
+            opts.writeMeta(kv);
+          }
           if (!legacyChecked || opts.clearAll) {
             kv.put("1", READY_KEY);
           }
@@ -593,27 +602,8 @@ globalThis.habBoardStore = (function () {
       preloadPartsPromise = null;
       try {
         const db = await openDb();
-        await new Promise(function (resolve, reject) {
-          var tx;
-          try {
-            tx = db.transaction([ITEM_STORE, OUTBOX_STORE, LEGACY_STORE], "readwrite");
-          } catch (err) {
-            reject(err);
-            return;
-          }
-
-          var txItems = tx.objectStore(ITEM_STORE);
-          var txOutbox = tx.objectStore(OUTBOX_STORE);
-          var kv = tx.objectStore(LEGACY_STORE);
-          txItems.clear();
-          txOutbox.clear();
-          kv.delete(META_KEY);
-          clearLegacyStore(kv);
-          kv.put("1", READY_KEY);
-          txDone(tx).then(resolve, reject);
-        });
+        await writeStoreChanges(db, { clearAll: true });
         legacyChecked = true;
-        lsClear();
       } catch (err) {
         lsClear();
         throw err;

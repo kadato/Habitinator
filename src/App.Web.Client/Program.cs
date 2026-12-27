@@ -43,6 +43,7 @@ builder.Services.AddScoped<WasmAuthenticationStateProvider>();
 builder.Services.AddScoped<AuthenticationStateProvider>(
     sp => sp.GetRequiredService<WasmAuthenticationStateProvider>());
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<ClientSessionActions>();
 
 // Shared client services. WebAssembly scopes live for the app lifetime.
 builder.Services.AddHabitinatorClientCore(
@@ -71,8 +72,11 @@ try
         await js.InvokeVoidAsync("habitinatorSetWasmLoaded");
     }
 }
-catch
+catch (Exception ex)
 {
-    // Safeguard
+    // Culture and JS interop are best effort; keep starting the app if a helper is missing.
+    host.Services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("App.Web.Client.Startup")
+        .LogWarning(ex, "Startup culture or WASM-loaded notification failed.");
 }
 await host.RunAsync();

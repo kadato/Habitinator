@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.Remote;
 
@@ -21,13 +19,7 @@ public sealed partial class LocalFirstBoardDataService
             var userKey = await ResolveAuthedUserKeyAsync(cancellationToken);
             if (userKey is null)
             {
-                var meta = await store.GetMetaAsync(cancellationToken);
-                if (string.IsNullOrEmpty(meta.BoundUserKey))
-                {
-                    return [];
-                }
-
-                userKey = meta.BoundUserKey;
+                return [];
             }
 
             return (await store.ListOutboxAsync(userKey, cancellationToken))

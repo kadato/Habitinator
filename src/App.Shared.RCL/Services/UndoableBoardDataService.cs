@@ -117,12 +117,16 @@ public sealed class UndoableBoardDataService : IBoardDataService
                 $"Move \"{item.Title}\" to {SectionName(targetSection)}",
                 async () =>
                 {
-                    await MoveBackAsync(targetSection, section, itemId);
+                    var fromSection = targetSection;
+                    var toSection = section;
+                    await _inner.MoveItemAsync(fromSection, toSection, itemId, CancellationToken.None);
                     await RestoreSectionFieldsAsync(item);
                 },
                 async () =>
                 {
-                    await _inner.MoveItemAsync(section, targetSection, itemId, CancellationToken.None);
+                    var fromSection = section;
+                    var toSection = targetSection;
+                    await _inner.MoveItemAsync(fromSection, toSection, itemId, CancellationToken.None);
                     await RestoreSectionFieldsAsync(result);
                 },
                 [ItemKey(itemId)],
@@ -130,9 +134,6 @@ public sealed class UndoableBoardDataService : IBoardDataService
         }
         return result;
     }
-
-    private Task<BoardItem?> MoveBackAsync(BoardSection fromSection, BoardSection toSection, Guid itemId) =>
-        _inner.MoveItemAsync(fromSection, toSection, itemId, CancellationToken.None);
 
     public async Task<int> DeleteItemsAsync(
         IReadOnlyList<BulkItemRef> items,
@@ -223,7 +224,7 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     $"Move \"{item.Title}\" to {SectionName(targetSection)}",
                     async () =>
                     {
-                        await MoveBackAsync(targetSection, item.Section, item.Id);
+                        await _inner.MoveItemAsync(targetSection, item.Section, item.Id, CancellationToken.None);
                         await RestoreSectionFieldsAsync(item);
                     },
                     async () =>
@@ -287,17 +288,12 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     continue;
                 }
 
-                var args = UpdateTodoArgs.From(after);
-                var (undoDiff, redoDiff) = DiffTodo(before, args);
-                if (undoDiff.Count > 0)
-                {
-                    RegisterReplayUndo(
-                        $"Edit \"{before.Title}\"",
-                        () => ApplyTodoEditAsync(before.Id, undoDiff),
-                        () => ApplyTodoEditAsync(before.Id, redoDiff),
-                        KeysFor(before.Id, undoDiff),
-                        new UndoReplayTarget(before.Id, BoardSection.Todo, before, after));
-                }
+                RegisterFieldEditUndo(
+                    before,
+                    after,
+                    BoardSection.Todo,
+                    DiffTodo(before, UpdateTodoArgs.From(after)),
+                    ApplyTodoEditAsync);
             }
         }
 
@@ -309,48 +305,51 @@ public sealed class UndoableBoardDataService : IBoardDataService
         switch (before)
         {
             case HabitItem habit when after is HabitItem updatedHabit:
-                var hArgs = UpdateHabitArgs.From(updatedHabit);
-                var (hUndo, hRedo) = DiffHabit(habit, hArgs);
-                if (hUndo.Count > 0)
-                {
-                    RegisterReplayUndo(
-                        $"Edit \"{before.Title}\"",
-                        () => ApplyHabitEditAsync(before.Id, hUndo),
-                        () => ApplyHabitEditAsync(before.Id, hRedo),
-                        KeysFor(before.Id, hUndo),
-                        new UndoReplayTarget(before.Id, BoardSection.Habit, before, after));
-                }
-
+                RegisterFieldEditUndo(
+                    before,
+                    after,
+                    BoardSection.Habit,
+                    DiffHabit(habit, UpdateHabitArgs.From(updatedHabit)),
+                    ApplyHabitEditAsync);
                 break;
             case DailyItem daily when after is DailyItem updatedDaily:
-                var dArgs = UpdateDailyArgs.From(updatedDaily);
-                var (dUndo, dRedo) = DiffDaily(daily, dArgs);
-                if (dUndo.Count > 0)
-                {
-                    RegisterReplayUndo(
-                        $"Edit \"{before.Title}\"",
-                        () => ApplyDailyEditAsync(before.Id, dUndo),
-                        () => ApplyDailyEditAsync(before.Id, dRedo),
-                        KeysFor(before.Id, dUndo),
-                        new UndoReplayTarget(before.Id, BoardSection.Daily, before, after));
-                }
-
+                RegisterFieldEditUndo(
+                    before,
+                    after,
+                    BoardSection.Daily,
+                    DiffDaily(daily, UpdateDailyArgs.From(updatedDaily)),
+                    ApplyDailyEditAsync);
                 break;
             case TodoItem todo when after is TodoItem updatedTodo:
-                var tArgs = UpdateTodoArgs.From(updatedTodo);
-                var (tUndo, tRedo) = DiffTodo(todo, tArgs);
-                if (tUndo.Count > 0)
-                {
-                    RegisterReplayUndo(
-                        $"Edit \"{before.Title}\"",
-                        () => ApplyTodoEditAsync(before.Id, tUndo),
-                        () => ApplyTodoEditAsync(before.Id, tRedo),
-                        KeysFor(before.Id, tUndo),
-                        new UndoReplayTarget(before.Id, BoardSection.Todo, before, after));
-                }
-
+                RegisterFieldEditUndo(
+                    before,
+                    after,
+                    BoardSection.Todo,
+                    DiffTodo(todo, UpdateTodoArgs.From(updatedTodo)),
+                    ApplyTodoEditAsync);
                 break;
         }
+    }
+
+    private void RegisterFieldEditUndo(
+        BoardItem before,
+        BoardItem after,
+        BoardSection section,
+        (Dictionary<string, object?> Undo, Dictionary<string, object?> Redo) diff,
+        Func<Guid, Dictionary<string, object?>, Task> apply)
+    {
+        var (undoDiff, redoDiff) = diff;
+        if (undoDiff.Count == 0)
+        {
+            return;
+        }
+
+        RegisterReplayUndo(
+            $"Edit \"{before.Title}\"",
+            () => apply(before.Id, undoDiff),
+            () => apply(before.Id, redoDiff),
+            KeysFor(before.Id, undoDiff),
+            new UndoReplayTarget(before.Id, section, before, after));
     }
 
     private async Task<Dictionary<Guid, BoardItem>> LookupItemsByIdAsync(
@@ -485,7 +484,13 @@ public sealed class UndoableBoardDataService : IBoardDataService
             case DailyItem daily:
                 await _inner.UpdateDailyAsync(
                     item.Id,
-                    UpdateDailyArgs.From(daily),
+                    UpdateDailyArgs.From(daily) with
+                    {
+                        RestoreOccurrenceState = true,
+                        PostponedUntil = daily.DailyPostponedUntil,
+                        PostponedFrom = daily.DailyPostponedFrom,
+                        SkippedOn = daily.DailySkippedOn
+                    },
                     CancellationToken.None);
                 if (daily.IsCompleted)
                 {
@@ -597,19 +602,40 @@ public sealed class UndoableBoardDataService : IBoardDataService
             CancellationToken.None);
     }
 
-    public async Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default)
+    public Task<HabitItem?> IncrementHabitPlusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        IncrementHabitAsync(
+            itemId,
+            "Incremented",
+            _inner.IncrementHabitPlusAsync,
+            habit => UpdateHabitArgs.From(habit) with { Counter = Math.Max(0, habit.Counter - 1) },
+            cancellationToken);
+
+    public Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default) =>
+        IncrementHabitAsync(
+            itemId,
+            "Decremented",
+            _inner.IncrementHabitMinusAsync,
+            habit => UpdateHabitArgs.From(habit) with { NegativeCounter = Math.Max(0, habit.NegativeCounter - 1) },
+            cancellationToken);
+
+    private async Task<HabitItem?> IncrementHabitAsync(
+        Guid itemId,
+        string verb,
+        Func<Guid, CancellationToken, Task<HabitItem?>> increment,
+        Func<HabitItem, UpdateHabitArgs> buildUndoArgs,
+        CancellationToken cancellationToken)
     {
         var item = await FindItemAsync(itemId, cancellationToken);
         if (item is null)
         {
-            return await _inner.IncrementHabitPlusAsync(itemId, cancellationToken);
+            return await increment(itemId, cancellationToken);
         }
 
-        var result = await _inner.IncrementHabitPlusAsync(itemId, cancellationToken);
+        var result = await increment(itemId, cancellationToken);
         if (result is not null && !_undoService.IsUndoing)
         {
             RegisterReplayUndo(
-                $"Incremented \"{item.Title}\"",
+                $"{verb} \"{item.Title}\"",
                 async () =>
                 {
                     var current = await FindItemAsync(itemId, CancellationToken.None);
@@ -617,47 +643,13 @@ public sealed class UndoableBoardDataService : IBoardDataService
                     {
                         await _inner.UpdateHabitAsync(
                             itemId,
-                            UpdateHabitArgs.From(habit) with { Counter = Math.Max(0, habit.Counter - 1) },
+                            buildUndoArgs(habit),
                             CancellationToken.None);
                     }
                 },
                 async () =>
                 {
-                    await _inner.IncrementHabitPlusAsync(itemId, CancellationToken.None);
-                },
-                [$"item:{itemId:N}:counter"],
-                new UndoReplayTarget(itemId, BoardSection.Habit, item, result));
-        }
-        return result;
-    }
-
-    public async Task<HabitItem?> IncrementHabitMinusAsync(Guid itemId, CancellationToken cancellationToken = default)
-    {
-        var item = await FindItemAsync(itemId, cancellationToken);
-        if (item is null)
-        {
-            return await _inner.IncrementHabitMinusAsync(itemId, cancellationToken);
-        }
-
-        var result = await _inner.IncrementHabitMinusAsync(itemId, cancellationToken);
-        if (result is not null && !_undoService.IsUndoing)
-        {
-            RegisterReplayUndo(
-                $"Decremented \"{item.Title}\"",
-                async () =>
-                {
-                    var current = await FindItemAsync(itemId, CancellationToken.None);
-                    if (current is HabitItem habit)
-                    {
-                        await _inner.UpdateHabitAsync(
-                            itemId,
-                            UpdateHabitArgs.From(habit) with { NegativeCounter = Math.Max(0, habit.NegativeCounter - 1) },
-                            CancellationToken.None);
-                    }
-                },
-                async () =>
-                {
-                    await _inner.IncrementHabitMinusAsync(itemId, CancellationToken.None);
+                    await increment(itemId, CancellationToken.None);
                 },
                 [$"item:{itemId:N}:counter"],
                 new UndoReplayTarget(itemId, BoardSection.Habit, item, result));
@@ -1010,9 +1002,8 @@ public sealed class UndoableBoardDataService : IBoardDataService
                 return currentJson;
             }
 
-            rows[i] = diff[key] is ChecklistLineState state
-                ? rows[i] with { IsDone = state.IsDone, DoneOn = state.DoneOn }
-                : rows[i] with { IsDone = DiffCast(diff[key], rows[i].IsDone) };
+            var state = (ChecklistLineState)diff[key]!;
+            rows[i] = rows[i] with { IsDone = state.IsDone, DoneOn = state.DoneOn };
         }
 
         return DailyChecklistJson.Serialize(rows);

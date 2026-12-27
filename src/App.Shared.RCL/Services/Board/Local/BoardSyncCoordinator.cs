@@ -33,10 +33,11 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     private readonly IBoardSyncLeaseProvider? _leaseProvider;
     private readonly TimeSpan _onDemandEditDebounce;
     private readonly SemaphoreSlim _run = new(1, 1);
+    private readonly Lock _lifecycleLock = new();
     private readonly CancellationTokenSource _appStopping = new();
-    private readonly Channel<SyncRequest> _syncChannel = Channel.CreateBounded<SyncRequest>(new BoundedChannelOptions(1)
+    private readonly Channel<SyncRequest> _syncChannel = Channel.CreateUnbounded<SyncRequest>(new UnboundedChannelOptions
     {
-        FullMode = BoundedChannelFullMode.DropOldest
+        SingleReader = true
     });
     private volatile bool _isActive = true;
     private int _started;
@@ -91,20 +92,24 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     /// </summary>
     public void Start()
     {
-        if (_disposed || Interlocked.Exchange(ref _started, 1) == 1)
+        lock (_lifecycleLock)
         {
-            return;
-        }
+            if (_disposed || Interlocked.Exchange(ref _started, 1) == 1)
+            {
+                return;
+            }
 
-        _ = Task.Run(MonitorPeriodicLoopAsync, _appStopping.Token);
+            var token = _appStopping.Token;
+            _ = Task.Run(() => MonitorPeriodicLoopAsync(token), token);
+        }
     }
 
     /// <summary>Runs the periodic loop and observes failures instead of dropping the task.</summary>
-    private async Task MonitorPeriodicLoopAsync()
+    private async Task MonitorPeriodicLoopAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await PeriodicLoopAsync(_appStopping.Token);
+            await PeriodicLoopAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -252,6 +257,7 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         {
             _logger.LogDebug(ex, "Board sync tick failed.");
             _status.SetProblem(Loc.System["Couldn't sync."]);
+            await RefreshPendingCountAsync(cancellationToken);
         }
         finally
         {
@@ -382,22 +388,30 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         }
     }
 
-    private async Task FlushPendingQueuesAsync(CancellationToken cancellationToken)
+    private async Task<T> WithPendingQueueServicesAsync<T>(
+        Func<IUserActivityLogService?, INotificationSettingsService?, IUserPreferencesService?, Task<T>> action)
     {
         if (TryGetDirectService<IUserActivityLogService>(out var directActivity)
             && TryGetDirectService<INotificationSettingsService>(out var directNotifications)
             && TryGetDirectService<IUserPreferencesService>(out var directPrefs))
         {
-            await FlushPendingQueuesCoreAsync(directActivity, directNotifications, directPrefs, cancellationToken);
-            return;
+            return await action(directActivity, directNotifications, directPrefs);
         }
 
         await using var scope = _services.CreateAsyncScope();
-        await FlushPendingQueuesCoreAsync(
+        return await action(
             scope.ServiceProvider.GetService<IUserActivityLogService>(),
             scope.ServiceProvider.GetService<INotificationSettingsService>(),
-            scope.ServiceProvider.GetService<IUserPreferencesService>(),
-            cancellationToken);
+            scope.ServiceProvider.GetService<IUserPreferencesService>());
+    }
+
+    private async Task FlushPendingQueuesAsync(CancellationToken cancellationToken)
+    {
+        await WithPendingQueueServicesAsync(async (activityLog, notifications, preferences) =>
+        {
+            await FlushPendingQueuesCoreAsync(activityLog, notifications, preferences, cancellationToken);
+            return true;
+        });
     }
 
     private static async Task FlushPendingQueuesCoreAsync(
@@ -431,22 +445,9 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
             var settingsPending = 0;
             try
             {
-                if (TryGetDirectService<IUserActivityLogService>(out var directActivity)
-                    && TryGetDirectService<INotificationSettingsService>(out var directNotifications)
-                    && TryGetDirectService<IUserPreferencesService>(out var directPrefs))
-                {
-                    (activityPending, settingsPending) = await CountPendingQueuesAsync(
-                        directActivity, directNotifications, directPrefs, cancellationToken);
-                }
-                else
-                {
-                    await using var scope = _services.CreateAsyncScope();
-                    (activityPending, settingsPending) = await CountPendingQueuesAsync(
-                        scope.ServiceProvider.GetService<IUserActivityLogService>(),
-                        scope.ServiceProvider.GetService<INotificationSettingsService>(),
-                        scope.ServiceProvider.GetService<IUserPreferencesService>(),
-                        cancellationToken);
-                }
+                (activityPending, settingsPending) = await WithPendingQueueServicesAsync(
+                    (activityLog, notifications, preferences) =>
+                        CountPendingQueuesAsync(activityLog, notifications, preferences, cancellationToken));
             }
             catch (Exception ex)
             {
@@ -552,19 +553,19 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
                 else
                 {
                     using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    var channelTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
+                    var channelTask = _syncChannel.Reader.WaitToReadAsync(cts.Token).AsTask();
                     var delayTask = Task.Delay(nextDelay, cts.Token);
                     var completed = await Task.WhenAny(channelTask, delayTask);
-                    await cts.CancelAsync();
-
-                    if (completed == channelTask)
+                    if (completed == channelTask && await channelTask)
                     {
-                        var request = await channelTask;
+                        var request = await _syncChannel.Reader.ReadAsync(cancellationToken);
                         notifyOnProgress = request.NotifyOnProgress;
                         allowWhileHidden = request.AllowWhileHidden;
                         shouldDebounce = request.Debounce;
                         reevaluateOnly = request.ReevaluateScheduleOnly;
                     }
+
+                    await cts.CancelAsync();
                 }
 
                 if (reevaluateOnly)
@@ -610,17 +611,17 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         while (!cancellationToken.IsCancellationRequested)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            var nextRequestTask = _syncChannel.Reader.ReadAsync(cts.Token).AsTask();
+            var nextRequestTask = _syncChannel.Reader.WaitToReadAsync(cts.Token).AsTask();
             var debounceTask = Task.Delay(_onDemandEditDebounce, cts.Token);
             var winner = await Task.WhenAny(nextRequestTask, debounceTask);
-            await cts.CancelAsync();
-
-            if (winner != nextRequestTask)
+            if (winner != nextRequestTask || !await nextRequestTask)
             {
+                await cts.CancelAsync();
                 break;
             }
 
-            var next = await nextRequestTask;
+            var next = await _syncChannel.Reader.ReadAsync(cancellationToken);
+            await cts.CancelAsync();
             if (next.ReevaluateScheduleOnly)
             {
                 break;
@@ -700,16 +701,19 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_lifecycleLock)
         {
-            return;
-        }
+            if (_disposed)
+            {
+                return;
+            }
 
-        _disposed = true;
-        _pausePreference.ModeChanged -= OnSyncModeChanged;
-        _appStopping.Cancel();
-        _appStopping.Dispose();
-        _run.Dispose();
+            _disposed = true;
+            _pausePreference.ModeChanged -= OnSyncModeChanged;
+            _appStopping.Cancel();
+            _appStopping.Dispose();
+            _run.Dispose();
+        }
     }
 }
 #pragma warning restore S107

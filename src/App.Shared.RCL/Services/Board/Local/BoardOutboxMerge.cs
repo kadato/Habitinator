@@ -64,8 +64,8 @@ internal static class BoardOutboxMerge
         var merged = server.Clone();
         var kept = false;
 
-        kept |= PickText(merged, local, server, baseRow, row => row.Title, (row, value) => row.Title = value ?? string.Empty, localWins);
-        kept |= PickText(merged, local, server, baseRow, row => row.Notes, (row, value) => row.Notes = value, localWins);
+        kept |= Pick(merged, local, server, baseRow, row => (string?)row.Title, (row, value) => row.Title = value ?? string.Empty, localWins, TextEquals);
+        kept |= Pick(merged, local, server, baseRow, row => row.Notes, (row, value) => row.Notes = value, localWins, TextEquals);
 
         var mergedTags = MergeTags(baseRow.Tags, local.Tags, server.Tags);
         if (!string.Equals(mergedTags ?? string.Empty, server.Tags ?? string.Empty, StringComparison.Ordinal))
@@ -86,7 +86,7 @@ internal static class BoardOutboxMerge
         }
 
         kept |= Pick(merged, local, server, baseRow, row => row.Priority, (row, value) => row.Priority = value, localWins);
-        kept |= PickSortOrder(merged, local, server, baseRow, localWins);
+        kept |= Pick(merged, local, server, baseRow, row => row.SortOrder, (row, value) => row.SortOrder = value, localWins, NullableDoubleEquals);
 
         switch (kind)
         {
@@ -197,15 +197,17 @@ internal static class BoardOutboxMerge
         BoardLocalRow baseRow,
         Func<BoardLocalRow, T> get,
         Action<BoardLocalRow, T> set,
-        bool localWins)
+        bool localWins,
+        Func<T, T, bool>? equals = null)
     {
+        equals ??= static (a, b) => EqualityComparer<T>.Default.Equals(a, b);
         var baseline = get(baseRow);
         var localValue = get(local);
         var serverValue = get(server);
-        var localChanged = !EqualityComparer<T>.Default.Equals(localValue, baseline);
-        var serverChanged = !EqualityComparer<T>.Default.Equals(serverValue, baseline);
+        var localChanged = !equals(localValue, baseline);
+        var serverChanged = !equals(serverValue, baseline);
 
-        if (localChanged && (!serverChanged || localWins))
+        if (localChanged && (!serverChanged || localWins) && !equals(localValue, serverValue))
         {
             set(target, localValue);
             return true;
@@ -214,51 +216,8 @@ internal static class BoardOutboxMerge
         return false;
     }
 
-    private static bool PickText(
-        BoardLocalRow target,
-        BoardLocalRow local,
-        BoardLocalRow server,
-        BoardLocalRow baseRow,
-        Func<BoardLocalRow, string?> get,
-        Action<BoardLocalRow, string?> set,
-        bool localWins)
-    {
-        var baseline = get(baseRow) ?? string.Empty;
-        var localValue = get(local) ?? string.Empty;
-        var serverValue = get(server) ?? string.Empty;
-        var localChanged = !string.Equals(localValue, baseline, StringComparison.Ordinal);
-        var serverChanged = !string.Equals(serverValue, baseline, StringComparison.Ordinal);
-
-        if (localChanged && (!serverChanged || localWins))
-        {
-            set(target, get(local));
-            return true;
-        }
-
-        return false;
-    }
-
-    private static bool PickSortOrder(
-        BoardLocalRow target,
-        BoardLocalRow local,
-        BoardLocalRow server,
-        BoardLocalRow baseRow,
-        bool localWins)
-    {
-        var baseline = baseRow.SortOrder;
-        var localValue = local.SortOrder;
-        var serverValue = server.SortOrder;
-        var localChanged = !NullableDoubleEquals(localValue, baseline);
-        var serverChanged = !NullableDoubleEquals(serverValue, baseline);
-
-        if (localChanged && (!serverChanged || localWins))
-        {
-            target.SortOrder = localValue;
-            return true;
-        }
-
-        return false;
-    }
+    private static bool TextEquals(string? a, string? b) =>
+        string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.Ordinal);
 
     private static string? MergeTags(string? baseRaw, string? localRaw, string? serverRaw)
     {

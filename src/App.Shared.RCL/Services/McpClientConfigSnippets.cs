@@ -15,7 +15,7 @@ public static class McpClientConfigSnippets
 
     public static string ClaudeOAuth(string? endpoint)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         return $$"""
         {
           "mcpServers": {
@@ -29,13 +29,13 @@ public static class McpClientConfigSnippets
 
     public static string ClaudeCodeCliOAuth(string? endpoint)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         return $"claude mcp add habitinator {url}";
     }
 
     public static string OpenCodeOAuth(string? endpoint)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         return $$"""
         {
           "$schema": "https://opencode.ai/config.json",
@@ -54,7 +54,7 @@ public static class McpClientConfigSnippets
 
     public static string OpenCodeCliOAuth(string? endpoint)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         return $"opencode mcp add habitinator --url {url}";
     }
 
@@ -64,7 +64,7 @@ public static class McpClientConfigSnippets
 
     public static string Claude(string? endpoint, string? token)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = string.IsNullOrWhiteSpace(token) ? TokenPlaceholder : token;
         return $$"""
         {
@@ -82,14 +82,14 @@ public static class McpClientConfigSnippets
 
     public static string ClaudeCodeCli(string? endpoint, string? token)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = string.IsNullOrWhiteSpace(token) ? $"${EnvVarName}" : token;
         return $"claude mcp add habitinator {url} --header \"Authorization=Bearer {bearer}\"";
     }
 
     public static string OpenCode(string? endpoint, string? token, bool useEnvVar = false)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = ResolveBearer(token, useEnvVar, $"{{env:{EnvVarName}}}");
         return $$"""
         {
@@ -112,7 +112,7 @@ public static class McpClientConfigSnippets
 
     public static string OpenCodeCli(string? endpoint, string? token, bool useEnvVar = false)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = useEnvVar || string.IsNullOrWhiteSpace(token)
             ? $"{{env:{EnvVarName}}}"
             : token;
@@ -121,7 +121,7 @@ public static class McpClientConfigSnippets
 
     public static string Hermes(string? endpoint, string? token, bool useEnvVar = false)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = ResolveBearer(token, useEnvVar, $"${{{EnvVarName}}}");
         return $$"""
         mcp_servers:
@@ -147,26 +147,16 @@ public static class McpClientConfigSnippets
 
     public static string HermesAppend(string? endpoint, string? token, bool useEnvVar = false)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
-        var bearer = useEnvVar || string.IsNullOrWhiteSpace(token)
-            ? $"${{{EnvVarName}}}"
-            : token;
-        return "cat << 'EOF' >> ~/.hermes/config.yaml\n" +
-            "\n" +
-            "mcp_servers:\n" +
-            "  habitinator:\n" +
-            $"    url: \"{url}\"\n" +
-            "    headers:\n" +
-            $"      Authorization: \"Bearer {bearer}\"\n" +
-            "    timeout: 120\n" +
-            "    connect_timeout: 60\n" +
-            "    enabled: true\n" +
-            "EOF";
+        var config = Hermes(endpoint, token, useEnvVar || string.IsNullOrWhiteSpace(token));
+        return "cat << 'EOF' >> ~/.hermes/config.yaml\n\n" + config + "\nEOF";
     }
+
+    private static string ResolveEndpoint(string? endpoint) =>
+        string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
 
     public static string Curl(string? endpoint, string? token)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = string.IsNullOrWhiteSpace(token) ? TokenPlaceholder : token;
         return "curl -s -X POST " + url + " \\\n" +
             "  -H \"Authorization: Bearer " + bearer + "\" \\\n" +
@@ -177,7 +167,7 @@ public static class McpClientConfigSnippets
 
     public static string HealthCheckCurl(string? endpoint, string? token)
     {
-        var url = string.IsNullOrWhiteSpace(endpoint) ? FallbackEndpoint : endpoint;
+        var url = ResolveEndpoint(endpoint);
         var bearer = string.IsNullOrWhiteSpace(token) ? $"${EnvVarName}" : token;
         return $"curl -s -X POST {url} -H \"Authorization: Bearer {bearer}\" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{{}}}}' | jq '.result.tools | length'";
     }

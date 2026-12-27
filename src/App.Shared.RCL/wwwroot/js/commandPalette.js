@@ -1,7 +1,6 @@
 // Command palette focus management and smooth scrolling
 globalThis.HabitinatorCommandPalette = (function () {
   let previousActiveElement = null;
-  let globalRef = null;
 
   function getDialog() {
     return document.querySelector('.cmd-palette-dialog');
@@ -14,6 +13,14 @@ globalThis.HabitinatorCommandPalette = (function () {
   }
 
   function onKeydown(e) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'g') {
+      const input = document.querySelector('.cmd-palette-input');
+      if (input && document.activeElement === input && input.value === '') {
+        e.preventDefault();
+        return;
+      }
+    }
+
     if (e.key !== 'Tab') {
       return;
     }
@@ -45,27 +52,9 @@ globalThis.HabitinatorCommandPalette = (function () {
     }
   }
 
-  function onGlobalKeydown(e) {
-    const isMod = e.ctrlKey || e.metaKey;
-    if (!isMod) return;
-    if ((e.key === 'k' || e.key === 'K') && !e.shiftKey && !e.altKey) {
-      if (globalThis.HabitinatorKeyboardShortcuts?.isEnabled?.() === false) return;
-      if (document.querySelector('.mud-dialog:not(.cmd-palette-dialog), .hab-modal')) return;
-      // Allow toggle from anywhere except when user is selecting text with Ctrl+K in an editor that handles it.
-      e.preventDefault();
-      try {
-        if (globalRef) Promise.resolve(globalRef.invokeMethodAsync('ToggleFromJs')).catch(() => {});
-      } catch (err) { /* ignore */ }
-    }
-  }
-
   return {
-    initGlobal: function (dotNetRef) {
-      globalRef = dotNetRef;
-      if (!globalThis.__habitinatorPaletteGlobalBound) {
-        globalThis.__habitinatorPaletteGlobalBound = true;
-        document.addEventListener('keydown', onGlobalKeydown, true);
-      }
+    initGlobal: function () {
+      // Ctrl/Cmd+K is handled globally by HabitinatorKeyboardShortcuts in boardVisibility.js.
     },
     loadRecent: function () {
       try {

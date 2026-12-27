@@ -1,4 +1,5 @@
 using App.Shared.RCL.Models;
+using App.Shared.Tests.TestDoubles;
 
 using FluentAssertions;
 
@@ -12,7 +13,7 @@ public sealed class DailyRolloverTests
     public void GetOverdueSince_WeeklyMissedMonday_ReportsMondayOnWednesday()
     {
         var monday = new DateOnly(2026, 8, 10);
-        var item = NewDaily("Gym", Utc(monday.AddDays(-14)), start: monday) with
+        var item = DailyTestData.NewDaily("Gym", DailyTestData.Utc(monday.AddDays(-14)), start: monday) with
         {
             DailyRepeat = DailyRepeatType.Weekly
         };
@@ -23,7 +24,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_MissedOnlyYesterdayAndDueToday_StaysClean()
     {
-        var item = NewDaily("Vitamins", Utc(s_today.AddDays(-10)));
+        var item = DailyTestData.NewDaily("Vitamins", DailyTestData.Utc(s_today.AddDays(-10)));
 
         DailyRollover.GetOverdueSince([item], s_today, maxDaysBack: 1).Should().BeEmpty();
     }
@@ -33,7 +34,7 @@ public sealed class DailyRolloverTests
     {
         var monday = new DateOnly(2026, 8, 10);
         var tuesday = new DateOnly(2026, 8, 11);
-        var item = NewDaily("Gym", Utc(monday.AddDays(-14)), start: monday) with
+        var item = DailyTestData.NewDaily("Gym", DailyTestData.Utc(monday.AddDays(-14)), start: monday) with
         {
             DailyRepeat = DailyRepeatType.Weekly
         };
@@ -45,7 +46,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_CheckedToday_IsNotOverdue()
     {
-        var item = NewDaily("Done today", Utc(s_today.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Done today", DailyTestData.Utc(s_today.AddDays(-10))) with
         {
             DailyLastCompletedOn = s_today
         };
@@ -56,7 +57,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_NeverCompleted_ReportsWindowStartNotOlder()
     {
-        var item = NewDaily("Old", Utc(s_today.AddDays(-30)));
+        var item = DailyTestData.NewDaily("Old", DailyTestData.Utc(s_today.AddDays(-30)));
 
         var overdue = DailyRollover.GetOverdueSince([item], s_today);
         overdue.Should().ContainKey(item.Id).WhoseValue.Should().Be(s_today.AddDays(-7));
@@ -65,7 +66,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_CompletedYesterday_IsNotOverdue()
     {
-        var item = NewDaily("Done yesterday", Utc(s_today.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Done yesterday", DailyTestData.Utc(s_today.AddDays(-10))) with
         {
             DailyLastCompletedOn = s_today.AddDays(-1)
         };
@@ -76,7 +77,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_CompletedThreeDaysAgo_ReportsFirstMissAfterCompletion()
     {
-        var item = NewDaily("Stale", Utc(s_today.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Stale", DailyTestData.Utc(s_today.AddDays(-10))) with
         {
             DailyLastCompletedOn = s_today.AddDays(-3)
         };
@@ -88,7 +89,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_LegacyCompletedWithoutDate_IsNotOverdue()
     {
-        var item = NewDaily("Legacy done", Utc(s_today.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Legacy done", DailyTestData.Utc(s_today.AddDays(-10))) with
         {
             IsCompleted = true,
             DailyLastCompletedOn = null
@@ -100,7 +101,7 @@ public sealed class DailyRolloverTests
     [Fact]
     public void GetOverdueSince_NewDailyCreatedToday_IsNotOverdue()
     {
-        var item = NewDaily("Created today", Utc(s_today));
+        var item = DailyTestData.NewDaily("Created today", DailyTestData.Utc(s_today));
 
         DailyRollover.GetOverdueSince([item], s_today).Should().BeEmpty();
     }
@@ -109,7 +110,7 @@ public sealed class DailyRolloverTests
     public void GetOverdueSince_PostponedMovedFromDay_IsNotAMiss()
     {
         var targetDay = s_today.AddDays(1);
-        var item = NewDaily("Postponed", Utc(s_today.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Postponed", DailyTestData.Utc(s_today.AddDays(-10))) with
         {
             DailyLastCompletedOn = s_today.AddDays(-1),
             DailyPostponedUntil = targetDay
@@ -124,7 +125,7 @@ public sealed class DailyRolloverTests
         var monday = new DateOnly(2026, 8, 10);
         var tuesday = monday.AddDays(1);
         var wednesday = tuesday.AddDays(1);
-        var item = NewDaily("Gym", Utc(monday.AddDays(-14)), start: monday) with
+        var item = DailyTestData.NewDaily("Gym", DailyTestData.Utc(monday.AddDays(-14)), start: monday) with
         {
             DailyRepeat = DailyRepeatType.Weekly,
             DailyLastCompletedOn = monday.AddDays(-7),
@@ -141,7 +142,7 @@ public sealed class DailyRolloverTests
         var monday = new DateOnly(2026, 8, 10);
         var tuesday = monday.AddDays(1);
         var wednesday = tuesday.AddDays(1);
-        var item = NewDaily("Postponed twice", Utc(monday.AddDays(-10))) with
+        var item = DailyTestData.NewDaily("Postponed twice", DailyTestData.Utc(monday.AddDays(-10))) with
         {
             DailyLastCompletedOn = monday.AddDays(-1),
             DailyPostponedFrom = monday,
@@ -150,19 +151,4 @@ public sealed class DailyRolloverTests
 
         DailyRollover.GetOverdueSince([item], wednesday, maxDaysBack: 3).Should().BeEmpty();
     }
-
-    private static DateTimeOffset Utc(DateOnly day) =>
-        new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-
-    private static DailyItem NewDaily(string title, DateTimeOffset createdUtc, DateOnly? start = null) => new()
-    {
-        Id = Guid.NewGuid(),
-        Title = title,
-        IsCompleted = false,
-        Counter = 0,
-        DailyStartDate = start,
-        DailyRepeat = DailyRepeatType.Daily,
-        DailyRepeatInterval = 1,
-        CreatedAtUtc = createdUtc
-    };
 }

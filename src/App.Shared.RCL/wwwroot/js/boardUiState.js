@@ -1,25 +1,4 @@
-// Column filter state + data export download, persisted in localStorage.
-globalThis.habitinatorGetColumnFilterState = function (key) {
-    try {
-        const raw = window.localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
-    } catch {
-        return null;
-    }
-};
-
-globalThis.habitinatorSetColumnFilterState = function (key, value) {
-    try {
-        if (value === null || value === undefined) {
-            window.localStorage.removeItem(key);
-        } else {
-            window.localStorage.setItem(key, JSON.stringify(value));
-        }
-        return true;
-    } catch {
-        return false;
-    }
-};
+// Download and clipboard helpers.
 
 // Downloads a text payload as a file. Returns false when the environment does not
 // support programmatic downloads, such as the MAUI WebView, so callers can fall back.
@@ -63,23 +42,6 @@ globalThis.habitinatorDownloadBase64 = function (fileName, mimeType, base64Text)
         a.click();
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 0);
-        return true;
-    } catch {
-        return false;
-    }
-};
-
-// Scrolls a message list to the bottom. CSP-safe replacement for eval-based scrolling.
-globalThis.habitinatorScrollToBottom = function (elementId) {
-    try {
-        const el = document.getElementById(elementId);
-        if (!el) {
-            return false;
-        }
-        const behavior = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-            ? 'auto'
-            : 'smooth';
-        el.scrollTo({ top: el.scrollHeight, behavior: behavior });
         return true;
     } catch {
         return false;

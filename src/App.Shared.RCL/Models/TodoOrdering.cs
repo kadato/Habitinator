@@ -66,18 +66,20 @@ public static class TodoOrdering
         var nextDated = next?.TodoDueDate.HasValue ?? false;
 
         // Undated item placed just above the dated block: step above previous undated neighbour.
-        if (prev is { } prevItem && IsPlacedJustAboveDatedBlock(itemDated, true, prevDated, hasNext, nextDated))
+        if (prev is { } prevItem && !itemDated && !prevDated && (!hasNext || nextDated))
         {
             return ToStoredSortOrder(item, GetActiveDisplayOrder(prevItem, getSortOrder) + 1.0);
         }
 
         // Dated item placed at the top of the dated block, directly under undated items.
-        if (IsPlacedAtTopOfDatedBlock(itemDated, hasPrev, prevDated))
+        if (itemDated && hasPrev && !prevDated)
         {
             if (next is { } nextItem && nextDated)
             {
                 var nextDisplay = GetActiveDisplayOrder(nextItem, getSortOrder);
-                var midDisplay = (DatedSortOrderOffset + nextDisplay) / 2.0;
+                var midDisplay = nextDisplay > DatedSortOrderOffset
+                    ? (DatedSortOrderOffset + nextDisplay) / 2.0
+                    : nextDisplay - 1.0;
                 return ToStoredSortOrder(item, midDisplay);
             }
 
@@ -85,7 +87,7 @@ public static class TodoOrdering
         }
 
         // Undated at the very top, with no undated neighbour above.
-        if (IsPlacedAtVeryTop(itemDated, hasPrev))
+        if (!itemDated && !hasPrev)
         {
             if (next is { } nextItemTop && !nextDated)
             {
@@ -102,13 +104,4 @@ public static class TodoOrdering
             i => i is TodoItem todo ? GetActiveDisplayOrder(todo, getSortOrder) : null);
         return displayMid is null ? null : ToStoredSortOrder(item, displayMid.Value);
     }
-
-    private static bool IsPlacedJustAboveDatedBlock(bool itemDated, bool hasPrev, bool prevDated, bool hasNext, bool nextDated) =>
-        !itemDated && hasPrev && !prevDated && (!hasNext || nextDated);
-
-    private static bool IsPlacedAtTopOfDatedBlock(bool itemDated, bool hasPrev, bool prevDated) =>
-        itemDated && hasPrev && !prevDated;
-
-    private static bool IsPlacedAtVeryTop(bool itemDated, bool hasPrev) =>
-        !itemDated && !hasPrev;
 }

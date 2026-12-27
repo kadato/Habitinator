@@ -5,7 +5,6 @@ public sealed class AiPreferences
 {
     public const string DefaultProvider = "OpenCode Go";
     public const string DefaultOpenCodeGoEndpoint = "https://opencode.ai/inference/go/openai/v1";
-    public const string DefaultOpenCodeEndpoint = "https://opencode.ai/inference/go/openai/v1";
     public const string DefaultOpenCodeConsoleEndpoint = "https://opencode.ai/inference/openai/v1";
     public const string DefaultOpenRouterEndpoint = "https://openrouter.ai/api/v1";
     public const string DefaultOpenAiEndpoint = "https://api.openai.com/v1";

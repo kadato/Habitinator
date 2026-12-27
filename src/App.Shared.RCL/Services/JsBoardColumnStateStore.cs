@@ -20,28 +20,29 @@ public sealed class JsBoardColumnStateStore : IBoardColumnStateStore
 
     private string GetKey() => LocalFirstRemoteStore.KeyFor(_sessionProvider.Email, BaseKey);
 
-    public Task<BoardColumnFilterState?> GetAsync(CancellationToken cancellationToken = default)
+    public async Task<BoardColumnFilterState?> GetAsync(CancellationToken cancellationToken = default)
     {
+        await _sessionProvider.WaitForReadyAsync(cancellationToken);
         var raw = _localStore.Read(GetKey());
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return Task.FromResult<BoardColumnFilterState?>(null);
+            return null;
         }
 
         try
         {
-            return Task.FromResult(SharedJson.Deserialize<BoardColumnFilterState>(raw));
+            return SharedJson.Deserialize<BoardColumnFilterState>(raw);
         }
-        catch
+        catch (JsonException)
         {
-            return Task.FromResult<BoardColumnFilterState?>(null);
+            return null;
         }
     }
 
-    public Task SetAsync(BoardColumnFilterState state, CancellationToken cancellationToken = default)
+    public async Task SetAsync(BoardColumnFilterState state, CancellationToken cancellationToken = default)
     {
+        await _sessionProvider.WaitForReadyAsync(cancellationToken);
         var json = SharedJson.Serialize(state);
         _localStore.Write(GetKey(), json);
-        return Task.CompletedTask;
     }
 }

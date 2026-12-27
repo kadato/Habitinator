@@ -88,7 +88,7 @@ public sealed partial class LocalFirstBoardDataService
             catch (Exception ex)
             {
                 logger.LogDebug(ex, "Sync delta pull failed; falling back to a full snapshot.");
-                return (true, false, false);
+                return (false, false, false);
             }
 
             if (pageDelta is null || pageDelta.Items is null || pageDelta.DeletedItemIds is null)

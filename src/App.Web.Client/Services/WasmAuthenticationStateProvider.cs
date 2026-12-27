@@ -10,12 +10,13 @@ using Microsoft.JSInterop;
 
 namespace App.Web.Client.Services;
 
-internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvider
+internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvider, IDisposable
 {
     private readonly IHttpClientFactory _http;
     private readonly PersistentComponentState _state;
     private readonly IJSRuntime _js;
     private readonly ILogger<WasmAuthenticationStateProvider> _logger;
+    private readonly SemaphoreSlim _stateGate = new(1, 1);
     private AuthenticationState? _cache;
 
     public WasmAuthenticationStateProvider(
@@ -125,11 +126,35 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     /// </summary>
     private async Task VerifyStatusInBackgroundAsync()
     {
+        AuthStatusDto? status;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token);
-            if (status is null)
+            status = await Client.GetFromJsonAsync("api/auth/status", SharedJson.Info<AuthStatusDto>(), cts.Token);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // A 401 here means the server rejected the session cookie. The cookie expired,
+            // or the account row is gone. It does not mean a network failure. Keeping the
+            // local identity would loop a 401 on every sync call until the page reloads.
+            await ExpireSessionAsync();
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Background auth status check failed. Keeping the local identity.");
+            return;
+        }
+
+        if (status is null)
+        {
+            return;
+        }
+
+        await _stateGate.WaitAsync();
+        try
+        {
+            if (await IsLocalOnlyActiveAsync())
             {
                 return;
             }
@@ -153,16 +178,13 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
                 NotifyAuthenticationStateChanged(Task.FromResult(_cache));
             }
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            // A 401 here means the server rejected the session cookie. The cookie expired,
-            // or the account row is gone. It does not mean a network failure. Keeping the
-            // local identity would loop a 401 on every sync call until the page reloads.
-            await ExpireSessionAsync();
-        }
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "Background auth status check failed. Keeping the local identity.");
+        }
+        finally
+        {
+            _stateGate.Release();
         }
     }
 
@@ -173,129 +195,118 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
     /// </summary>
     public async Task ExpireSessionAsync()
     {
-        var wasAuthenticated = _cache?.User.Identity?.IsAuthenticated == true;
-        _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
-        await ClearCachedEmailAsync();
-        if (wasAuthenticated)
+        await _stateGate.WaitAsync();
+        try
         {
-            NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+            if (await IsLocalOnlyActiveAsync())
+            {
+                return;
+            }
+
+            var wasAuthenticated = _cache?.User.Identity?.IsAuthenticated == true;
+            _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
+            await ClearCachedEmailAsync();
+            if (wasAuthenticated)
+            {
+                NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+            }
+        }
+        finally
+        {
+            _stateGate.Release();
         }
     }
 
     public async Task EnterLocalOnlyModeAsync()
     {
-        await SetLocalOnlyFlagAsync(true);
-        _cache = CreateLocalOnlyAuthenticationState();
-        NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+        await _stateGate.WaitAsync();
+        try
+        {
+            await SetLocalOnlyFlagAsync(true);
+            _cache = CreateLocalOnlyAuthenticationState();
+            NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+        }
+        finally
+        {
+            _stateGate.Release();
+        }
     }
 
     public async Task ExitLocalOnlyModeAsync()
     {
-        await SetLocalOnlyFlagAsync(false);
-        _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
-        NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+        await _stateGate.WaitAsync();
+        try
+        {
+            await SetLocalOnlyFlagAsync(false);
+            _cache = CreateAuthenticationState(new AuthStatusDto(false, null));
+            NotifyAuthenticationStateChanged(Task.FromResult(_cache));
+        }
+        finally
+        {
+            _stateGate.Release();
+        }
     }
+
+    private bool IsLocalOnlyCached => _cache?.User.Identity?.AuthenticationType == "local";
+
+    private async Task<bool> IsLocalOnlyActiveAsync() =>
+        IsLocalOnlyCached || await ReadLocalOnlyFlagAsync();
 
     private async Task<string?> ReadCachedEmailAsync()
     {
-        try
-        {
-            var email = _js is IJSInProcessRuntime sync
-                ? sync.Invoke<string?>("habitinatorAuthIdentity.get")
-                : await _js.InvokeAsync<string?>("habitinatorAuthIdentity.get");
-            return string.IsNullOrWhiteSpace(email) ? null : email;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "The local identity could not be read.");
-            return null;
-        }
+        var email = await InvokeJsAsync<string?>(
+            "habitinatorAuthIdentity.get",
+            null,
+            "The local identity could not be read.");
+        return string.IsNullOrWhiteSpace(email) ? null : email;
     }
 
-    private async Task WriteCachedEmailAsync(string email)
-    {
-        try
-        {
-            if (_js is IJSInProcessRuntime sync)
-            {
-                sync.InvokeVoid("habitinatorAuthIdentity.set", email);
-            }
-            else
-            {
-                await _js.InvokeVoidAsync("habitinatorAuthIdentity.set", email);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "The local identity could not be saved.");
-        }
-    }
+    private Task WriteCachedEmailAsync(string email) =>
+        InvokeVoidJsAsync("habitinatorAuthIdentity.set", "The local identity could not be saved.", email);
 
-    private async Task ClearCachedEmailAsync()
-    {
-        try
-        {
-            if (_js is IJSInProcessRuntime sync)
-            {
-                sync.InvokeVoid("habitinatorAuthIdentity.clear");
-            }
-            else
-            {
-                await _js.InvokeVoidAsync("habitinatorAuthIdentity.clear");
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "The local identity could not be cleared.");
-        }
-    }
+    private Task ClearCachedEmailAsync() =>
+        InvokeVoidJsAsync("habitinatorAuthIdentity.clear", "The local identity could not be cleared.");
 
-    private async Task<bool> ReadLocalOnlyFlagAsync()
+    private Task<bool> ReadLocalOnlyFlagAsync() =>
+        InvokeJsAsync("habitinatorAuthIdentity.isLocalOnly", false, "Local-only state could not be read.");
+
+    private Task SetLocalOnlyFlagAsync(bool enabled) =>
+        InvokeVoidJsAsync("habitinatorAuthIdentity.setLocalOnly", "Local-only state could not be saved.", enabled);
+
+    private Task<bool> IsOnlineAsync() =>
+        InvokeJsAsync("habitinatorAuthIdentity.isOnline", true, "Online state could not be read. The app tries the server.");
+
+    private async Task<T> InvokeJsAsync<T>(string identifier, T fallback, string errorMessage, params object?[] args)
     {
         try
         {
             return _js is IJSInProcessRuntime sync
-                ? sync.Invoke<bool>("habitinatorAuthIdentity.isLocalOnly")
-                : await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isLocalOnly");
+                ? sync.Invoke<T>(identifier, args)
+                : await _js.InvokeAsync<T>(identifier, args);
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Local-only state could not be read.");
-            return false;
+            _logger.LogDebug(ex, "{Message}", errorMessage);
+            return fallback;
         }
     }
 
-    private async Task SetLocalOnlyFlagAsync(bool enabled)
+    private async Task InvokeVoidJsAsync(string identifier, string errorMessage, params object?[] args)
     {
         try
         {
             if (_js is IJSInProcessRuntime sync)
             {
-                sync.InvokeVoid("habitinatorAuthIdentity.setLocalOnly", enabled);
+                sync.InvokeVoid(identifier, args);
             }
             else
             {
-                await _js.InvokeVoidAsync("habitinatorAuthIdentity.setLocalOnly", enabled);
+                await _js.InvokeVoidAsync(identifier, args);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Local-only state could not be saved.");
-        }
-    }
-
-    private async Task<bool> IsOnlineAsync()
-    {
-        try
-        {
-            return _js is IJSInProcessRuntime sync
-                ? sync.Invoke<bool>("habitinatorAuthIdentity.isOnline")
-                : await _js.InvokeAsync<bool>("habitinatorAuthIdentity.isOnline");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Online state could not be read. The app tries the server.");
-            return true;
+            _logger.LogDebug(ex, "{Message}", errorMessage);
         }
     }
 
@@ -325,5 +336,19 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
         }
 
         return new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
+    }
+
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    private void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _stateGate.Dispose();
+        }
     }
 }

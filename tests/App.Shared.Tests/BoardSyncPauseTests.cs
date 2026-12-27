@@ -49,7 +49,7 @@ public sealed class BoardSyncPauseTests
     {
         var store = new StubSettingsStore(new Dictionary<string, string>
         {
-            [BoardSyncPausePreference.StoreKey] = "1"
+            [BoardSyncPausePreference.ModeStoreKey] = "paused"
         });
         var status = new BoardSyncStatus();
 
@@ -59,19 +59,19 @@ public sealed class BoardSyncPauseTests
     }
 
     [Fact]
-    public void PausePreference_SetPaused_PersistsAndRaisesEvent()
+    public void PausePreference_SetMode_PersistsAndRaisesEvent()
     {
         var store = new StubSettingsStore([]);
         var status = new BoardSyncStatus();
         var preference = new BoardSyncPausePreference(status, store);
-        bool? seen = null;
-        preference.PausedChanged += (_, paused) => seen = paused;
+        BoardSyncMode? seen = null;
+        preference.ModeChanged += (_, mode) => seen = mode;
 
-        preference.SetPaused(true);
+        preference.SetMode(BoardSyncMode.Paused);
 
         status.IsPaused.Should().BeTrue();
-        store.Values[BoardSyncPausePreference.StoreKey].Should().Be("1");
-        seen.Should().BeTrue();
+        store.Values[BoardSyncPausePreference.ModeStoreKey].Should().Be("paused");
+        seen.Should().Be(BoardSyncMode.Paused);
     }
 
     [Fact]
@@ -163,29 +163,14 @@ public sealed class BoardSyncPauseTests
     [Fact]
     public async Task StatsOverview_WhenStatusPaused_BuildsLocallyWithoutNetwork()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
+        using var fixture = await CreateStatsFixtureAsync("Read", status => status.SetPaused(true));
         var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
-        await harness.Board.GetSnapshotAsync(ct);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var expected = await offline.BuildOverviewAsync(null, null, ct);
-        handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var syncStatus = new BoardSyncStatus();
-        syncStatus.SetPaused(true);
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, new StubSettingsStore([]), syncStatus);
+        var expected = await fixture.Offline.BuildOverviewAsync(null, null, ct);
+        fixture.Handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
 
-        var actual = await reader.GetOverviewAsync(null, null, ct);
+        var actual = await fixture.Reader.GetOverviewAsync(null, null, ct);
 
-        handler.HitCount.Should().Be(0);
+        fixture.Handler.HitCount.Should().Be(0);
         JsonSerializer.Serialize(actual, JsonDefaults.Api).Should().Be(JsonSerializer.Serialize(expected, JsonDefaults.Api));
     }
 
@@ -244,7 +229,7 @@ public sealed class BoardSyncPauseTests
         var handler = new CountingHandler();
         var store = new StubSettingsStore(new Dictionary<string, string>
         {
-            [BoardSyncPausePreference.StoreKey] = "1"
+            [BoardSyncPausePreference.ModeStoreKey] = "paused"
         });
         var settings = new TestSettingsService(
             new StubSettingsHttpFactory(handler),
@@ -341,7 +326,7 @@ public sealed class BoardSyncPauseTests
         var handler = new CountingHandler();
         var store = new StubSettingsStore(new Dictionary<string, string>
         {
-            [BoardSyncPausePreference.StoreKey] = "1"
+            [BoardSyncPausePreference.ModeStoreKey] = "paused"
         });
         using var service = new RemoteUserActivityLogService(
             new StubSettingsHttpFactory(handler),
@@ -359,11 +344,11 @@ public sealed class BoardSyncPauseTests
     [Fact]
     public async Task StatsOverview_WhenSignInExpired_ThrowsSignInRequired()
     {
-        var handler = new StatsCountingHandler
+        var handler = new CountingServer
         {
             Responder = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
         };
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
+        var remote = new RemoteActivityStatisticsReader(new StubSettingsHttpFactory(handler), new StubSettingsStore([]));
 
         var act = () => remote.GetOverviewAsync(null, null);
 
@@ -373,140 +358,66 @@ public sealed class BoardSyncPauseTests
     [Fact]
     public async Task StatsOverview_WhenPaused_BuildsLocallyWithoutNetwork()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
+        using var fixture = await CreateStatsFixtureAsync("Read", pausedPreference: true);
         var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
-        await harness.Board.GetSnapshotAsync(ct);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var expected = await offline.BuildOverviewAsync(null, null, ct);
-        handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var pauseStore = new StubSettingsStore(new Dictionary<string, string>
-        {
-            [BoardSyncPausePreference.StoreKey] = "1"
-        });
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, pauseStore);
+        var expected = await fixture.Offline.BuildOverviewAsync(null, null, ct);
+        fixture.Handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
 
-        var actual = await reader.GetOverviewAsync(null, null, ct);
+        var actual = await fixture.Reader.GetOverviewAsync(null, null, ct);
 
-        handler.HitCount.Should().Be(0);
+        fixture.Handler.HitCount.Should().Be(0);
         JsonSerializer.Serialize(actual, JsonDefaults.Api).Should().Be(JsonSerializer.Serialize(expected, JsonDefaults.Api));
     }
 
     [Fact]
     public async Task StatsOverview_WhenUnpaused_ReadsFromServer()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
+        using var fixture = await CreateStatsFixtureAsync("Read");
         var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        await harness.Board.CreateItemAsync(BoardSection.Daily, "Read", id, ct);
-        await harness.Board.GetSnapshotAsync(ct);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var expected = await offline.BuildOverviewAsync(null, null, ct);
-        handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, new StubSettingsStore([]));
+        var expected = await fixture.Offline.BuildOverviewAsync(null, null, ct);
+        fixture.Handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
 
-        var actual = await reader.GetOverviewAsync(null, null, ct);
+        var actual = await fixture.Reader.GetOverviewAsync(null, null, ct);
 
-        handler.HitCount.Should().Be(1);
+        fixture.Handler.HitCount.Should().Be(1);
         JsonSerializer.Serialize(actual, JsonDefaults.Api).Should().Be(JsonSerializer.Serialize(expected, JsonDefaults.Api));
     }
 
     [Fact]
     public async Task StatsDayDetail_WhenPaused_BuildsLocallyWithoutNetwork()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
-        var ct = CancellationToken.None;
+        using var fixture = await CreateStatsFixtureAsync(pausedPreference: true);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var pauseStore = new StubSettingsStore(new Dictionary<string, string>
-        {
-            [BoardSyncPausePreference.StoreKey] = "1"
-        });
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, pauseStore);
 
-        var detail = await reader.GetActivityDayDetailAsync(today, null, ct);
+        var detail = await fixture.Reader.GetActivityDayDetailAsync(today, null, CancellationToken.None);
 
-        handler.HitCount.Should().Be(0);
+        fixture.Handler.HitCount.Should().Be(0);
         detail.Should().NotBeNull();
     }
 
     [Fact]
     public async Task StatsOverview_WhenOffline_BuildsLocallyWithoutNetwork()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
+        using var fixture = await CreateStatsFixtureAsync("Meditate", status => status.UpdateOffline(true));
         var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        await harness.Board.CreateItemAsync(BoardSection.Daily, "Meditate", id, ct);
-        await harness.Board.GetSnapshotAsync(ct);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        var expected = await offline.BuildOverviewAsync(null, null, ct);
-        handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var syncStatus = new BoardSyncStatus();
-        syncStatus.UpdateOffline(true);
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, new StubSettingsStore([]), syncStatus);
+        var expected = await fixture.Offline.BuildOverviewAsync(null, null, ct);
+        fixture.Handler.Responder = _ => JsonResponse(HttpStatusCode.OK, expected);
 
-        var actual = await reader.GetOverviewAsync(null, null, ct);
+        var actual = await fixture.Reader.GetOverviewAsync(null, null, ct);
 
-        handler.HitCount.Should().Be(0);
+        fixture.Handler.HitCount.Should().Be(0);
         actual.Should().NotBeNull();
     }
 
     [Fact]
     public async Task StatsOverview_WhenRemoteFails_GracefullyFallsBackToOffline()
     {
-        var handler = new StatsCountingHandler();
-        var harness = new Harness();
-        var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        await harness.Board.CreateItemAsync(BoardSection.Daily, "Yoga", id, ct);
-        await harness.Board.GetSnapshotAsync(ct);
-        var services = new ServiceCollection();
-        services.AddSingleton<IBoardReadService>(harness.Board);
-        var provider = services.BuildServiceProvider();
-        using var offline = new OfflineActivityStatisticsProvider(
-            provider,
-            new FakeEventStore(),
-            NullLogger<OfflineActivityStatisticsProvider>.Instance);
-        handler.Responder = _ => throw new HttpRequestException("Simulated connection failure");
-        var remote = new RemoteActivityStatisticsReader(new StubStatsHttpFactory(handler), new StubSettingsStore([]));
-        var reader = new PauseAwareActivityStatisticsReader(remote, offline, new StubSettingsStore([]));
+        using var fixture = await CreateStatsFixtureAsync("Yoga");
+        fixture.Handler.Responder = _ => throw new HttpRequestException("Simulated connection failure");
 
-        var actual = await reader.GetOverviewAsync(null, null, ct);
+        var actual = await fixture.Reader.GetOverviewAsync(null, null, CancellationToken.None);
 
-        handler.HitCount.Should().Be(1);
+        fixture.Handler.HitCount.Should().Be(1);
         actual.Should().NotBeNull();
     }
 
@@ -515,6 +426,57 @@ public sealed class BoardSyncPauseTests
         {
             Content = new StringContent(JsonSerializer.Serialize(value, JsonDefaults.Api), Encoding.UTF8, "application/json")
         };
+
+    private static async Task<StatsFixture> CreateStatsFixtureAsync(
+        string? dailyTitle = null,
+        Action<BoardSyncStatus>? configureStatus = null,
+        bool pausedPreference = false)
+    {
+        var handler = new CountingServer();
+        var harness = new Harness();
+        if (dailyTitle is not null)
+        {
+            await harness.Board.CreateItemAsync(BoardSection.Daily, dailyTitle, Guid.NewGuid(), CancellationToken.None);
+            await harness.Board.GetSnapshotAsync(CancellationToken.None);
+        }
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IBoardReadService>(harness.Board);
+        var offline = new OfflineActivityStatisticsProvider(
+            services.BuildServiceProvider(),
+            new FakeEventStore(),
+            NullLogger<OfflineActivityStatisticsProvider>.Instance);
+        var remote = new RemoteActivityStatisticsReader(new StubSettingsHttpFactory(handler), new StubSettingsStore([]));
+        var store = pausedPreference
+            ? new StubSettingsStore(new Dictionary<string, string>
+            {
+                [BoardSyncPausePreference.ModeStoreKey] = "paused"
+            })
+            : new StubSettingsStore([]);
+        BoardSyncStatus? status = null;
+        if (configureStatus is not null)
+        {
+            status = new BoardSyncStatus();
+            configureStatus(status);
+        }
+
+        var reader = new PauseAwareActivityStatisticsReader(remote, offline, store, status);
+        return new StatsFixture(handler, offline, reader);
+    }
+
+    private sealed class StatsFixture(
+        CountingServer handler,
+        OfflineActivityStatisticsProvider offline,
+        PauseAwareActivityStatisticsReader reader) : IDisposable
+    {
+        public CountingServer Handler { get; } = handler;
+
+        public OfflineActivityStatisticsProvider Offline { get; } = offline;
+
+        public PauseAwareActivityStatisticsReader Reader { get; } = reader;
+
+        public void Dispose() => Offline.Dispose();
+    }
 
     private sealed class Harness
     {
@@ -525,7 +487,7 @@ public sealed class BoardSyncPauseTests
             Server = new CountingServer();
             Store = new InMemoryBoardLocalStore();
             Status = new BoardSyncStatus();
-            var remote = new RemoteBoardDataService(new StubHttpFactory(Server));
+            var remote = new RemoteBoardDataService(new StubSettingsHttpFactory(Server));
             Board = new LocalFirstBoardDataService(
                 Store,
                 new FakeUserKeys(),
@@ -570,11 +532,6 @@ public sealed class BoardSyncPauseTests
             HitCount++;
             return Task.FromResult(Responder(request));
         }
-    }
-
-    private sealed class StubHttpFactory(CountingServer server) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(server) { BaseAddress = new Uri("https://test.local/") };
     }
 
     private sealed class FakeUserKeys : ICurrentUserKeyProvider
@@ -676,25 +633,6 @@ public sealed class BoardSyncPauseTests
 #pragma warning disable CS0067
         public event EventHandler<UserActivityEventRecord>? Appended;
 #pragma warning restore CS0067
-    }
-
-    private sealed class StatsCountingHandler : HttpMessageHandler
-    {
-        public Func<HttpRequestMessage, HttpResponseMessage> Responder { get; set; } =
-            _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
-
-        public int HitCount { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            HitCount++;
-            return Task.FromResult(Responder(request));
-        }
-    }
-
-    private sealed class StubStatsHttpFactory(StatsCountingHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler) { BaseAddress = new Uri("https://test.local/") };
     }
 
     private sealed class TestSettingsService(

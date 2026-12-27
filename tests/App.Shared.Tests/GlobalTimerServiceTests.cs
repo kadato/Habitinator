@@ -8,7 +8,7 @@ public sealed class GlobalTimerServiceTests
     public void PauseResumeProducesExpectedElapsed()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
 
         timer.Start();
         clock.Advance(TimeSpan.FromMinutes(5));
@@ -24,7 +24,7 @@ public sealed class GlobalTimerServiceTests
     public void SetManualTarget_TrimsAndUsesSessionType()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
 
         timer.SetManualTarget("  Deep work  ");
 
@@ -36,7 +36,7 @@ public sealed class GlobalTimerServiceTests
     public void SetManualTarget_EmptyClearsTarget()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
 
         timer.SelectTarget("Habit", "Run", Guid.Parse("11111111-1111-1111-1111-111111111111"));
         timer.SetManualTarget("   ");
@@ -50,7 +50,7 @@ public sealed class GlobalTimerServiceTests
     public void SelectTarget_WithBoardItemId_PersistsUntilCleared()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
         var id = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
         timer.SelectTarget("Daily", "Workout", id);
@@ -62,7 +62,7 @@ public sealed class GlobalTimerServiceTests
     public void StopResetsElapsed()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
 
         timer.Start();
         clock.Advance(TimeSpan.FromSeconds(20));
@@ -77,7 +77,7 @@ public sealed class GlobalTimerServiceTests
     public void TryConsumeFocusDurationReached_TrueWhileRunningPastMilestone_PromptBlocksRepeat()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             FocusAlertAfter = TimeSpan.FromMinutes(25)
         };
@@ -104,7 +104,7 @@ public sealed class GlobalTimerServiceTests
     public void PauseForFocusTimeUp_KeepsRunning_ModalTimeCountsTowardElapsed()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             FocusAlertAfter = TimeSpan.FromMinutes(25)
         };
@@ -125,7 +125,7 @@ public sealed class GlobalTimerServiceTests
     public void ResumeAfterFocusPromptNotDone_SuppressesFurtherAlertsForSession()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             FocusAlertAfter = TimeSpan.FromMinutes(25)
         };
@@ -147,7 +147,7 @@ public sealed class GlobalTimerServiceTests
     public void TryConsumeFocusDurationReached_NoTargetOrNotRunning()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock);
+        using var timer = new GlobalTimerService(clock);
 
         timer.Start();
         clock.Advance(TimeSpan.FromHours(1));
@@ -166,7 +166,7 @@ public sealed class GlobalTimerServiceTests
     public void Stop_ResetsFocusEndConsumed_SoNewSessionCanAlert()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             FocusAlertAfter = TimeSpan.FromSeconds(1)
         };
@@ -185,7 +185,7 @@ public sealed class GlobalTimerServiceTests
     public void Pomodoro_StartsInWorkState()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             PomodoroModeEnabled = true,
             WorkDuration = TimeSpan.FromMinutes(25)
@@ -202,7 +202,7 @@ public sealed class GlobalTimerServiceTests
     public void Pomodoro_TransitionsToShortBreakAndLongBreakCorrectly()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             PomodoroModeEnabled = true,
             WorkDuration = TimeSpan.FromMinutes(25),
@@ -241,7 +241,7 @@ public sealed class GlobalTimerServiceTests
     public void Pomodoro_ClearTargetAndFocus_PreservesTarget()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             PomodoroModeEnabled = true,
             FocusAlertAfter = TimeSpan.FromMinutes(25)
@@ -260,7 +260,7 @@ public sealed class GlobalTimerServiceTests
     public void Pomodoro_ResetPomodoroSession_ClearsEverything()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             PomodoroModeEnabled = true
         };
@@ -280,7 +280,7 @@ public sealed class GlobalTimerServiceTests
     public void DisplayTimeAndStatusLabel_ReflectsStateCorrectly()
     {
         var clock = new FakeClock(new DateTimeOffset(2026, 4, 24, 10, 0, 0, TimeSpan.Zero));
-        var timer = new GlobalTimerService(clock)
+        using var timer = new GlobalTimerService(clock)
         {
             PomodoroModeEnabled = true,
             WorkDuration = TimeSpan.FromMinutes(25)

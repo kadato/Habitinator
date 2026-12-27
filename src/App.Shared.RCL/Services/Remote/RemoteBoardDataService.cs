@@ -10,13 +10,20 @@ public sealed class RemoteBoardDataService : IBoardDataService
     private readonly IHttpClientFactory _http;
     private readonly IActivityStatisticsReader? _statsReader;
     private readonly bool _markStatsStaleOnly;
+    private readonly Lock _streaksCacheLock = new();
     private Dictionary<Guid, int>? _cachedStreaks;
     private DateTime _streaksCachedAtUtc = DateTime.MinValue;
+    private long _streaksCacheGeneration;
     private static readonly TimeSpan StreaksCacheTtl = TimeSpan.FromSeconds(60);
 
     public void InvalidateStreaksCache()
     {
-        _cachedStreaks = null;
+        lock (_streaksCacheLock)
+        {
+            _cachedStreaks = null;
+            _streaksCachedAtUtc = DateTime.MinValue;
+            _streaksCacheGeneration++;
+        }
     }
 
     public RemoteBoardDataService(
@@ -161,17 +168,30 @@ public sealed class RemoteBoardDataService : IBoardDataService
 
     public async Task<Dictionary<Guid, int>> GetStreakMapAsync(CancellationToken cancellationToken = default)
     {
-        if (_cachedStreaks is not null && DateTime.UtcNow - _streaksCachedAtUtc < StreaksCacheTtl)
+        long generation;
+        lock (_streaksCacheLock)
         {
-            return _cachedStreaks;
+            if (_cachedStreaks is { } cached && DateTime.UtcNow - _streaksCachedAtUtc < StreaksCacheTtl)
+            {
+                return cached;
+            }
+
+            generation = _streaksCacheGeneration;
         }
 
         using var res = await Client.GetAsync("api/board/streaks", cancellationToken);
         await EnsureSuccessWithBodyAsync(res, cancellationToken);
         var result = (await res.Content.ReadFromJsonAsync(SharedJson.Info<Dictionary<Guid, int>>(), cancellationToken))
                ?? [];
-        _cachedStreaks = result;
-        _streaksCachedAtUtc = DateTime.UtcNow;
+        lock (_streaksCacheLock)
+        {
+            if (_streaksCacheGeneration == generation)
+            {
+                _cachedStreaks = result;
+                _streaksCachedAtUtc = DateTime.UtcNow;
+            }
+        }
+
         return result;
     }
 

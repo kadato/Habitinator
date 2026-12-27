@@ -64,6 +64,11 @@ public static class DailyRollover
                 continue;
             }
 
+            if (DailySchedule.IsSkippedOn(daily, day))
+            {
+                continue;
+            }
+
             if (DailySchedule.IsPostponedAwayFrom(daily, day))
             {
                 continue;
@@ -97,7 +102,6 @@ public static class DailyRollover
             return false;
         }
 
-        var local = tz is { IsDetected: true } ? tz.ConvertToLocal(createdUtc) : createdUtc;
-        return DateOnly.FromDateTime(local.DateTime) > day;
+        return DailySchedule.LocalDay(createdUtc, tz) > day;
     }
 }

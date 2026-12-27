@@ -12,37 +12,55 @@ globalThis.HabitinatorBoardViewport = (function () {
   var sheetHelper = null;
   var listening = false;
 
-  function current() {
+  function matches(mediaQuery, fallbackMaxWidth) {
     if (typeof globalThis.matchMedia === "function") {
-      return globalThis.matchMedia(query).matches;
+      return globalThis.matchMedia(mediaQuery).matches;
     }
-    return (globalThis.innerWidth || 1024) < 960;
+    return (globalThis.innerWidth || 1024) < fallbackMaxWidth;
+  }
+
+  function current() {
+    return matches(query, 960);
   }
 
   function isPhone() {
-    if (typeof globalThis.matchMedia === "function") {
-      return globalThis.matchMedia(phoneQuery).matches;
+    return matches(phoneQuery, 768);
+  }
+
+  function notifyViewport(helper, method, value) {
+    if (helper) {
+      try {
+        helper.invokeMethodAsync(method, value).catch(function () {});
+      } catch (e) { /* helper went away; unwatch clears it */ }
     }
-    return (globalThis.innerWidth || 1024) < 768;
   }
 
   function onChange() {
-    if (dotNetHelper) {
-      dotNetHelper.invokeMethodAsync("OnViewportChanged", current()).catch(function () {});
-    }
+    notifyViewport(dotNetHelper, "OnViewportChanged", current());
   }
 
   function onPhoneChange() {
-    notifyPhoneHelper(dotNetHelper);
-    notifyPhoneHelper(sheetHelper);
+    notifyViewport(dotNetHelper, "OnPhoneViewportChanged", isPhone());
+    notifyViewport(sheetHelper, "OnPhoneViewportChanged", isPhone());
   }
 
-  function notifyPhoneHelper(helper) {
-    if (helper) {
-      try {
-        helper.invokeMethodAsync("OnPhoneViewportChanged", isPhone()).catch(function () {});
-      } catch (e) { /* helper went away; unwatch clears it */ }
+  function listen(mediaQuery, handler) {
+    if (typeof globalThis.matchMedia === "function") {
+      var media = globalThis.matchMedia(mediaQuery);
+      if (media && typeof media.addEventListener === "function") {
+        media.addEventListener("change", handler);
+        return media;
+      }
     }
+    globalThis.addEventListener("resize", handler);
+    return null;
+  }
+
+  function unlisten(mediaQuery, handler) {
+    if (mediaQuery && typeof mediaQuery.removeEventListener === "function") {
+      mediaQuery.removeEventListener("change", handler);
+    }
+    globalThis.removeEventListener("resize", handler);
   }
 
   function ensureListening() {
@@ -50,40 +68,15 @@ globalThis.HabitinatorBoardViewport = (function () {
       return;
     }
     listening = true;
-    if (typeof globalThis.matchMedia === "function") {
-      media = globalThis.matchMedia(query);
-      if (media && typeof media.addEventListener === "function") {
-        media.addEventListener("change", onChange);
-      } else {
-        globalThis.addEventListener("resize", onChange);
-      }
-      phoneMedia = globalThis.matchMedia(phoneQuery);
-      if (phoneMedia && typeof phoneMedia.addEventListener === "function") {
-        phoneMedia.addEventListener("change", onPhoneChange);
-      } else {
-        globalThis.addEventListener("resize", onPhoneChange);
-      }
-    } else {
-      globalThis.addEventListener("resize", onChange);
-      globalThis.addEventListener("resize", onPhoneChange);
-    }
+    media = listen(query, onChange);
+    phoneMedia = listen(phoneQuery, onPhoneChange);
   }
 
   function stopListening() {
-    if (media) {
-      if (typeof media.removeEventListener === "function") {
-        media.removeEventListener("change", onChange);
-      }
-      media = null;
-    }
-    if (phoneMedia) {
-      if (typeof phoneMedia.removeEventListener === "function") {
-        phoneMedia.removeEventListener("change", onPhoneChange);
-      }
-      phoneMedia = null;
-    }
-    globalThis.removeEventListener("resize", onChange);
-    globalThis.removeEventListener("resize", onPhoneChange);
+    unlisten(media, onChange);
+    unlisten(phoneMedia, onPhoneChange);
+    media = null;
+    phoneMedia = null;
     listening = false;
   }
 

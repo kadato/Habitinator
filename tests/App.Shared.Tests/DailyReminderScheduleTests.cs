@@ -71,11 +71,11 @@ public sealed class DailyReminderScheduleTests
     }
 
     [Fact]
-    public void ResolveToday_AppliesDayStartRollback()
+    public void LocalDay_AppliesDayStartRollback()
     {
         var tz = new TestTimeZoneService();
         // 02:00 UTC with a 05:00 day start still belongs to yesterday's board calendar.
-        var today = DailyReminderSchedule.ResolveToday(
+        var today = DailySchedule.LocalDay(
             new DateTimeOffset(2026, 4, 26, 2, 0, 0, TimeSpan.Zero),
             tz,
             TimeSpan.FromHours(5));

@@ -49,7 +49,12 @@ internal sealed partial class BoardPaletteCommands
         }
 
         // Extract inline tags like "#evening", a simple "due tomorrow|today|yyyy-MM-dd" hint, and a priority token.
-        var (parsedTitle, tags, dueDate, priority) = ParseInlineTitle(clean, GetLocalToday());
+        var (parsedTitle, tags, dueDate, priority) = BoardQuickAddParser.ParseInlineTitle(clean, GetLocalToday());
+        if (section != BoardSection.Todo)
+        {
+            dueDate = null;
+        }
+
         _isCreatingItem = true;
         _close();
         try
@@ -64,7 +69,7 @@ internal sealed partial class BoardPaletteCommands
             await _notifyRefresh();
             var dueSuffix = dueDate.HasValue ? Loc.Board[" (Due: {0})", dueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)] : "";
             var prioritySuffix = priority == BoardPriority.None ? "" : Loc.Board[" ({0} priority)", BoardPriorityRules.Label(priority)];
-            await _notifier.NotifyAsync(Loc.Board["Added {0}: '{1}'{2}{3}.", SectionName(section), item.Title, dueSuffix, prioritySuffix], Severity.Success);
+            await _notifier.NotifyAsync(Loc.Board["Added {0}: '{1}'{2}{3}.", CommandPaletteService.SectionLabel(section), item.Title, dueSuffix, prioritySuffix], Severity.Success);
         }
         catch
         {
@@ -76,17 +81,4 @@ internal sealed partial class BoardPaletteCommands
         }
     }
 
-    internal static (string Title, string? Tags, DateOnly? DueDate, BoardPriority Priority) ParseInlineTitle(
-        string input,
-        DateOnly? today = null) =>
-        BoardQuickAddParser.ParseInlineTitle(input, today);
-
-    private static string SectionName(BoardSection section) =>
-        section switch
-        {
-            BoardSection.Habit => Loc.Board["Habit"],
-            BoardSection.Daily => Loc.Board["Daily"],
-            BoardSection.Todo => Loc.Board["To-do"],
-            _ => section.ToString()
-        };
 }

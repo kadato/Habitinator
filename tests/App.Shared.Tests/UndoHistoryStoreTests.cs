@@ -5,8 +5,6 @@ using FluentAssertions;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
-using NSubstitute;
-
 namespace App.Shared.Tests;
 
 public sealed class UndoHistoryStoreTests

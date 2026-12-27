@@ -108,8 +108,8 @@ public static class ActivityStatisticsCalculator
             .Where(x => IsInRange(DailySchedule.LocalDay(x.OccurredAtUtc, timeZone, dayStartLocalTime), start, actualEnd))
             .Sum(x => x.DurationSeconds.GetValueOrDefault());
         var totalFocusMinutes = FocusMinutes(totalFocusSec);
-        var startWeek = StartOfIsoWeek(start);
-        var endWeek = StartOfIsoWeek(actualEnd);
+        var startWeek = HabitResetSchedule.StartOfWeekMonday(start);
+        var endWeek = HabitResetSchedule.StartOfWeekMonday(actualEnd);
         var weekSpan = (endWeek.DayNumber - startWeek.DayNumber) / 7;
         if (weekSpan < 0)
         {
@@ -128,10 +128,17 @@ public static class ActivityStatisticsCalculator
             heatmapSpanDays = 1;
         }
 
-        var gridStartMonday = StartOfIsoWeek(start);
+        var gridStartMonday = HabitResetSchedule.StartOfWeekMonday(start);
         var gridWeekColumns = WeekGridColumns(start, actualEnd);
 
-        var heat = BuildHeatmapGrid(perDay, start, end, todayCutoff, gridStartMonday, gridWeekColumns, maxDayCount);
+        var heat = BuildHeatmapCells(
+            gridStartMonday,
+            gridWeekColumns,
+            start,
+            end,
+            todayCutoff,
+            d => perDay.TryGetValue(d, out var t) ? t.count : 0,
+            maxDayCount);
 
         return new ActivityDashboardDto(
             periodKey,
@@ -156,7 +163,12 @@ public static class ActivityStatisticsCalculator
         TimeSpan? dayStartLocalTime = null)
     {
         var perDay = new Dictionary<DateOnly, (int count, int focusSec)>();
-        var netDailyItemDay = BuildNetDailyItemDayMap(rows, timeZone, dayStartLocalTime);
+        var netDailyItemDay = BuildNetToggleItemDayMap(
+            rows,
+            ActivityEventType.DailyComplete,
+            ActivityEventType.DailyUncomplete,
+            timeZone,
+            dayStartLocalTime);
         var netTodoItemDay = BuildNetToggleItemDayMap(
             rows,
             ActivityEventType.TodoComplete,
@@ -257,25 +269,6 @@ public static class ActivityStatisticsCalculator
         return weekBars;
     }
 
-    private static List<ActivityHeatmapCellDto> BuildHeatmapGrid(
-        Dictionary<DateOnly, (int count, int focusSec)> perDay,
-        DateOnly start,
-        DateOnly end,
-        DateOnly todayCutoff,
-        DateOnly gridStartMonday,
-        int gridWeekColumns,
-        int maxDayCount)
-    {
-        return BuildHeatmapCells(
-            gridStartMonday,
-            gridWeekColumns,
-            start,
-            end,
-            todayCutoff,
-            d => perDay.TryGetValue(d, out var t) ? t.count : 0,
-            maxDayCount);
-    }
-
     public static DailyContributionsViewDto BuildDailyContributions(
         IReadOnlyList<UserActivityEventRecord> eventRowsInRange,
         IReadOnlyList<DailyItemStatsDto> dailyItemRows,
@@ -320,28 +313,16 @@ public static class ActivityStatisticsCalculator
         IUserTimeZoneService? timeZone = null,
         TimeSpan? dayStartLocalTime = null)
     {
+        var net = BuildNetToggleItemDayMap(
+            eventRowsInRange,
+            ActivityEventType.DailyComplete,
+            ActivityEventType.DailyUncomplete,
+            timeZone,
+            dayStartLocalTime);
         var byItem = new Dictionary<Guid, Dictionary<DateOnly, int>>();
-        var latestByItemDay = new Dictionary<(Guid id, DateOnly d), UserActivityEventRecord>();
-
-        foreach (var e in eventRowsInRange)
+        foreach (var ((id, d), completed) in net)
         {
-            if (e.BoardItemId is not { } bid ||
-                !dailyIds.Contains(bid) ||
-                (e.EventType != ActivityEventType.DailyComplete && e.EventType != ActivityEventType.DailyUncomplete))
-            {
-                continue;
-            }
-
-            var key = (bid, DailySchedule.LocalDay(e.OccurredAtUtc, timeZone, dayStartLocalTime));
-            if (!latestByItemDay.TryGetValue(key, out var existing) || e.OccurredAtUtc > existing.OccurredAtUtc)
-            {
-                latestByItemDay[key] = e;
-            }
-        }
-
-        foreach (var ((id, d), last) in latestByItemDay)
-        {
-            if (last.EventType != ActivityEventType.DailyComplete)
+            if (!completed || !dailyIds.Contains(id))
             {
                 continue;
             }
@@ -354,6 +335,7 @@ public static class ActivityStatisticsCalculator
 
             map[d] = 1;
         }
+
         return byItem;
     }
 
@@ -808,9 +790,9 @@ public static class ActivityStatisticsCalculator
         DateOnly utcDay,
         ActivityEventType completeType)
     {
-        return lastToggleByItemDay.TryGetValue((boardId, utcDay), out var last) && last.OccurredAtUtc == row.OccurredAtUtc &&
-               last.EventType == row.EventType &&
-               last.EventType == completeType;
+        return lastToggleByItemDay.TryGetValue((boardId, utcDay), out var last)
+               && last.OccurredAtUtc == row.OccurredAtUtc
+               && last.EventType == completeType;
     }
 
     private static List<ActivityHeatmapCellDto> BuildRangeContributionHeatmap(
@@ -821,7 +803,7 @@ public static class ActivityStatisticsCalculator
         int maxInRange)
     {
         return BuildHeatmapCells(
-            StartOfIsoWeek(rangeStart),
+            HabitResetSchedule.StartOfWeekMonday(rangeStart),
             WeekGridColumns(rangeStart, rangeEnd),
             rangeStart,
             rangeEnd,
@@ -904,19 +886,6 @@ public static class ActivityStatisticsCalculator
         }
     }
 
-    private static Dictionary<(Guid id, DateOnly d), bool> BuildNetDailyItemDayMap(
-        IReadOnlyList<UserActivityEventRecord> rows,
-        IUserTimeZoneService? timeZone = null,
-        TimeSpan? dayStartLocalTime = null)
-    {
-        return BuildNetToggleItemDayMap(
-            rows,
-            ActivityEventType.DailyComplete,
-            ActivityEventType.DailyUncomplete,
-            timeZone,
-            dayStartLocalTime);
-    }
-
     private static Dictionary<(Guid id, DateOnly d), UserActivityEventRecord> BuildLastToggleItemDayMap(
         IReadOnlyList<UserActivityEventRecord> rows,
         ActivityEventType completeType,
@@ -968,16 +937,10 @@ public static class ActivityStatisticsCalculator
         };
     }
 
-    private static DateOnly StartOfIsoWeek(DateOnly d)
-    {
-        var mondayOffset = ((int)d.DayOfWeek + 6) % 7;
-        return d.AddDays(-mondayOffset);
-    }
-
     private static int WeekGridColumns(DateOnly start, DateOnly end)
     {
-        var startMonday = StartOfIsoWeek(start);
-        var endMonday = StartOfIsoWeek(end);
+        var startMonday = HabitResetSchedule.StartOfWeekMonday(start);
+        var endMonday = HabitResetSchedule.StartOfWeekMonday(end);
         var columns = ((endMonday.DayNumber - startMonday.DayNumber) / 7) + 1;
         return columns < 1 ? 1 : columns;
     }

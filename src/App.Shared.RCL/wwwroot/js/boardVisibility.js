@@ -159,9 +159,9 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     }
     
     activeContainers.sort((a, b) => {
-      if (a.contains(b)) return 1;
-      if (b.contains(a)) return -1;
-      return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1;
+      if (a.contains(b)) return -1;
+      if (b.contains(a)) return 1;
+      return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
     
     return activeContainers.at(-1);
@@ -404,10 +404,12 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     return false;
   }
 
-  function focusAddInput(e) {
+  function focusAddInput(e, preventDefault = true) {
     const addInput = document.querySelector('.board-column--habit .board-add-wrap input, .board-column--todo .board-add-wrap input, input[placeholder*="Add" i]');
     if (addInput) {
-      e.preventDefault();
+      if (preventDefault) {
+        e.preventDefault();
+      }
       addInput.focus();
       return true;
     }
@@ -507,7 +509,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
 
     // Start chord: 'c' prefix for create shortcuts, or focus the add input on the board
     if (key === 'c') {
-      startChord('c', 350, boardHelper ? function () { focusAddInput(e); } : null);
+      startChord('c', 350, boardHelper ? function () { focusAddInput(e, false); } : null);
       return true;
     }
 
@@ -519,7 +521,7 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
   }
 
   function handleCmdK(e, helper, modalOpen) {
-    const isCmdK = (e.ctrlKey || e.metaKey) && matchesKey(e, 'KeyK', 'k');
+    const isCmdK = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && matchesKey(e, 'KeyK', 'k');
     if (!isCmdK) {
       return false;
     }
@@ -712,16 +714,6 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     startGlobal: function (dotNetRef) {
       layoutHelper = dotNetRef;
       ensureListeners();
-    },
-    startBoard: function (dotNetRef) {
-      boardHelper = dotNetRef;
-      ensureListeners();
-    },
-    stopBoard: function () {
-      boardHelper = null;
-      if (!layoutHelper && !boardHelper) {
-        removeListeners();
-      }
     },
     start: function (dotNetRef) {
       boardHelper = dotNetRef;

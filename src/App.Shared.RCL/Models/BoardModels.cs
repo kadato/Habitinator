@@ -93,14 +93,6 @@ public static class BoardTagUtil
         return string.Join(",", ParseTags(raw));
     }
 
-    public static void EnsureLength(string? canonicalTags, string field = "tags")
-    {
-        if (canonicalTags is not null && canonicalTags.Length > MaxTagsLength)
-        {
-            throw new ArgumentException($"{field}: expected at most {MaxTagsLength} chars, got {canonicalTags.Length} chars.", field);
-        }
-    }
-
     /// <summary>
     ///     Adds tags in order. Comparison is case-insensitive, so "Work" does not add a second
     ///     "work", and the first spelling already on the item stays. Blank tags and tags with a

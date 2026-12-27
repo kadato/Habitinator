@@ -34,7 +34,7 @@ public sealed class UpcomingViewStateStore : IUpcomingViewStateStore
         {
             return Task.FromResult(SharedJson.Deserialize<UpcomingViewState>(raw));
         }
-        catch
+        catch (JsonException)
         {
             return Task.FromResult<UpcomingViewState?>(null);
         }

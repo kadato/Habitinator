@@ -13,35 +13,49 @@ globalThis.habActivityStore = (function () {
       return dbPromise;
     }
 
-    dbPromise = new Promise(function (resolve, reject) {
-      try {
-        var req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = function () {
-          var db = req.result;
-          var store;
-          if (!db.objectStoreNames.contains(EVENT_STORE)) {
-            store = db.createObjectStore(EVENT_STORE, { keyPath: "id", autoIncrement: true });
-            store.createIndex(USER_INDEX, USER_INDEX, { unique: false });
-          } else {
-            store = req.transaction.objectStore(EVENT_STORE);
-          }
+    var req;
+    try {
+      req = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      return Promise.reject(err);
+    }
 
-          if (!store.indexNames.contains(USER_SORT_INDEX)) {
-            store.createIndex(USER_SORT_INDEX, [USER_INDEX, "sort"], { unique: false });
-          }
-        };
-        req.onsuccess = function () {
-          resolve(req.result);
-        };
-        req.onerror = function () {
-          reject(req.error);
-        };
-      } catch (err) {
-        reject(err);
+    var promise = new Promise(function (resolve, reject) {
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        var store;
+        if (!db.objectStoreNames.contains(EVENT_STORE)) {
+          store = db.createObjectStore(EVENT_STORE, { keyPath: "id", autoIncrement: true });
+          store.createIndex(USER_INDEX, USER_INDEX, { unique: false });
+        } else {
+          store = req.transaction.objectStore(EVENT_STORE);
+        }
+
+        if (!store.indexNames.contains(USER_SORT_INDEX)) {
+          store.createIndex(USER_SORT_INDEX, [USER_INDEX, "sort"], { unique: false });
+        }
+      };
+
+      function fail(error) {
+        if (dbPromise === promise) {
+          dbPromise = null;
+        }
+        reject(error || new Error("Activity database failed to open."));
       }
+
+      req.onsuccess = function () {
+        resolve(req.result);
+      };
+      req.onerror = function () {
+        fail(req.error);
+      };
+      req.onblocked = function () {
+        fail(new Error("Activity database open blocked."));
+      };
     });
 
-    return dbPromise;
+    dbPromise = promise;
+    return promise;
   }
 
   function txDone(tx) {
@@ -55,6 +69,41 @@ globalThis.habActivityStore = (function () {
       tx.onabort = function () {
         reject(tx.error || new Error("Activity transaction aborted."));
       };
+    });
+  }
+
+  function abortQuietly(tx) {
+    try {
+      tx.abort();
+    } catch {
+      // Abort is best effort. The rejection reports the failure.
+    }
+  }
+
+  function withTransaction(mode, work) {
+    return openDb().then(function (db) {
+      var tx;
+      try {
+        tx = db.transaction(EVENT_STORE, mode);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+
+      return new Promise(function (resolve, reject) {
+        try {
+          work(tx, resolve, reject);
+        } catch (err) {
+          abortQuietly(tx);
+          reject(err);
+        }
+      });
+    });
+  }
+
+  function runWriteTransaction(write) {
+    return withTransaction("readwrite", function (tx, resolve, reject) {
+      write(tx.objectStore(EVENT_STORE), tx, reject);
+      txDone(tx).then(resolve, reject);
     });
   }
 
@@ -92,34 +141,11 @@ globalThis.habActivityStore = (function () {
 
     var sort = typeof sortMs === "number" && Number.isFinite(sortMs) ? sortMs : sortTicks(json);
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readwrite");
-        } catch (err) {
-          reject(err);
-          return;
-        }
-
-        try {
-          tx.objectStore(EVENT_STORE).add({
-            userKey: userKey,
-            sort: sort,
-            json: json
-          });
-        } catch (err) {
-          try {
-            tx.abort();
-          } catch {
-            // Abort is best effort. The rejection below reports the failure.
-          }
-
-          reject(err);
-          return;
-        }
-
-        txDone(tx).then(resolve, reject);
+    return runWriteTransaction(function (store) {
+      store.add({
+        userKey: userKey,
+        sort: sort,
+        json: json
       });
     });
   }
@@ -140,46 +166,22 @@ globalThis.habActivityStore = (function () {
       return Promise.resolve();
     }
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readwrite");
-        } catch (err) {
-          reject(err);
-          return;
-        }
-
-        try {
-          var store = tx.objectStore(EVENT_STORE);
-          rows.forEach(function (item) {
-            if (typeof item === "string" && item.length > 0) {
-              store.add({
-                userKey: userKey,
-                sort: sortTicks(item),
-                json: item
-              });
-            } else if (item && typeof item === "object") {
-              var parsedDate = Date.parse(item.occurredAtUtc);
-              store.add({
-                userKey: userKey,
-                sort: Number.isNaN(parsedDate) ? 0 : parsedDate,
-                json: JSON.stringify(item)
-              });
-            }
+    return runWriteTransaction(function (store) {
+      rows.forEach(function (item) {
+        if (typeof item === "string" && item.length > 0) {
+          store.add({
+            userKey: userKey,
+            sort: sortTicks(item),
+            json: item
           });
-        } catch (err) {
-          try {
-            tx.abort();
-          } catch {
-            // Abort is best effort. The rejection below reports the failure.
-          }
-
-          reject(err);
-          return;
+        } else if (item && typeof item === "object") {
+          var parsedDate = Date.parse(item.occurredAtUtc);
+          store.add({
+            userKey: userKey,
+            sort: Number.isNaN(parsedDate) ? 0 : parsedDate,
+            json: JSON.stringify(item)
+          });
         }
-
-        txDone(tx).then(resolve, reject);
       });
     });
   }
@@ -189,37 +191,28 @@ globalThis.habActivityStore = (function () {
       return Promise.resolve([]);
     }
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readonly");
-        } catch (err) {
-          reject(err);
-          return;
+    return withTransaction("readonly", function (tx, resolve, reject) {
+      var store = tx.objectStore(EVENT_STORE);
+      var index = store.index(USER_SORT_INDEX);
+      var range;
+      try {
+        range = IDBKeyRange.bound([userKey, -Infinity], [userKey, Infinity]);
+      } catch (err) {
+        range = null;
+      }
+      var q = range
+        ? index.getAll(range)
+        : store.index(USER_INDEX).getAll(userKey);
+      q.onsuccess = function () {
+        var rows = q.result || [];
+        if (!range) {
+          rows.sort(compareRows);
         }
-
-        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
-        var range;
-        try {
-          range = IDBKeyRange.bound([userKey, -Infinity], [userKey, Infinity]);
-        } catch (err) {
-          range = null;
-        }
-        var q = range
-          ? index.getAll(range)
-          : tx.objectStore(EVENT_STORE).index(USER_INDEX).getAll(userKey);
-        q.onsuccess = function () {
-          var rows = q.result || [];
-          if (!range) {
-            rows.sort(compareRows);
-          }
-          resolve(rows.map(rowJson).filter(isNonEmptyString));
-        };
-        q.onerror = function () {
-          reject(q.error);
-        };
-      });
+        resolve(rows.map(rowJson).filter(isNonEmptyString));
+      };
+      q.onerror = function () {
+        reject(q.error);
+      };
     });
   }
 
@@ -228,34 +221,24 @@ globalThis.habActivityStore = (function () {
       return Promise.resolve([]);
     }
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readonly");
-        } catch (err) {
-          reject(err);
-          return;
-        }
+    return withTransaction("readonly", function (tx, resolve, reject) {
+      var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
+      var range;
+      try {
+        range = IDBKeyRange.bound([userKey, from], [userKey, to], false, true);
+      } catch (err) {
+        reject(err);
+        return;
+      }
 
-        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
-        var range;
-        try {
-          range = IDBKeyRange.bound([userKey, from], [userKey, to], false, true);
-        } catch (err) {
-          reject(err);
-          return;
-        }
-
-        var q = index.getAll(range);
-        q.onsuccess = function () {
-          var rows = q.result || [];
-          resolve(rows.map(rowJson).filter(isNonEmptyString));
-        };
-        q.onerror = function () {
-          reject(q.error);
-        };
-      });
+      var q = index.getAll(range);
+      q.onsuccess = function () {
+        var rows = q.result || [];
+        resolve(rows.map(rowJson).filter(isNonEmptyString));
+      };
+      q.onerror = function () {
+        reject(q.error);
+      };
     });
   }
 
@@ -264,32 +247,21 @@ globalThis.habActivityStore = (function () {
       return Promise.resolve();
     }
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readwrite");
-        } catch (err) {
-          reject(err);
-          return;
+    return runWriteTransaction(function (store, tx, reject) {
+      var index = store.index(USER_SORT_INDEX);
+      var range = IDBKeyRange.bound([userKey, 0], [userKey, cutoff], false, true);
+      var q = index.openCursor(range);
+      q.onsuccess = function () {
+        var cursor = q.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
         }
-
-        var index = tx.objectStore(EVENT_STORE).index(USER_SORT_INDEX);
-        var range = IDBKeyRange.bound([userKey, 0], [userKey, cutoff], false, true);
-        var q = index.openCursor(range);
-        q.onsuccess = function () {
-          var cursor = q.result;
-          if (cursor) {
-            cursor.delete();
-            cursor.continue();
-          }
-        };
-        q.onerror = function () {
-          reject(q.error);
-        };
-
-        txDone(tx).then(resolve, reject);
-      });
+      };
+      q.onerror = function () {
+        abortQuietly(tx);
+        reject(q.error);
+      };
     });
   }
 
@@ -298,37 +270,19 @@ globalThis.habActivityStore = (function () {
       return Promise.resolve();
     }
 
-    return openDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx;
-        try {
-          tx = db.transaction(EVENT_STORE, "readwrite");
-        } catch (err) {
-          reject(err);
-          return;
+    return runWriteTransaction(function (store, tx, reject) {
+      var cursorRequest = store.index(USER_INDEX).openCursor(IDBKeyRange.only(userKey));
+      cursorRequest.onsuccess = function () {
+        var cursor = cursorRequest.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
         }
-
-        var cursorRequest = tx.objectStore(EVENT_STORE)
-          .index(USER_INDEX)
-          .openCursor(IDBKeyRange.only(userKey));
-        cursorRequest.onsuccess = function () {
-          var cursor = cursorRequest.result;
-          if (cursor) {
-            cursor.delete();
-            cursor.continue();
-          }
-        };
-        cursorRequest.onerror = function () {
-          try {
-            tx.abort();
-          } catch {
-            // Abort is best effort. The rejection below reports the failure.
-          }
-
-          reject(cursorRequest.error);
-        };
-        txDone(tx).then(resolve, reject);
-      });
+      };
+      cursorRequest.onerror = function () {
+        abortQuietly(tx);
+        reject(cursorRequest.error);
+      };
     });
   }
 

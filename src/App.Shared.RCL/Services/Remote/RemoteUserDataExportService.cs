@@ -95,21 +95,9 @@ public sealed class RemoteUserDataExportService : IUserDataExportService
             throw new InvalidOperationException(Loc.Settings["The export could not be loaded."]);
         }
 
-        try
-        {
-            if (_services.GetService<LocalUserDataExportService>() is { } direct)
-            {
-                return await direct.ExportAsync(cancellationToken);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // Singleton hosts such as MAUI resolve scoped LocalUserDataExportService inside a scope.
-        }
-
         await using var scope = _services.CreateAsyncScope();
-        var scoped = scope.ServiceProvider.GetRequiredService<LocalUserDataExportService>();
-        return await scoped.ExportAsync(cancellationToken);
+        var local = scope.ServiceProvider.GetRequiredService<LocalUserDataExportService>();
+        return await local.ExportAsync(cancellationToken);
     }
 
     private void SaveLastExport(UserDataExportDto dto)

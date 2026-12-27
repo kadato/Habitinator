@@ -292,12 +292,15 @@ public sealed class LocalFirstBoardDataServiceTests
     [Fact]
     public async Task GetItemAsync_ReturnsNullForUnknownIdWithoutNetwork()
     {
-        var harness = new Harness();
+        var handler = new CountingHandler();
+        var harness = new Harness(handler);
+        harness.Status.SetPaused(true);
         var ct = CancellationToken.None;
 
         var found = await harness.Board.GetItemAsync(Guid.NewGuid(), ct);
 
         found.Should().BeNull();
+        handler.CallCount.Should().Be(0);
     }
 
     [Fact]
@@ -951,7 +954,6 @@ public sealed class LocalFirstBoardDataServiceTests
             Users = new FakeUserKeys();
             Store = new InMemoryBoardLocalStore();
             Status = new BoardSyncStatus();
-            Refresh = refresh;
             var remote = new RemoteBoardDataService(new FixedHttpFactory(handler ?? new FailingHandler()));
             var services = new FakeServices(refresh);
             Board = new LocalFirstBoardDataService(
@@ -969,8 +971,6 @@ public sealed class LocalFirstBoardDataServiceTests
         public InMemoryBoardLocalStore Store { get; }
 
         public BoardSyncStatus Status { get; }
-
-        public RemoteBoardRefreshService? Refresh { get; }
 
         public LocalFirstBoardDataService Board { get; }
     }

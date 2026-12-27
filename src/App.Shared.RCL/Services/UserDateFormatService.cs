@@ -91,6 +91,7 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
         {
             var prefs = await _preferencesService.GetFastAsync();
             _dateFormat = NormalizeFormat(prefs.DateFormat);
+            _initialized = true;
         }
         catch (Exception ex)
         {
@@ -108,8 +109,9 @@ public sealed class UserDateFormatService : IUserDateFormatService, IDisposable
 
         try
         {
-            // Validate format string
-            _ = DateTime.UnixEpoch.ToString(format, CultureInfo.InvariantCulture);
+            // Validate against DateOnly so time specifiers and DateTime-only
+            // formats fall back instead of throwing when Format(DateOnly) runs.
+            _ = new DateOnly(1970, 1, 1).ToString(format, CultureInfo.InvariantCulture);
             return format;
         }
         catch (FormatException)

@@ -67,7 +67,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             key => options.Deserialize(localStore.Read(key)),
             (key, settings) => localStore.Write(key, options.Serialize(settings)),
             options.Serialize,
-            logger);
+            logger,
+            key => localStore.Read(key));
 
         _sessionProvider.Changed += OnSessionChanged;
     }
@@ -135,32 +136,22 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
             return localSettings;
         }
 
-        if (!hasLocal)
+        if (!hasLocal && waitForRemoteIfMissing)
         {
-            if (!waitForRemoteIfMissing)
-            {
-                if (DateTime.UtcNow - _lastRefreshStartedUtc >= TimeSpan.FromSeconds(2))
-                {
-                    _lastRefreshStartedUtc = DateTime.UtcNow;
-                    _store.RefreshInBackground(
-                        key,
-                        localSettings,
-                        FetchRemoteAsync,
-                        ApplyRemoteSettings,
-                        () => Changed?.Invoke(this, EventArgs.Empty),
-                        CancellationToken.None);
-                }
-
-                return localSettings;
-            }
-
             // No local copy on this device. The server copy is the only real value,
             // so wait for it instead of returning defaults that a later edit would
             // save back over the user's settings.
             var remote = await FetchRemoteAsync(cancellationToken);
             if (remote is not null)
             {
-                await _store.WriteLocalAsync(key, remote.Value, cancellationToken);
+                var applied = await _store.WriteLocalIfUnchangedAsync(key, rawLocal, remote.Value, cancellationToken);
+                if (!applied)
+                {
+                    var (latestLocal, _) = ReadLocalCached(key);
+                    ApplyRemoteSettings(remote);
+                    return latestLocal;
+                }
+
                 ApplyRemoteSettings(remote);
                 // A GetFastAsync caller that already returned the defaults
                 // waits on Changed. The background refresh discards the
@@ -189,7 +180,7 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
                 FetchRemoteAsync,
                 ApplyRemoteSettings,
                 () => Changed?.Invoke(this, EventArgs.Empty),
-                cancellationToken);
+                CancellationToken.None);
         }
 
         return localSettings;
@@ -554,15 +545,8 @@ public abstract class LocalFirstSettingsServiceBase<TSettings> : ISettingsSyncFl
 
     private bool HasPendingUnsafe()
     {
-        try
-        {
-            return !string.IsNullOrEmpty(SafeRead(GetPendingEnvelopeKey()))
-                   || !string.IsNullOrEmpty(SafeRead(GetPendingKey()));
-        }
-        catch
-        {
-            return false;
-        }
+        return !string.IsNullOrEmpty(SafeRead(GetPendingEnvelopeKey()))
+               || !string.IsNullOrEmpty(SafeRead(GetPendingKey()));
     }
 
     private string? SafeRead(string key)

@@ -7,34 +7,24 @@ public static class AiModelCatalog
     private const string RecommendedBadge = "Recommended";
     private const string MimoModelId = "mimo-v2.5";
 
+    private static readonly List<AiModelOption> OpenCodeProviderModels =
+    [
+        new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", RecommendedBadge),
+        new(MimoModelId, "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
+        new("qwen3.8-flash", "Qwen 3.8 Flash", "Fast response and tool execution", "Fast"),
+        new("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High intelligence and fast execution"),
+        new("minimax-m3.1-flash-free", "MiniMax M3.1 Flash", "Efficient free-tier model", "Free"),
+        new("glm-5.3", "GLM 5.3", "General knowledge and assistance"),
+        new("claude-sonnet-5-5", "Claude Sonnet 5.5", "Hybrid reasoning and planning"),
+        new("claude-haiku-5-5", "Claude Haiku 5.5", "Fast and lightweight responses"),
+        new("gpt-5-mini", "GPT-5 Mini", "Compact assistant"),
+        new("gpt-4o", "GPT-4o", "Omni multimodal model")
+    ];
+
     private static readonly Dictionary<string, List<AiModelOption>> ProviderModels = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["OpenCode Go"] =
-        [
-            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", RecommendedBadge),
-            new(MimoModelId, "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
-            new("qwen3.8-flash", "Qwen 3.8 Flash", "Fast response and tool execution", "Fast"),
-            new("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High intelligence and fast execution"),
-            new("minimax-m3.1-flash-free", "MiniMax M3.1 Flash", "Efficient free-tier model", "Free"),
-            new("glm-5.3", "GLM 5.3", "General knowledge and assistance"),
-            new("claude-sonnet-5-5", "Claude Sonnet 5.5", "Hybrid reasoning and planning"),
-            new("claude-haiku-5-5", "Claude Haiku 5.5", "Fast and lightweight responses"),
-            new("gpt-5-mini", "GPT-5 Mini", "Compact assistant"),
-            new("gpt-4o", "GPT-4o", "Omni multimodal model")
-        ],
-        ["OpenCode"] =
-        [
-            new("muse-spark-1.3-contributor", "Muse Spark 1.3 Contributor", "Fast multimodal and reasoning agent", RecommendedBadge),
-            new(MimoModelId, "mimo-v2.5", "Flagship reasoning, coding, and board tools", "Flagship"),
-            new("qwen3.8-flash", "Qwen 3.8 Flash", "Fast response and tool execution", "Fast"),
-            new("deepseek-v4.1-flash", "DeepSeek V4.1 Flash", "High intelligence and fast execution"),
-            new("minimax-m3.1-flash-free", "MiniMax M3.1 Flash", "Efficient free-tier model", "Free"),
-            new("glm-5.3", "GLM 5.3", "General knowledge and assistance"),
-            new("claude-sonnet-5-5", "Claude Sonnet 5.5", "Hybrid reasoning and planning"),
-            new("claude-haiku-5-5", "Claude Haiku 5.5", "Fast and lightweight responses"),
-            new("gpt-5-mini", "GPT-5 Mini", "Compact assistant"),
-            new("gpt-4o", "GPT-4o", "Omni multimodal model")
-        ],
+        ["OpenCode Go"] = OpenCodeProviderModels,
+        ["OpenCode"] = OpenCodeProviderModels,
         ["OpenRouter"] =
         [
             new("anthropic/claude-3.7-sonnet", "Claude 3.7 Sonnet", "Advanced reasoning", RecommendedBadge),
@@ -113,13 +103,10 @@ public static class AiModelCatalog
             return "Habitinator AI";
         }
 
-        foreach (var list in ProviderModels.Values)
+        var found = FindModel(modelId);
+        if (found is not null)
         {
-            var found = list.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
-            if (found is not null)
-            {
-                return found.DisplayName;
-            }
+            return found.DisplayName;
         }
 
         var parts = modelId.Split('/');
@@ -133,18 +120,29 @@ public static class AiModelCatalog
             return "Habitinator AI";
         }
 
+        var found = FindModel(modelId);
+        if (found is not null)
+        {
+            return string.Equals(found.DisplayName, modelId, StringComparison.OrdinalIgnoreCase)
+                ? found.DisplayName
+                : $"{found.DisplayName} ({modelId})";
+        }
+
+        return modelId;
+    }
+
+    private static AiModelOption? FindModel(string modelId)
+    {
         foreach (var list in ProviderModels.Values)
         {
             var found = list.FirstOrDefault(m => string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
             if (found is not null)
             {
-                return string.Equals(found.DisplayName, modelId, StringComparison.OrdinalIgnoreCase)
-                    ? found.DisplayName
-                    : $"{found.DisplayName} ({modelId})";
+                return found;
             }
         }
 
-        return modelId;
+        return null;
     }
 
     public static string GetModelShortName(string? modelId)

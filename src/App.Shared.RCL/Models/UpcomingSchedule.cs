@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace App.Shared.RCL.Models;
 
 /// <summary>One calendar day in the upcoming view.</summary>
@@ -102,22 +100,19 @@ public static class UpcomingSchedule
         var mask = DailyWeekdays.Normalize(daily.DailyWeekdays);
         return daily.DailyRepeat switch
         {
-            DailyRepeatType.Daily => interval == 1 ? "Daily" : $"Every {interval} days",
+            DailyRepeatType.Daily => interval == 1 ? Loc.Common["Daily"] : Loc.Common["Every {0} days", interval],
             DailyRepeatType.Weekly when mask != DailyWeekdays.None => DescribeWeekdays(mask, interval),
-            DailyRepeatType.Weekly => interval == 1 ? "Weekly" : $"Every {interval} weeks",
-            DailyRepeatType.Monthly => interval == 1 ? "Monthly" : $"Every {interval} months",
-            DailyRepeatType.Yearly => interval == 1 ? "Yearly" : $"Every {interval} years",
-            _ => interval == 1 ? "Daily" : $"Every {interval} days",
+            DailyRepeatType.Weekly => interval == 1 ? Loc.Common["Weekly"] : Loc.Common["Every {0} weeks", interval],
+            DailyRepeatType.Monthly => interval == 1 ? Loc.Common["Monthly"] : Loc.Common["Every {0} months", interval],
+            DailyRepeatType.Yearly => interval == 1 ? Loc.Common["Yearly"] : Loc.Common["Every {0} years", interval],
+            _ => interval == 1 ? Loc.Common["Daily"] : Loc.Common["Every {0} days", interval],
         };
     }
 
     private static string DescribeWeekdays(int mask, int interval)
     {
-        var names = DailyWeekdays.ToDays(mask).Select(ShortName);
+        var names = DailyWeekdays.ToDays(mask).Select(HabitSchedule.ShortName);
         var days = string.Join(", ", names);
         return interval == 1 ? days : Loc.Common["{0}, every {1} weeks", days, interval];
     }
-
-    private static string ShortName(DayOfWeek day) =>
-        CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(day);
 }

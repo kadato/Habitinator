@@ -282,9 +282,35 @@ public static partial class MarkdownFormatter
         }
     }
 
-    private static bool IsHorizontalRule(string trimmed) =>
-        trimmed is "---" or "***" or "___" ||
-        (trimmed.Length >= 3 && trimmed.Trim('-', '*', '_', ' ').Length == 0 && trimmed.Contains('-', StringComparison.Ordinal));
+    private static bool IsHorizontalRule(string trimmed)
+    {
+        var line = trimmed.TrimEnd();
+        if (line.Length < 3)
+        {
+            return false;
+        }
+
+        var marker = line[0];
+        if (marker is not ('-' or '*' or '_'))
+        {
+            return false;
+        }
+
+        var count = 0;
+        foreach (var c in line)
+        {
+            if (c == marker)
+            {
+                count++;
+            }
+            else if (c is not (' ' or '\t'))
+            {
+                return false;
+            }
+        }
+
+        return count >= 3;
+    }
 
     private static bool IsTableRow(string trimmed) =>
         trimmed.StartsWith('|') && trimmed.EndsWith('|') && trimmed.Contains('|', StringComparison.Ordinal);
@@ -323,10 +349,10 @@ public static partial class MarkdownFormatter
 
     private static string FormatInline(string text)
     {
-        // 1. HTML Encode first to eliminate XSS
+        // Encode first to eliminate XSS.
         var encoded = WebUtility.HtmlEncode(text);
 
-        // Protect inline code spans with placeholders so link and emphasis regexes skip them.
+        // Protect code spans and links with placeholders so later regex passes skip their markup.
         var codePlaceholders = new List<string>();
         encoded = InlineCodeRegex().Replace(encoded, m =>
         {
@@ -334,22 +360,27 @@ public static partial class MarkdownFormatter
             return $"\u0000CODE{codePlaceholders.Count - 1}\u0000";
         });
 
-        // 2. Markdown links: [text](url)
-        encoded = LinkRegex().Replace(encoded, m => BuildLink(m.Groups[1].Value, m.Groups[2].Value));
+        var linkPlaceholders = new List<string>();
+        encoded = LinkRegex().Replace(encoded, m =>
+        {
+            linkPlaceholders.Add(BuildLink(m.Groups[1].Value, m.Groups[2].Value));
+            return $"\u0000LINK{linkPlaceholders.Count - 1}\u0000";
+        });
+        encoded = AutolinkRegex().Replace(encoded, m =>
+        {
+            linkPlaceholders.Add(BuildLink(m.Value, m.Value));
+            return $"\u0000LINK{linkPlaceholders.Count - 1}\u0000";
+        });
 
-        // 3. Autolink bare URLs.
-        encoded = AutolinkRegex().Replace(encoded, m => BuildLink(m.Value, m.Value));
-
-        // 4. Bold: **text**
         encoded = BoldRegex().Replace(encoded, "<strong>$1</strong>");
-
-        // 5. Italic: *text*
         encoded = ItalicRegex().Replace(encoded, "<em>$1</em>");
-
-        // 6. Strikethrough: ~~text~~
         encoded = StrikeRegex().Replace(encoded, "<del>$1</del>");
 
-        // 7. Restore code spans.
+        for (var i = 0; i < linkPlaceholders.Count; i++)
+        {
+            encoded = encoded.Replace($"\u0000LINK{i}\u0000", linkPlaceholders[i], StringComparison.Ordinal);
+        }
+
         for (var i = 0; i < codePlaceholders.Count; i++)
         {
             encoded = encoded.Replace($"\u0000CODE{i}\u0000", $"<code class=\"ai-inline-code\">{codePlaceholders[i]}</code>", StringComparison.Ordinal);
@@ -360,13 +391,13 @@ public static partial class MarkdownFormatter
 
     private static string BuildLink(string text, string url)
     {
-        var href = url.Trim();
+        var href = WebUtility.HtmlDecode(url.Trim());
         if (!IsSafeUrl(href))
         {
-            return WebUtility.HtmlEncode($"[{WebUtility.HtmlDecode(text)}]({url})");
+            return WebUtility.HtmlEncode($"[{WebUtility.HtmlDecode(text)}]({href})");
         }
 
-        // Text is already encoded; href needs attribute encoding without breaking ://.
+        // Text is already encoded; decode then encode so URLs with '&' keep a single &amp;.
         var safeHref = WebUtility.HtmlEncode(href);
         return $"<a class=\"ai-md-link\" href=\"{safeHref}\" target=\"_blank\" rel=\"noopener\">{text}</a>";
     }

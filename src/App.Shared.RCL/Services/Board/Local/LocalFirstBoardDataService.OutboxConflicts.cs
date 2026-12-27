@@ -1,9 +1,6 @@
-using System.Text.Json;
-
 using App.Shared.RCL.Models;
 using App.Shared.RCL.Services.Remote;
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace App.Shared.RCL.Services.Board.Local;
@@ -28,7 +25,7 @@ public sealed partial class LocalFirstBoardDataService
                && string.Equals(a.Tags ?? string.Empty, b.Tags ?? string.Empty, StringComparison.Ordinal)
                && a.Priority == b.Priority
                && string.Equals(a.ChecklistJson ?? string.Empty, b.ChecklistJson ?? string.Empty, StringComparison.Ordinal)
-               && NullableDoubleEquals(a.SortOrder, b.SortOrder)
+               && BoardOutboxMerge.NullableDoubleEquals(a.SortOrder, b.SortOrder)
                && a.IsArchived == b.IsArchived;
     }
 
@@ -59,10 +56,11 @@ public sealed partial class LocalFirstBoardDataService
     private static bool TodoContentEquals(TodoItem a, TodoItem b) =>
         CommonContentEquals(a, b)
         && a.IsCompleted == b.IsCompleted
-        && a.TodoDueDate == b.TodoDueDate;
-
-    private static bool NullableDoubleEquals(double? a, double? b) =>
-        BoardOutboxMerge.NullableDoubleEquals(a, b);
+        && a.TodoDueDate == b.TodoDueDate
+        && a.TodoRepeat == b.TodoRepeat
+        && a.TodoRepeatInterval == b.TodoRepeatInterval
+        && a.TodoRepeatEndDate == b.TodoRepeatEndDate
+        && a.TodoRepeatAnchorDay == b.TodoRepeatAnchorDay;
 
     private sealed record ConflictContext(
         BoardLocalRow? LocalRow,
@@ -360,7 +358,7 @@ public sealed partial class LocalFirstBoardDataService
             fields.Add(Loc.System["checklist"]);
         }
 
-        if (!NullableDoubleEquals(a.SortOrder, b.SortOrder))
+        if (!BoardOutboxMerge.NullableDoubleEquals(a.SortOrder, b.SortOrder))
         {
             fields.Add(Loc.System["order"]);
         }
@@ -429,6 +427,14 @@ public sealed partial class LocalFirstBoardDataService
         if (todoA.TodoDueDate != todoB.TodoDueDate)
         {
             fields.Add(Loc.System["due date"]);
+        }
+
+        if (todoA.TodoRepeat != todoB.TodoRepeat
+            || todoA.TodoRepeatInterval != todoB.TodoRepeatInterval
+            || todoA.TodoRepeatEndDate != todoB.TodoRepeatEndDate
+            || todoA.TodoRepeatAnchorDay != todoB.TodoRepeatAnchorDay)
+        {
+            fields.Add(Loc.System["repeat schedule"]);
         }
     }
 

@@ -329,9 +329,9 @@ internal sealed class NavigationPaletteCommands(
                 await _notifier.NotifyAsync(Loc.Board["Theme set to {0}.", theme], Severity.Success);
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // best-effort theme update
+            await _notifier.NotifyAsync(Loc.System["Couldn't save: {0}", ex.Message], Severity.Error);
         }
     }
     private async Task OpenUpcomingTodayAsync()
@@ -385,9 +385,9 @@ internal sealed class NavigationPaletteCommands(
                 prefs.EnableKeyboardShortcuts ? Loc.Board["Keyboard shortcuts enabled."] : Loc.Board["Keyboard shortcuts disabled."],
                 Severity.Info);
         }
-        catch
+        catch (Exception ex)
         {
-            // Best effort.
+            await _notifier.NotifyAsync(Loc.System["Couldn't save: {0}", ex.Message], Severity.Error);
         }
     }
 }

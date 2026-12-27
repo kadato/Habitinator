@@ -26,6 +26,7 @@ public static class BoardOutboxReferencedIds
             BoardOutboxOperationKind.CompleteDailyForDate => SharedJson.Deserialize<CompleteDailyOutboxPayload>(json)?.ItemId,
             BoardOutboxOperationKind.SkipDailyForDate => SharedJson.Deserialize<SkipDailyOutboxPayload>(json)?.ItemId,
             BoardOutboxOperationKind.PostponeDaily => SharedJson.Deserialize<PostponeDailyOutboxPayload>(json)?.ItemId,
+            BoardOutboxOperationKind.Move => SharedJson.Deserialize<MoveOutboxPayload>(json)?.ItemId,
             BoardOutboxOperationKind.HabitIncrement or BoardOutboxOperationKind.HabitDecrement => SharedJson.Deserialize<ItemIdOutboxPayload>(json)?.ItemId,
             BoardOutboxOperationKind.UpdateHabit => SharedJson.Deserialize<UpdateHabitOutboxPayload>(json)?.ItemId,
             BoardOutboxOperationKind.UpdateTodo => SharedJson.Deserialize<UpdateTodoOutboxPayload>(json)?.ItemId,

@@ -10,8 +10,7 @@ public sealed class BoardItemReorderFuzzTests
     [Property]
     public void ComputeMidpointSortOrder_IsStrictlyBetweenNeighbours(
         double? prevSortVal,
-        double? nextSortVal,
-        int insertAt)
+        double? nextSortVal)
     {
         // Ignore non-finite values, NaN and Infinity, or excessively large values that cause overflow
         if (prevSortVal.HasValue && (!double.IsFinite(prevSortVal.Value) || double.IsNaN(prevSortVal.Value) || Math.Abs(prevSortVal.Value) > 1e9))
@@ -49,7 +48,7 @@ public sealed class BoardItemReorderFuzzTests
             SortOrder = nextSortVal,
         };
 
-        // This is the list after insert but we evaluate neighbours at insertAt - 1 and insertAt + 1
+        // The list after insert; the inserted item is at index 1.
         List<BoardItem> visibleList = [itemLeft, new TodoItem
 {
     Id = Guid.NewGuid(),

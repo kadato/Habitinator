@@ -16,13 +16,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
     {
         lock (_lock)
         {
-            return Task.FromResult(new BoardStoreMeta
-            {
-                BoundUserKey = _meta.BoundUserKey,
-                LastSyncCursorUtc = _meta.LastSyncCursorUtc,
-                LastFullMirrorUtc = _meta.LastFullMirrorUtc,
-                LastSyncedUtc = _meta.LastSyncedUtc
-            });
+            return Task.FromResult(CloneMeta(_meta));
         }
     }
 
@@ -30,13 +24,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
     {
         lock (_lock)
         {
-            _meta = new BoardStoreMeta
-            {
-                BoundUserKey = meta.BoundUserKey,
-                LastSyncCursorUtc = meta.LastSyncCursorUtc,
-                LastFullMirrorUtc = meta.LastFullMirrorUtc,
-                LastSyncedUtc = meta.LastSyncedUtc
-            };
+            _meta = CloneMeta(meta);
         }
 
         return Task.CompletedTask;
@@ -171,16 +159,8 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
         return Task.CompletedTask;
     }
 
-#pragma warning disable S4144 // Enqueue and Update share the same upsert shape on purpose.
-    public Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)
-    {
-        lock (_lock)
-        {
-            _outbox[entry.OperationId] = CloneOutbox(entry);
-        }
-
-        return Task.CompletedTask;
-    }
+    public Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default) =>
+        EnqueueOutboxAsync(entry, cancellationToken);
 
     public Task UpdateOutboxBatchAsync(IReadOnlyList<BoardOutboxEntry> entries, CancellationToken cancellationToken = default)
     {
@@ -194,7 +174,6 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
 
         return Task.CompletedTask;
     }
-#pragma warning restore S4144
 
     public Task DeleteOutboxAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
@@ -292,13 +271,7 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
             return new BoardLocalState(
                 _items.Values.Select(row => row.Clone()).ToList(),
                 _outbox.Values.Select(CloneOutbox).ToList(),
-                new BoardStoreMeta
-                {
-                    BoundUserKey = _meta.BoundUserKey,
-                    LastSyncCursorUtc = _meta.LastSyncCursorUtc,
-                    LastFullMirrorUtc = _meta.LastFullMirrorUtc,
-                    LastSyncedUtc = _meta.LastSyncedUtc
-                });
+                CloneMeta(_meta));
         }
     }
 
@@ -354,15 +327,17 @@ public sealed class InMemoryBoardLocalStore : IBoardLocalStore
                 _outbox[entry.OperationId] = CloneOutbox(entry);
             }
 
-            _meta = new BoardStoreMeta
-            {
-                BoundUserKey = state.Meta?.BoundUserKey,
-                LastSyncCursorUtc = state.Meta?.LastSyncCursorUtc,
-                LastFullMirrorUtc = state.Meta?.LastFullMirrorUtc,
-                LastSyncedUtc = state.Meta?.LastSyncedUtc
-            };
+            _meta = CloneMeta(state.Meta);
         }
     }
+
+    private static BoardStoreMeta CloneMeta(BoardStoreMeta? source) => new()
+    {
+        BoundUserKey = source?.BoundUserKey,
+        LastSyncCursorUtc = source?.LastSyncCursorUtc,
+        LastFullMirrorUtc = source?.LastFullMirrorUtc,
+        LastSyncedUtc = source?.LastSyncedUtc
+    };
 
     private static BoardOutboxEntry CloneOutbox(BoardOutboxEntry source) => new()
     {

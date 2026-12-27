@@ -69,25 +69,10 @@ public sealed class LocalFirstBoardSyncTests
             await harness.Board.CompleteDailyForDateAsync(id, yesterday, ct);
         }
 
-        var inFlight = 0;
-        var peakInFlight = 0;
-        var allArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var barrier = new ConcurrentRequestBarrier(ids.Count);
         harness.Server.AsyncResponder = async request =>
         {
-            var current = Interlocked.Increment(ref inFlight);
-            Interlocked.Exchange(ref peakInFlight, Math.Max(Volatile.Read(ref peakInFlight), current));
-
-            // Hold each request until all of them have started. A serial drain
-            // never releases the first request and times out below.
-            if (current == ids.Count)
-            {
-                allArrived.TrySetResult();
-            }
-
-            await allArrived.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Interlocked.Decrement(ref inFlight);
-
-            var id = Guid.Parse(request.RequestUri!.Segments[^2].TrimEnd('/'));
+            var id = await barrier.ArriveAsync(request);
             return JsonResponse(HttpStatusCode.OK, new DailyItem
             {
                 Id = id,
@@ -102,7 +87,7 @@ public sealed class LocalFirstBoardSyncTests
             LocalFirstBoardDataService.RetroCompletionBatchMaxSize, ct);
 
         drained.Should().Be(ids.Count);
-        peakInFlight.Should().Be(ids.Count);
+        barrier.PeakInFlight.Should().Be(ids.Count);
         (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().BeEmpty();
     }
 
@@ -160,22 +145,10 @@ public sealed class LocalFirstBoardSyncTests
             await harness.Board.ArchiveItemAsync(BoardSection.Todo, id, ct);
         }
 
-        var inFlight = 0;
-        var peakInFlight = 0;
-        var allArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var barrier = new ConcurrentRequestBarrier(ids.Count);
         harness.Server.AsyncResponder = async request =>
         {
-            var current = Interlocked.Increment(ref inFlight);
-            Interlocked.Exchange(ref peakInFlight, Math.Max(Volatile.Read(ref peakInFlight), current));
-            if (current == ids.Count)
-            {
-                allArrived.TrySetResult();
-            }
-
-            await allArrived.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Interlocked.Decrement(ref inFlight);
-
-            var id = Guid.Parse(request.RequestUri!.Segments[^2].TrimEnd('/'));
+            var id = await barrier.ArriveAsync(request);
             return JsonResponse(HttpStatusCode.OK, new TodoItem
             {
                 Id = id,
@@ -190,7 +163,7 @@ public sealed class LocalFirstBoardSyncTests
             LocalFirstBoardDataService.IndependentBatchMaxSize, ct);
 
         drained.Should().Be(ids.Count);
-        peakInFlight.Should().Be(ids.Count);
+        barrier.PeakInFlight.Should().Be(ids.Count);
         (await harness.Store.ListOutboxAsync(Harness.UserKey)).Should().BeEmpty();
     }
 
@@ -860,78 +833,27 @@ public sealed class LocalFirstBoardSyncTests
     [Fact]
     public async Task ConflictKeepServer_PersistsTheLosingVersionInTheJournal()
     {
-        var harness = new Harness();
-        var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
-        await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
-            {
-                Id = id,
-                Title = "Base title",
-                ServerUpdatedAtUtc = baseTime,
-                CreatedAtUtc = baseTime,
-            }, false), ct);
-        await harness.Board.UpdateTodoAsync(
-            id,
-            new UpdateTodoArgs("Local title", null, null, null, null),
-            ct);
+        var (harness, conflict) = await CreateConflictAsync();
 
-        harness.Server.Responder = _ => ConflictResponse(new TodoItem
-        {
-            Id = id,
-            Title = "Server title",
-            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
-            CreatedAtUtc = baseTime,
-        });
-
-        (await harness.Board.TryDrainOneOutboxOperationAsync(ct)).Should().BeFalse();
-
-        var journal = await harness.Board.GetConflictJournalAsync(ct);
-        var conflict = journal.Should().ContainSingle().Subject;
         conflict.Outcome.Should().Be(BoardSyncConflictOutcome.KeptServer);
         conflict.ConflictId.Should().NotBe(Guid.Empty);
         conflict.LosingItem.Should().NotBeNull();
         conflict.LosingItem.Item.Title.Should().Be("Local title");
-        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct))!.Title.Should().Be("Server title");
+        (await harness.Store.FindItemAsync(Harness.UserKey, conflict.ItemId, CancellationToken.None))!.Title.Should().Be("Server title");
     }
 
     [Fact]
     public async Task RestoreConflictVersion_QueuesTheLosingVersionAndClearsTheJournal()
     {
-        var harness = new Harness();
-        var ct = CancellationToken.None;
-        var id = Guid.NewGuid();
-        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
-        await harness.Store.UpsertItemAsync(
-            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
-            {
-                Id = id,
-                Title = "Base title",
-                ServerUpdatedAtUtc = baseTime,
-                CreatedAtUtc = baseTime,
-            }, false), ct);
-        await harness.Board.UpdateTodoAsync(
-            id,
-            new UpdateTodoArgs("Local title", null, null, null, null),
-            ct);
-        harness.Server.Responder = _ => ConflictResponse(new TodoItem
-        {
-            Id = id,
-            Title = "Server title",
-            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
-            CreatedAtUtc = baseTime,
-        });
-        (await harness.Board.TryDrainOneOutboxOperationAsync(ct)).Should().BeFalse();
-        var conflict = (await harness.Board.GetConflictJournalAsync(ct)).Should().ContainSingle().Subject;
+        var (harness, conflict) = await CreateConflictAsync();
 
-        var restored = await harness.Board.RestoreConflictVersionAsync(conflict.ConflictId, ct);
+        var restored = await harness.Board.RestoreConflictVersionAsync(conflict.ConflictId, CancellationToken.None);
 
         restored.Should().BeTrue();
-        (await harness.Store.FindItemAsync(Harness.UserKey, id, ct))!.Title.Should().Be("Local title");
+        (await harness.Store.FindItemAsync(Harness.UserKey, conflict.ItemId, CancellationToken.None))!.Title.Should().Be("Local title");
         var pending = await harness.Store.ListOutboxAsync(Harness.UserKey);
         pending.Should().ContainSingle().Which.Kind.Should().Be(BoardOutboxOperationKind.UpdateTodo);
-        (await harness.Board.GetConflictJournalAsync(ct)).Should().BeEmpty();
+        (await harness.Board.GetConflictJournalAsync(CancellationToken.None)).Should().BeEmpty();
     }
 
     [Fact]
@@ -1810,6 +1732,74 @@ public sealed class LocalFirstBoardSyncTests
             .Which.Kind.Should().Be(BoardOutboxOperationKind.Create);
     }
 
+    private static async Task<(Harness Harness, BoardSyncConflict Conflict)> CreateConflictAsync()
+    {
+        var harness = new Harness();
+        var ct = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var baseTime = DateTimeOffset.UtcNow.AddHours(-2);
+        await harness.Store.UpsertItemAsync(
+            BoardLocalRow.FromModel(Harness.UserKey, new TodoItem
+            {
+                Id = id,
+                Title = "Base title",
+                ServerUpdatedAtUtc = baseTime,
+                CreatedAtUtc = baseTime,
+            }, false), ct);
+        await harness.Board.UpdateTodoAsync(
+            id,
+            new UpdateTodoArgs("Local title", null, null, null, null),
+            ct);
+        harness.Server.Responder = _ => ConflictResponse(new TodoItem
+        {
+            Id = id,
+            Title = "Server title",
+            ServerUpdatedAtUtc = DateTimeOffset.UtcNow.AddHours(1),
+            CreatedAtUtc = baseTime,
+        });
+        (await harness.Board.TryDrainOneOutboxOperationAsync(ct)).Should().BeFalse();
+        var conflict = (await harness.Board.GetConflictJournalAsync(ct)).Should().ContainSingle().Subject;
+        return (harness, conflict);
+    }
+
+    private sealed class ConcurrentRequestBarrier(int expected)
+    {
+        private int _inFlight;
+        private int _peakInFlight;
+
+        public TaskCompletionSource AllArrived { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int PeakInFlight => Volatile.Read(ref _peakInFlight);
+
+        public async Task<Guid> ArriveAsync(HttpRequestMessage request)
+        {
+            var current = Interlocked.Increment(ref _inFlight);
+            var peak = Volatile.Read(ref _peakInFlight);
+            while (current > peak)
+            {
+                var observed = Interlocked.CompareExchange(ref _peakInFlight, current, peak);
+                if (observed == peak)
+                {
+                    break;
+                }
+
+                peak = observed;
+            }
+
+            // Hold each request until all of them have started. A serial drain
+            // never releases the first request and times out below.
+            if (current == expected)
+            {
+                AllArrived.TrySetResult();
+            }
+
+            await AllArrived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Interlocked.Decrement(ref _inFlight);
+            return Guid.Parse(request.RequestUri!.Segments[^2].TrimEnd('/'));
+        }
+    }
+
     private sealed class Harness
     {
         public const string UserKey = "SYNCTEST@LOCAL";
@@ -1869,17 +1859,8 @@ public sealed class LocalFirstBoardSyncTests
 
     private sealed class FakeServices(FakeLocalSettingsStore settingsStore) : IServiceProvider
     {
-        private readonly FakePreferences _prefs = new();
-
-        public object? GetService(Type serviceType)
-        {
-            if (serviceType == typeof(IUserPreferencesService))
-            {
-                return _prefs;
-            }
-
-            return serviceType == typeof(ILocalSettingsStore) ? settingsStore : null;
-        }
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(ILocalSettingsStore) ? settingsStore : null;
     }
 
     private sealed class FakeLocalSettingsStore : ILocalSettingsStore
@@ -1890,20 +1871,6 @@ public sealed class LocalFirstBoardSyncTests
             _values.TryGetValue(key, out var value) ? value : defaultValue;
 
         public void Write(string key, string value) => _values[key] = value;
-    }
-
-    private sealed class FakePreferences : IUserPreferencesService
-    {
-        public event EventHandler? Changed;
-
-        public Task<UserPreferences> GetAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new UserPreferences());
-
-        public Task SaveAsync(UserPreferences preferences, CancellationToken cancellationToken = default)
-        {
-            Changed?.Invoke(this, EventArgs.Empty);
-            return Task.CompletedTask;
-        }
     }
 
 }

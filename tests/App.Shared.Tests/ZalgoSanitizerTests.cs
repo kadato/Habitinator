@@ -70,7 +70,7 @@ public sealed class ZalgoSanitizerTests
     public void Sanitize_CleanText_ReturnsSameInstance(string input)
     {
         // No Zalgo. Should return the original string instance, the fast path
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
         result.Should().Be(input);
         object.ReferenceEquals(result, input).Should().BeTrue("clean text must not allocate");
     }
@@ -79,7 +79,7 @@ public sealed class ZalgoSanitizerTests
     public void Sanitize_TwoCombiningPerBase_ReturnsSameInstance()
     {
         var input = "o\u031B\u0323"; // Vietnamese ợ - 2 marks, at limit
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
         result.Should().Be(input);
         object.ReferenceEquals(result, input).Should().BeTrue();
     }
@@ -89,7 +89,7 @@ public sealed class ZalgoSanitizerTests
     {
         // 'a' plus 3 combining marks. Should strip ALL combining marks since it's Zalgo
         var input = "a\u0300\u0301\u0302";
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
         result.Should().Be("a");
     }
 
@@ -97,9 +97,8 @@ public sealed class ZalgoSanitizerTests
     public void Sanitize_HeavyZalgo_StripsToLimit()
     {
         var input = "h\u0300\u0301\u0302\u0303\u0304\u0305\u0306\u0307\u0308\u0309";
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
 
-        // All combining marks should be stripped
         result.Should().Be("h");
     }
 
@@ -108,7 +107,7 @@ public sealed class ZalgoSanitizerTests
     {
         // "Hi" is clean. "a\u0300\u0301\u0302" is Zalgo. " ok" is clean
         var input = "Hi " + "a\u0300\u0301\u0302" + " ok";
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
         result.Should().Be("Hi a ok");
     }
 
@@ -118,7 +117,7 @@ public sealed class ZalgoSanitizerTests
         var zalgo1 = "a\u0300\u0301\u0302\u0303"; // 4 marks
         var zalgo2 = "b\u0330\u0331\u0332\u0333"; // 4 marks
         var input = $"{zalgo1} {zalgo2}";
-        var result = ZalgoSanitizer.Sanitize((string?)input);
+        var result = ZalgoSanitizer.Sanitize(input);
         result.Should().Be("a b");
     }
 
@@ -153,12 +152,9 @@ public sealed class ZalgoSanitizerTests
     {
         // Typical copy-pasted Zalgo from a Zalgo generator
         const string zalgo = "H\u0321\u035b\u034e\u0356\u034d\u032e\u033b\u0329a\u036f\u0339\u031e\u0332\u0331\u0345b\u0353\u0347\u0345i\u035a\u0332t";
-        var result = ZalgoSanitizer.Sanitize((string?)zalgo);
+        var result = ZalgoSanitizer.Sanitize(zalgo);
 
-        // Result must not contain Zalgo
         ZalgoSanitizer.IsZalgo(result).Should().BeFalse();
-
-        // Base letters must still be present
         result.Should().Contain("H").And.Contain("a").And.Contain("b").And.Contain("i").And.Contain("t");
     }
 

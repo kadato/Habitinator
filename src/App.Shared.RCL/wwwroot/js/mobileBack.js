@@ -165,8 +165,6 @@ globalThis.HabitinatorMobileBack = (function () {
     }
 
     return {
-        edgeGuardPx: EDGE_PX,
-
         // True when a touch starting at clientX belongs to the OS edge gesture.
         isEdgeSwipe: function (clientX) {
             if (typeof clientX !== 'number') {
@@ -218,10 +216,6 @@ globalThis.HabitinatorMobileBack = (function () {
             expectingDomRemoval = false;
             prevCount = overlayCount();
             depth = Math.min(depth, prevCount);
-        },
-
-        hasOverlay: function () {
-            return overlayCount() > 0;
         },
 
         // Closes the top overlay with real clicks so Blazor routes them.

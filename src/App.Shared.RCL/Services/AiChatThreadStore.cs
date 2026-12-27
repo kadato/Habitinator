@@ -162,7 +162,6 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         {
             ActiveThreadId = newest.Id;
         }
-        EnsureThread(model: null);
         return true;
     }
 
@@ -223,8 +222,8 @@ public sealed class AiChatThreadStore(IJSRuntime js)
                     ShowDetails = e.ShowDetails
                 }).ToList()
             }).ToList();
-            var json = await Task.Run(() => JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread), cancellationToken);
-            if (json.Length < MaxStorageCharacters)
+            var json = await Task.Run(() => SerializeFittingHistory(stored, ActiveThreadId), cancellationToken);
+            if (json is not null)
             {
                 await js.InvokeVoidAsync("localStorage.setItem", cancellationToken, new object?[] { storageKey, json });
             }
@@ -233,6 +232,80 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         {
             // Ignore persist failures. Chat stays usable without local history.
         }
+    }
+
+    /// <summary>Serializes the history within the storage cap, dropping older threads and entries first.</summary>
+    private static string? SerializeFittingHistory(List<StoredThread> stored, string activeThreadId)
+    {
+        var json = JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread);
+        if (json.Length < MaxStorageCharacters)
+        {
+            return json;
+        }
+
+        if (stored.Count == 0)
+        {
+            return null;
+        }
+
+        var protectedId = stored.Any(t => t.Id == activeThreadId)
+            ? activeThreadId
+            : stored.OrderByDescending(t => t.UpdatedAt).First().Id;
+        while (json.Length >= MaxStorageCharacters)
+        {
+            var oldest = stored
+                .Where(t => t.Id != protectedId)
+                .OrderBy(t => t.UpdatedAt)
+                .FirstOrDefault();
+            if (oldest is null)
+            {
+                break;
+            }
+
+            stored.Remove(oldest);
+            json = JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread);
+        }
+
+        if (json.Length < MaxStorageCharacters)
+        {
+            return json;
+        }
+
+        var kept = stored.First(t => t.Id == protectedId);
+        var entries = kept.Entries;
+        if (entries is not { Count: > 1 })
+        {
+            return null;
+        }
+
+        string? fit = null;
+        List<StoredEntry>? fitEntries = null;
+        var low = 1;
+        var high = entries.Count - 1;
+        while (low <= high)
+        {
+            var keep = (low + high) / 2;
+            kept.Entries = entries.GetRange(entries.Count - keep, keep);
+            var candidate = JsonSerializer.Serialize(stored, AiChatStorageJsonContext.Default.ListStoredThread);
+            if (candidate.Length < MaxStorageCharacters)
+            {
+                fit = candidate;
+                fitEntries = kept.Entries;
+                low = keep + 1;
+            }
+            else
+            {
+                high = keep - 1;
+            }
+        }
+
+        if (fit is null || fitEntries is null)
+        {
+            return null;
+        }
+
+        kept.Entries = fitEntries;
+        return fit;
     }
 
     public AiChatThread NewThread(string? model)

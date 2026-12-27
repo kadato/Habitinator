@@ -8,36 +8,48 @@ internal sealed partial class TimerPaletteCommands
     private async Task<List<CommandItem>> GetTimerTargetConfigurationCommandsAsync()
     {
         var items = new List<CommandItem>();
+        if (_timer.TargetId is not null)
+        {
+            items.Add(new CommandItem(
+                Id: "target-config-clear",
+                Title: Loc.Board["Clear active target"],
+                Subtitle: Loc.Board["Remove current target '{0}'", _timer.TargetId],
+                Category: CommandPaletteCategories.Target,
+                Icon: Icons.Material.Filled.TimerOff,
+                Action: async () =>
+                {
+                    _close();
+                    _timer.SetManualTarget(null);
+                    await _notifier.NotifyAsync(Loc.Board["Timer target cleared."], Severity.Info);
+                },
+                Keywords: [KwClear, "none", KwEmpty, "remove"]));
+        }
+
+        items.Add(new CommandItem(
+            Id: "target-config-custom",
+            Title: Loc.Board["Custom target label…"],
+            Subtitle: Loc.Board["Type a custom free-text label for this session"],
+            Category: CommandPaletteCategories.Target,
+            Icon: Icons.Material.Filled.Edit,
+            Action: PromptSetCustomTargetAsync,
+            Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"]));
+
+        App.Shared.RCL.Models.BoardSnapshot? snapshot = null;
         try
         {
-            if (_timer.TargetId is not null)
-            {
-                items.Add(new CommandItem(
-                    Id: "target-config-clear",
-                    Title: Loc.Board["Clear active target"],
-                    Subtitle: Loc.Board["Remove current target '{0}'", _timer.TargetId],
-                    Category: CommandPaletteCategories.Target,
-                    Icon: Icons.Material.Filled.TimerOff,
-                    Action: async () =>
-                    {
-                        _close();
-                        _timer.SetManualTarget(null);
-                        await _notifier.NotifyAsync(Loc.Board["Timer target cleared."], Severity.Info);
-                    },
-                    Keywords: [KwClear, "none", KwEmpty, "remove"]));
-            }
+            snapshot = await _boardData.GetSnapshotAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            await _notifier.NotifyAsync(Loc.Board["Couldn't load board. Try again."], Severity.Warning);
+        }
 
-            items.Add(new CommandItem(
-                Id: "target-config-custom",
-                Title: Loc.Board["Custom target label…"],
-                Subtitle: Loc.Board["Type a custom free-text label for this session"],
-                Category: CommandPaletteCategories.Target,
-                Icon: Icons.Material.Filled.Edit,
-                Action: PromptSetCustomTargetAsync,
-                Keywords: [KwCustom, KwTarget, KwLabel, "text", "manual"]));
-
-            var snapshot = await _boardData.GetSnapshotAsync();
-
+        if (snapshot is not null)
+        {
             foreach (var h in snapshot.Habits)
             {
                 items.Add(new CommandItem(
@@ -91,10 +103,6 @@ internal sealed partial class TimerPaletteCommands
                     },
                     Keywords: [KwTodo, t.Title]));
             }
-        }
-        catch
-        {
-            // Best effort.
         }
 
         return items;

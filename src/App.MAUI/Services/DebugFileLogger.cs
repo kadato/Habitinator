@@ -47,6 +47,11 @@ internal sealed class DebugFileLogger(DebugLogWriter writer, string category) : 
         Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
+        if (!IsEnabled(logLevel))
+        {
+            return;
+        }
+
         var line = $"{DateTimeOffset.Now:HH:mm:ss.fff} {logLevel} {category}: {formatter(state, exception)}";
         if (exception is not null)
         {

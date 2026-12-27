@@ -58,7 +58,9 @@ internal static class JwtAccessTokenDisplayClaims
 
         using (doc)
         {
-            if (doc.RootElement.TryGetProperty(name, out var e))
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(name, out var e)
+                && e.ValueKind == JsonValueKind.String)
             {
                 var s = e.GetString();
                 return string.IsNullOrEmpty(s) ? null : s;
@@ -78,7 +80,10 @@ internal static class JwtAccessTokenDisplayClaims
 
         using (doc)
         {
-            if (doc.RootElement.TryGetProperty(name, out var e) && e.TryGetDouble(out var v))
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty(name, out var e)
+                && e.ValueKind == JsonValueKind.Number
+                && e.TryGetDouble(out var v))
             {
                 return v;
             }

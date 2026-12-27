@@ -141,7 +141,7 @@ else
         _busy = true;
         try
         {
-            if (ConfirmBeforeChangeAsync is not null && !await ConfirmBeforeChangeAsync())
+            if (!await ConfirmChangeAsync())
             {
                 return;
             }
@@ -153,16 +153,7 @@ else
                 return;
             }
 
-            _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
-            _statusMessage = ApiEndpoint.IsCustomUrl
-                ? Loc.Settings["Server URL saved."]
-                : Loc.Settings["Server reset to default."];
-            _statusSeverity = Severity.Success;
-
-            if (OnServerChanged.HasDelegate)
-            {
-                await OnServerChanged.InvokeAsync();
-            }
+            await CompleteServerChangeAsync();
         }
         finally
         {
@@ -227,24 +218,34 @@ else
         _busy = true;
         try
         {
-            if (ConfirmBeforeChangeAsync is not null && !await ConfirmBeforeChangeAsync())
+            if (!await ConfirmChangeAsync())
             {
                 return;
             }
 
             ApiEndpoint.ResetToDefault();
-            _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
-            _statusMessage = Loc.Settings["Server reset to default."];
-            _statusSeverity = Severity.Success;
-
-            if (OnServerChanged.HasDelegate)
-            {
-                await OnServerChanged.InvokeAsync();
-            }
+            await CompleteServerChangeAsync();
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    private async Task<bool> ConfirmChangeAsync() =>
+        ConfirmBeforeChangeAsync is null || await ConfirmBeforeChangeAsync();
+
+    private async Task CompleteServerChangeAsync()
+    {
+        _urlInput = TrimTrailingSlash(ApiEndpoint.BaseUrlWithTrailingSlash);
+        _statusMessage = ApiEndpoint.IsCustomUrl
+            ? Loc.Settings["Server URL saved."]
+            : Loc.Settings["Server reset to default."];
+        _statusSeverity = Severity.Success;
+
+        if (OnServerChanged.HasDelegate)
+        {
+            await OnServerChanged.InvokeAsync();
         }
     }
 

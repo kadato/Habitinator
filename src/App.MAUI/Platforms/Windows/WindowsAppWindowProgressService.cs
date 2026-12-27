@@ -109,7 +109,7 @@ public partial class WindowsAppWindowProgressService : MauiAppWindowProgressServ
         using (var font = new System.Drawing.Font("Arial", fontSize, System.Drawing.FontStyle.Bold))
         using (var textBrush = new SolidBrush(System.Drawing.Color.White))
         {
-            var stringFormat = new StringFormat
+            using var stringFormat = new StringFormat
             {
                 Alignment = StringAlignment.Center,
                 LineAlignment = StringAlignment.Center

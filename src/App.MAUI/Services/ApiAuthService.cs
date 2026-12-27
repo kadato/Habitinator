@@ -77,73 +77,75 @@ public sealed class ApiAuthService
             return new RegistrationResult(false, OtherError: Loc.System["The request was cancelled or timed out."]);
         }
 
-        if (res.IsSuccessStatusCode)
+        using (res)
         {
-            return new RegistrationResult(true);
-        }
-
-        if (res.StatusCode == HttpStatusCode.BadRequest)
-        {
-            var body = await res.Content.ReadAsStringAsync(cancellationToken);
-            if (!string.IsNullOrWhiteSpace(body))
+            if (res.IsSuccessStatusCode)
             {
-                try
-                {
-                    var list = JsonSerializer.Deserialize<List<string>>(body, Serializer);
-                    if (list is { Count: > 0 })
-                    {
-                        return new RegistrationResult(false, ErrorDetails: list);
-                    }
-                }
-                catch (JsonException)
-                {
-                    // Fall back to general error if JSON parsing fails
-                }
+                return new RegistrationResult(true);
             }
 
-            return new RegistrationResult(false, OtherError: Loc.System["Registration was rejected. Check the email and password, then try again."]);
-        }
+            if (res.StatusCode == HttpStatusCode.BadRequest)
+            {
+                var body = await res.Content.ReadAsStringAsync(cancellationToken);
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    try
+                    {
+                        var list = JsonSerializer.Deserialize<List<string>>(body, Serializer);
+                        if (list is { Count: > 0 })
+                        {
+                            return new RegistrationResult(false, ErrorDetails: list);
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // Fall back to general error if JSON parsing fails
+                    }
+                }
 
-        if ((int)res.StatusCode is >= 500 and <= 599)
-        {
+                return new RegistrationResult(false, OtherError: Loc.System["Registration was rejected. Check the email and password, then try again."]);
+            }
+
+            if ((int)res.StatusCode is >= 500 and <= 599)
+            {
+                return new RegistrationResult(
+                    false,
+                    OtherError: Loc.System["The server returned an error. Try again later, or check that the API is up to date and running."]);
+            }
+
             return new RegistrationResult(
                 false,
-                OtherError: Loc.System["The server returned an error. Try again later, or check that the API is up to date and running."]);
+                OtherError: Loc.System["Registration failed (HTTP {0}). Check the API and try again.", (int)res.StatusCode]);
         }
-
-        return new RegistrationResult(
-            false,
-            OtherError: Loc.System["Registration failed (HTTP {0}). Check the API and try again.", (int)res.StatusCode]);
     }
 
-    public async Task<bool> ForgotPasswordAsync(string email, CancellationToken cancellationToken = default)
+    public Task<bool> ForgotPasswordAsync(string email, CancellationToken cancellationToken = default)
     {
         var client = _http.CreateClient(ApiAuthClientName);
-        try
-        {
-            using var res = await client.PostAsJsonAsync(
+        return PostBooleanAsync(
+            () => client.PostAsJsonAsync(
                 "api/auth/forgot-password",
                 new ForgotPasswordRequest(email),
                 Serializer,
-                cancellationToken);
-            return res.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
+                cancellationToken));
     }
 
-    public async Task<bool> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken cancellationToken = default)
+    public Task<bool> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken cancellationToken = default)
     {
         var client = _http.CreateClient(ApiAuthClientName);
-        try
-        {
-            using var res = await client.PostAsJsonAsync(
+        return PostBooleanAsync(
+            () => client.PostAsJsonAsync(
                 "api/auth/reset-password",
                 new ResetPasswordRequest(email, token, newPassword),
                 Serializer,
-                cancellationToken);
+                cancellationToken));
+    }
+
+    private static async Task<bool> PostBooleanAsync(Func<Task<HttpResponseMessage>> send)
+    {
+        try
+        {
+            using var res = await send();
             return res.IsSuccessStatusCode;
         }
         catch

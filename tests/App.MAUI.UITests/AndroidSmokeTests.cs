@@ -1,5 +1,3 @@
-using FluentAssertions;
-
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Android;
 using OpenQA.Selenium.Support.UI;
@@ -29,8 +27,7 @@ public sealed class AndroidSmokeTests
 
         using var driver = CreateDriver(apk);
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(45));
-        var webView = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-blazor-webview")));
-        webView.Should().NotBeNull();
+        _ = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-blazor-webview")));
     }
 
     [SkippableFact]
@@ -40,7 +37,6 @@ public sealed class AndroidSmokeTests
 
         using var driver = CreateDriver(apk);
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(30));
-        var page = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-main-page")));
-        page.Should().NotBeNull();
+        _ = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-main-page")));
     }
 }

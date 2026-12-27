@@ -32,20 +32,7 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
         false;
 #endif
 
-    public string CurrentVersion
-    {
-        get
-        {
-            try
-            {
-                return AppInfo.Current.VersionString;
-            }
-            catch
-            {
-                return "1.0.0";
-            }
-        }
-    }
+    public string CurrentVersion => AppInfo.Current.VersionString;
 
     public async Task<UpdateCheckResult> CheckForUpdateAsync()
     {
@@ -128,7 +115,6 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
         var localPath = Path.Combine(FileSystem.CacheDirectory, fileName);
 #endif
 
-        // 1. Download file with progress report
 #if ANDROID || WINDOWS
         using (var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead))
         {
@@ -160,7 +146,6 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
         await VerifyChecksumAsync(downloadUrl, localPath);
 #endif
 
-        // 2. Launch Installer
 #if ANDROID
         var context = Platform.CurrentActivity ?? Android.App.Application.Context;
         var file = new Java.IO.File(localPath);
@@ -170,7 +155,6 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
             throw new FileNotFoundException("Downloaded APK file not found.", localPath);
         }
 
-        // Request Install permission check for Android 8.0+, Oreo / API 26
         if (OperatingSystem.IsAndroidVersionAtLeast(26) && context.PackageManager != null && !context.PackageManager.CanRequestPackageInstalls())
         {
             // Guide user to the system settings page to enable unknown sources install for this app
@@ -181,7 +165,6 @@ public sealed partial class MauiAppUpdaterService : IAppUpdaterService
             return; // Wait for user to enable it, they will have to tap install again
         }
 
-        // Get file URI via FileProvider
         var apkUri = AndroidX.Core.Content.FileProvider.GetUriForFile(
             context,
             $"{context.PackageName}.fileprovider",

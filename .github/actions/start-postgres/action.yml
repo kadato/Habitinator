@@ -1,0 +1,28 @@
+name: Start PostgreSQL
+description: Pulls and starts postgres:17-alpine in the background on localhost:5432.
+
+inputs:
+  database:
+    description: Database created when the server starts.
+    required: false
+    default: habitinator_integration
+
+runs:
+  using: composite
+  steps:
+    - name: Start background PostgreSQL container
+      shell: bash
+      env:
+        POSTGRES_DB: ${{ inputs.database }}
+      run: |
+        export POSTGRES_DB
+        setsid bash -c '
+          set -euo pipefail
+          docker pull postgres:17-alpine
+          docker run -d --name habitinator-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB="$POSTGRES_DB" \
+            -p 5432:5432 \
+            postgres:17-alpine
+        ' > "$RUNNER_TEMP/postgres-start.log" 2>&1 < /dev/null &

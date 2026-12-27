@@ -13,118 +13,150 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  DOTNET_NO_LOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  TestResultsDir: ${{ github.workspace }}/TestResults
+
 jobs:
+  # Formatting and localization run on their own runner so they overlap the build.
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Check localization keys
+        run: python3 scripts/localization/resx.py check .
+
+      - name: Restore CI solution filter
+        run: dotnet restore Habitinator.CI.slnf
+
+      - name: Check whitespace formatting
+        run: dotnet format Habitinator.CI.slnf whitespace --no-restore --verify-no-changes
+
+      - name: Check code style formatting
+        run: dotnet format Habitinator.CI.slnf style --no-restore --verify-no-changes
+
+  # The MAUI head needs a separate workload, so it gets its own format runner.
+  format-maui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+        with:
+          workloads: maui-android
+
+      - name: Restore MAUI projects
+        run: |
+          dotnet restore src/App.MAUI/App.MAUI.csproj
+          dotnet restore tests/App.MAUI.UITests/App.MAUI.UITests.csproj
+
+      - name: Check MAUI whitespace and code style
+        run: |
+          dotnet format src/App.MAUI/App.MAUI.csproj whitespace --no-restore --verify-no-changes
+          dotnet format src/App.MAUI/App.MAUI.csproj style --no-restore --verify-no-changes
+          dotnet format tests/App.MAUI.UITests/App.MAUI.UITests.csproj whitespace --no-restore --verify-no-changes
+          dotnet format tests/App.MAUI.UITests/App.MAUI.UITests.csproj style --no-restore --verify-no-changes
+
   build-test:
     permissions:
       contents: read
       checks: write
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ 'postgres' }}
-          POSTGRES_DB: habitinator_integration
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d habitinator_integration"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DOTNET_NO_LOGO: true
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
-      TestResultsDir: ${{ github.workspace }}/TestResults
-      APPWEB_INTEGRATIONTESTS_CONNECTION_STRING: Host=127.0.0.1;Port=5432;Database=habitinator_integration;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15;Command Timeout=60
-
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
+      # Pull the image and start the container while the build runs.
+      - uses: ./.github/actions/start-postgres
+
       - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          # SDK version comes from global.json so CI uses the same version as local builds.
-          global-json-file: global.json
-          # Package versions live in Directory.Packages.props, so those files key the cache.
-          cache: true
-          cache-dependency-path: |
-            global.json
-            Directory.Packages.props
+        uses: ./.github/actions/setup-dotnet-ci
 
-      - name: Install workloads
-        run: |
-          dotnet workload install wasm-tools
-          dotnet workload restore Habitinator.slnx
-
-      - name: Format code
-        run: |
-          dotnet restore Habitinator.slnx
-          # The workspace is explicit because Habitinator.CI.slnf also sits at the root.
-          dotnet format Habitinator.slnx whitespace --no-restore
-          dotnet format Habitinator.slnx style --no-restore
-
-      - name: Verify no unformatted code
-        run: |
-          git diff --exit-code
-
-      - name: Check localization keys
-        run: python3 scripts/localization/resx.py check .
-
-      - name: Build
-        run: dotnet build Habitinator.CI.slnf --configuration Release --no-restore
-
-      - name: Test App.Shared.Tests
-        id: test_shared
-        continue-on-error: true
+      - name: Build test projects
         run: >
-          dotnet test tests/App.Shared.Tests/App.Shared.Tests.csproj
+          dotnet build Habitinator.CI.Tests.slnf
           --configuration Release
-          --no-build
-          --results-directory "$TestResultsDir"
-          --logger "trx;LogFileName=App.Shared.Tests.trx"
+          -p:RunAnalyzers=false
+          -p:EnforceCodeStyleInBuild=false
+          -p:GenerateDocumentationFile=false
+          -p:WasmBuildNative=false
 
-      - name: Test App.Shared.RCL.Tests
-        id: test_shared_rcl
-        continue-on-error: true
-        run: >
-          dotnet test tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj
-          --configuration Release
-          --no-build
-          --results-directory "$TestResultsDir"
-          --logger "trx;LogFileName=App.Shared.RCL.Tests.trx"
-
-      - name: Test App.LocalBoard.Tests
-        id: test_local_board
-        continue-on-error: true
-        run: >
-          dotnet test tests/App.LocalBoard.Tests/App.LocalBoard.Tests.csproj
-          --configuration Release
-          --no-build
-          --results-directory "$TestResultsDir"
-          --logger "trx;LogFileName=App.LocalBoard.Tests.trx"
-
-      - name: Test App.Web.IntegrationTests
-        id: test_web_integration
-        continue-on-error: true
-        run: >
-          dotnet test tests/App.Web.IntegrationTests/App.Web.IntegrationTests.csproj
-          --configuration Release
-          --no-build
-          --results-directory "$TestResultsDir"
-          --logger "trx;LogFileName=App.Web.IntegrationTests.trx"
-
-      - name: Fail job if any test suite failed
-        if: always()
+      - name: Wait for PostgreSQL
         run: |
-          if [ "${{ steps.test_shared.outcome }}" != "success" ] || \
-             [ "${{ steps.test_shared_rcl.outcome }}" != "success" ] || \
-             [ "${{ steps.test_local_board.outcome }}" != "success" ] || \
-             [ "${{ steps.test_web_integration.outcome }}" != "success" ]; then
-            echo "One or more test suites failed."
-            exit 1
-          fi
+          for i in $(seq 1 120); do
+            if docker exec habitinator-postgres pg_isready -U postgres -d habitinator_integration >/dev/null 2>&1; then
+              for shard in 1 2 3 4; do
+                docker exec habitinator-postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+                  -c "CREATE DATABASE habitinator_integration_$shard" >/dev/null
+              done
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/postgres-start.log" || true
+          docker logs habitinator-postgres || true
+          exit 1
+
+      - name: Run unit and integration tests in parallel
+        run: |
+          set -uo pipefail
+          mkdir -p "$TestResultsDir"
+          log_dir="$(mktemp -d)"
+          pids=() names=() failed=0
+          start() {
+            names+=("$1")
+            shift
+            "$@" >"$log_dir/${#pids[@]}" 2>&1 &
+            pids+=($!)
+          }
+
+          start "App.Shared.Tests" \
+            dotnet vstest tests/App.Shared.Tests/bin/Release/net11.0/App.Shared.Tests.dll \
+            --Logger:"trx;LogFileName=App.Shared.Tests.trx" \
+            --ResultsDirectory:"$TestResultsDir"
+          start "App.Shared.RCL.Tests" \
+            dotnet vstest tests/App.Shared.RCL.Tests/bin/Release/net11.0/App.Shared.RCL.Tests.dll \
+            --Logger:"trx;LogFileName=App.Shared.RCL.Tests.trx" \
+            --ResultsDirectory:"$TestResultsDir"
+          start "App.LocalBoard.Tests" \
+            dotnet vstest tests/App.LocalBoard.Tests/bin/Release/net11.0/App.LocalBoard.Tests.dll \
+            --Logger:"trx;LogFileName=App.LocalBoard.Tests.trx" \
+            --ResultsDirectory:"$TestResultsDir"
+
+          # Each integration shard gets its own database so the suites can share the runner.
+          for shard in 1 2 3 4; do
+            filter="$(python3 .github/scripts/shard-tests.py \
+              tests/App.Web.IntegrationTests/bin/Release/net11.0/App.Web.IntegrationTests.dll "$shard" 4)"
+            if [ -z "$filter" ]; then
+              continue
+            fi
+            start "App.Web.IntegrationTests shard $shard" \
+              env "APPWEB_INTEGRATIONTESTS_CONNECTION_STRING=Host=127.0.0.1;Port=5432;Database=habitinator_integration_$shard;Username=postgres;Password=postgres;Pooling=false;Timeout=15;Command Timeout=60" \
+              dotnet vstest tests/App.Web.IntegrationTests/bin/Release/net11.0/App.Web.IntegrationTests.dll \
+              --TestCaseFilter:"$filter" \
+              --Logger:"trx;LogFileName=App.Web.IntegrationTests.$shard.trx" \
+              --ResultsDirectory:"$TestResultsDir"
+          done
+
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${names[$i]} (exit $status)"
+            cat "$log_dir/$i"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              failed=1
+            fi
+          done
+          exit "$failed"
 
       - name: Upload test results
         if: always()
@@ -141,28 +173,145 @@ jobs:
           files: TestResults/**/*.trx
           comment_mode: failures
 
+  # Analyzers are the slow part of a strict build. Each group compiles its projects
+  # against fast-built dependencies so the groups run on separate runners in parallel.
+  analyze-shared:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Build shared projects with analyzers
+        run: dotnet build Habitinator.CI.Shared.slnf --configuration Release -m:4
+
+  analyze-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Restore Web client
+        run: dotnet restore src/App.Web.Client/App.Web.Client.csproj
+
+      - name: Build shared dependencies without analyzers
+        run: >
+          dotnet build src/App.Shared.RCL.Features/App.Shared.RCL.Features.csproj
+          --configuration Release
+          --no-restore
+          -p:RunAnalyzers=false
+          -p:EnforceCodeStyleInBuild=false
+          -p:GenerateDocumentationFile=false
+
+      - name: Build Web client with analyzers
+        run: >
+          dotnet build src/App.Web.Client/App.Web.Client.csproj
+          --configuration Release
+          --no-restore
+          --target Rebuild
+          -p:BuildProjectReferences=false
+          -p:WasmBuildNative=false
+
+  analyze-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Restore web app
+        run: dotnet restore src/App.Web/App.Web.csproj
+
+      - name: Build Web client without analyzers
+        run: >
+          dotnet build src/App.Web.Client/App.Web.Client.csproj
+          --configuration Release
+          --no-restore
+          -p:RunAnalyzers=false
+          -p:EnforceCodeStyleInBuild=false
+          -p:GenerateDocumentationFile=false
+          -p:WasmBuildNative=false
+
+      - name: Build web app with analyzers
+        run: >
+          dotnet build src/App.Web/App.Web.csproj
+          --configuration Release
+          --no-restore
+          --target Rebuild
+          -p:BuildProjectReferences=false
+
+  analyze-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Restore CI solution
+        run: dotnet restore Habitinator.CI.slnf
+
+      - name: Build test dependencies without analyzers
+        run: >
+          dotnet build Habitinator.CI.Tests.slnf
+          --configuration Release
+          --no-restore
+          -p:RunAnalyzers=false
+          -p:EnforceCodeStyleInBuild=false
+          -p:GenerateDocumentationFile=false
+          -p:WasmBuildNative=false
+
+      - name: Build test projects with analyzers
+        run: |
+          set -uo pipefail
+          log_dir="$(mktemp -d)"
+          projects=(
+            tests/App.Shared.Tests/App.Shared.Tests.csproj
+            tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj
+            tests/App.LocalBoard.Tests/App.LocalBoard.Tests.csproj
+            tests/App.Web.IntegrationTests/App.Web.IntegrationTests.csproj
+            tests/App.Web.E2E/App.Web.E2E.csproj
+          )
+          pids=() failed=0
+          for i in "${!projects[@]}"; do
+            dotnet build "${projects[$i]}" \
+              --configuration Release \
+              --no-restore \
+              --target Rebuild \
+              -p:BuildProjectReferences=false \
+              -m:1 >"$log_dir/$i" 2>&1 &
+            pids+=($!)
+          done
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${projects[$i]} (exit $status)"
+            cat "$log_dir/$i"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   e2e:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ 'postgres' }}
-          POSTGRES_DB: habitinator_integration
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d habitinator_integration"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     env:
-      DOTNET_NO_LOGO: true
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=habitinator_integration;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
       ConnectionStrings__habitinatordb: Host=127.0.0.1;Port=5432;Database=habitinator_integration;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15
@@ -172,48 +321,72 @@ jobs:
       Pwa__RegisterServiceWorker: true
       # The offline test must fail rather than skip when the worker is absent.
       E2E_REQUIRE_SERVICE_WORKER: 1
-
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v6
-        with:
-          # SDK version comes from global.json so CI uses the same version as local builds.
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            global.json
-            Directory.Packages.props
+      - uses: ./.github/actions/start-postgres
 
-      - name: Install workloads
-        run: |
-          dotnet workload install wasm-tools
-          # dotnet workload restore does not read solution filters, so restore
-          # the web project. That restores wasm-tools and does not touch MAUI.
-          dotnet workload restore src/App.Web/App.Web.csproj
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
 
       - name: Build web app and E2E tests
         run: |
-          # build-test already fails on analyzer and warning errors. This job only needs
-          # binaries, so skip analyzers, code-style enforcement, and XML doc generation.
-          dotnet build src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
-          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
+          # Analyzers run in the analyze-* jobs. This job only needs binaries.
+          dotnet build src/App.Web/App.Web.csproj --configuration Release \
+            -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false -p:WasmBuildNative=false
+          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release \
+            -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false -p:WasmBuildNative=false
 
-      # The Playwright package version pins the browser revision, so the package
-      # files key the cache. A hit skips the Chromium download, not the apt dependencies.
-      - name: Cache Playwright browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('Directory.Packages.props') }}
-
-      - name: Install Playwright Chromium
-        run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 120); do
+            if docker exec habitinator-postgres pg_isready -U postgres -d habitinator_integration >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/postgres-start.log" || true
+          docker logs habitinator-postgres || true
+          exit 1
 
       - name: Start web app
         run: |
-          dotnet run --project src/App.Web/App.Web.csproj --configuration Release --no-build --urls http://127.0.0.1:5050 > app.log 2>&1 &
+          setsid dotnet run --project src/App.Web/App.Web.csproj --configuration Release --no-build --urls http://127.0.0.1:5050 > app.log 2>&1 < /dev/null &
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: |
+          version="$(sed -n 's/.*Include="Microsoft.Playwright" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        id: playwright_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright_cache.outputs.cache-hit != 'true'
+        run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --only-shell chromium
+
+      - name: Install missing Chromium system dependencies
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install-deps chromium
+          fi
+
+      - name: Save Playwright browsers
+        if: github.event_name == 'push' && matrix.shard == 1 && steps.playwright_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright_cache.outputs.cache-primary-key }}
+
+      - name: Wait for web app
+        run: |
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:5050/health > /dev/null; then
               echo "Web app is healthy after $i attempts."
@@ -225,20 +398,26 @@ jobs:
           tail -100 app.log
           exit 1
 
-      - name: Run Playwright smoke tests
-        run: >
-          dotnet test tests/App.Web.E2E/App.Web.E2E.csproj
-          --configuration Release
-          --no-build
-          --filter "FullyQualifiedName!~ServiceWorkerOfflineE2ETests"
-          --logger "trx;LogFileName=App.Web.E2E.trx"
-          --results-directory "${{ github.workspace }}/TestResults"
+      - name: Run Playwright smoke tests (shard ${{ matrix.shard }})
+        run: |
+          filter="$(python3 .github/scripts/shard-tests.py \
+            tests/App.Web.E2E/bin/Release/net11.0/App.Web.E2E.dll \
+            "${{ matrix.shard }}" "${{ strategy.job-total }}" \
+            --exclude ServiceWorkerOfflineE2ETests)"
+          if [ -z "$filter" ]; then
+            echo "No tests assigned to shard."
+            exit 0
+          fi
+          dotnet vstest tests/App.Web.E2E/bin/Release/net11.0/App.Web.E2E.dll \
+            --TestCaseFilter:"$filter" \
+            --Logger:"trx;LogFileName=App.Web.E2E.${{ matrix.shard }}.trx" \
+            --ResultsDirectory:"${{ github.workspace }}/TestResults"
 
       - name: Upload web app log
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-web-app-log
+          name: e2e-web-app-log-${{ matrix.shard }}
           path: app.log
 
   # The dev host serves the worker but not the published static assets, the
@@ -250,20 +429,6 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: ${{ 'postgres' }}
-          POSTGRES_DB: habitinator_published
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d habitinator_published"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
     env:
       DOTNET_NO_LOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -276,48 +441,97 @@ jobs:
       Jwt__SigningKey: ci-published-offline-e2e-signing-key-0123456789-abcdefghijklmnopqrstuvwxyz
       E2E_BASE_URL: http://127.0.0.1:5052
       E2E_REQUIRE_SERVICE_WORKER: 1
-
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v6
+      - uses: ./.github/actions/start-postgres
         with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            global.json
-            Directory.Packages.props
+          database: habitinator_published
 
-      - name: Install workloads
+      - name: Set up .NET SDK
+        uses: ./.github/actions/setup-dotnet-ci
+
+      - name: Restore web app and E2E tests
+        run: dotnet restore Habitinator.CI.slnf
+
+      # Native relinking is the only step that needs the wasm-tools workload.
+      # Build the app and test assembly while that workload installs on another
+      # core; publish then reuses the compiled assemblies and only relinks/strips.
+      - name: Install wasm-tools while building app and E2E tests
         run: |
-          dotnet workload install wasm-tools
-          dotnet workload restore src/App.Web/App.Web.csproj
-
-      - name: Build E2E tests
-        run: dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
+          log="$RUNNER_TEMP/workload-install.log"
+          status_file="$RUNNER_TEMP/workload-install.status"
+          (
+            set +e
+            dotnet workload install wasm-tools >"$log" 2>&1
+            echo "$?" >"$status_file"
+          ) &
+          workload_pid=$!
+          dotnet build src/App.Web/App.Web.csproj --configuration Release --no-restore \
+            -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false -p:WasmBuildNative=false
+          dotnet build tests/App.Web.E2E/App.Web.E2E.csproj --configuration Release --no-restore \
+            -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false
+          wait "$workload_pid"
+          cat "$log"
+          test "$(cat "$status_file")" = 0
 
       - name: Publish web app
-        run: dotnet publish src/App.Web/App.Web.csproj --configuration Release -p:RunAnalyzers=false -p:EnforceCodeStyleInBuild=false -p:GenerateDocumentationFile=false -o "${{ runner.temp }}/publish-web"
+        run: >
+          dotnet publish src/App.Web/App.Web.csproj
+          --configuration Release
+          --no-restore
+          -p:RunAnalyzers=false
+          -p:EnforceCodeStyleInBuild=false
+          -p:GenerateDocumentationFile=false
+          -o "${{ runner.temp }}/publish-web"
 
       - name: Check WASM size budget
         run: bash tools/wasm-size-budget/check.sh "${{ runner.temp }}/publish-web/wwwroot/_framework"
 
-      # The Playwright package version pins the browser revision, so the package
-      # files key the cache. A hit skips the Chromium download, not the apt dependencies.
-      - name: Cache Playwright browsers
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('Directory.Packages.props') }}
-
-      - name: Install Playwright Chromium
-        run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 120); do
+            if docker exec habitinator-postgres pg_isready -U postgres -d habitinator_published >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/postgres-start.log" || true
+          docker logs habitinator-postgres || true
+          exit 1
 
       - name: Start published web app
         run: |
           cd "${{ runner.temp }}/publish-web"
-          ./App.Web --urls http://127.0.0.1:5052 > published-app.log 2>&1 &
+          setsid ./App.Web --urls http://127.0.0.1:5052 > published-app.log 2>&1 < /dev/null &
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: |
+          version="$(sed -n 's/.*Include="Microsoft.Playwright" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        id: playwright_cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright_cache.outputs.cache-hit != 'true'
+        run: pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install --only-shell chromium
+
+      - name: Install missing Chromium system dependencies
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            pwsh tests/App.Web.E2E/bin/Release/net11.0/playwright.ps1 install-deps chromium
+          fi
+
+      - name: Wait for published web app
+        run: |
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:5052/health > /dev/null; then
               echo "Published web app is healthy after $i attempts."
@@ -326,17 +540,15 @@ jobs:
             sleep 2
           done
           echo "Published web app did not become healthy in time."
-          tail -100 published-app.log
+          tail -100 "${{ runner.temp }}/publish-web/published-app.log"
           exit 1
 
       - name: Run published offline test
         run: >
-          dotnet test tests/App.Web.E2E/App.Web.E2E.csproj
-          --configuration Release
-          --no-build
-          --filter "FullyQualifiedName~ServiceWorkerOfflineE2ETests"
-          --logger "trx;LogFileName=App.Web.E2E.PublishedOffline.trx"
-          --results-directory "${{ github.workspace }}/TestResults"
+          dotnet vstest tests/App.Web.E2E/bin/Release/net11.0/App.Web.E2E.dll
+          --TestCaseFilter:"FullyQualifiedName~ServiceWorkerOfflineE2ETests"
+          --Logger:"trx;LogFileName=App.Web.E2E.PublishedOffline.trx"
+          --ResultsDirectory:"${{ github.workspace }}/TestResults"
 
       - name: Upload published app log
         if: failure()

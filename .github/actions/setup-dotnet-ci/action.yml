@@ -1,0 +1,32 @@
+name: Set up .NET
+description: Installs the SDK from global.json, restores the NuGet cache, and installs workloads.
+
+inputs:
+  workloads:
+    description: Workload IDs to install, separated by spaces.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up .NET SDK
+      uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: global.json
+        skip-lts-prepass: true
+        # Package versions live in Directory.Packages.props, so those files key the cache.
+        cache: true
+        cache-dependency-path: |
+          global.json
+          Directory.Packages.props
+
+    - name: Install .NET workloads
+      if: ${{ inputs.workloads != '' }}
+      shell: bash
+      env:
+        WORKLOADS: ${{ inputs.workloads }}
+      run: |
+        for workload in $WORKLOADS; do
+          dotnet workload install "$workload"
+        done

@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "Habitinator.slnx",
+    "projects": [
+      "src/App.LocalBoard.Sqlite/App.LocalBoard.Sqlite.csproj",
+      "src/App.Shared.RCL/App.Shared.RCL.csproj",
+      "src/App.Shared.RCL.Features/App.Shared.RCL.Features.csproj",
+      "src/AppHost/AppHost.csproj",
+      "tests/App.Shared.RCL.Tests/App.Shared.RCL.Tests.csproj",
+      "tests/App.Shared.Tests/App.Shared.Tests.csproj"
+    ]
+  }
+}

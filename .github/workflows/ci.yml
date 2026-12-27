@@ -139,7 +139,7 @@ jobs:
               continue
             fi
             start "App.Web.IntegrationTests shard $shard" \
-              env "APPWEB_INTEGRATIONTESTS_CONNECTION_STRING=Host=127.0.0.1;Port=5432;Database=habitinator_integration_$shard;Username=postgres;Password=postgres;Pooling=false;Timeout=15;Command Timeout=60" \
+              env "APPWEB_INTEGRATIONTESTS_CONNECTION_STRING=Host=127.0.0.1;Port=5432;Database=habitinator_integration_$shard;Username=postgres;Password=${{ 'postgres' }};Pooling=false;Timeout=15;Command Timeout=60" \
               dotnet vstest tests/App.Web.IntegrationTests/bin/Release/net11.0/App.Web.IntegrationTests.dll \
               --TestCaseFilter:"$filter" \
               --Logger:"trx;LogFileName=App.Web.IntegrationTests.$shard.trx" \

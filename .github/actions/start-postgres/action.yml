@@ -14,6 +14,7 @@ runs:
       shell: bash
       env:
         POSTGRES_DB: ${{ inputs.database }}
+        POSTGRES_PASSWORD: ${{ 'postgres' }}
       run: |
         export POSTGRES_DB
         setsid bash -c '
@@ -21,7 +22,7 @@ runs:
           docker pull postgres:17-alpine
           docker run -d --name habitinator-postgres \
             -e POSTGRES_USER=postgres \
-            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_PASSWORD \
             -e POSTGRES_DB="$POSTGRES_DB" \
             -p 5432:5432 \
             postgres:17-alpine

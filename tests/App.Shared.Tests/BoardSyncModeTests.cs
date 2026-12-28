@@ -123,34 +123,46 @@ public sealed class BoardSyncModeTests
         pref.SetMode(BoardSyncMode.OnDemand);
         var initialLoad = new BoardInitialLoadSignal();
         initialLoad.MarkComplete();
+        var debounce = TimeSpan.FromMilliseconds(200);
 
         using var coordinator = CreateCoordinator(
             status,
             pref,
             server,
             initialLoad,
-            onDemandEditDebounce: TimeSpan.FromMilliseconds(120));
+            onDemandEditDebounce: debounce);
         coordinator.Start();
 
         // Wait for the initial pull on open to finish.
-        var deadline = DateTime.UtcNow.AddSeconds(3);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline && (status.LastSyncedUtc is null || status.IsSyncing))
         {
             await Task.Delay(20);
         }
 
+        status.LastSyncedUtc.Should().NotBeNull();
+        status.IsSyncing.Should().BeFalse();
         var baselineHits = server.HitCount;
         baselineHits.Should().BeGreaterThan(0);
 
-        // Fire a burst of 5 edit-triggered debounced sync requests.
+        // Fire a burst of 5 edit-triggered debounced sync requests. Queue them without
+        // yielding so scheduler jitter cannot stretch the burst past the debounce window.
         for (var i = 0; i < 5; i++)
         {
             coordinator.RequestDebouncedSync();
-            await Task.Delay(15);
         }
 
-        // Wait for the debounce window and one sync pass to finish.
-        await Task.Delay(400);
+        // Wait for the single coalesced sync pass to start.
+        deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline && server.HitCount == baselineHits)
+        {
+            await Task.Delay(20);
+        }
+
+        server.HitCount.Should().BeGreaterThan(baselineHits, "the debounced burst must sync");
+
+        // Give any uncoalesced requests time to run their own debounce windows.
+        await Task.Delay(debounce * 5);
 
         (server.HitCount - baselineHits).Should().Be(1,
             "rapid edits in OnDemand mode must coalesce into a single sync pass");

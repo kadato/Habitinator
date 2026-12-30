@@ -51,7 +51,7 @@
 }
 
 .ai-model-choice-pill__badge {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     padding: 1px 6px;
     border-radius: var(--radius-sm);
     background: var(--mud-palette-background);
@@ -68,7 +68,7 @@
 
 /* Dropdown badge */
 .ai-dropdown-badge {
-    font-size: 0.6875rem !important;
+    font-size: 0.75rem !important;
     padding: 2px 7px !important;
     border-radius: var(--radius-sm) !important;
     background: var(--mud-palette-background) !important;

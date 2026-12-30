@@ -109,7 +109,7 @@
     align-items: center;
     gap: 0.4rem;
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.03em;
     color: var(--mud-palette-text-secondary);
@@ -243,7 +243,7 @@
 .edit-daily-label-header,
 .edit-daily-label-body {
     font-family: var(--hab-font-sans) !important;
-    font-size: 0.68rem !important;
+    font-size: 0.75rem !important;
     font-weight: 700 !important;
     letter-spacing: 0.08em;
     text-transform: uppercase !important;
@@ -299,7 +299,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.07em;
     text-transform: uppercase;
@@ -351,7 +351,7 @@
 }
 .hab-checklist__count {
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent);
     padding: 0.15rem 0.4rem;
@@ -468,7 +468,7 @@
     color: var(--mud-palette-text-disabled);
     white-space: nowrap;
 }
-.habit-tag-picker__chevron { flex-shrink: 0; font-size: 0.7rem; color: var(--mud-palette-text-disabled); }
+.habit-tag-picker__chevron { flex-shrink: 0; font-size: 0.75rem; color: var(--mud-palette-text-disabled); }
 
 .habit-tag-chip {
     display: inline-flex;
@@ -748,7 +748,7 @@
 .habit-metric-row__unit {
     display: block;
     margin-top: 0.1rem;
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--mud-palette-text-secondary);
 }
@@ -799,7 +799,7 @@
 
 .habit-metric-hint {
     margin: 0.1rem 0 0;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     color: var(--mud-palette-text-secondary);
 }
@@ -843,7 +843,7 @@
     line-height: 1.2;
 }
 .edit-daily-streak-stat__label {
-    font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em;
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -1091,7 +1091,7 @@
     border-radius: var(--radius-sm);
     background: var(--mud-palette-background-gray);
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     color: var(--mud-palette-text-secondary);
     white-space: nowrap;
 }

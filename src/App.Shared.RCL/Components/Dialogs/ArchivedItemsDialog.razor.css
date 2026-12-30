@@ -32,7 +32,7 @@
 
 .archived-title-count {
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
     color: var(--hab-primary-ink);
@@ -91,7 +91,7 @@
 
 .filter-tab-count {
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent);
@@ -160,7 +160,7 @@
 
 .archive-row-info { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
 .archive-row-title { font-weight: 650; font-size: 0.875rem; color: var(--mud-palette-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-.archive-row-meta { font-family: var(--hab-font-mono); font-size: 0.7rem; color: var(--mud-palette-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.archive-row-meta { font-family: var(--hab-font-mono); font-size: 0.75rem; color: var(--mud-palette-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
 .archive-row-actions { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
 .archive-row-actions ::deep .mud-button-root {

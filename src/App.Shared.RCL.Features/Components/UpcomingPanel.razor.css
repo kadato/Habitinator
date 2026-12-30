@@ -266,7 +266,7 @@
 
 .cal-quickadd__hint {
     font-family: var(--hab-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     line-height: 1.25;
     color: var(--mud-palette-text-secondary);
     opacity: 0.8;
@@ -519,7 +519,7 @@
     gap: 8px;
     padding: 0 0 var(--space-3);
     margin-bottom: var(--space-2);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -622,7 +622,7 @@
 }
 
 .cal-cell__dow {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -677,7 +677,7 @@
     max-width: 100%;
     min-width: 0;
     overflow: hidden;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.4;
     padding: 0.12rem 0.4rem 0.12rem 0.35rem;
@@ -739,7 +739,7 @@
 }
 
 .cal-more {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--mud-palette-text-secondary);
     font-variant-numeric: tabular-nums;
@@ -770,7 +770,7 @@
     height: 1.2rem;
     padding: 0 0.35rem;
     border-radius: var(--radius-sm);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 750;
     font-variant-numeric: tabular-nums;
 }
@@ -968,7 +968,7 @@
 }
 
 .cal-group {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 750;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -1207,7 +1207,7 @@
     }
 
     .cal-sub {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         margin-top: 0;
         white-space: nowrap;
         overflow: hidden;
@@ -1274,11 +1274,11 @@
     }
 
     .cal-progress__label {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
     }
 
     .cal-progress__pct {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
     }
 
     .cal-progress__track {
@@ -1387,7 +1387,7 @@
     }
 
     .cal-row__meta {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
     }
 
     .cal-row__actions {
@@ -1424,7 +1424,7 @@
     }
 
     .cal-progress__label {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
     }
 
     /* Phone grid cards are dense. Padding and gaps shrink so the
@@ -1459,7 +1459,7 @@
     }
 
     .cal-cell--strip .cal-cell__dow {
-        font-size: 0.62rem;
+        font-size: 0.75rem;
     }
 
     .cal-cell--strip .cal-cell__num {
@@ -1480,7 +1480,7 @@
         min-width: 1.05rem;
         height: 1rem;
         padding: 0 0.25rem;
-        font-size: 0.62rem;
+        font-size: 0.75rem;
     }
 
     /* Week on phones is a compact day picker. The agenda below already
@@ -1538,7 +1538,7 @@
         gap: 0.75rem;
         align-items: center;
         padding: 0 0.25rem 0.4rem;
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         font-weight: 650;
         color: var(--mud-palette-text-secondary);
     }

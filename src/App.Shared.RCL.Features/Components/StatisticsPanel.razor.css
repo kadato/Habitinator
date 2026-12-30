@@ -279,7 +279,7 @@
 }
 
 .stats-filter-trigger__caption {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -342,7 +342,7 @@
     }
 
     .stats-sidebar-range {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
     }
 }
 
@@ -531,7 +531,7 @@
 
 .stats-weekly-tile__delta {
     font-family: var(--hab-font-mono);
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 1;
@@ -682,7 +682,7 @@
 .stats-habit-goal {
     align-self: flex-start;
     font-family: var(--hab-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
@@ -694,7 +694,7 @@
 .stats-habit-schedule {
     align-self: flex-start;
     font-family: var(--hab-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-secondary) 10%, transparent);
@@ -706,7 +706,7 @@
 .stats-habit-ratio {
     flex-shrink: 0;
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 1;
@@ -730,7 +730,7 @@
     align-items: center;
     gap: 0.5rem;
     font-family: var(--hab-font-sans);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 650;
     letter-spacing: -0.01em;
     color: var(--mud-palette-text-secondary);
@@ -774,7 +774,7 @@
     margin-top: var(--space-3);
     padding-right: 0.35rem;
     font-family: var(--hab-font-mono);
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -798,14 +798,14 @@
     border-radius: var(--radius-sm);
     background: var(--mud-palette-background-gray);
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     color: var(--mud-palette-text-secondary);
     white-space: nowrap;
 }
 .stats-hero-weekly { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid color-mix(in srgb, var(--mud-palette-divider) 60%, transparent); }
 .stats-hero-weekly__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
 .stats-hero-weekly__label { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
-.stats-hero-weekly__range { font-family: var(--hab-font-mono); font-size: 0.7rem; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
+.stats-hero-weekly__range { font-family: var(--hab-font-mono); font-size: 0.75rem; color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
 
 .stats-section-head {
     display: flex;
@@ -822,7 +822,7 @@
     gap: 1rem;
     flex-wrap: wrap;
     margin: 0.5rem 0 0.25rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--mud-palette-text-secondary);
 }
 
@@ -899,7 +899,7 @@
 }
 .stats-empty__icon { color: var(--mud-palette-text-disabled); opacity: 0.7; margin-bottom: 0.5rem; }
 .stats-empty--inline { padding: 1rem; }
-.stats-kpi-strip__detail { display: block; font-family: var(--hab-font-mono); font-size: 0.66rem; color: var(--mud-palette-text-secondary); line-height: 1.35; margin-top: 0.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-kpi-strip__detail { display: block; font-family: var(--hab-font-mono); font-size: 0.75rem; color: var(--mud-palette-text-secondary); line-height: 1.35; margin-top: 0.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .stats-sidebar-range__label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mud-palette-text-secondary); }
 .stats-sidebar-range__value { font-family: var(--hab-font-mono); font-size: 0.78rem; font-weight: 650; color: var(--mud-palette-text-primary); font-variant-numeric: tabular-nums; }

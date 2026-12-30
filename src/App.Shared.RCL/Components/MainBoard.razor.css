@@ -330,7 +330,7 @@
     padding: 0 var(--space-2);
     border-radius: var(--radius-sm);
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -853,7 +853,7 @@
     padding: 4px 8px;
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--mud-palette-text-secondary);
 }
@@ -880,7 +880,7 @@
     border-radius: 4px;
     padding: 1px 4px;
     font-family: var(--hab-font-mono);
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-feature-settings: "tnum" 1, "zero" 1;
     box-shadow: 0 1px 0 color-mix(in srgb, var(--mud-palette-text-primary) 12%, transparent);
     margin: 0 2px;

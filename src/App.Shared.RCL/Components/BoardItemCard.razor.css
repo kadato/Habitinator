@@ -143,7 +143,7 @@
     background: color-mix(in srgb, var(--tag-color, var(--mud-palette-primary)) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--tag-color, var(--mud-palette-primary)) 30%, transparent);
     border-radius: var(--radius-sm);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.25;
     color: var(--tag-color, var(--mud-palette-primary));
@@ -248,7 +248,7 @@ button.board-card__tag-badge--more:focus-visible {
     margin: 0.05rem 0 0.05rem 0;
     padding: 0.1rem var(--space-3) 0.1rem 0.3rem;
     font-family: var(--hab-font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1;
     color: var(--mud-palette-text-secondary);
     background: var(--mud-palette-background-gray);
@@ -688,7 +688,7 @@ a.board-todo-due:hover {
     padding: 0.15rem var(--space-3);
     border-radius: var(--radius-sm);
     font-family: var(--hab-font-mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -723,7 +723,7 @@ a.board-todo-due:hover {
     background: color-mix(in srgb, var(--hab-type-habit) 10%, transparent);
     color: light-dark(#0f766e, #2dd4bf);
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;

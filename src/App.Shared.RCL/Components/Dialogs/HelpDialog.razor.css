@@ -9,7 +9,7 @@
 
 .help-section__title {
     margin: 0;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -79,7 +79,7 @@
 
 .help-row__then,
 .help-row__plus {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--mud-palette-text-secondary);
 }

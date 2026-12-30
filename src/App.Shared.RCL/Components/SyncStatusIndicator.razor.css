@@ -127,7 +127,7 @@
 .sync-row__meta {
     margin-left: auto;
     font-family: var(--hab-font-mono);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.01em;
     color: var(--mud-palette-text-secondary);

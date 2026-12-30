@@ -1,7 +1,7 @@
 .habit-detail-goal {
     align-self: flex-start;
     font-family: var(--hab-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
@@ -13,7 +13,7 @@
 .habit-detail-schedule {
     align-self: flex-start;
     font-family: var(--hab-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--mud-palette-text-secondary);
     background: color-mix(in srgb, var(--mud-palette-secondary) 10%, transparent);
@@ -55,7 +55,7 @@
 }
 
 .habit-detail-stat__label {
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--mud-palette-text-secondary);
@@ -64,7 +64,7 @@
 
 .habit-detail-note {
     margin: 0 0 0.75rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     color: var(--mud-palette-text-secondary);
 }
@@ -77,7 +77,7 @@
 }
 
 .hab-heatmap-legend__label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     color: var(--mud-palette-text-secondary);
 }
 

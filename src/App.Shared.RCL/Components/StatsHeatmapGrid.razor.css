@@ -44,7 +44,7 @@
     gap: var(--stats-grid-gap);
     align-items: center;
     font-family: var(--hab-font-mono);
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -55,7 +55,7 @@
     box-sizing: border-box;
     padding-top: 2px;
 }
-.stats-heatmap-container--large .stats-heatmap-rowlabels { font-size: 0.68rem; flex: 0 0 var(--space-5); }
+.stats-heatmap-container--large .stats-heatmap-rowlabels { font-size: 0.75rem; flex: 0 0 var(--space-5); }
 
 .stats-heatmap-months {
     display: grid;
@@ -68,7 +68,7 @@
 }
 .stats-heatmap-month {
     font-family: var(--hab-font-sans);
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 650;
     letter-spacing: 0.01em;
     color: var(--mud-palette-text-secondary);
@@ -144,4 +144,13 @@ button.stats-cell:focus-visible, button.stats-cell:focus {
 @media (pointer: coarse) {
     .stats-heatmap-container { --stats-cell: 32px; --stats-grid-gap: 4px; }
     .stats-heatmap-container--large { --stats-cell: 32px; }
+}
+
+/* Coarse-pointer touch screens get larger 32px heatmap cells for reliable tapping. */
+@media (pointer: coarse), (max-width: 599.98px) {
+    .stats-heatmap-container,
+    .stats-heatmap-container--large {
+        --stats-cell: 32px;
+        --stats-grid-gap: 4px;
+    }
 }

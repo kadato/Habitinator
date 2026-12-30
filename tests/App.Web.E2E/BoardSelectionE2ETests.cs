@@ -142,7 +142,7 @@ public sealed class BoardSelectionE2ETests
 
         var dailiesColumn = page.Locator(".board-column").Filter(new()
         {
-            Has = page.Locator("h2.board-title", new() { HasTextString = "Dailies" })
+            Has = page.Locator("h2.board-title", new() { HasTextString = "Routines" })
         });
         await Assertions.Expect(dailiesColumn.Locator(".board-card__title", new() { HasTextString = "Drink a glass of water" }))
             .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
@@ -169,7 +169,7 @@ public sealed class BoardSelectionE2ETests
         await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.NetworkIdle });
         await Assertions.Expect(page.Locator(".board-column").Filter(new()
         {
-            Has = page.Locator("h2.board-title", new() { HasTextString = "Dailies" })
+            Has = page.Locator("h2.board-title", new() { HasTextString = "Routines" })
         }).Locator(".board-card__title", new() { HasTextString = "Drink a glass of water" }))
             .ToHaveCountAsync(1, new LocatorAssertionsToHaveCountOptions { Timeout = 30_000 });
     }

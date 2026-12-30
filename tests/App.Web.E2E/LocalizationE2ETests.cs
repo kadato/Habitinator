@@ -79,7 +79,7 @@ public sealed class LocalizationE2ETests
         await page.WaitForSelectorAsync(".board-shell", new PageWaitForSelectorOptions { Timeout = 60_000 });
         // The board is rendered by the WebAssembly client. Its section tabs prove the
         // browser applied the Hungarian culture before the first interactive render.
-        await Assertions.Expect(page.Locator("[role='tab']").Nth(1)).ToContainTextAsync("Napi teendők");
+        await Assertions.Expect(page.Locator("[role='tab']").Nth(1)).ToContainTextAsync("Rutinok");
         await Assertions.Expect(page.Locator("[role='tab']").Nth(2)).ToContainTextAsync("Teendők");
     }
 }

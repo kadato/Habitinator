@@ -50,7 +50,7 @@ public sealed class BoardItemCardOverdueTests : IAsyncDisposable
             .Add(p => p.OverdueSince, new DateOnly(2026, 8, 11)));
 
         cut.Markup.Should().Contain("board-daily-overdue");
-        cut.Markup.Should().Contain("Overdue since 2026-08-11");
+        cut.Markup.Should().Contain("Missed since 2026-08-11");
     }
 
     [Fact]

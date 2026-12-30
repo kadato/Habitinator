@@ -86,7 +86,7 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         var cut = _ctx.Render<UpcomingPanel>();
         cut.WaitForState(() => cut.Markup.Contains("Gym"), TimeSpan.FromSeconds(5));
 
-        cut.Markup.Should().Contain("Overdue");
+        cut.Markup.Should().Contain("Earlier");
         cut.Markup.Should().Contain("Late todo");
         cut.Markup.Should().Contain("Today");
         cut.Markup.Should().Contain("Tomorrow");
@@ -103,7 +103,7 @@ public sealed partial class UpcomingPanelTests : IAsyncDisposable
         cut.WaitForState(() => cut.Markup.Contains("Nothing scheduled"), TimeSpan.FromSeconds(5));
 
         cut.Markup.Should().Contain("Today");
-        cut.Markup.Should().NotContain("Overdue");
+        cut.Markup.Should().NotContain("Earlier");
     }
 
     [Fact]

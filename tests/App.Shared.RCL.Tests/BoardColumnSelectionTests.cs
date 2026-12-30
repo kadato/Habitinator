@@ -30,6 +30,7 @@ public sealed class BoardColumnSelectionTests : IAsyncDisposable
     private readonly IUserDateFormatService _dateFormat = Substitute.For<IUserDateFormatService>();
     private readonly IUndoService _undoService = Substitute.For<IUndoService>();
     private readonly IBoardColumnStateStore _columnState = Substitute.For<IBoardColumnStateStore>();
+    private readonly IUserPreferencesService _preferences = Substitute.For<IUserPreferencesService>();
 
     public BoardColumnSelectionTests()
     {
@@ -42,12 +43,15 @@ public sealed class BoardColumnSelectionTests : IAsyncDisposable
         _ctx.Services.AddSingleton(_dateFormat);
         _ctx.Services.AddSingleton(_undoService);
         _ctx.Services.AddSingleton(_columnState);
+        _ctx.Services.AddSingleton(_preferences);
         _ctx.Services.AddSingleton(new GlobalTimerService(new SystemClock()));
         _ctx.Services.AddSingleton<TestUserDayService>();
         _ctx.Services.AddSingleton<IUserDayService>(sp => sp.GetRequiredService<TestUserDayService>());
 
         _columnState.GetAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<BoardColumnFilterState?>(null));
+        _preferences.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(UserPreferences.CreateDefault()));
 
         _dateFormat.Format(Arg.Any<DateOnly>())
             .Returns(x => ((DateOnly)x[0]!).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));

@@ -157,6 +157,33 @@
                               autocomplete="off"
                               autocapitalize="sentences"/>
                 <span class="board-add-hint">@GetAddHint()</span>
+                @if (!string.IsNullOrWhiteSpace(_draft))
+                {
+                    var preview = BoardQuickAddParser.ParseInlineTitle(_draft, _today);
+                    var hasTags = !string.IsNullOrWhiteSpace(preview.Tags);
+                    var hasDue = Section == BoardSection.Todo && preview.DueDate.HasValue;
+                    var hasPriority = preview.Priority != BoardPriority.None;
+                    @if (hasTags || hasDue || hasPriority)
+                    {
+                        <div class="board-add-preview" aria-live="polite">
+                            @if (hasDue && preview.DueDate is { } previewDue)
+                            {
+                                <span class="board-add-chip board-add-chip--due">@previewDue.ToString("MMM d")</span>
+                            }
+                            @if (hasPriority)
+                            {
+                                <span class="board-add-chip board-add-chip--priority">@preview.Priority</span>
+                            }
+                            @if (hasTags && preview.Tags is { } previewTags)
+                            {
+                                @foreach (var tag in previewTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                                {
+                                    <span class="board-add-chip board-add-chip--tag" @key="tag">#@tag</span>
+                                }
+                            }
+                        </div>
+                    }
+                }
                 @if (_duplicateExistingTitle is not null)
                 {
                     <div class="board-duplicate-warning mt-1" role="status">

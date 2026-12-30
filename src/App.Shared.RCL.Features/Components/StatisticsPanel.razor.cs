@@ -125,7 +125,7 @@ public partial class StatisticsPanel : IDisposable
             _preferencesService.Changed += OnStatsPreferencesChanged;
             try
             {
-                var prefs = await _preferencesService.GetAsync();
+                var prefs = await _preferencesService.GetAsync(CancellationToken.None);
                 _hideStatsNumbers = prefs.HideStatsNumbers;
             }
             catch
@@ -326,7 +326,7 @@ public partial class StatisticsPanel : IDisposable
         {
             try
             {
-                var prefs = await _preferencesService.GetAsync();
+                var prefs = await _preferencesService.GetAsync(CancellationToken.None);
                 if (_hideStatsNumbers == prefs.HideStatsNumbers)
                 {
                     return;

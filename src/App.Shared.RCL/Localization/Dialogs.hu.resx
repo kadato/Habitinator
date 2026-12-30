@@ -558,9 +558,6 @@
   <data name="Kept this device" xml:space="preserve">
     <value>Megtartva: eszköz</value>
   </data>
-  <data name="Kept version: {0}" xml:space="preserve">
-    <value>Megmaradt verzió: {0}</value>
-  </data>
   <data name="Keyboard shortcuts and quick add" xml:space="preserve">
     <value>Gyorsbillentyűk és gyors hozzáadás</value>
   </data>
@@ -848,12 +845,6 @@
   </data>
   <data name="Removed &quot;{0}&quot; from {1}." xml:space="preserve">
     <value>Eltávolítva: „{0}”. Érintett elemek: {1}.</value>
-  </data>
-  <data name="Removed notes: {0}" xml:space="preserve">
-    <value>Eltávolított jegyzetek: {0}</value>
-  </data>
-  <data name="Removed version: {0}" xml:space="preserve">
-    <value>Eltávolított verzió: {0}</value>
   </data>
   <data name="Rename" xml:space="preserve">
     <value>Átnevezés</value>

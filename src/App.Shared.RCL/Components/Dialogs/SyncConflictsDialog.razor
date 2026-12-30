@@ -29,16 +29,47 @@
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@DateFormatService.Format(conflict.OccurredAtUtc.LocalDateTime)</MudText>
                             <MudText Typo="Typo.caption">@OutcomeText(conflict.Outcome)</MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">@FieldsText(conflict.ChangedFields)</MudText>
-                            @if (conflict.WinningItem?.Item is { } kept && conflict.LosingItem?.Item is { } removed
-                                 && (!string.Equals(kept.Title, removed.Title, StringComparison.Ordinal)
-                                     || !string.Equals(kept.Notes, removed.Notes, StringComparison.Ordinal)))
+                            @if (conflict.WinningItem?.Item is { } kept && conflict.LosingItem?.Item is { } removed)
                             {
-                                <MudText Typo="Typo.caption">@Loc.Dialogs["Kept version: {0}", kept.Title]</MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Removed version: {0}", removed.Title]</MudText>
-                                @if (!string.IsNullOrWhiteSpace(removed.Notes)
-                                     && !string.Equals(kept.Notes, removed.Notes, StringComparison.Ordinal))
+                                var titleDiff = !string.Equals(kept.Title, removed.Title, StringComparison.Ordinal);
+                                var notesDiff = !string.Equals(kept.Notes, removed.Notes, StringComparison.Ordinal);
+                                var keptDue = (kept as TodoItem)?.TodoDueDate;
+                                var removedDue = (removed as TodoItem)?.TodoDueDate;
+                                var dueDiff = keptDue != removedDue;
+                                @if (titleDiff || notesDiff || dueDiff)
                                 {
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.Dialogs["Removed notes: {0}", Snippet(removed.Notes)]</MudText>
+                                    <div class="sync-conflict-diff">
+                                        <div class="sync-conflict-diff__col sync-conflict-diff__col--kept">
+                                            <span class="sync-conflict-diff__label">@Loc.Dialogs["Kept"]</span>
+                                            @if (titleDiff)
+                                            {
+                                                <div class="sync-conflict-diff__field">@kept.Title</div>
+                                            }
+                                            @if (dueDiff)
+                                            {
+                                                <div class="sync-conflict-diff__meta">@FormatDue(keptDue)</div>
+                                            }
+                                            @if (notesDiff)
+                                            {
+                                                <div class="sync-conflict-diff__meta">@SnippetOrEmpty(kept.Notes)</div>
+                                            }
+                                        </div>
+                                        <div class="sync-conflict-diff__col sync-conflict-diff__col--removed">
+                                            <span class="sync-conflict-diff__label">@Loc.Dialogs["Removed"]</span>
+                                            @if (titleDiff)
+                                            {
+                                                <div class="sync-conflict-diff__field">@removed.Title</div>
+                                            }
+                                            @if (dueDiff)
+                                            {
+                                                <div class="sync-conflict-diff__meta">@FormatDue(removedDue)</div>
+                                            }
+                                            @if (notesDiff)
+                                            {
+                                                <div class="sync-conflict-diff__meta">@SnippetOrEmpty(removed.Notes)</div>
+                                            }
+                                        </div>
+                                    </div>
                                 }
                             }
                             @if (conflict.LosingItem is not null && conflict.ConflictId != Guid.Empty)
@@ -100,10 +131,18 @@
         _ => Loc.Dialogs["Same on both sides"]
     };
 
-    private static string Snippet(string? text)
+    private string FormatDue(DateOnly? due) =>
+        due is { } d ? DateFormatService.Format(d) : Loc.Dialogs["No due date"];
+
+    private static string SnippetOrEmpty(string? text)
     {
         var trimmed = text?.Trim() ?? string.Empty;
-        return trimmed.Length <= 80 ? trimmed : trimmed[..80] + "…";
+        if (trimmed.Length == 0)
+        {
+            return "—";
+        }
+
+        return trimmed.Length <= 120 ? trimmed : trimmed[..120] + "…";
     }
 
     private static string FieldsText(string changedFields) =>

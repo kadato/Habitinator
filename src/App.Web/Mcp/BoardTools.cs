@@ -925,11 +925,13 @@ public sealed class BoardTools(
             throw new McpFieldException("itemIds", "expected a non-empty array, got empty.");
         }
 
-        if (itemIds.Count > 5 && !string.Equals(confirmToken, "CONFIRM", StringComparison.Ordinal) && !ConfirmAccepted(ctx, "confirm_bulk_archive"))
+        if (itemIds.Count > 5
+            && !string.Equals(confirmToken, "CONFIRM", StringComparison.Ordinal)
+            && !ConfirmAccepted(ctx, "confirm_bulk_archive", BoardToolCatalog.Names.BulkArchive, McpConfirmState.ComputeBulkArchiveArgs(itemIds)))
         {
             if (server.IsMrtrSupported)
             {
-                throw NeedBulkArchiveConfirm(itemIds.Count);
+                throw NeedBulkArchiveConfirm(ctx.Server.Services, itemIds);
             }
 
             throw new McpProtocolException($"Archiving {itemIds.Count} items needs confirmation. Retry with confirmToken set to 'CONFIRM'.", McpErrorCode.InvalidParams);
@@ -1054,11 +1056,11 @@ public sealed class BoardTools(
             ?? throw new McpProtocolException($"Item not found: {itemId:D}", McpErrorCode.InvalidParams);
 
         if (!string.Equals(confirmToken, itemId.ToString("D"), StringComparison.OrdinalIgnoreCase)
-            && !ConfirmAccepted(ctx, "confirm_delete"))
+            && !ConfirmAccepted(ctx, "confirm_delete", BoardToolCatalog.Names.DeleteItem, $"{resolvedSection}:{itemId:D}"))
         {
             if (server.IsMrtrSupported)
             {
-                throw NeedDeleteConfirm(resolvedSection, itemId);
+                throw NeedDeleteConfirm(ctx.Server.Services, resolvedSection, itemId);
             }
 
             throw new McpProtocolException(
@@ -1106,11 +1108,20 @@ public sealed class BoardTools(
                 $"no item found with id {itemId:D}. Check it with get_snapshot or search_items."),
         };
 
-    private static bool ConfirmAccepted(RequestContext<CallToolRequestParams> ctx, string key)
+    private static bool ConfirmAccepted(
+        RequestContext<CallToolRequestParams> ctx,
+        string key,
+        string toolName,
+        string canonicalArgs)
     {
         if (ctx.Params?.InputResponses is null
             || !ctx.Params.InputResponses.TryGetValue(key, out var resp)
             || resp is null)
+        {
+            return false;
+        }
+
+        if (!McpConfirmState.Verify(ctx.Server.Services, ctx.Params.RequestState, toolName, canonicalArgs))
         {
             return false;
         }
@@ -1125,21 +1136,26 @@ public sealed class BoardTools(
             && value.ValueKind == JsonValueKind.True;
     }
 
-    private static InputRequiredException NeedDeleteConfirm(BoardSection section, Guid itemId) =>
+    private static InputRequiredException NeedDeleteConfirm(
+        IServiceProvider? services,
+        BoardSection section,
+        Guid itemId) =>
         NeedConfirm(
             "confirm_delete",
             $"Delete {section} '{itemId:D}'? This hides it from the board. " +
             $"Headless clients without elicitation: retry with confirmToken set to '{itemId:D}'.",
             "Confirm delete",
-            JsonSerializer.Serialize(new { section = section.ToString(), itemId }));
+            McpConfirmState.Create(services, BoardToolCatalog.Names.DeleteItem, $"{section}:{itemId:D}"));
 
-    private static InputRequiredException NeedBulkArchiveConfirm(int count) =>
+    private static InputRequiredException NeedBulkArchiveConfirm(
+        IServiceProvider? services,
+        IReadOnlyList<Guid> itemIds) =>
         NeedConfirm(
             "confirm_bulk_archive",
-            $"Archive {count} items? They will hide from the active board. " +
+            $"Archive {itemIds.Count} items? They will hide from the active board. " +
             "Headless clients without elicitation: retry with confirmToken set to 'CONFIRM'.",
             "Confirm bulk archive",
-            JsonSerializer.Serialize(new { tool = "bulk_archive", count }));
+            McpConfirmState.Create(services, BoardToolCatalog.Names.BulkArchive, McpConfirmState.ComputeBulkArchiveArgs(itemIds)));
 
     private static InputRequiredException NeedConfirm(
         string key,

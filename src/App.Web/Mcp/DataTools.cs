@@ -43,7 +43,7 @@ public sealed class DataTools(
     {
         var userId = McpUser.RequireId(http);
         if (!string.Equals(confirmToken, "CONFIRM", StringComparison.Ordinal)
-            && !ConfirmImportAccepted(ctx))
+            && !ConfirmImportAccepted(ctx, json))
         {
             if (server.IsMrtrSupported)
             {
@@ -65,7 +65,7 @@ public sealed class DataTools(
                             Required = ["confirm"],
                         },
                     }),
-                }, requestState: JsonSerializer.Serialize(new { tool = BoardToolCatalog.Names.ImportData }));
+                }, requestState: McpConfirmState.Create(ctx.Server.Services, BoardToolCatalog.Names.ImportData, json ?? string.Empty));
             }
 
             throw new McpProtocolException(
@@ -97,7 +97,7 @@ public sealed class DataTools(
         return $"Imported {result.Items} items and {result.Events} events.";
     }
 
-    private static bool ConfirmImportAccepted(RequestContext<CallToolRequestParams> ctx)
+    private static bool ConfirmImportAccepted(RequestContext<CallToolRequestParams> ctx, string json)
     {
         if (ctx.Params?.InputResponses is null
             || !ctx.Params.InputResponses.TryGetValue("confirm_import", out var resp))
@@ -106,6 +106,11 @@ public sealed class DataTools(
         }
 
         if (resp is null)
+        {
+            return false;
+        }
+
+        if (!McpConfirmState.Verify(ctx.Server.Services, ctx.Params.RequestState, BoardToolCatalog.Names.ImportData, json ?? string.Empty))
         {
             return false;
         }

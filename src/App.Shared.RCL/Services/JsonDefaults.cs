@@ -16,6 +16,19 @@ public static class JsonDefaults
     };
 
     /// <summary>
+    ///     Strict contract options for schema verification and contract tests: rejects unmapped
+    ///     fields and enforces required constructor parameters and nullability annotations.
+    /// </summary>
+    public static readonly JsonSerializerOptions StrictApi = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        TypeInfoResolver = CreateApiResolver()
+    };
+
+    /// <summary>
     ///     Builds the resolver for the API options. The source-generated context covers every
     ///     wire type. Hosts with reflection enabled also keep the fallback for types that never
     ///     reach the client. Client code must use <see cref="SharedJson" /> so the app also runs

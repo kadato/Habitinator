@@ -44,7 +44,7 @@
                             <span class="app-header-username-btn text-transform-none app-show-desktop-only"
                                   @onclick="@(e => profileMenu.ToggleAsync(e))">
                                 <MudIcon Icon="@Icons.Material.Filled.AccountCircle" aria-hidden="true" />
-                                @GetDisplayName(auth)
+                                <span class="app-header-username-btn__name">@GetDisplayName(auth)</span>
                             </span>
                         </ActivatorContent>
                         <ChildContent>

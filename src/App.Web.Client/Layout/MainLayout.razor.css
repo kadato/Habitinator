@@ -33,7 +33,7 @@
     ::deep .app-top-bar.mud-appbar:not(.app-top-bar--guest),
     ::deep .app-top-bar__left,
     ::deep .app-top-bar__flex-spacer,
-    ::deep .app-header-profile-btn.mud-icon-button,
+    ::deep .app-header-profile-btn,
     ::deep .app-mobile-nav {
         display: none !important;
     }

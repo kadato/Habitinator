@@ -641,8 +641,8 @@ input[type="number"].mud-input-slot {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--space-8);
-    height: var(--space-8);
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: var(--radius-lg) !important;
     color: var(--hab-primary-ink);
     background-color: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent) !important;
@@ -669,6 +669,17 @@ input[type="number"].mud-input-slot {
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+}
+
+.app-header-username-btn .mud-icon-root {
+    flex: 0 0 auto;
+}
+
+.app-header-username-btn__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .app-profile-menu-popover {
@@ -776,12 +787,12 @@ input[type="number"].mud-input-slot {
     /* Compact profile icons on tablet and mobile */
     .app-header-user-rail {
         flex-direction: row !important;
-        gap: var(--space-1);
+        gap: var(--space-4);
         justify-content: flex-end;
         align-items: center;
     }
 
-    .app-header-profile-btn.mud-icon-button {
+    .app-header-profile-btn {
         width: 2.25rem !important;
         height: 2.25rem !important;
         border-radius: var(--radius-lg) !important;
@@ -859,6 +870,16 @@ input[type="number"].mud-input-slot {
     }
 }
 
+@media (min-width: 1024px) and (max-width: 1180px) {
+    .app-header-user-rail {
+        gap: 0.25rem 0.5rem;
+    }
+
+    .app-header-username-btn {
+        max-width: 9.5rem;
+    }
+}
+
 .app-header-nav-slot {
     display: inline-flex;
     align-items: center;
@@ -895,6 +916,10 @@ input[type="number"].mud-input-slot {
     display: none;
 }
 
+.app-header-action-btn.mud-button-root .mud-button-icon-start {
+    margin: 0 0.35rem 0 0 !important;
+}
+
 @media (max-width: 1279.98px) {
     .app-header-action-btn.mud-button-root {
         min-width: 2.25rem !important;
@@ -903,6 +928,7 @@ input[type="number"].mud-input-slot {
         padding: 0 !important;
     }
 
+    .app-header-action-btn.mud-button-root .mud-button-icon-start,
     .app-header-action-btn.mud-button-root .mud-button-start-icon {
         margin: 0 !important;
     }

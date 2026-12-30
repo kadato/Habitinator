@@ -355,6 +355,26 @@ public partial class UserPreferencesSection : IDisposable
         await AutoSaveAsync();
     }
 
+    private async Task OnStreakDisplayModeChanged(StreakDisplayMode value)
+    {
+        if (Model is null)
+        {
+            return;
+        }
+        Model.StreakDisplayMode = value;
+        await AutoSaveAsync();
+    }
+
+    private async Task OnHideStatsNumbersChanged(bool value)
+    {
+        if (Model is null)
+        {
+            return;
+        }
+        Model.HideStatsNumbers = value;
+        await AutoSaveAsync();
+    }
+
     private async Task ShowHelpAsync()
     {
         await DialogService.ShowAsync<HelpDialog>(string.Empty, DialogDefaults.Wide);

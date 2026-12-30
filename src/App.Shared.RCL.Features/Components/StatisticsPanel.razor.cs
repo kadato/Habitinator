@@ -51,6 +51,8 @@ public partial class StatisticsPanel : IDisposable
     private const int InitialVisibleConsistencyCount = 6;
     private const string OverviewStateKey = "stats_overview_data";
     private int _visibleConsistencyCount = InitialVisibleConsistencyCount;
+    private bool _hideStatsNumbers;
+    private IUserPreferencesService? _preferencesService;
     private int _loadVersion;
     private bool _disposed;
     private CancellationTokenSource? _loadCts;
@@ -117,6 +119,20 @@ public partial class StatisticsPanel : IDisposable
             _undoService.OnUndoPerformed += HandleHistoryPerformed;
             _undoService.OnRedoPerformed += HandleHistoryPerformed;
         }
+        _preferencesService = Services.GetService(typeof(IUserPreferencesService)) as IUserPreferencesService;
+        if (_preferencesService is not null)
+        {
+            _preferencesService.Changed += OnStatsPreferencesChanged;
+            try
+            {
+                var prefs = await _preferencesService.GetAsync();
+                _hideStatsNumbers = prefs.HideStatsNumbers;
+            }
+            catch
+            {
+                // Best effort.
+            }
+        }
         _heatmapToday = UserDay.Today;
         if (TryRestoreInitialOverview())
         {
@@ -178,6 +194,10 @@ public partial class StatisticsPanel : IDisposable
         {
             _undoService.OnUndoPerformed -= HandleHistoryPerformed;
             _undoService.OnRedoPerformed -= HandleHistoryPerformed;
+        }
+        if (_preferencesService is not null)
+        {
+            _preferencesService.Changed -= OnStatsPreferencesChanged;
         }
         _subscription.Dispose();
     }
@@ -293,6 +313,33 @@ public partial class StatisticsPanel : IDisposable
         _dailyRatioCache.Clear();
         // Fresh grids mount with this paint. Cold load renders skeletons first, so snap them too.
         _shouldScrollToEnd = true;
+    }
+
+    private void OnStatsPreferencesChanged(object? sender, EventArgs e)
+    {
+        if (_preferencesService is null)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                var prefs = await _preferencesService.GetAsync();
+                if (_hideStatsNumbers == prefs.HideStatsNumbers)
+                {
+                    return;
+                }
+
+                _hideStatsNumbers = prefs.HideStatsNumbers;
+                StateHasChanged();
+            }
+            catch
+            {
+                // Best effort.
+            }
+        });
     }
 
     private void ApplyHabitContributions(HabitContributionsViewDto habitView)

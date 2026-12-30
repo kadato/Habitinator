@@ -23,6 +23,7 @@ public partial class BoardColumn : IAsyncDisposable
     [Inject] public required IJSRuntime JS { get; set; }
     [Inject] public required IBoardColumnStateStore ColumnState { get; set; }
     [Inject] public required GlobalTimerService TimerService { get; set; }
+    [Inject] public IUserPreferencesService? PreferencesService { get; set; }
     [Inject] public ILogger<BoardColumn>? Logger { get; set; }
 
     [Parameter][EditorRequired] public BoardSection Section { get; set; }
@@ -53,6 +54,7 @@ public partial class BoardColumn : IAsyncDisposable
     private HabitListFilter _habitFilter;
     private DailyListFilter _dailyFilter = DailyListFilter.Due;
     private TodoListFilter _todoFilter = TodoListFilter.Active;
+    private StreakDisplayMode _streakMode = StreakDisplayMode.Flexible;
 
     protected override bool ShouldRender() => IsActive;
 
@@ -61,7 +63,47 @@ public partial class BoardColumn : IAsyncDisposable
         await UserDay.InitializeAsync();
         UserDay.DayChanged += OnUserDayChanged;
         TimerService.StateChanged += OnTimerStateChanged;
+        if (PreferencesService is not null)
+        {
+            PreferencesService.Changed += OnColumnPreferencesChanged;
+            try
+            {
+                var prefs = await PreferencesService.GetAsync();
+                _streakMode = prefs.StreakDisplayMode;
+            }
+            catch
+            {
+                // Keep default Flexible mode when preferences are unavailable.
+            }
+        }
         await LoadPersistedStateAsync();
+    }
+
+    private void OnColumnPreferencesChanged(object? sender, EventArgs e)
+    {
+        if (PreferencesService is null)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                var prefs = await PreferencesService.GetAsync();
+                if (_streakMode == prefs.StreakDisplayMode)
+                {
+                    return;
+                }
+
+                _streakMode = prefs.StreakDisplayMode;
+                StateHasChanged();
+            }
+            catch
+            {
+                // Ignore transient preference refresh errors.
+            }
+        });
     }
 
     private Guid? _lastFocusedItemId;
@@ -374,6 +416,10 @@ public partial class BoardColumn : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         UserDay.DayChanged -= OnUserDayChanged;
+        if (PreferencesService is not null)
+        {
+            PreferencesService.Changed -= OnColumnPreferencesChanged;
+        }
         TimerService.StateChanged -= OnTimerStateChanged;
         try
         {

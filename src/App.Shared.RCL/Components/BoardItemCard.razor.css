@@ -1054,6 +1054,16 @@ a.board-todo-due:hover {
     }
 }
 
+.board-streak--flexible {
+    background: color-mix(in srgb, var(--mud-palette-text-secondary) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mud-palette-text-secondary) 24%, transparent);
+    color: var(--mud-palette-text-secondary);
+}
+
+.board-streak--flexible .streak-calm-icon {
+    color: var(--hab-primary-ink);
+}
+
 .board-card__cue,
 .board-card__min {
     display: inline-flex;

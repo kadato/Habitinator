@@ -2,6 +2,14 @@ using Microsoft.Extensions.Validation;
 
 namespace App.Shared.RCL.Models;
 
+/// <summary>How routine streak indicators appear on board cards.</summary>
+public enum StreakDisplayMode
+{
+    Flexible = 0,
+    Strict = 1,
+    Off = 2
+}
+
 /// <summary>User profile preferences that affect display and scheduling.</summary>
 [ValidatableType]
 public sealed class UserPreferences
@@ -29,6 +37,12 @@ public sealed class UserPreferences
     public int PomodoroCyclesBeforeLongBreak { get; set; } = 4;
 
     public bool EnableKeyboardShortcuts { get; set; } = true;
+
+    /// <summary>Controls how routine streak counters appear on board cards.</summary>
+    public StreakDisplayMode StreakDisplayMode { get; set; } = StreakDisplayMode.Flexible;
+
+    /// <summary>Hides numeric counts and percentages on Statistics when a calmer view is preferred.</summary>
+    public bool HideStatsNumbers { get; set; }
 
     /// <summary>First day of the calendar week in Upcoming and Stats.</summary>
     public DayOfWeek WeekStartDay { get; set; } = DayOfWeek.Monday;

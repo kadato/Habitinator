@@ -14,7 +14,7 @@
 @inject IBoardSyncStatus BoardSync
 @implements IDisposable
 
-<MudStack Spacing="2" Class="stats-panel">
+<MudStack Spacing="2" Class="@(_hideStatsNumbers ? "stats-panel stats-panel--hide-numbers" : "stats-panel")">
     @if (BoardSync.IsOffline)
     {
         <MudAlert Severity="Severity.Warning" Dense="true" Class="my-1" role="status">

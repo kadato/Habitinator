@@ -97,10 +97,10 @@
                     <MudIcon Icon="@Icons.Material.Filled.Flag" Size="Size.Small" aria-hidden="true" />
                 </span>
             }
-            @if (Section == BoardSection.Daily && DailyStreak > 0)
+            @if (Section == BoardSection.Daily && DailyStreak > 0 && StreakMode != StreakDisplayMode.Off)
             {
-                <div class="board-streak board-streak--active">
-                    <MudIcon Icon="@Icons.Material.Filled.Whatshot" Size="Size.Small" Class="streak-flame-icon" aria-hidden="true" />
+                <div class="board-streak @(StreakMode == StreakDisplayMode.Strict ? "board-streak--active" : "board-streak--flexible")">
+                    <MudIcon Icon="@(StreakMode == StreakDisplayMode.Strict ? Icons.Material.Filled.Whatshot : Icons.Material.Outlined.TrendingUp)" Size="Size.Small" Class="@(StreakMode == StreakDisplayMode.Strict ? "streak-flame-icon" : "streak-calm-icon")" aria-hidden="true" />
                     <span class="hab-visually-hidden">@Loc.Board["Daily streak {0} days: ", DailyStreak]</span><span class="board-streak__text" aria-hidden="true">@DailyStreak</span>
                 </div>
             }

@@ -326,6 +326,7 @@
                        SearchQuery="SearchQuery"
                        CanReorder="IsItemDraggable()"
                        Today="@BoardToday()"
+                       StreakMode="@_streakMode"
                        OverdueSince="@GetDailyOverdueSince(item)"
                        SelectionMode="SelectionMode"
                        IsSelected="@(SelectionMode && SelectedIds?.Contains(item.Id) == true)"

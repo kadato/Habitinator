@@ -138,6 +138,20 @@
 
         <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
             <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Board and stats"]</MudText>
+                <MudSelect T="StreakDisplayMode" Label="@Loc.Settings["Streak display"]" Variant="Variant.Outlined" dense="true"
+                           Value="Model.StreakDisplayMode" ValueChanged="OnStreakDisplayModeChanged">
+                    <MudSelectItem Value="@StreakDisplayMode.Flexible">@Loc.Settings["Flexible"]</MudSelectItem>
+                    <MudSelectItem Value="@StreakDisplayMode.Strict">@Loc.Settings["Strict"]</MudSelectItem>
+                    <MudSelectItem Value="@StreakDisplayMode.Off">@Loc.Settings["Off"]</MudSelectItem>
+                </MudSelect>
+                <MudSwitch T="bool" Label="@Loc.Settings["Hide numbers in statistics"]" Color="Color.Primary"
+                           Value="Model.HideStatsNumbers" ValueChanged="OnHideStatsNumbersChanged" />
+            </MudStack>
+        </MudPaper>
+
+        <MudPaper Class="pa-4 settings-section-paper" Elevation="0" Outlined="true">
+            <MudStack Spacing="2">
                 <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Keyboard Shortcuts"]</MudText>
                 <MudSwitch T="bool" Label="@Loc.Settings["Enable keyboard shortcuts"]" Color="Color.Primary"
                            Value="Model.EnableKeyboardShortcuts" ValueChanged="OnEnableKeyboardShortcutsChanged" />

@@ -36,6 +36,9 @@ public partial class BoardItemCard
     /// <summary>Current board day from the column, including the configured day-start rollback.</summary>
     [Parameter] public DateOnly? Today { get; set; }
 
+    /// <summary>Controls how routine streak counters render on this card.</summary>
+    [Parameter] public StreakDisplayMode StreakMode { get; set; } = StreakDisplayMode.Flexible;
+
     private bool _subtasksExpanded = true;
     private bool _tagsExpanded;
     private bool _menuLoaded;
@@ -74,6 +77,7 @@ public partial class BoardItemCard
     private bool? _lastRenderedTagsExpanded;
     private DateOnly? _lastRenderedOverdueSince;
     private DateOnly? _lastRenderedToday;
+    private StreakDisplayMode? _lastRenderedStreakMode;
     private string? _lastRenderedSearchQuery;
     private bool? _lastRenderedIsFocusTarget;
 
@@ -86,6 +90,7 @@ public partial class BoardItemCard
                || _lastRenderedTagsExpanded != _tagsExpanded
                || _lastRenderedOverdueSince != OverdueSince
                || _lastRenderedToday != Today
+               || _lastRenderedStreakMode != StreakMode
                || !string.Equals(_lastRenderedSearchQuery, SearchQuery, StringComparison.Ordinal)
                || _lastRenderedIsFocusTarget != IsFocusTarget
                || _lastRenderedSelectionMode != SelectionMode
@@ -106,6 +111,7 @@ public partial class BoardItemCard
         _lastRenderedTagsExpanded = _tagsExpanded;
         _lastRenderedOverdueSince = OverdueSince;
         _lastRenderedToday = Today;
+        _lastRenderedStreakMode = StreakMode;
         _lastRenderedSearchQuery = SearchQuery;
         _lastRenderedIsFocusTarget = IsFocusTarget;
         _lastRenderedSelectionMode = SelectionMode;

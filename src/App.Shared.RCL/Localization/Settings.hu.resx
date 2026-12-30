@@ -993,4 +993,22 @@
   <data name="{0}m ago" xml:space="preserve">
     <value>{0} perce</value>
   </data>
+  <data name="Board and stats" xml:space="preserve">
+    <value>Tábla és statisztika</value>
+  </data>
+  <data name="Streak display" xml:space="preserve">
+    <value>Sorozat megjelenítése</value>
+  </data>
+  <data name="Flexible" xml:space="preserve">
+    <value>Rugalmas</value>
+  </data>
+  <data name="Strict" xml:space="preserve">
+    <value>Szigorú</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Ki</value>
+  </data>
+  <data name="Hide numbers in statistics" xml:space="preserve">
+    <value>Számok elrejtése a statisztikában</value>
+  </data>
 </root>

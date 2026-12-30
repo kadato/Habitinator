@@ -1047,3 +1047,12 @@
 @media (pointer: coarse) {
     .stats-week-bar-wrap { min-width: 24px; }
 }
+
+/* Hide numeric counts and percentages when the user enables Hide numbers in statistics. */
+.stats-panel--hide-numbers .stats-kpi-strip__value,
+.stats-panel--hide-numbers .stats-kpi-strip__detail,
+.stats-panel--hide-numbers .stats-kpi-value,
+.stats-panel--hide-numbers .stats-habit-ratio,
+.stats-panel--hide-numbers .stats-consistency-pct {
+    visibility: hidden;
+}

@@ -993,4 +993,22 @@
   <data name="{0}m ago" xml:space="preserve">
     <value>{0}m ago</value>
   </data>
+  <data name="Board and stats" xml:space="preserve">
+    <value>Board and stats</value>
+  </data>
+  <data name="Streak display" xml:space="preserve">
+    <value>Streak display</value>
+  </data>
+  <data name="Flexible" xml:space="preserve">
+    <value>Flexible</value>
+  </data>
+  <data name="Strict" xml:space="preserve">
+    <value>Strict</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Hide numbers in statistics" xml:space="preserve">
+    <value>Hide numbers in statistics</value>
+  </data>
 </root>

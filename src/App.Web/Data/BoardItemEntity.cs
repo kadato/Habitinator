@@ -18,6 +18,15 @@ public sealed class BoardItemEntity
 
     public string? Tags { get; set; }
 
+    /// <summary>Optional cue or trigger for habits and routines.</summary>
+    public string? Cue { get; set; }
+
+    /// <summary>Optional 2-minute minimum version for low-energy days.</summary>
+    public string? MinimumVersion { get; set; }
+
+    /// <summary>True when a to-do due date is a hard external deadline rather than a flexible planned date.</summary>
+    public bool IsHardDeadline { get; set; }
+
     /// <summary>Urgency of the item, see <c>BoardPriority</c>. Zero means unprioritized.</summary>
     public int Priority { get; set; }
 

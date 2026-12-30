@@ -1053,3 +1053,36 @@ a.board-todo-due:hover {
         box-shadow: none;
     }
 }
+
+.board-card__cue,
+.board-card__min {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--mud-palette-text-secondary);
+}
+
+.board-card__cue ::deep .mud-icon-root {
+    font-size: 0.9rem;
+    color: var(--hab-primary-ink);
+}
+
+.board-card__min-label {
+    font-weight: 700;
+    color: var(--hab-type-habit-ink);
+}
+
+.board-todo-deadline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.08rem 0.4rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--hab-type-habit-bad);
+    background: color-mix(in srgb, var(--hab-type-habit-bad) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--hab-type-habit-bad) 30%, transparent);
+}

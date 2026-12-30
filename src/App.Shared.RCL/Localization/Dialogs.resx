@@ -1308,4 +1308,19 @@
   <data name="{0}: {1} - view details" xml:space="preserve">
     <value>{0}: {1} - view details</value>
   </data>
+  <data name="Cue" xml:space="preserve">
+    <value>Cue</value>
+  </data>
+  <data name="After morning coffee" xml:space="preserve">
+    <value>After morning coffee</value>
+  </data>
+  <data name="2-min version" xml:space="preserve">
+    <value>2-min version</value>
+  </data>
+  <data name="e.g. Read 1 page" xml:space="preserve">
+    <value>e.g. Read 1 page</value>
+  </data>
+  <data name="Hard deadline" xml:space="preserve">
+    <value>Hard deadline</value>
+  </data>
 </root>

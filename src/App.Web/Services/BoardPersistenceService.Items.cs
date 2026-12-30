@@ -508,6 +508,7 @@ public sealed partial class BoardPersistenceService
                     entity.TodoRepeatEndDate = repeat == TodoRepeatType.None
                         ? null
                         : args.RepeatEndDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    entity.IsHardDeadline = args.DueDate.HasValue && args.IsHardDeadline;
 
                     return true;
                 },

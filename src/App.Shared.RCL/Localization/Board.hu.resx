@@ -1929,4 +1929,13 @@
   <data name="{0}: {1}{2}." xml:space="preserve">
     <value>{0}: {1}{2}.</value>
   </data>
+  <data name="2-min" xml:space="preserve">
+    <value>2 perc</value>
+  </data>
+  <data name="Deadline" xml:space="preserve">
+    <value>Határidő</value>
+  </data>
+  <data name="Hard deadline" xml:space="preserve">
+    <value>Fix határidő</value>
+  </data>
 </root>

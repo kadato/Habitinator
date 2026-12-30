@@ -21,7 +21,7 @@ public partial class BoardItemEntityEntityType
             "App.Web.Data.BoardItemEntity",
             typeof(BoardItemEntity),
             baseEntityType,
-            propertyCount: 35,
+            propertyCount: 38,
             navigationCount: 1,
             foreignKeyCount: 1,
             unnamedIndexCount: 5,
@@ -61,6 +61,14 @@ public partial class BoardItemEntityEntityType
             fieldInfo: typeof(BoardItemEntity).GetField("<CreatedAtUtc>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             sentinel: new DateTimeOffset(new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)));
         createdAtUtc.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var cue = runtimeEntityType.AddProperty(
+            "Cue",
+            typeof(string),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("Cue", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<Cue>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            nullable: true);
+        cue.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
         var dailyLastCompletedOn = runtimeEntityType.AddProperty(
             "DailyLastCompletedOn",
@@ -165,6 +173,22 @@ public partial class BoardItemEntityEntityType
             fieldInfo: typeof(BoardItemEntity).GetField("<IsCompleted>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             sentinel: false);
         isCompleted.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var isHardDeadline = runtimeEntityType.AddProperty(
+            "IsHardDeadline",
+            typeof(bool),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("IsHardDeadline", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<IsHardDeadline>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            sentinel: false);
+        isHardDeadline.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+        var minimumVersion = runtimeEntityType.AddProperty(
+            "MinimumVersion",
+            typeof(string),
+            propertyInfo: typeof(BoardItemEntity).GetProperty("MinimumVersion", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(BoardItemEntity).GetField("<MinimumVersion>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            nullable: true);
+        minimumVersion.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
         var negativeCounter = runtimeEntityType.AddProperty(
             "NegativeCounter",

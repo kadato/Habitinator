@@ -138,6 +138,26 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" style="margin-left:auto; opacity:0.55;"><polyline points="9 18 15 12 9 6"></polyline></svg>
                 </button>
             </div>
+            <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+                <MudTextField T="string"
+                              @bind-Value="_cue"
+                              @bind-Value:after="() => ScheduleSave(400)"
+                              Label="@Loc.Dialogs["Cue"]"
+                              Placeholder="@Loc.Dialogs["After morning coffee"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              MaxLength="120"
+                              Class="hab-modal__field mb-2" />
+                <MudTextField T="string"
+                              @bind-Value="_minimumVersion"
+                              @bind-Value:after="() => ScheduleSave(400)"
+                              Label="@Loc.Dialogs["2-min version"]"
+                              Placeholder="@Loc.Dialogs["e.g. Read 1 page"]"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              MaxLength="120"
+                              Class="hab-modal__field" />
+            </div>
 </EditItemDialogShell>
 
 @code {
@@ -145,6 +165,8 @@
 
     private string _title = string.Empty;
     private string? _notes;
+    private string? _cue;
+    private string? _minimumVersion;
     private string _tags = string.Empty;
     private EditDialogTags? _tagsSection;
     private BoardPriority _priority;
@@ -172,6 +194,8 @@
         await DateFormatService.InitializeAsync();
         _title = Item.Title;
         _notes = Item.Notes;
+        _cue = Item.Cue;
+        _minimumVersion = Item.MinimumVersion;
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
         _priority = Item.Priority;
         _counter = Item.Counter;
@@ -332,7 +356,7 @@
             }
         }
 
-        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, notesPayload, tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays, _priority), cancellationToken);
+        await BoardData.UpdateDailyAsync(Item.Id, new UpdateDailyArgs(title, notesPayload, tagsPayload, start, _repeat, interval, checklistPayload, _counter, null, null, weekdays, _priority, Cue: EditDialogHelpers.CleanStringPayload(_cue), MinimumVersion: EditDialogHelpers.CleanStringPayload(_minimumVersion)), cancellationToken);
     }
 
     private async Task OnPriorityChanged(BoardPriority priority)

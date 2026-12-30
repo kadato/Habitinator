@@ -581,6 +581,8 @@ public sealed partial class LocalFirstBoardDataService
                         row.NegativeCounter = args.NegativeCounter;
                         row.TargetCount = HabitGoal.Normalize(args.TargetCount);
                         row.HabitWeekdays = HabitSchedule.Normalize(args.Weekdays);
+                        row.Cue = string.IsNullOrWhiteSpace(args.Cue) ? null : args.Cue.Trim();
+                        row.MinimumVersion = string.IsNullOrWhiteSpace(args.MinimumVersion) ? null : args.MinimumVersion.Trim();
                         row.HabitPeriodStart = HabitResetSchedule.PeriodStartFor(today, args.ResetPeriod);
                         row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                         HandleSortOrderUpdate(row, args.SortOrder);
@@ -609,6 +611,7 @@ public sealed partial class LocalFirstBoardDataService
                         ? null
                         : TodoRepeatSchedule.NormalizeAnchorDay(args.RepeatAnchorDay);
                     row.TodoRepeatEndDate = row.TodoRepeat == TodoRepeatType.None ? null : args.RepeatEndDate;
+                    row.IsHardDeadline = args.DueDate.HasValue && args.IsHardDeadline;
                     HandleSortOrderUpdate(row, args.SortOrder);
                 },
                 cancellationToken),
@@ -630,6 +633,8 @@ public sealed partial class LocalFirstBoardDataService
                     row.DailyRepeat = args.Repeat;
                     row.DailyRepeatInterval = Math.Max(1, Math.Min(999, args.RepeatInterval));
                     row.DailyWeekdays = DailyWeekdays.Normalize(args.Weekdays);
+                    row.Cue = string.IsNullOrWhiteSpace(args.Cue) ? null : args.Cue.Trim();
+                    row.MinimumVersion = string.IsNullOrWhiteSpace(args.MinimumVersion) ? null : args.MinimumVersion.Trim();
                     row.ChecklistJson = DailyChecklistJson.Normalize(args.ChecklistJson);
                     row.Counter = args.Counter;
                     if (args.RestoreOccurrenceState)

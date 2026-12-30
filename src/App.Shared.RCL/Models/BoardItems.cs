@@ -20,6 +20,12 @@ public abstract record BoardItem
 
     public string? Tags { get; init; }
 
+    /// <summary>Optional cue or trigger for habits and routines (e.g. "After morning coffee").</summary>
+    public string? Cue { get; init; }
+
+    /// <summary>Optional 2-minute minimum version for low-energy days.</summary>
+    public string? MinimumVersion { get; init; }
+
     /// <summary>
     ///     Urgency of the item. <see cref="BoardPriority.None" /> is the default, so items written
     ///     before priorities existed stay unprioritized. Survives a section move.
@@ -135,6 +141,9 @@ public sealed record TodoItem : BoardItem
 
     /// <summary>Due date for to-dos. Stored in the same DB column as the daily start date.</summary>
     public DateOnly? TodoDueDate { get; init; }
+
+    /// <summary>True when <see cref="TodoDueDate" /> is a hard external deadline rather than a flexible planned date.</summary>
+    public bool IsHardDeadline { get; init; }
 
     /// <summary>
     ///     Repeat rule for a recurring to-do. <see cref="TodoRepeatType.None" /> means a one-off.

@@ -69,6 +69,17 @@
                                      @bind-Rows:after="() => ScheduleSave(300)"
                                      @bind-Open="_checklistOpen" />
 
+                @if (_dueDate is not null)
+                {
+                    <div class="hab-modal__section" style="padding:0.5rem 0.75rem;">
+                        <MudSwitch T="bool"
+                                   Value="_isHardDeadline"
+                                   ValueChanged="OnHardDeadlineChangedAsync"
+                                   Color="Color.Error"
+                                   Label="@Loc.Dialogs["Hard deadline"]" />
+                    </div>
+                }
+
                 <EditDialogTags @bind-Tags="_tags"
                                 @bind-Tags:after="() => SaveNowAsync()"
                                 @bind-Open="_tagsOpen"
@@ -86,6 +97,7 @@
     private EditDialogTags? _tagsSection;
     private List<ChecklistRow> _checklistRows = [];
     private DateTime? _dueDate;
+    private bool _isHardDeadline;
     private TodoRepeatType _repeat;
     private int _repeatInterval = 1;
     private int? _repeatAnchorDay;
@@ -106,6 +118,7 @@
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
         _priority = Item.Priority;
         _dueDate = Item.TodoDueDate?.ToDateTime(TimeOnly.MinValue);
+        _isHardDeadline = Item.IsHardDeadline;
         _repeat = Item.TodoRepeat;
         _repeatInterval = TodoRepeatSchedule.NormalizeInterval(Item.TodoRepeatInterval);
         _repeatAnchorDay = TodoRepeatSchedule.NormalizeAnchorDay(Item.TodoRepeatAnchorDay)
@@ -228,8 +241,15 @@
                 RepeatInterval: interval,
                 RepeatEndDate: endDate,
                 RepeatAnchorDay: anchorDay,
-                Priority: _priority),
+                Priority: _priority,
+                IsHardDeadline: dueDate.HasValue && _isHardDeadline),
             cancellationToken);
+    }
+
+    private async Task OnHardDeadlineChangedAsync(bool value)
+    {
+        _isHardDeadline = value;
+        await SaveNowAsync();
     }
 
     private async Task OnPriorityChanged(BoardPriority priority)

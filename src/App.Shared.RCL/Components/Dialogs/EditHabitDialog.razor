@@ -112,6 +112,27 @@
                         TriggerId="edit-habit-tags-trigger"
                         @ref="_tagsSection" />
 
+        <div class="hab-modal__section" style="padding:0.7rem 0.75rem;">
+            <MudTextField T="string"
+                          @bind-Value="_cue"
+                          @bind-Value:after="() => ScheduleSave(400)"
+                          Label="@Loc.Dialogs["Cue"]"
+                          Placeholder="@Loc.Dialogs["After morning coffee"]"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          MaxLength="120"
+                          Class="hab-modal__field mb-2" />
+            <MudTextField T="string"
+                          @bind-Value="_minimumVersion"
+                          @bind-Value:after="() => ScheduleSave(400)"
+                          Label="@Loc.Dialogs["2-min version"]"
+                          Placeholder="@Loc.Dialogs["e.g. Read 1 page"]"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          MaxLength="120"
+                          Class="hab-modal__field" />
+        </div>
+
         <div class="hab-advanced @(_advancedOpen ? "hab-advanced--open" : string.Empty)">
             <button type="button" class="hab-advanced__trigger" @onclick="() => _advancedOpen = !_advancedOpen" aria-expanded="@(_advancedOpen ? "true" : "false")">
                 <span>@Loc.Dialogs["Log buttons"]</span>
@@ -163,6 +184,8 @@
 
     private string _title = string.Empty;
     private string? _notes;
+    private string? _cue;
+    private string? _minimumVersion;
     private string _tags = string.Empty;
     private EditDialogTags? _tagsSection;
     private BoardPriority _priority;
@@ -189,6 +212,8 @@
         base.OnInitialized();
         _title = Item.Title;
         _notes = Item.Notes;
+        _cue = Item.Cue;
+        _minimumVersion = Item.MinimumVersion;
         _tags = EditDialogHelpers.FormatTags(Item.Tags);
         _priority = Item.Priority;
         _trackPlus = Item.TrackPlus;
@@ -259,7 +284,7 @@
             }
         }
 
-        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, notesPayload, tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: targetCount, Weekdays: _weekdays, Priority: _priority), cancellationToken);
+        await BoardData.UpdateHabitAsync(Item.Id, new UpdateHabitArgs(title, notesPayload, tagsPayload, _trackPlus, _trackMinus, _resetPeriod, _counter, _negativeCounter, checklistPayload, TargetCount: targetCount, Weekdays: _weekdays, Priority: _priority, Cue: EditDialogHelpers.CleanStringPayload(_cue), MinimumVersion: EditDialogHelpers.CleanStringPayload(_minimumVersion)), cancellationToken);
     }
 
     private async Task OnPriorityChanged(BoardPriority priority)

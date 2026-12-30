@@ -59,7 +59,7 @@ public partial class BoardItemCard
     private int SubDone => Checklist.Count(x => x.IsDone);
     private int SubTotal => Checklist.Count;
     private List<string> TagsList => _tagsList;
-    private bool HasBodyExtra => !string.IsNullOrWhiteSpace(Item.Notes) || SubTotal > 0 || TagsList.Count > 0;
+    private bool HasBodyExtra => !string.IsNullOrWhiteSpace(Item.Notes) || !string.IsNullOrWhiteSpace(Item.Cue) || !string.IsNullOrWhiteSpace(Item.MinimumVersion) || SubTotal > 0 || TagsList.Count > 0;
 
     private string CardClass => $"board-card {RowClass}{(IsFocusTarget ? " board-card--focus-target" : string.Empty)}{(SelectionMode ? " board-card--selection" : string.Empty)}{(IsSelected ? " board-card--selected" : string.Empty)}";
     private string PriorityBadgeClass => $"board-priority board-priority--{Item.Priority.ToString().ToLowerInvariant()}";

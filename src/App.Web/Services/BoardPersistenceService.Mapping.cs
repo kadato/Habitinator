@@ -63,6 +63,8 @@ public sealed partial class BoardPersistenceService
             Title = entity.Title,
             Notes = entity.Notes,
             Tags = entity.Tags,
+            Cue = entity.Cue,
+            MinimumVersion = entity.MinimumVersion,
             Priority = BoardPriorityRules.Normalize(entity.Priority),
             ChecklistJson = entity.ChecklistJson,
             IsArchived = entity.IsArchived,
@@ -87,6 +89,7 @@ public sealed partial class BoardPersistenceService
             DailyPostponedFrom = ToDateOnly(entity.DailyPostponedFrom),
             DailySkippedOn = ToDateOnly(entity.DailySkippedOn),
             TodoDueDate = todoDue,
+            IsHardDeadline = entity.Section == BoardSection.Todo && entity.IsHardDeadline,
             TodoRepeat = entity.Section == BoardSection.Todo ? ResolveTodoRepeat(entity) : TodoRepeatType.None,
             TodoRepeatInterval = entity.Section == BoardSection.Todo
                 ? TodoRepeatSchedule.NormalizeInterval(entity.TodoRepeatInterval)

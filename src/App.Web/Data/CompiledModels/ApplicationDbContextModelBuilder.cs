@@ -12,7 +12,7 @@ namespace App.Web.Data.CompiledModels;
 public partial class ApplicationDbContextModel
 {
     private ApplicationDbContextModel()
-        : base(skipDetectChanges: false, modelId: new Guid("d909348e-0064-4630-8a11-628e897209f3"), entityTypeCount: 14)
+        : base(skipDetectChanges: false, modelId: new Guid("fb8dd191-abce-4e5e-81e0-834ff1375b57"), entityTypeCount: 14)
     {
     }
 
@@ -63,7 +63,7 @@ public partial class ApplicationDbContextModel
         IdentityUserTokenEntityType.CreateAnnotations(identityUserToken);
 
         AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn);
-        AddAnnotation("ProductVersion", "11.0.0");
+        AddAnnotation("ProductVersion", "11.0.1");
         AddAnnotation("Relational:MaxIdentifierLength", 63);
     }
 }

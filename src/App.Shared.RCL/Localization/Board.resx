@@ -1929,4 +1929,13 @@
   <data name="{0}: {1}{2}." xml:space="preserve">
     <value>{0}: {1}{2}.</value>
   </data>
+  <data name="2-min" xml:space="preserve">
+    <value>2-min</value>
+  </data>
+  <data name="Deadline" xml:space="preserve">
+    <value>Deadline</value>
+  </data>
+  <data name="Hard deadline" xml:space="preserve">
+    <value>Hard deadline</value>
+  </data>
 </root>

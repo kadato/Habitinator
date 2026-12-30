@@ -17,7 +17,9 @@ public sealed record UpdateHabitArgs(
     DateTimeOffset? ExpectedUpdatedAtUtc = null,
     int? TargetCount = null,
     int Weekdays = 0,
-    BoardPriority Priority = BoardPriority.None)
+    BoardPriority Priority = BoardPriority.None,
+    string? Cue = null,
+    string? MinimumVersion = null)
 {
     public static UpdateHabitArgs From(HabitItem item) => new(
         item.Title,
@@ -32,7 +34,9 @@ public sealed record UpdateHabitArgs(
         item.SortOrder,
         TargetCount: item.TargetCount,
         Weekdays: item.HabitWeekdays,
-        Priority: item.Priority);
+        Priority: item.Priority,
+        Cue: item.Cue,
+        MinimumVersion: item.MinimumVersion);
 }
 
 public sealed record UpdateTodoArgs(
@@ -47,7 +51,8 @@ public sealed record UpdateTodoArgs(
     int RepeatInterval = 1,
     DateOnly? RepeatEndDate = null,
     int? RepeatAnchorDay = null,
-    BoardPriority Priority = BoardPriority.None)
+    BoardPriority Priority = BoardPriority.None,
+    bool IsHardDeadline = false)
 {
     public static UpdateTodoArgs From(TodoItem item) => new(
         item.Title,
@@ -60,7 +65,8 @@ public sealed record UpdateTodoArgs(
         RepeatInterval: item.TodoRepeatInterval,
         RepeatEndDate: item.TodoRepeatEndDate,
         RepeatAnchorDay: item.TodoRepeatAnchorDay,
-        Priority: item.Priority);
+        Priority: item.Priority,
+        IsHardDeadline: item.IsHardDeadline);
 
     /// <summary>
     ///     Moves the occurrence and re-anchors the series to the new day. Use this for a user's
@@ -89,7 +95,9 @@ public sealed record UpdateDailyArgs(
     bool RestoreOccurrenceState = false,
     DateOnly? PostponedUntil = null,
     DateOnly? PostponedFrom = null,
-    DateOnly? SkippedOn = null)
+    DateOnly? SkippedOn = null,
+    string? Cue = null,
+    string? MinimumVersion = null)
 {
     public static UpdateDailyArgs From(DailyItem item) => new(
         item.Title,
@@ -103,7 +111,9 @@ public sealed record UpdateDailyArgs(
         item.SortOrder,
         null,
         item.DailyWeekdays,
-        item.Priority);
+        item.Priority,
+        Cue: item.Cue,
+        MinimumVersion: item.MinimumVersion);
 }
 
 /// <summary>

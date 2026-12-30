@@ -679,7 +679,10 @@ public sealed class SqliteBoardLocalStore(
             ("TodoRepeatAnchorDay", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatAnchorDay INTEGER NULL;"),
             ("TodoRepeatEndDate", "ALTER TABLE BoardItems ADD COLUMN TodoRepeatEndDate TEXT NULL;"),
             ("TodoLastCompletedOn", "ALTER TABLE BoardItems ADD COLUMN TodoLastCompletedOn TEXT NULL;"),
-            ("Priority", "ALTER TABLE BoardItems ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;")
+            ("Priority", "ALTER TABLE BoardItems ADD COLUMN Priority INTEGER NOT NULL DEFAULT 0;"),
+            ("Cue", "ALTER TABLE BoardItems ADD COLUMN Cue TEXT NULL;"),
+            ("MinimumVersion", "ALTER TABLE BoardItems ADD COLUMN MinimumVersion TEXT NULL;"),
+            ("IsHardDeadline", "ALTER TABLE BoardItems ADD COLUMN IsHardDeadline INTEGER NOT NULL DEFAULT 0;")
         ];
 
         foreach (var (column, ddl) in boardMigrations)

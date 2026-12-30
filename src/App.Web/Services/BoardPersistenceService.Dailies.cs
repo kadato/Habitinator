@@ -231,6 +231,8 @@ public sealed partial class BoardPersistenceService
                 entity.DailyRepeatType = (int)args.Repeat;
                 entity.DailyRepeatInterval = n;
                 entity.DailyWeekdays = weekdays;
+                entity.Cue = string.IsNullOrWhiteSpace(args.Cue) ? null : args.Cue.Trim();
+                entity.MinimumVersion = string.IsNullOrWhiteSpace(args.MinimumVersion) ? null : args.MinimumVersion.Trim();
                 entity.Counter = streakClamped;
                 if (args.RestoreOccurrenceState)
                 {

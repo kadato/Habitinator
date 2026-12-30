@@ -251,6 +251,20 @@
                     }
                 </div>
             }
+            @if (!string.IsNullOrWhiteSpace(Item.Cue))
+            {
+                <div class="board-card__cue">
+                    <MudIcon Icon="@Icons.Material.Outlined.Bolt" Size="Size.Small" aria-hidden="true" />
+                    <span>@Item.Cue</span>
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Item.MinimumVersion))
+            {
+                <div class="board-card__min">
+                    <span class="board-card__min-label">@Loc.Board["2-min"]:</span>
+                    <span>@Item.MinimumVersion</span>
+                </div>
+            }
             @if (!string.IsNullOrWhiteSpace(Item.Notes))
             {
                 <MudText Typo="Typo.caption" Class="board-card__notes" Color="Color.Secondary">@Highlight(Item.Notes)</MudText>
@@ -318,6 +332,13 @@
                             <span class="board-todo-due__date">@DateFormatService.Format(due)</span>
                             <span class="board-todo-due__relative">@TodoDueRelativeLabel(due)</span>
                         </a>
+                    }
+                    @if (Item is TodoItem { IsHardDeadline: true })
+                    {
+                        <span class="board-todo-deadline" title="@Loc.Board["Hard deadline"]">
+                            <MudIcon Icon="@Icons.Material.Outlined.Flag" Size="Size.Small" aria-hidden="true" />
+                            <span>@Loc.Board["Deadline"]</span>
+                        </span>
                     }
                     @if (TodoRepeatBadge.Length > 0)
                     {

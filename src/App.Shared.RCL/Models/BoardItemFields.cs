@@ -19,6 +19,10 @@ public class BoardItemFields
 
     public string? Tags { get; set; }
 
+    public string? Cue { get; set; }
+
+    public string? MinimumVersion { get; set; }
+
     public BoardPriority Priority { get; set; }
 
     public string? ChecklistJson { get; set; }
@@ -67,6 +71,8 @@ public class BoardItemFields
 
     public DateOnly? TodoDueDate { get; set; }
 
+    public bool IsHardDeadline { get; set; }
+
     public TodoRepeatType TodoRepeat { get; set; }
 
     public int TodoRepeatInterval { get; set; } = 1;
@@ -87,6 +93,8 @@ public class BoardItemFields
         Title = source.Title;
         Notes = source.Notes;
         Tags = source.Tags;
+        Cue = source.Cue;
+        MinimumVersion = source.MinimumVersion;
         Priority = source.Priority;
         ChecklistJson = source.ChecklistJson;
         IsArchived = source.IsArchived;
@@ -111,6 +119,7 @@ public class BoardItemFields
         DailyPostponedFrom = source.DailyPostponedFrom;
         DailySkippedOn = source.DailySkippedOn;
         TodoDueDate = source.TodoDueDate;
+        IsHardDeadline = source.IsHardDeadline;
         TodoRepeat = source.TodoRepeat;
         TodoRepeatInterval = source.TodoRepeatInterval;
         TodoRepeatAnchorDay = source.TodoRepeatAnchorDay;
@@ -128,6 +137,8 @@ public class BoardItemFields
         Title = item.Title;
         Notes = item.Notes;
         Tags = item.Tags;
+        Cue = item.Cue;
+        MinimumVersion = item.MinimumVersion;
         Priority = item.Priority;
         ChecklistJson = item.ChecklistJson;
         IsArchived = item.IsArchived;
@@ -162,6 +173,7 @@ public class BoardItemFields
             case TodoItem todo:
                 IsCompleted = todo.IsCompleted;
                 TodoDueDate = todo.TodoDueDate;
+                IsHardDeadline = todo.IsHardDeadline;
                 TodoRepeat = todo.TodoRepeat;
                 TodoRepeatInterval = todo.TodoRepeatInterval;
                 TodoRepeatAnchorDay = todo.TodoRepeatAnchorDay;
@@ -199,6 +211,7 @@ public class BoardItemFields
         DailyPostponedFrom = null;
         DailySkippedOn = null;
         TodoDueDate = null;
+        IsHardDeadline = false;
         TodoRepeat = TodoRepeatType.None;
         TodoRepeatInterval = 1;
         TodoRepeatAnchorDay = null;
@@ -218,6 +231,8 @@ public class BoardItemFields
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Cue = Cue,
+            MinimumVersion = MinimumVersion,
             Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
@@ -239,6 +254,8 @@ public class BoardItemFields
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Cue = Cue,
+            MinimumVersion = MinimumVersion,
             Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
@@ -269,6 +286,8 @@ public class BoardItemFields
             Title = Title,
             Notes = Notes,
             Tags = Tags,
+            Cue = Cue,
+            MinimumVersion = MinimumVersion,
             Priority = BoardPriorityRules.Normalize(Priority),
             ChecklistJson = ChecklistJson,
             IsArchived = IsArchived,
@@ -277,6 +296,7 @@ public class BoardItemFields
             CreatedAtUtc = CreatedAtUtc,
             IsCompleted = IsCompleted,
             TodoDueDate = TodoDueDate,
+            IsHardDeadline = IsHardDeadline,
             TodoRepeat = repeat,
             TodoRepeatInterval = TodoRepeatSchedule.NormalizeInterval(TodoRepeatInterval),
             TodoRepeatAnchorDay = repeat == TodoRepeatType.None

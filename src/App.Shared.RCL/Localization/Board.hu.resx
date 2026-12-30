@@ -508,13 +508,13 @@
     <value>Egyéni munkaidő és indítás…</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Napi teendők</value>
+    <value>Rutinok</value>
   </data>
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>A következő 7 napban esedékes napi teendők és teendők</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Napi teendő</value>
+    <value>Rutin</value>
   </data>
   <data name="Daily streak {0} days: " xml:space="preserve">
     <value>Napi sorozat {0} nap: </value>
@@ -976,7 +976,7 @@
     <value>Nincs törölhető kész teendő.</value>
   </data>
   <data name="No dailies or to-dos today" xml:space="preserve">
-    <value>Ma nincs sem napi teendő, sem teendő</value>
+    <value>Ma nincs rutin vagy teendő</value>
   </data>
   <data name="No dailies yet" xml:space="preserve">
     <value>Még nincs napi teendő</value>
@@ -1120,7 +1120,7 @@
     <value>Lejárt</value>
   </data>
   <data name="Overdue since {0}" xml:space="preserve">
-    <value>Lejárt {0} óta</value>
+    <value>Kimaradt {0} óta</value>
   </data>
   <data name="Overview of habits, dailies, and to-dos" xml:space="preserve">
     <value>A szokások, napi teendők és teendők áttekintése</value>
@@ -1513,13 +1513,13 @@
     <value>Szünet kihagyása és a munka indítása</value>
   </data>
   <data name="Skip today" xml:space="preserve">
-    <value>Mai nap kihagyása</value>
+    <value>Pihenőnap</value>
   </data>
   <data name="Skipped '{0}'. The streak is safe." xml:space="preserve">
     <value>„{0}” kihagyva. A sorozat sértetlen.</value>
   </data>
   <data name="Skipped today" xml:space="preserve">
-    <value>Ma kihagyva</value>
+    <value>Tervezett pihenő</value>
   </data>
   <data name="Start" xml:space="preserve">
     <value>Indítás</value>

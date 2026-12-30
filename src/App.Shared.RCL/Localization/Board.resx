@@ -508,13 +508,13 @@
     <value>Custom work duration and start…</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Dailies</value>
+    <value>Routines</value>
   </data>
   <data name="Dailies and to-dos due over the next 7 days" xml:space="preserve">
     <value>Dailies and to-dos due over the next 7 days</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Daily</value>
+    <value>Routine</value>
   </data>
   <data name="Daily streak {0} days: " xml:space="preserve">
     <value>Daily streak {0} days: </value>
@@ -976,7 +976,7 @@
     <value>No completed to-dos to delete.</value>
   </data>
   <data name="No dailies or to-dos today" xml:space="preserve">
-    <value>No dailies or to-dos today</value>
+    <value>No routines or to-dos today</value>
   </data>
   <data name="No dailies yet" xml:space="preserve">
     <value>No dailies yet</value>
@@ -1120,7 +1120,7 @@
     <value>Overdue</value>
   </data>
   <data name="Overdue since {0}" xml:space="preserve">
-    <value>Overdue since {0}</value>
+    <value>Missed since {0}</value>
   </data>
   <data name="Overview of habits, dailies, and to-dos" xml:space="preserve">
     <value>Overview of habits, dailies, and to-dos</value>
@@ -1513,13 +1513,13 @@
     <value>Skip break and start work</value>
   </data>
   <data name="Skip today" xml:space="preserve">
-    <value>Skip today</value>
+    <value>Plan rest day</value>
   </data>
   <data name="Skipped '{0}'. The streak is safe." xml:space="preserve">
     <value>Skipped '{0}'. The streak is safe.</value>
   </data>
   <data name="Skipped today" xml:space="preserve">
-    <value>Skipped today</value>
+    <value>Planned rest</value>
   </data>
   <data name="Start" xml:space="preserve">
     <value>Start</value>

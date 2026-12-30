@@ -145,7 +145,7 @@
     <value>Current</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Dailies</value>
+    <value>Routines</value>
   </data>
   <data name="Dailies ({0})" xml:space="preserve">
     <value>Dailies ({0})</value>
@@ -163,7 +163,7 @@
     <value>Dailies {0}/{1}</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Daily</value>
+    <value>Routine</value>
   </data>
   <data name="Daily streak {0} days for {1}:" xml:space="preserve">
     <value>Daily streak {0} days for {1}:</value>
@@ -343,7 +343,7 @@
     <value>Only scheduled days ({0}) count.</value>
   </data>
   <data name="Overdue" xml:space="preserve">
-    <value>Overdue</value>
+    <value>Earlier</value>
   </data>
   <data name="Period" xml:space="preserve">
     <value>Period</value>

@@ -202,7 +202,7 @@
     <value>Custom model identifier</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Daily</value>
+    <value>Routine</value>
   </data>
   <data name="Delete chat {0}" xml:space="preserve">
     <value>Delete chat {0}</value>

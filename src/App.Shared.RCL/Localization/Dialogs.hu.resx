@@ -265,7 +265,7 @@
     <value>Jelenlegi sorozat: {0} nap. Előző sorozat: {1} nap. Leghosszabb sorozat: {2} nap.</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Napi teendők</value>
+    <value>Rutinok</value>
   </data>
   <data name="daily" xml:space="preserve">
     <value>naponta</value>
@@ -1261,7 +1261,7 @@
     <value>Tegnap</value>
   </data>
   <data name="You didn't finish these dailies on" xml:space="preserve">
-    <value>Ezeket a napi teendőket nem fejezted be ekkor:</value>
+    <value>Befejezetlen rutinok ekkor:</value>
   </data>
   <data name="Your version is queued to sync." xml:space="preserve">
     <value>A saját verziód szinkronizálásra vár.</value>

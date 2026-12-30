@@ -202,7 +202,7 @@
     <value>Egyéni modellazonosító</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Napi teendő</value>
+    <value>Rutin</value>
   </data>
   <data name="Delete chat {0}" xml:space="preserve">
     <value>Csevegés törlése: {0}</value>

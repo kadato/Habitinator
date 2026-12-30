@@ -661,7 +661,7 @@ public sealed class UndoableBoardDataServiceTests
         await _undoableService.MoveItemAsync(BoardSection.Todo, BoardSection.Daily, item.Id);
 
         _undoService.Received(1).RegisterUndo(
-            Arg.Is("Move \"Read\" to Dailies"),
+            Arg.Is("Move \"Read\" to Routines"),
             Arg.Any<Func<Task>>(),
             Arg.Any<Func<Task>>(),
             Arg.Any<IReadOnlyCollection<string>>(),

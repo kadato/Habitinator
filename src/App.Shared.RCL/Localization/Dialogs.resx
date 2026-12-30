@@ -265,7 +265,7 @@
     <value>Current streak: {0} days. Previous streak: {1} days. Longest streak: {2} days.</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Dailies</value>
+    <value>Routines</value>
   </data>
   <data name="daily" xml:space="preserve">
     <value>daily</value>
@@ -1261,7 +1261,7 @@
     <value>Yesterday</value>
   </data>
   <data name="You didn't finish these dailies on" xml:space="preserve">
-    <value>You didn't finish these dailies on</value>
+    <value>Unfinished routines from</value>
   </data>
   <data name="Your version is queued to sync." xml:space="preserve">
     <value>Your version is queued to sync.</value>

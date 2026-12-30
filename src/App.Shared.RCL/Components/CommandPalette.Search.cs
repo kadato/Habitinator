@@ -248,7 +248,11 @@ public partial class CommandPalette
 
     private static bool MatchesSection(CommandItem item, string targetSection) =>
         (targetSection.StartsWith("habit", StringComparison.Ordinal) && item.Category == "Habits")
-        || (targetSection.StartsWith("dail", StringComparison.Ordinal) && item.Category == "Dailies")
+        || ((targetSection.StartsWith("dail", StringComparison.Ordinal)
+             || targetSection.StartsWith("routine", StringComparison.Ordinal)
+             || targetSection.StartsWith("rutin", StringComparison.Ordinal)
+             || targetSection.StartsWith("napi", StringComparison.Ordinal))
+            && item.Category == "Dailies")
         || (targetSection.StartsWith("todo", StringComparison.Ordinal) && item.Category == "To-dos");
 
     private static List<CommandItem> RankByScore(List<CommandItem> items, string q) =>

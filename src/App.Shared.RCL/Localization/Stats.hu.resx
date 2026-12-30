@@ -145,7 +145,7 @@
     <value>Jelenlegi</value>
   </data>
   <data name="Dailies" xml:space="preserve">
-    <value>Napi teendők</value>
+    <value>Rutinok</value>
   </data>
   <data name="Dailies ({0})" xml:space="preserve">
     <value>Napi teendők ({0})</value>
@@ -163,7 +163,7 @@
     <value>Napi teendők {0}/{1}</value>
   </data>
   <data name="Daily" xml:space="preserve">
-    <value>Napi teendő</value>
+    <value>Rutin</value>
   </data>
   <data name="Daily streak {0} days for {1}:" xml:space="preserve">
     <value>{1} napi sorozata: {0} nap:</value>
@@ -343,7 +343,7 @@
     <value>Csak az ütemezett napok ({0}) számítanak.</value>
   </data>
   <data name="Overdue" xml:space="preserve">
-    <value>Lejárt</value>
+    <value>Korábbi</value>
   </data>
   <data name="Period" xml:space="preserve">
     <value>Időszak</value>

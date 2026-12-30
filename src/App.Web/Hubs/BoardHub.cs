@@ -14,7 +14,9 @@ public sealed class BoardHub : Hub
     }
 
     /// <summary>Lightweight liveness probe used by mobile clients on OS resume.</summary>
+#pragma warning disable S2325 // SignalR only exposes instance methods on hubs.
     public Task Ping() => Task.CompletedTask;
+#pragma warning restore S2325
 
     public override async Task OnConnectedAsync()
     {

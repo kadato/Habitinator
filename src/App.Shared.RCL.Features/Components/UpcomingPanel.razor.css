@@ -851,8 +851,8 @@
 }
 
 ::deep .cal-card--overdue {
-    border-color: color-mix(in srgb, var(--mud-palette-error) 30%, var(--mud-palette-divider)) !important;
-    background: color-mix(in srgb, var(--mud-palette-error) 4%, var(--mud-palette-surface)) !important;
+    border-color: color-mix(in srgb, var(--hab-type-todo-ink) 30%, var(--mud-palette-divider)) !important;
+    background: color-mix(in srgb, var(--hab-type-todo) 5%, var(--mud-palette-surface)) !important;
 }
 
 /* Overdue rows are compact: four fit before the expander so the
@@ -896,9 +896,9 @@
 }
 
 .cal-card__icon--overdue {
-    color: var(--mud-palette-error);
-    background: color-mix(in srgb, var(--mud-palette-error) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 28%, transparent);
+    color: var(--hab-type-todo-ink);
+    background: color-mix(in srgb, var(--hab-type-todo) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--hab-type-todo-ink) 28%, transparent);
 }
 
 .cal-card__icon--agenda {

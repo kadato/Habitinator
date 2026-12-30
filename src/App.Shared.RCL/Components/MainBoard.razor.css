@@ -90,21 +90,21 @@
 .board-today-overdue {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    min-height: 26px;
+    gap: 0.3rem;
+    min-height: 28px;
     margin-left: auto;
-    padding: 0.1rem 0.5rem;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 35%, transparent);
+    padding: 0.15rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--hab-type-todo-ink) 32%, transparent);
     border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--mud-palette-error) 8%, transparent);
-    color: light-dark(#b91c1c, #ffb4ab);
+    background: color-mix(in srgb, var(--hab-type-todo) 12%, transparent);
+    color: var(--hab-type-todo-ink);
     font: inherit;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 650;
     cursor: pointer;
 }
 .board-today-overdue:focus-visible {
-    outline: 2px solid var(--mud-palette-error);
+    outline: 2px solid var(--hab-primary-ink);
     outline-offset: 2px;
 }
 

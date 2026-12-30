@@ -42,6 +42,19 @@ public partial class App : Application
         }
 
         var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("App");
+        SetSyncActive(false);
+        if (sp.GetService<MauiBoardHubService>() is MauiBoardHubService hub)
+        {
+            try
+            {
+                await hub.DisconnectAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogDebug(ex, "Disconnecting SignalR before backgrounding failed.");
+            }
+        }
+
         try
         {
             if (sp.GetService<ApiSession>() is not { IsLocalOnly: true }
@@ -58,21 +71,6 @@ public partial class App : Application
         catch (Exception ex)
         {
             logger?.LogDebug(ex, "Final sync before backgrounding failed.");
-        }
-        finally
-        {
-            SetSyncActive(false);
-            if (sp.GetService<MauiBoardHubService>() is MauiBoardHubService hub)
-            {
-                try
-                {
-                    await hub.DisconnectAsync(CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    logger?.LogDebug(ex, "Disconnecting SignalR before backgrounding failed.");
-                }
-            }
         }
     }
 
@@ -133,7 +131,7 @@ public partial class App : Application
 
         if (GetService<MauiBoardHubService>() is { } hub)
         {
-            _ = RunStartupTaskAsync("hub reconnect", hub.EnsureConnectedAsync);
+            _ = RunStartupTaskAsync("hub reconnect", ct => hub.EnsureConnectedAsync(probeIfConnected: true, ct));
         }
 
         if (GetService<BoardSyncCoordinator>() is { } sync)

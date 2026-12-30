@@ -13,6 +13,9 @@ public sealed class BoardHub : Hub
         return $"board-user:{userId:D}";
     }
 
+    /// <summary>Lightweight liveness probe used by mobile clients on OS resume.</summary>
+    public Task Ping() => Task.CompletedTask;
+
     public override async Task OnConnectedAsync()
     {
         if (AuthenticatedUserId.TryGet(Context.User) is { } userId)

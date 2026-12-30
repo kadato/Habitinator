@@ -14,10 +14,16 @@ public sealed partial class MauiBoardHubService(
     ILogger<MauiBoardHubService> logger,
     BoardSyncPausePreference pausePreference)
 {
+    private static readonly TimeSpan ResumeProbeTimeout = TimeSpan.FromMilliseconds(150);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private HubConnection? _connection;
+    private long _connectionGeneration;
 
-    public async Task EnsureConnectedAsync(CancellationToken cancellationToken = default)
+    public Task EnsureConnectedAsync(CancellationToken cancellationToken = default) =>
+        EnsureConnectedAsync(probeIfConnected: false, cancellationToken);
+
+    public async Task EnsureConnectedAsync(bool probeIfConnected, CancellationToken cancellationToken = default)
     {
         if (!pausePreference.AllowsLiveHub)
         {
@@ -50,23 +56,29 @@ public sealed partial class MauiBoardHubService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (_connection is { State: HubConnectionState.Connected })
+            if (_connection is { State: HubConnectionState.Connected } existing)
             {
-                return;
+                if (!probeIfConnected || await ProbeAliveAsync(existing, cancellationToken))
+                {
+                    return;
+                }
+
+                logger.LogDebug("SignalR board hub probe timed out after resume; replacing connection.");
             }
 
             await DisposeConnectionAsync();
 
+            var generation = Interlocked.Increment(ref _connectionGeneration);
             var baseAddress = new Uri(api.BaseUrlWithTrailingSlash, UriKind.Absolute);
             var hubUri = new Uri(baseAddress, "hubs/board");
             var hub = new HubConnectionBuilder()
                 .WithUrl(
                     hubUri,
                     o => { o.AccessTokenProvider = () => AuthTokenStore.GetAccessTokenAsync(CancellationToken.None); })
-                .WithAutomaticReconnect()
+                .WithAutomaticReconnect(FullJitterRetryPolicy.Instance)
                 .Build();
 
-            hub.On(BoardHubClient.BoardChanged, OnBoardChangedAsync);
+            hub.On(BoardHubClient.BoardChanged, () => OnBoardChangedAsync(generation));
             _connection = hub;
             try
             {
@@ -97,6 +109,7 @@ public sealed partial class MauiBoardHubService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            Interlocked.Increment(ref _connectionGeneration);
             await DisposeConnectionAsync();
         }
         finally
@@ -105,8 +118,32 @@ public sealed partial class MauiBoardHubService(
         }
     }
 
-    private async Task OnBoardChangedAsync()
+    private static async Task<bool> ProbeAliveAsync(HubConnection connection, CancellationToken cancellationToken)
     {
+        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        probeCts.CancelAfter(ResumeProbeTimeout);
+        try
+        {
+            await connection.InvokeAsync("Ping", probeCts.Token);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task OnBoardChangedAsync(long generation)
+    {
+        if (Volatile.Read(ref _connectionGeneration) != generation)
+        {
+            return;
+        }
+
         try
         {
             await refresh.NotifyFromRemoteAsync(CancellationToken.None);
@@ -137,6 +174,23 @@ public sealed partial class MauiBoardHubService(
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Failed to dispose the board hub connection.");
+        }
+    }
+
+    /// <summary>Marc Brooker Full Jitter backoff: uniform random in [0, min(cap, base * 2^attempt)].</summary>
+    private sealed class FullJitterRetryPolicy : IRetryPolicy
+    {
+        internal static readonly FullJitterRetryPolicy Instance = new();
+
+        private const double BaseDelayMs = 1_000;
+        private const double MaxDelayMs = 30_000;
+
+        public TimeSpan? NextRetryDelay(RetryContext retryContext)
+        {
+            var exponent = Math.Min(retryContext.PreviousRetryCount, 10);
+            var upperBoundMs = Math.Min(MaxDelayMs, BaseDelayMs * Math.Pow(2, exponent));
+            var delayMs = Random.Shared.NextDouble() * upperBoundMs;
+            return TimeSpan.FromMilliseconds(delayMs);
         }
     }
 }

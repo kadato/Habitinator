@@ -632,19 +632,19 @@ public sealed class SqliteBoardLocalStore(
         ILogger<SqliteBoardLocalStore> logger,
         CancellationToken cancellationToken)
     {
-        var schemaVersion = await GetSchemaVersionAsync(db, cancellationToken);
-        if (schemaVersion >= CurrentSchemaVersion)
-        {
-            return;
-        }
-
         try
         {
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
         }
         catch (Exception ex)
         {
-            logger.LogTrace(ex, "Failed to enable WAL mode.");
+            logger.LogWarning(ex, "Failed to enable WAL mode for local SQLite board store.");
+        }
+
+        var schemaVersion = await GetSchemaVersionAsync(db, cancellationToken);
+        if (schemaVersion >= CurrentSchemaVersion)
+        {
+            return;
         }
 
         var boardColumns = await GetTableColumnsAsync(db, "BoardItems", cancellationToken);

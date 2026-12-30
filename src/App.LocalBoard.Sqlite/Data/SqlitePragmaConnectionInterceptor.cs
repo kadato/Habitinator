@@ -17,7 +17,7 @@ internal sealed class SqlitePragmaConnectionInterceptor : DbConnectionIntercepto
         PRAGMA synchronous = NORMAL;
         PRAGMA cache_size = -64000;
         PRAGMA temp_store = MEMORY;
-        PRAGMA busy_timeout = 5000;
+        PRAGMA busy_timeout = 10000;
         """;
 
     private SqlitePragmaConnectionInterceptor()

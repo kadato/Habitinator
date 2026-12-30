@@ -10,7 +10,9 @@ namespace App.Shared.RCL.Services.Widgets;
 /// </summary>
 public sealed record TodayDailiesWidgetSnapshot(
     bool IsSignedIn,
-    IReadOnlyList<DailyItem> Dailies)
+    IReadOnlyList<DailyItem> Dailies,
+    DateTimeOffset? UpdatedAtUtc = null,
+    DateTimeOffset? ExpiresAtUtc = null)
 {
     public const string FileName = "today-dailies-widget.json";
 }

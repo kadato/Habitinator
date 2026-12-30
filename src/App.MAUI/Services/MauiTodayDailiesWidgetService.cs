@@ -187,17 +187,24 @@ public sealed class MauiTodayDailiesWidgetService : IDisposable
 #pragma warning disable S3241 // The result drives the Android widget repaint. Other targets write the snapshot and never repaint.
     private bool WriteSnapshot(TodayDailiesWidgetSnapshot payload)
     {
-        var json = SharedJson.Serialize(payload);
-        if (string.Equals(json, _lastWrittenJson, StringComparison.Ordinal))
+        var semanticJson = SharedJson.Serialize(new TodayDailiesWidgetSnapshot(payload.IsSignedIn, payload.Dailies));
+        if (string.Equals(semanticJson, _lastWrittenJson, StringComparison.Ordinal))
         {
             return false;
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var envelope = payload with
+        {
+            UpdatedAtUtc = payload.UpdatedAtUtc ?? now,
+            ExpiresAtUtc = payload.ExpiresAtUtc ?? now.AddHours(24)
+        };
+        var json = SharedJson.Serialize(envelope);
         var path = SnapshotPath;
         var temp = path + ".tmp";
         File.WriteAllText(temp, json);
         File.Move(temp, path, overwrite: true);
-        _lastWrittenJson = json;
+        _lastWrittenJson = semanticJson;
         return true;
     }
 #pragma warning restore S3241

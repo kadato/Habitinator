@@ -1,13 +1,20 @@
 using App.Shared.RCL.Services;
 using App.Shared.RCL.Services.Board.Local;
+using App.Web.Client;
 using App.Web.Client.Services;
 
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.AspNetCore.Components.WebAssembly.Services;
 using Microsoft.JSInterop;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
+
+#if HABITINATOR_STANDALONE
+builder.RootComponents.Add<Routes>("#app");
+builder.RootComponents.Add<HeadOutlet>("head::after");
+#endif
 
 // Suppress verbose HttpClient logs, only show warnings and errors
 builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
@@ -20,11 +27,25 @@ builder.Services.AddHabitinatorMudServices();
 builder.Services.AddScoped<LazyAssemblyLoader>();
 builder.Services.AddScoped<IFeatureAssemblyPreloader, WasmFeatureAssemblyPreloader>();
 
-// The named "api" HttpClient uses the host base URL. BoardHubConnectionHeaderHandler adds the
-// SignalR connection id to mutations, so the server does not notify the tab that sent them.
+// The named "api" HttpClient uses the host base URL. In standalone builds,
+// an optional custom server URL from localStorage overrides it.
+// BoardHubConnectionHeaderHandler adds the SignalR connection id to mutations,
+// so the server does not notify the tab that sent them.
 Uri baseUri = new(builder.HostEnvironment.BaseAddress);
 builder.Services.AddTransient<BoardHubConnectionHeaderHandler>();
-builder.Services.AddHttpClient("api", client => client.BaseAddress = baseUri)
+builder.Services.AddHttpClient("api", (sp, client) =>
+{
+#if HABITINATOR_STANDALONE
+    var configured = sp.GetRequiredService<ILocalSettingsStore>().Read("habitinator.server.url.v1");
+    if (Uri.TryCreate(configured, UriKind.Absolute, out var customUri)
+        && (customUri.Scheme == Uri.UriSchemeHttp || customUri.Scheme == Uri.UriSchemeHttps))
+    {
+        client.BaseAddress = new Uri(string.Concat(customUri.AbsoluteUri.TrimEnd('/'), '/'));
+        return;
+    }
+#endif
+    client.BaseAddress = baseUri;
+})
     .AddHttpMessageHandler<BoardHubConnectionHeaderHandler>();
 
 // Register platform abstractions

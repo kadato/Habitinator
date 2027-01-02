@@ -67,6 +67,17 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
             return _cache;
         }
 
+#if HABITINATOR_STANDALONE
+        // Standalone static builds have no same-origin API. When no custom server URL
+        // is set, start in local-only mode so first load skips auth API calls.
+        if (!await HasCustomServerUrlAsync())
+        {
+            await SetLocalOnlyFlagAsync(true);
+            _cache = CreateLocalOnlyAuthenticationState();
+            return _cache;
+        }
+#endif
+
         // 2. Offline. The cached shell may have been rendered for an anonymous
         // visitor, so the local identity keeps the board available.
         if (!online)
@@ -269,6 +280,18 @@ internal sealed class WasmAuthenticationStateProvider : AuthenticationStateProvi
 
     private Task<bool> ReadLocalOnlyFlagAsync() =>
         InvokeJsAsync("habitinatorAuthIdentity.isLocalOnly", false, "Local-only state could not be read.");
+
+#if HABITINATOR_STANDALONE
+    private async Task<bool> HasCustomServerUrlAsync()
+    {
+        var url = await InvokeJsAsync<string?>(
+            "habitinatorAuthIdentity.getServerUrl",
+            null,
+            "Custom server URL could not be read.");
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+#endif
 
     private Task SetLocalOnlyFlagAsync(bool enabled) =>
         InvokeVoidJsAsync("habitinatorAuthIdentity.setLocalOnly", "Local-only state could not be saved.", enabled);

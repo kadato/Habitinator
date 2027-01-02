@@ -19,6 +19,8 @@
          download; the runtime relies on the tiered Jiterpreter instead. -->
     <!-- Webcil: repackage DLLs as .wasm for better CDN and proxy compatibility -->
     <WasmEnableWebcil>true</WasmEnableWebcil>
+    <!-- Standalone static build for hosts without an App.Web prerenderer. -->
+    <DefineConstants Condition="'$(StandaloneWeb)' == 'true'">$(DefineConstants);HABITINATOR_STANDALONE</DefineConstants>
 
     <!-- Size optimizations, all safe -->
     <EventSourceSupport>false</EventSourceSupport>

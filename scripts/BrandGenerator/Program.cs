@@ -47,11 +47,11 @@ string MarkGroup(double scale, double tx, double ty) =>
 
 string Rects() => string.Join("", bars.Select(b => $"<rect x=\"{Num(b.X)}\" y=\"{Num(b.Y)}\" width=\"{Num(b.W)}\" height=\"{Num(b.H)}\" rx=\"{Num(b.Rx)}\"/>"));
 
-string Tile(bool gradient) => gradient
+static string Tile(bool gradient) => gradient
     ? "<rect width=\"100\" height=\"100\" rx=\"22\" fill=\"url(#tile-grad)\"/>"
     : "<rect width=\"100\" height=\"100\" rx=\"22\" fill=\"#3b82f6\"/>";
 
-string MarkSvgFile(string tile, string inner) =>
+static string MarkSvgFile(string tile, string inner) =>
     $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\">\n  {tile}\n  {inner}\n</svg>\n";
 
 var outputs = new (string Path, string Content)[]

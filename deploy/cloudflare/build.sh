@@ -13,12 +13,12 @@ WWWROOT="$OUT_DIR/wwwroot"
 
 # Copy shared static PWA assets from App.Web/wwwroot.
 for asset in favicon.ico favicon.png favicon.svg apple-touch-icon.png manifest.webmanifest og-image.png robots.txt; do
-  if [ -f "src/App.Web/wwwroot/$asset" ]; then
+  if [[ -f "src/App.Web/wwwroot/$asset" ]]; then
     cp "src/App.Web/wwwroot/$asset" "$WWWROOT/"
   fi
 done
 for dir in brand icons; do
-  if [ -d "src/App.Web/wwwroot/$dir" ]; then
+  if [[ -d "src/App.Web/wwwroot/$dir" ]]; then
     cp -r "src/App.Web/wwwroot/$dir" "$WWWROOT/"
   fi
 done

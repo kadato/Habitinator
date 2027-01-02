@@ -71,7 +71,7 @@
                     localStorage.setItem('habitinator.lang', lang);
                     document.documentElement.lang = lang;
                 }
-            } catch (e) {}
+            } catch { /* Ignore storage or JSON errors before app boot */ }
         };
         window.habitinatorSetWasmLoaded = function () {
             window.habitinatorWasmLoaded = true;
@@ -113,22 +113,22 @@
             const localOnlyKey = 'habitinator.auth.local_only_v1';
             const serverUrlKey = 'habitinator.server.url.v1';
             return {
-                get: function () { try { return localStorage.getItem(key) || ''; } catch (err) { return ''; } },
-                set: function (email) { try { if (email) localStorage.setItem(key, email); } catch (err) {} },
-                clear: function () { try { localStorage.removeItem(key); localStorage.removeItem(localOnlyKey); } catch (err) {} },
-                isLocalOnly: function () { try { return localStorage.getItem(localOnlyKey) === '1'; } catch (err) { return false; } },
+                get: function () { try { return localStorage.getItem(key) || ''; } catch { /* Storage unavailable */ return ''; } },
+                set: function (email) { try { if (email) localStorage.setItem(key, email); } catch { /* Storage unavailable */ } },
+                clear: function () { try { localStorage.removeItem(key); localStorage.removeItem(localOnlyKey); } catch { /* Storage unavailable */ } },
+                isLocalOnly: function () { try { return localStorage.getItem(localOnlyKey) === '1'; } catch { /* Storage unavailable */ return false; } },
                 setLocalOnly: function (enabled) {
                     try {
                         if (enabled) { localStorage.setItem(localOnlyKey, '1'); localStorage.removeItem(key); }
                         else { localStorage.removeItem(localOnlyKey); }
-                    } catch (err) {}
+                    } catch { /* Storage unavailable */ }
                 },
-                getServerUrl: function () { try { return localStorage.getItem(serverUrlKey) || ''; } catch (err) { return ''; } },
+                getServerUrl: function () { try { return localStorage.getItem(serverUrlKey) || ''; } catch { /* Storage unavailable */ return ''; } },
                 setServerUrl: function (url) {
                     try {
                         if (url) localStorage.setItem(serverUrlKey, url);
                         else localStorage.removeItem(serverUrlKey);
-                    } catch (err) {}
+                    } catch { /* Storage unavailable */ }
                 },
                 isOnline: function () { return navigator.onLine !== false; }
             };
@@ -159,7 +159,7 @@
             try {
                 const email = localStorage.getItem('habitinator.auth.user_v1') || 'local@habitinator.local';
                 const stored = localStorage.getItem('user_preferences_v1_' + email) || localStorage.getItem('user_preferences_v1');
-                let isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true;
+                let isDark = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
                 if (stored) {
                     const prefs = JSON.parse(stored);
                     if (prefs && typeof prefs.theme === 'number') {
@@ -168,7 +168,7 @@
                     }
                 }
                 window.habitinatorApplyTheme(isDark ? 'dark' : 'light');
-            } catch (e) {}
+            } catch { /* Ignore storage or JSON errors before app boot */ }
         })();
     </script>
 </head>

@@ -47,9 +47,23 @@ var positional = args.Where(static arg => !arg.StartsWith("--", StringComparison
 
 if (hashOnly)
 {
+    return await RunHashOnlyAsync(hasher, positional);
+}
+
+var input = ResolveInput(positional);
+if (input is null)
+{
+    return 2;
+}
+
+var (email, password, generated, connectionString) = input.Value;
+return await ResetPasswordAsync(hasher, email, password, generated, connectionString);
+
+static async Task<int> RunHashOnlyAsync(PasswordHasher<object> hasher, string[] positional)
+{
     if (positional.Length < 2)
     {
-        Console.Error.WriteLine("--hash-only needs an email and a password.");
+        await Console.Error.WriteLineAsync("--hash-only needs an email and a password.");
         return 2;
     }
 
@@ -61,94 +75,107 @@ if (hashOnly)
     return matches ? 0 : 3;
 }
 
-if (positional.Length == 0)
+static (string Email, string Password, bool Generated, string ConnectionString)? ResolveInput(string[] positional)
 {
-    Console.Error.WriteLine("Pass the account email.");
-    return 2;
+    if (positional.Length == 0)
+    {
+        Console.Error.WriteLine("Pass the account email.");
+        return null;
+    }
+
+    var email = positional[0].Trim();
+    if (email.Length == 0)
+    {
+        Console.Error.WriteLine("The email is empty.");
+        return null;
+    }
+
+    var password = positional.Length > 1
+        ? positional[1]
+        : Environment.GetEnvironmentVariable("HABITINATOR_NEW_PASSWORD");
+
+    var generated = false;
+    if (string.IsNullOrEmpty(password))
+    {
+        password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
+        generated = true;
+    }
+
+    if (password.Length < MinimumPasswordLength)
+    {
+        Console.Error.WriteLine($"The password must be at least {MinimumPasswordLength} characters.");
+        return null;
+    }
+
+    var connectionString = Environment.GetEnvironmentVariable("HABITINATOR_DB");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        Console.Error.WriteLine("Set HABITINATOR_DB to the Postgres connection string.");
+        return null;
+    }
+
+    return (email, password, generated, connectionString);
 }
 
-var email = positional[0].Trim();
-if (email.Length == 0)
+static async Task<int> ResetPasswordAsync(
+    PasswordHasher<object> hasher,
+    string email,
+    string password,
+    bool generated,
+    string connectionString)
 {
-    Console.Error.WriteLine("The email is empty.");
-    return 2;
+    var passwordHash = hasher.HashPassword(new object(), password);
+    var stamp = Guid.NewGuid().ToString();
+
+    await using var db = new NpgsqlConnection(connectionString);
+    await db.OpenAsync();
+    await using var transaction = await db.BeginTransactionAsync();
+
+    await using var update = new NpgsqlCommand("""
+        UPDATE "AspNetUsers"
+        SET "PasswordHash" = @hash,
+            "SecurityStamp" = @stamp,
+            "ConcurrencyStamp" = @stamp,
+            "LockoutEnd" = NULL,
+            "AccessFailedCount" = 0
+        WHERE "NormalizedEmail" = UPPER(@email) OR LOWER("Email") = LOWER(@email)
+        RETURNING "Id"
+        """, db, transaction);
+    update.Parameters.AddWithValue("hash", passwordHash);
+    update.Parameters.AddWithValue("stamp", stamp);
+    update.Parameters.AddWithValue("email", email);
+
+    var userId = await update.ExecuteScalarAsync();
+    if (userId is null)
+    {
+        await transaction.RollbackAsync();
+        await Console.Error.WriteLineAsync($"No account found for {email}.");
+        return 4;
+    }
+
+    await using var read = new NpgsqlCommand("""
+        SELECT "PasswordHash" FROM "AspNetUsers" WHERE "Id" = @id
+        """, db, transaction);
+    read.Parameters.AddWithValue("id", userId);
+
+    var stored = (string?)await read.ExecuteScalarAsync();
+    var verified = stored is not null
+        && hasher.VerifyHashedPassword(new object(), stored, password) != PasswordVerificationResult.Failed;
+
+    if (!verified)
+    {
+        await transaction.RollbackAsync();
+        await Console.Error.WriteLineAsync("The stored hash did not verify. Rolled back.");
+        return 5;
+    }
+
+    await transaction.CommitAsync();
+
+    Console.WriteLine($"Password updated for {email}, user {userId}.");
+    if (generated)
+    {
+        Console.WriteLine($"New password: {password}");
+    }
+
+    return 0;
 }
-
-var password = positional.Length > 1
-    ? positional[1]
-    : Environment.GetEnvironmentVariable("HABITINATOR_NEW_PASSWORD");
-
-var generated = false;
-if (string.IsNullOrEmpty(password))
-{
-    password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
-    generated = true;
-}
-
-if (password.Length < MinimumPasswordLength)
-{
-    Console.Error.WriteLine($"The password must be at least {MinimumPasswordLength} characters.");
-    return 2;
-}
-
-var connectionString = Environment.GetEnvironmentVariable("HABITINATOR_DB");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    Console.Error.WriteLine("Set HABITINATOR_DB to the Postgres connection string.");
-    return 2;
-}
-
-var passwordHash = hasher.HashPassword(new object(), password);
-var stamp = Guid.NewGuid().ToString();
-
-await using var db = new NpgsqlConnection(connectionString);
-await db.OpenAsync();
-await using var transaction = await db.BeginTransactionAsync();
-
-await using var update = new NpgsqlCommand("""
-    UPDATE "AspNetUsers"
-    SET "PasswordHash" = @hash,
-        "SecurityStamp" = @stamp,
-        "ConcurrencyStamp" = @stamp,
-        "LockoutEnd" = NULL,
-        "AccessFailedCount" = 0
-    WHERE "NormalizedEmail" = UPPER(@email) OR LOWER("Email") = LOWER(@email)
-    RETURNING "Id"
-    """, db, transaction);
-update.Parameters.AddWithValue("hash", passwordHash);
-update.Parameters.AddWithValue("stamp", stamp);
-update.Parameters.AddWithValue("email", email);
-
-var userId = await update.ExecuteScalarAsync();
-if (userId is null)
-{
-    await transaction.RollbackAsync();
-    Console.Error.WriteLine($"No account found for {email}.");
-    return 4;
-}
-
-await using var read = new NpgsqlCommand("""
-    SELECT "PasswordHash" FROM "AspNetUsers" WHERE "Id" = @id
-    """, db, transaction);
-read.Parameters.AddWithValue("id", userId);
-
-var stored = (string?)await read.ExecuteScalarAsync();
-var verified = stored is not null
-    && hasher.VerifyHashedPassword(new object(), stored, password) != PasswordVerificationResult.Failed;
-
-if (!verified)
-{
-    await transaction.RollbackAsync();
-    Console.Error.WriteLine("The stored hash did not verify. Rolled back.");
-    return 5;
-}
-
-await transaction.CommitAsync();
-
-Console.WriteLine($"Password updated for {email}, user {userId}.");
-if (generated)
-{
-    Console.WriteLine($"New password: {password}");
-}
-
-return 0;

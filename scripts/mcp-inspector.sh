@@ -13,7 +13,7 @@ echo "==> Target: $BASE_URL/mcp"
 
 # Check if npx is available
 if ! command -v npx >/dev/null 2>&1; then
-    echo "Error: 'npx' is required to launch the MCP inspector. Please install Node.js."
+    echo "Error: 'npx' is required to launch the MCP inspector. Please install Node.js." >&2
     exit 1
 fi
 
@@ -23,7 +23,7 @@ TOKEN=$(curl -s -f -X POST "$BASE_URL/api/auth/login" \
     -H "Content-Type: application/json" \
     -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | grep -o '"accessToken":"[^"]*' | cut -d'"' -f4 || true)
 
-if [ -z "$TOKEN" ]; then
+if [[ -z "$TOKEN" ]]; then
     echo "Notice: Could not authenticate automatically via /api/auth/login."
     echo "You can provide an Authorization: Bearer <token> header directly in the Inspector UI."
     npx @modelcontextprotocol/inspector "$BASE_URL/mcp"

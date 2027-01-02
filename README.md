@@ -201,21 +201,46 @@ flowchart LR
 
 ## Deployment
 
+### Cloudflare Workers Static Assets
+
+The Blazor WebAssembly client deploys to Cloudflare Workers Static Assets through [.github/workflows/deploy-cloudflare-pages.yml](.github/workflows/deploy-cloudflare-pages.yml) and [deploy/cloudflare/build.sh](deploy/cloudflare/build.sh). Cloudflare's build image does not ship the .NET 11 SDK, so GitHub Actions runs the build.
+
+1. Add the `CLOUDFLARE_API_TOKEN` secret with **Workers Scripts Write** and **Account Settings Read** permissions.
+2. Add the `CLOUDFLARE_ACCOUNT_ID` secret with your Cloudflare account ID.
+3. Run the **Deploy to Cloudflare** workflow from GitHub Actions. To test the build on your machine first, run `bash deploy/cloudflare/build.sh`.
+
+Standalone builds pass `-p:StandaloneWeb=true`. When no custom server URL is set, the client starts in local-only mode without calling the server. The board, focus timer, upcoming view, offline statistics, and JSON or ZIP export and import all run in the browser.
+
+To connect the Cloudflare client to a self-hosted `App.Web` backend for sync, SignalR, MCP, calendar feed, and server AI:
+
+1. Set `Cors__AllowedOrigins__0` on your `App.Web` server to your Cloudflare origin, such as `https://habitinator.kadatodev.workers.dev` or your custom domain.
+2. Save your backend URL in the browser `localStorage` key `habitinator.server.url.v1` and reload the page. The MAUI apps use the same key.
+
 ### Self-hosting with Docker
 
-Start Habitinator and PostgreSQL with [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml):
+Start Habitinator and PostgreSQL with [Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), and [.env.example](.env.example):
 
 ```bash
 git clone https://github.com/kadato/Habitinator.git && cd Habitinator
-printf 'POSTGRES_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env
+cp .env.example .env
+printf '\nPOSTGRES_PASSWORD=%s\nJWT_SIGNING_KEY=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 ```
 
-After the containers become healthy, open `http://localhost:8080`. The stack stores database files in the `postgres_data` volume and Data Protection keys in the `dataprotection_keys` volume.
+After the containers report healthy, open `http://localhost:8080`. The stack stores database files in the `postgres_data` volume and Data Protection keys in the `dataprotection_keys` volume.
 
-If you host behind an HTTPS reverse proxy, add `HABITINATOR_PUBLIC_URL=https://habits.example.com` to `.env` so JWT issuers, password reset links, and MCP metadata match your public origin. To change the host port, set `HABITINATOR_PORT` in `.env`. To turn on password reset email, uncomment the `Smtp__*` entries in `docker-compose.yml`.
+To skip building on a low-memory host or a Raspberry Pi, set `HABITINATOR_IMAGE=ghcr.io/kadato/habitinator:latest` in `.env` and run `docker compose pull && docker compose up -d`. The image is built by [.github/workflows/publish-docker.yml](.github/workflows/publish-docker.yml).
 
-To connect the Windows or Android app to your self-hosted server, expand **Custom server** on the sign-in screen and enter your server URL. Select **Test connection**, then select **Save**. If you are already signed in, open **Settings**, select the **Account** tab, and update **Server URL**.
+#### HTTPS and database options
+
+- **Cloudflare Tunnel.** Use this on a home PC, NAS, or Raspberry Pi without port forwarding. In Cloudflare Zero Trust, create a tunnel that routes your hostname to `http://web:8080`. Set `CLOUDFLARE_TUNNEL_TOKEN` and `HABITINATOR_PUBLIC_URL` in `.env`, then run `docker compose --profile tunnel up -d`.
+- **Caddy.** Use this on a VPS with ports 80 and 443 open, such as an Oracle Cloud Always Free VM. Point your DNS A record at the server. Set `HABITINATOR_DOMAIN` and `HABITINATOR_PUBLIC_URL` in `.env`, then run `docker compose --profile caddy up -d`.
+- **External Postgres.** To use a managed Postgres database such as Neon instead of the bundled container, set `DATABASE_URL` in `.env`.
+- **Forwarded headers.** `docker-compose.yml` sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`. That lets HTTPS cookies, calendar feed URLs, password reset links, SignalR, MCP, and rate limits work behind Cloudflare Tunnel, Caddy, Traefik, or Nginx.
+
+When hosting behind an HTTPS reverse proxy, set `HABITINATOR_PUBLIC_URL` in `.env` to your public origin, such as `https://habits.example.com`. That keeps JWT issuers, password reset links, and MCP metadata aligned. Set `HABITINATOR_PORT` to change the host port. Uncomment the `Smtp__*` entries in `docker-compose.yml` to turn on password reset email.
+
+To connect the Windows or Android app to your self-hosted server, expand **Custom server** on the sign-in screen and enter the URL. Select **Test connection**, then select **Save**. If you are already signed in, open **Settings**, select **Account**, and update **Server URL**. You can switch to another server or to local-only mode from the same screen.
 
 ### Password reset email
 

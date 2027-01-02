@@ -56,7 +56,7 @@ jobs:
           AZURE_RG_VAR: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
           set -euo pipefail
-          trim_slash() { echo -n "$1" | sed 's:/*$::'; }
+          trim_slash() { local value="$1"; echo -n "$value" | sed 's:/*$::'; }
           if [ -n "${MANUAL_API}" ]; then
             api="$(trim_slash "$MANUAL_API")"
             if [ -n "${MANUAL_WEB}" ]; then

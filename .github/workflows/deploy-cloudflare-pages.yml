@@ -33,7 +33,7 @@ jobs:
           node-version: "22"
 
       - name: Install Cloudflare CLI
-        run: npm install -g cf
+        run: npm install -g --ignore-scripts cf@1.4.0
 
       - name: Build standalone WebAssembly bundle
         run: bash deploy/cloudflare/build.sh artifacts/cloudflare-pages

@@ -167,39 +167,43 @@ public partial class MainBoard
         try
         {
             using var batch = UndoService.BeginBatch(Loc.Board["Added {0} template", template.Name]);
-            foreach (var spec in template.Items)
-            {
-                var created = await BoardDataService.CreateItemAsync(spec.Section, spec.Title);
-                if (spec.Tags is null && spec.Section != BoardSection.Habit)
-                {
-                    continue;
-                }
-
-                if (created is HabitItem habit)
-                {
-                    await BoardDataService.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(habit) with
-                    {
-                        Tags = spec.Tags ?? created.Tags,
-                        ResetPeriod = spec.ResetPeriod ?? habit.ResetPeriod,
-                        TargetCount = spec.TargetCount
-                    });
-                }
-                else if (created is DailyItem daily)
-                {
-                    await BoardDataService.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(daily) with { Tags = spec.Tags });
-                }
-                else if (created is TodoItem todo)
-                {
-                    await BoardDataService.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(todo) with { Tags = spec.Tags });
-                }
-            }
-
+            await SeedTemplateItemsAsync(template.Items);
             await OnBoardChanged();
             await Notifier.NotifyAsync(Loc.Board["Added the {0} starter board.", template.Name], MudBlazor.Severity.Success);
         }
         catch
         {
             await Notifier.NotifyAsync(Loc.Board["Couldn't add the starter board. Try again."], MudBlazor.Severity.Error);
+        }
+    }
+
+    private async Task SeedTemplateItemsAsync(IEnumerable<BoardStarterItem> items)
+    {
+        foreach (var spec in items)
+        {
+            var created = await BoardDataService.CreateItemAsync(spec.Section, spec.Title);
+            if (spec.Tags is null && spec.Section != BoardSection.Habit)
+            {
+                continue;
+            }
+
+            if (created is HabitItem habit)
+            {
+                await BoardDataService.UpdateHabitAsync(created.Id, UpdateHabitArgs.From(habit) with
+                {
+                    Tags = spec.Tags ?? created.Tags,
+                    ResetPeriod = spec.ResetPeriod ?? habit.ResetPeriod,
+                    TargetCount = spec.TargetCount
+                });
+            }
+            else if (created is DailyItem daily)
+            {
+                await BoardDataService.UpdateDailyAsync(created.Id, UpdateDailyArgs.From(daily) with { Tags = spec.Tags });
+            }
+            else if (created is TodoItem todo)
+            {
+                await BoardDataService.UpdateTodoAsync(created.Id, UpdateTodoArgs.From(todo) with { Tags = spec.Tags });
+            }
         }
     }
 
@@ -284,6 +288,27 @@ public partial class MainBoard
 
     private async Task OnboardingLoadDemoAsync()
     {
+        if (ClientSession.IsLocalOnly)
+        {
+            try
+            {
+                using var batch = UndoService.BeginBatch(Loc.Board["Loaded demo board"]);
+                foreach (var template in BoardStarterTemplates.All)
+                {
+                    await SeedTemplateItemsAsync(template.Items);
+                }
+
+                await OnBoardChanged();
+                await Notifier.NotifyAsync(Loc.Board["Demo board loaded."], MudBlazor.Severity.Success);
+            }
+            catch
+            {
+                await Notifier.NotifyAsync(Loc.Board["Couldn't load demo. Try again."], MudBlazor.Severity.Error);
+            }
+
+            return;
+        }
+
         try
         {
             var http = HttpFactory.CreateClient("api");

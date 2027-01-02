@@ -603,6 +603,9 @@
   <data name="Deleted {0} {1}." xml:space="preserve">
     <value>{0} {1} törölve.</value>
   </data>
+  <data name="Demo board loaded." xml:space="preserve">
+    <value>Demótábla betöltve.</value>
+  </data>
   <data name="Deselect {0}" xml:space="preserve">
     <value>{0} kijelölésének megszüntetése</value>
   </data>
@@ -827,6 +830,9 @@
   </data>
   <data name="Load demo data" xml:space="preserve">
     <value>Demóadatok betöltése</value>
+  </data>
+  <data name="Loaded demo board" xml:space="preserve">
+    <value>Demótábla betöltve</value>
   </data>
   <data name="Loading board sections" xml:space="preserve">
     <value>Táblaszakaszok betöltése</value>

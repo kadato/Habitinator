@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-theme">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Habitinator</title>
+    <meta name="description" content="Track habits, dailies, and to-dos with a focus timer and activity statistics. Local-first and offline-ready." />
+    <base href="/" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/tokens.css" />
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/typography.css" />
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/app.css" />
+    <link rel="stylesheet" href="_content/App.Shared.RCL/css/auth-pages.css" />
+    <link rel="stylesheet" href="App.Web.Client.styles.css" />
+    <link rel="preload" href="_content/App.Shared.RCL/css/ai-assistant.css" as="style" onload="this.onload=null;this.rel='stylesheet'" />
+    <link rel="preload" href="_content/App.Shared.RCL/css/dialogs.css" as="style" onload="this.onload=null;this.rel='stylesheet'" />
+    <link rel="preload" href="_framework/blazor.webassembly.js" as="script" crossorigin="anonymous" />
+    <link rel="preload" href="_content/MudBlazor/MudBlazor.min.js" as="script" crossorigin="anonymous" />
+    <link rel="preload" href="_content/App.Shared.RCL/js/boardLocalStore.js" as="script" />
+    <link rel="preload" href="_content/App.Shared.RCL/js/scriptLoader.js" as="script" />
+
+    <script>
+        window.habitinatorApplyTheme = function (theme) {
+            const root = document.documentElement;
+            if (theme === 'dark') {
+                root.classList.add('dark-theme');
+                root.classList.remove('light-theme');
+                root.style.colorScheme = 'dark';
+            } else {
+                root.classList.add('light-theme');
+                root.classList.remove('dark-theme');
+                root.style.colorScheme = 'light';
+            }
+        };
+        window.habitinatorDocumentLanguage = function () {
+            try { return localStorage.getItem('habitinator.lang') || document.documentElement.lang || 'en'; } catch (e) { return 'en'; }
+        };
+        window.habitinatorSetWasmLoaded = function () {
+            window.habitinatorWasmLoaded = true;
+            window.dispatchEvent(new CustomEvent('habitinator-wasm-loaded'));
+        };
+        window.habitinatorViewport = {
+            isMobile: function () { return typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 959.98px)').matches : (window.innerWidth || 1024) < 960; },
+            isPhone: function () { return typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767.98px)').matches : (window.innerWidth || 1024) < 768; }
+        };
+        window.habitinatorGetUserTimezone = function () {
+            try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+        };
+        window.habitinatorGetTimezoneOffsetMinutes = function () {
+            try { return new Date().getTimezoneOffset(); } catch (e) { return 0; }
+        };
+        globalThis.habitinatorAuthIdentity = (function () {
+            const key = 'habitinator.auth.user_v1';
+            const localOnlyKey = 'habitinator.auth.local_only_v1';
+            const serverUrlKey = 'habitinator.server.url.v1';
+            return {
+                get: function () { try { return localStorage.getItem(key) || ''; } catch (err) { return ''; } },
+                set: function (email) { try { if (email) localStorage.setItem(key, email); } catch (err) {} },
+                clear: function () { try { localStorage.removeItem(key); localStorage.removeItem(localOnlyKey); } catch (err) {} },
+                isLocalOnly: function () { try { return localStorage.getItem(localOnlyKey) === '1'; } catch (err) { return false; } },
+                setLocalOnly: function (enabled) {
+                    try {
+                        if (enabled) { localStorage.setItem(localOnlyKey, '1'); localStorage.removeItem(key); }
+                        else { localStorage.removeItem(localOnlyKey); }
+                    } catch (err) {}
+                },
+                getServerUrl: function () { try { return localStorage.getItem(serverUrlKey) || ''; } catch (err) { return ''; } },
+                setServerUrl: function (url) {
+                    try {
+                        if (url) localStorage.setItem(serverUrlKey, url);
+                        else localStorage.removeItem(serverUrlKey);
+                    } catch (err) {}
+                },
+                isOnline: function () { return navigator.onLine !== false; }
+            };
+        })();
+        window.habitinatorAssets = {
+            "_content/App.Shared.RCL/js/sortable.min.js": "_content/App.Shared.RCL/js/sortable.min.js",
+            "_content/App.Shared.RCL/js/boardSortable.js": "_content/App.Shared.RCL/js/boardSortable.js",
+            "_content/App.Shared.RCL/js/boardVisibility.js": "_content/App.Shared.RCL/js/boardVisibility.js",
+            "_content/App.Shared.RCL/js/dialogLabel.js": "_content/App.Shared.RCL/js/dialogLabel.js",
+            "_content/App.Shared.RCL/js/statisticsScrolling.js": "_content/App.Shared.RCL/js/statisticsScrolling.js",
+            "_content/App.Shared.RCL/js/focusTimerAlert.js": "_content/App.Shared.RCL/js/focusTimerAlert.js",
+            "_content/App.Shared.RCL/js/userTimezone.js": "_content/App.Shared.RCL/js/userTimezone.js",
+            "_content/App.Shared.RCL/js/boardLocalStore.js": "_content/App.Shared.RCL/js/boardLocalStore.js",
+            "_content/App.Shared.RCL/js/localFirstWeb.js": "_content/App.Shared.RCL/js/localFirstWeb.js",
+            "_content/App.Shared.RCL/js/boardUiState.js": "_content/App.Shared.RCL/js/boardUiState.js",
+            "_content/App.Shared.RCL/js/commandPalette.js": "_content/App.Shared.RCL/js/commandPalette.js",
+            "_content/App.Shared.RCL/js/boardSwipe.js": "_content/App.Shared.RCL/js/boardSwipe.js",
+            "_content/App.Shared.RCL/js/mobileBack.js": "_content/App.Shared.RCL/js/mobileBack.js",
+            "_content/App.Shared.RCL/js/boardViewport.js": "_content/App.Shared.RCL/js/boardViewport.js",
+            "_content/App.Shared.RCL/js/keyboardViewport.js": "_content/App.Shared.RCL/js/keyboardViewport.js",
+            "_content/App.Shared.RCL/js/modalSwipe.js": "_content/App.Shared.RCL/js/modalSwipe.js",
+            "_content/App.Shared.RCL/js/aiChat.js": "_content/App.Shared.RCL/js/aiChat.js",
+            "_content/App.Shared.RCL/js/activityLocalStore.js": "_content/App.Shared.RCL/js/activityLocalStore.js",
+            "_content/App.Shared.RCL/js/dialogFocus.js": "_content/App.Shared.RCL/js/dialogFocus.js",
+            "_content/App.Shared.RCL/js/upcomingCalendar.js": "_content/App.Shared.RCL/js/upcomingCalendar.js"
+        };
+        (function () {
+            try {
+                const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true;
+                window.habitinatorApplyTheme(isDark ? 'dark' : 'light');
+            } catch (e) {}
+        })();
+    </script>
+</head>
+
+<body>
+    <div id="app">
+        <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,-apple-system,sans-serif;color:#94a3b8;background:#0f172a;">
+            Loading Habitinator…
+        </div>
+    </div>
+
+    <script src="_content/App.Shared.RCL/js/scriptLoader.js"></script>
+    <script src="_content/App.Shared.RCL/js/boardLocalStore.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+
+</html>

@@ -17,6 +17,7 @@ Thumbs.db
 
 # Local temp
 _tmp_apphost/
+.cloudflare/
 
 # dotnet test TRX / coverage output
 TestResults/
@@ -59,6 +60,7 @@ undefined:/
 # Local environment variables and secrets
 .env
 .env.*
+!.env.example
 
 # Python bytecode from repo scripts
 __pycache__/

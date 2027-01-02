@@ -21,10 +21,14 @@
     <link rel="stylesheet" href="App.Web.Client.styles.css" />
     <link rel="preload" href="_content/App.Shared.RCL/css/ai-assistant.css" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <link rel="preload" href="_content/App.Shared.RCL/css/dialogs.css" as="style" onload="this.onload=null;this.rel='stylesheet'" />
-    <link rel="preload" href="_framework/blazor.webassembly.js" as="script" crossorigin="anonymous" />
-    <link rel="preload" href="_content/MudBlazor/MudBlazor.min.js" as="script" crossorigin="anonymous" />
+    <link rel="preload" href="_framework/blazor.webassembly.js" as="script" />
+    <link rel="preload" href="_content/MudBlazor/MudBlazor.min.js" as="script" />
     <link rel="preload" href="_content/App.Shared.RCL/js/boardLocalStore.js" as="script" />
     <link rel="preload" href="_content/App.Shared.RCL/js/scriptLoader.js" as="script" />
+    <style>
+        html.light-theme, html.light-theme body { background-color: #f8fafc; color: #0f172a; }
+        html.dark-theme, html.dark-theme body { background-color: #030712; color: #e5e7eb; }
+    </style>
 
     <script>
         window.habitinatorApplyTheme = function (theme) {
@@ -39,13 +43,55 @@
                 root.style.colorScheme = 'light';
             }
         };
+        window.habitinatorTheme = {
+            isDark: function () { return document.documentElement.classList.contains('dark-theme'); },
+            isLight: function () { return document.documentElement.classList.contains('light-theme'); },
+            systemDark: function () { return window.matchMedia('(prefers-color-scheme: dark)').matches; }
+        };
+        window.habitinatorSetTheme = function (theme) {
+            try {
+                const updateTheme = function () { window.habitinatorApplyTheme(theme); };
+                if (document.startViewTransition && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+                    const transition = document.startViewTransition(updateTheme);
+                    transition.ready.catch(function () {});
+                    transition.finished.catch(function () {});
+                } else {
+                    updateTheme();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        };
         window.habitinatorDocumentLanguage = function () {
             try { return localStorage.getItem('habitinator.lang') || document.documentElement.lang || 'en'; } catch (e) { return 'en'; }
+        };
+        window.habitinatorSetDocumentLanguage = function (lang) {
+            try {
+                if (lang) {
+                    localStorage.setItem('habitinator.lang', lang);
+                    document.documentElement.lang = lang;
+                }
+            } catch (e) {}
         };
         window.habitinatorSetWasmLoaded = function () {
             window.habitinatorWasmLoaded = true;
             window.dispatchEvent(new CustomEvent('habitinator-wasm-loaded'));
         };
+        window.habitinatorRemoveLoadingBar = function () {
+            window.habitinatorWasmLoaded = true;
+            window.dispatchEvent(new CustomEvent('habitinator-wasm-loaded'));
+            var bar = document.getElementById('habitinator-loading-bar');
+            if (bar) {
+                bar.remove();
+            }
+        };
+        window.habitinatorSubmitForm = function (formId) {
+            var form = document.getElementById(formId);
+            if (form) {
+                form.submit();
+            }
+        };
+        window.habitinatorGuestSubmit = function () { return false; };
         window.habitinatorViewport = {
             isMobile: function () { return typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 959.98px)').matches : (window.innerWidth || 1024) < 960; },
             isPhone: function () { return typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767.98px)').matches : (window.innerWidth || 1024) < 768; }
@@ -55,6 +101,12 @@
         };
         window.habitinatorGetTimezoneOffsetMinutes = function () {
             try { return new Date().getTimezoneOffset(); } catch (e) { return 0; }
+        };
+        globalThis.habitinatorPwa = {
+            canInstall: function () { return false; },
+            install: function () { return Promise.resolve(false); },
+            skipWaitingUpdate: function () { return false; },
+            setUpdateWaiting: function () {}
         };
         globalThis.habitinatorAuthIdentity = (function () {
             const key = 'habitinator.auth.user_v1';
@@ -105,7 +157,16 @@
         };
         (function () {
             try {
-                const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true;
+                const email = localStorage.getItem('habitinator.auth.user_v1') || 'local@habitinator.local';
+                const stored = localStorage.getItem('user_preferences_v1_' + email) || localStorage.getItem('user_preferences_v1');
+                let isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true;
+                if (stored) {
+                    const prefs = JSON.parse(stored);
+                    if (prefs && typeof prefs.theme === 'number') {
+                        if (prefs.theme === 2) isDark = true;
+                        else if (prefs.theme === 1) isDark = false;
+                    }
+                }
                 window.habitinatorApplyTheme(isDark ? 'dark' : 'light');
             } catch (e) {}
         })();
@@ -115,12 +176,13 @@
 <body>
     <div id="app">
         <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:system-ui,-apple-system,sans-serif;color:#94a3b8;background:#0f172a;">
-            Loading Habitinator…
+            Loading Habitinator...
         </div>
     </div>
 
     <script src="_content/App.Shared.RCL/js/scriptLoader.js"></script>
     <script src="_content/App.Shared.RCL/js/boardLocalStore.js"></script>
+    <script src="_content/App.Shared.RCL/js/keyboardViewport.js" defer></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
 </body>

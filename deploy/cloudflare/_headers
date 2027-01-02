@@ -3,11 +3,11 @@
 
 /_framework/blazor.webassembly.js
   ! Cache-Control
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /_framework/dotnet.js
   ! Cache-Control
-  Cache-Control: public, max-age=3600, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
 
 /_content/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

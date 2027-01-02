@@ -8,6 +8,11 @@ namespace App.Web.Auth;
 
 public sealed class OAuthService
 {
+    internal const string AuthMethodClientSecretPost = "client_secret_post";
+    internal const string AuthMethodClientSecretBasic = "client_secret_basic";
+    private const string ClientClaude = "claude";
+    private const string ClientCursor = "cursor";
+    private const string ClientVsCode = "vscode";
     private static readonly TimeSpan DefaultCodeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DeviceCodeLifetime = TimeSpan.FromMinutes(10);
     private const string UserCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -25,12 +30,12 @@ public sealed class OAuthService
 
         var authMethod = request.TokenEndpointAuthMethod?.Trim().ToLowerInvariant() switch
         {
-            "client_secret_post" => "client_secret_post",
-            "client_secret_basic" => "client_secret_basic",
+            AuthMethodClientSecretPost => AuthMethodClientSecretPost,
+            AuthMethodClientSecretBasic => AuthMethodClientSecretBasic,
             _ => "none"
         };
 
-        var secretHash = authMethod is "client_secret_post" or "client_secret_basic" && !string.IsNullOrWhiteSpace(clientSecret)
+        var secretHash = authMethod is AuthMethodClientSecretPost or AuthMethodClientSecretBasic && !string.IsNullOrWhiteSpace(clientSecret)
             ? HashSecret(clientSecret)
             : null;
         var client = new OAuthClient(
@@ -112,7 +117,7 @@ public sealed class OAuthService
             return false;
         }
 
-        if (client.TokenEndpointAuthMethod is not ("client_secret_post" or "client_secret_basic"))
+        if (client.TokenEndpointAuthMethod is not (AuthMethodClientSecretPost or AuthMethodClientSecretBasic))
         {
             return true;
         }
@@ -128,13 +133,13 @@ public sealed class OAuthService
     }
 
     private static bool IsWellKnownNativeClient(string clientId) =>
-        clientId is "claude" or "claude-desktop" or "cursor" or "vscode" or "opencode" or "hermes" or "antigravity";
+        clientId is ClientClaude or "claude-desktop" or ClientCursor or ClientVsCode or "opencode" or "hermes" or "antigravity";
 
     private static bool IsAllowedCustomScheme(string clientId, string scheme) => clientId switch
     {
-        "claude" or "claude-desktop" => string.Equals(scheme, "claude", StringComparison.OrdinalIgnoreCase),
-        "cursor" => string.Equals(scheme, "cursor", StringComparison.OrdinalIgnoreCase),
-        "vscode" => string.Equals(scheme, "vscode", StringComparison.OrdinalIgnoreCase),
+        ClientClaude or "claude-desktop" => string.Equals(scheme, ClientClaude, StringComparison.OrdinalIgnoreCase),
+        ClientCursor => string.Equals(scheme, ClientCursor, StringComparison.OrdinalIgnoreCase),
+        ClientVsCode => string.Equals(scheme, ClientVsCode, StringComparison.OrdinalIgnoreCase),
         _ => false
     };
 

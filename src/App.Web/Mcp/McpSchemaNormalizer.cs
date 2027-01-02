@@ -91,14 +91,15 @@ internal static class McpSchemaNormalizer
             }
         }
 
-        if (obj.TryGetPropertyValue("items", out var itemsNode) && itemsNode is JsonObject itemsObj)
-        {
-            NormalizeNode(itemsObj, defs, isRoot: false);
-        }
+        NormalizeChildObject(obj, "items", defs);
+        NormalizeChildObject(obj, "additionalProperties", defs);
+    }
 
-        if (obj.TryGetPropertyValue("additionalProperties", out var addNode) && addNode is JsonObject addObj)
+    private static void NormalizeChildObject(JsonObject obj, string key, Dictionary<string, JsonObject> defs)
+    {
+        if (obj.TryGetPropertyValue(key, out var node) && node is JsonObject childObj)
         {
-            NormalizeNode(addObj, defs, isRoot: false);
+            NormalizeNode(childObj, defs, isRoot: false);
         }
     }
 

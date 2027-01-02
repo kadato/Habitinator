@@ -24,12 +24,14 @@ public static class OAuthApiRoutes
     private const string RedirectUriParam = "redirect_uri";
     private const string DeviceCodeGrantType = "urn:ietf:params:oauth:grant-type:device_code";
     private const string ScopeParam = "scope";
+    private const string StateParam = "state";
+    private const string McpPublicCorsPolicy = "McpPublic";
     private const string HtmlContentType = "text/html; charset=utf-8";
 
     private static readonly string[] ResponseTypesSupported = ["code"];
     private static readonly string[] GrantTypesSupported = ["authorization_code", RefreshTokenParam, DeviceCodeGrantType];
     private static readonly string[] CodeChallengeMethodsSupported = ["S256"];
-    private static readonly string[] TokenEndpointAuthMethodsSupported = ["none", "client_secret_post", "client_secret_basic"];
+    private static readonly string[] TokenEndpointAuthMethodsSupported = ["none", OAuthService.AuthMethodClientSecretPost, OAuthService.AuthMethodClientSecretBasic];
     private static readonly string[] BearerMethodsSupported = ["header"];
     private static readonly string[] ScopesSupported = [McpTokenScopes.Full, McpTokenScopes.TrackingOnly, McpTokenScopes.ReadOnly];
 
@@ -37,33 +39,33 @@ public static class OAuthApiRoutes
     {
         // RFC 9728 Protected Resource Metadata
         endpoints.MapGet("/.well-known/oauth-protected-resource", GetProtectedResourceMetadata)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         endpoints.MapGet("/.well-known/oauth-protected-resource/mcp", GetProtectedResourceMetadata)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         // RFC 8414 Authorization Server Metadata
         endpoints.MapGet("/.well-known/oauth-authorization-server", GetAuthorizationServerMetadata)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         endpoints.MapGet("/.well-known/openid-configuration", GetAuthorizationServerMetadata)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("api");
 
         // RFC 7591 Dynamic Client Registration
         endpoints.MapPost("/oauth/register", RegisterClientAsync)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -81,14 +83,14 @@ public static class OAuthApiRoutes
 
         // OAuth 2.1 Token Endpoint
         endpoints.MapPost("/oauth/token", TokenAsync)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
 
         // RFC 8628 Device Authorization Grant (headless agents: no pasted secrets)
         endpoints.MapPost("/oauth/device/authorize", DeviceAuthorizeAsync)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -105,7 +107,7 @@ public static class OAuthApiRoutes
 
         // RFC 7009 Token Revocation Endpoint
         endpoints.MapPost("/oauth/revoke", RevokeAsync)
-            .RequireCors("McpPublic")
+            .RequireCors(McpPublicCorsPolicy)
             .AllowAnonymous()
             .DisableAntiforgery()
             .RequireRateLimiting("auth");
@@ -160,11 +162,11 @@ public static class OAuthApiRoutes
     {
         var authMethod = request.TokenEndpointAuthMethod?.Trim().ToLowerInvariant() switch
         {
-            "client_secret_post" => "client_secret_post",
-            "client_secret_basic" => "client_secret_basic",
+            OAuthService.AuthMethodClientSecretPost => OAuthService.AuthMethodClientSecretPost,
+            OAuthService.AuthMethodClientSecretBasic => OAuthService.AuthMethodClientSecretBasic,
             _ => "none"
         };
-        var clientSecret = authMethod is "client_secret_post" or "client_secret_basic"
+        var clientSecret = authMethod is OAuthService.AuthMethodClientSecretPost or OAuthService.AuthMethodClientSecretBasic
             ? "cs_" + RandomNumberGenerator.GetHexString(32)
             : null;
         var client = oauthService.RegisterClient(request, clientSecret);
@@ -188,7 +190,7 @@ public static class OAuthApiRoutes
         var clientId = context.Request.Query[ClientIdParam].ToString();
         var redirectUri = context.Request.Query[RedirectUriParam].ToString();
         var scope = context.Request.Query[ScopeParam].ToString();
-        var state = context.Request.Query["state"].ToString();
+        var state = context.Request.Query[StateParam].ToString();
         var codeChallenge = context.Request.Query["code_challenge"].ToString();
         var codeChallengeMethod = context.Request.Query["code_challenge_method"].ToString();
 
@@ -288,7 +290,7 @@ public static class OAuthApiRoutes
         var clientId = form[ClientIdParam].ToString();
         var redirectUri = form[RedirectUriParam].ToString();
         var scope = form[ScopeParam].ToString();
-        var state = form["state"].ToString();
+        var state = form[StateParam].ToString();
         var codeChallenge = form["code_challenge"].ToString();
         var codeChallengeMethod = form["code_challenge_method"].ToString();
 
@@ -307,7 +309,7 @@ public static class OAuthApiRoutes
             };
             if (!string.IsNullOrWhiteSpace(state))
             {
-                denyParams["state"] = state;
+                denyParams[StateParam] = state;
             }
             return Results.Redirect(QueryHelpers.AddQueryString(redirectUri, denyParams));
         }
@@ -347,7 +349,7 @@ public static class OAuthApiRoutes
         var targetParams = new Dictionary<string, string?> { ["code"] = code };
         if (!string.IsNullOrWhiteSpace(state))
         {
-            targetParams["state"] = state;
+            targetParams[StateParam] = state;
         }
 
         return Results.Redirect(QueryHelpers.AddQueryString(redirectUri, targetParams));
@@ -817,46 +819,67 @@ public static class OAuthApiRoutes
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        string? token = null;
+        var token = await ReadRevokeTokenAsync(context, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            oauthService.RevokeRefreshToken(token);
+            await RevokeOwnedTokenByIdAsync(context, oauthService, dbContext, token, cancellationToken);
+        }
+
+        return Results.Ok();
+    }
+
+    private static async Task<string?> ReadRevokeTokenAsync(HttpContext context, CancellationToken cancellationToken)
+    {
         if (context.Request.HasFormContentType)
         {
             var form = await context.Request.ReadFormAsync(cancellationToken);
-            token = form["token"].ToString();
+            return form["token"].ToString();
         }
-        else if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
+
+        if (context.Request.ContentType?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true)
         {
             using var doc = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: cancellationToken);
             if (doc.RootElement.TryGetProperty("token", out var t))
             {
-                token = t.GetString();
+                return t.GetString();
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(token))
+        return null;
+    }
+
+    private static async Task RevokeOwnedTokenByIdAsync(
+        HttpContext context,
+        OAuthService oauthService,
+        ApplicationDbContext dbContext,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        // A raw token id may only revoke a registry row owned by the signed-in user.
+        if (!Guid.TryParse(token, out var tokenId))
         {
-            oauthService.RevokeRefreshToken(token);
-
-            // A raw token id may only revoke a registry row owned by the signed-in user.
-            if (Guid.TryParse(token, out var tokenId))
-            {
-                var user = await EnsureAuthenticatedUserAsync(context);
-                if (AuthenticatedUserId.TryGet(user) is { } userId)
-                {
-                    var row = await dbContext.McpTokens.FindAsync([tokenId], cancellationToken);
-                    if (row is not null && row.UserId == userId)
-                    {
-                        if (row.RevokedAtUtc is null)
-                        {
-                            row.RevokedAtUtc = DateTimeOffset.UtcNow;
-                            await dbContext.SaveChangesAsync(cancellationToken);
-                        }
-
-                        oauthService.RevokeByTokenId(tokenId);
-                    }
-                }
-            }
+            return;
         }
 
-        return Results.Ok();
+        var user = await EnsureAuthenticatedUserAsync(context);
+        if (AuthenticatedUserId.TryGet(user) is not { } userId)
+        {
+            return;
+        }
+
+        var row = await dbContext.McpTokens.FindAsync([tokenId], cancellationToken);
+        if (row is null || row.UserId != userId)
+        {
+            return;
+        }
+
+        if (row.RevokedAtUtc is null)
+        {
+            row.RevokedAtUtc = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        oauthService.RevokeByTokenId(tokenId);
     }
 }

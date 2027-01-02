@@ -272,6 +272,8 @@ internal static class BoardApiRoutes
         ExecuteBoardMutationAsync(ctx, user, "POST", null, (expected, ct) =>
             ctx.Board.ToggleItemAsync(user.Value, section, itemId, expected, ct));
 
+    private const string ItemIdsField = "ItemIds";
+
     private static Task<IResult> HandleBulkDeleteAsync(
         [AsParameters] BoardMutationContext ctx,
         CurrentUserId user,
@@ -281,7 +283,7 @@ internal static class BoardApiRoutes
             user,
             request,
             request.ItemIds.Count,
-            "ItemIds",
+            ItemIdsField,
             async ct => new BulkDeleteResponse(await ctx.Board.BulkDeleteAsync(user.Value, request.ItemIds, ct)));
 
     private static Task<IResult> HandleBulkArchiveAsync(
@@ -293,7 +295,7 @@ internal static class BoardApiRoutes
             user,
             request,
             request.ItemIds.Count,
-            "ItemIds",
+            ItemIdsField,
             ct => ctx.Board.BulkArchiveBestEffortAsync(user.Value, request.ItemIds, ct));
 
     private static Task<IResult> HandleBulkMoveAsync(
@@ -305,7 +307,7 @@ internal static class BoardApiRoutes
             user,
             request,
             request.ItemIds.Count,
-            "ItemIds",
+            ItemIdsField,
             ct => ctx.Board.BulkMoveAsync(user.Value, request.ItemIds, request.TargetSection, ct));
 
     private static Task<IResult> HandleBulkTagsAsync(

@@ -74,50 +74,8 @@ internal static class McpConfirmState
             return false;
         }
 
-        byte[]? jsonBytes = null;
-        if (token.StartsWith("dp:", StringComparison.Ordinal))
-        {
-            var protector = services?.GetService<IDataProtectionProvider>()?.CreateProtector(ProtectorPurpose);
-            if (protector is null)
-            {
-                return false;
-            }
-
-            try
-            {
-                jsonBytes = protector.Unprotect(Convert.FromBase64String(token[3..]));
-            }
-            catch (Exception ex) when (ex is CryptographicException or FormatException)
-            {
-                return false;
-            }
-        }
-        else if (token.StartsWith("hm:", StringComparison.Ordinal))
-        {
-            var parts = token[3..].Split('.', 2);
-            if (parts.Length != 2)
-            {
-                return false;
-            }
-
-            try
-            {
-                var candidate = Convert.FromBase64String(parts[0]);
-                var providedSig = Convert.FromBase64String(parts[1]);
-                var expectedSig = HMACSHA256.HashData(FallbackKey, candidate);
-                if (!CryptographicOperations.FixedTimeEquals(providedSig, expectedSig))
-                {
-                    return false;
-                }
-
-                jsonBytes = candidate;
-            }
-            catch (FormatException)
-            {
-                return false;
-            }
-        }
-        else
+        var jsonBytes = TryUnprotectToken(services, token);
+        if (jsonBytes is null)
         {
             return false;
         }
@@ -143,5 +101,59 @@ internal static class McpConfirmState
         var expectedHash = Encoding.UTF8.GetBytes(ComputeArgsHash(expectedCanonicalArgs));
         var actualHash = Encoding.UTF8.GetBytes(payload.ArgsSha256);
         return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+    }
+
+    private static byte[]? TryUnprotectToken(IServiceProvider? services, string token)
+    {
+        if (token.StartsWith("dp:", StringComparison.Ordinal))
+        {
+            return TryUnprotectDataProtection(services, token[3..]);
+        }
+
+        if (token.StartsWith("hm:", StringComparison.Ordinal))
+        {
+            return TryUnprotectHmac(token[3..]);
+        }
+
+        return null;
+    }
+
+    private static byte[]? TryUnprotectDataProtection(IServiceProvider? services, string protectedBase64)
+    {
+        var protector = services?.GetService<IDataProtectionProvider>()?.CreateProtector(ProtectorPurpose);
+        if (protector is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return protector.Unprotect(Convert.FromBase64String(protectedBase64));
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[]? TryUnprotectHmac(string body)
+    {
+        var parts = body.Split('.', 2);
+        if (parts.Length != 2)
+        {
+            return null;
+        }
+
+        try
+        {
+            var candidate = Convert.FromBase64String(parts[0]);
+            var providedSig = Convert.FromBase64String(parts[1]);
+            var expectedSig = HMACSHA256.HashData(FallbackKey, candidate);
+            return CryptographicOperations.FixedTimeEquals(providedSig, expectedSig) ? candidate : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 }

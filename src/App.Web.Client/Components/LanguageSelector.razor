@@ -1,4 +1,5 @@
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @if (AppCulture.SupportedLanguages.Count > 1)
 {
@@ -7,7 +8,7 @@
             <MudText Typo="Typo.subtitle1" HtmlTag="h2" Class="mb-1">@Loc.Settings["Language"]</MudText>
             <MudSelect T="string"
                        Value="@AppCulture.CurrentLanguage"
-                       ValueChanged="OnLanguageChanged"
+                       ValueChanged="OnLanguageChangedAsync"
                        Label="@Loc.Settings["Language"]"
                        Variant="Variant.Outlined"
                        Dense="true"
@@ -22,10 +23,15 @@
 }
 
 @code {
-    private void OnLanguageChanged(string language)
+    private async Task OnLanguageChangedAsync(string language)
     {
         var resolved = AppCulture.Resolve(language);
+#if HABITINATOR_STANDALONE
+        await JS.InvokeVoidAsync("habitinatorSetDocumentLanguage", resolved);
+        Nav.NavigateTo(Nav.Uri, forceLoad: true);
+#else
         var returnUrl = Uri.EscapeDataString(Nav.ToAbsoluteUri(Nav.Uri).PathAndQuery);
         Nav.NavigateTo($"/api/culture?culture={resolved}&returnUrl={returnUrl}", forceLoad: true);
+#endif
     }
 }

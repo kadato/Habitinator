@@ -27,7 +27,8 @@ public sealed class AndroidSmokeTests
 
         using var driver = CreateDriver(apk);
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(45));
-        _ = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-blazor-webview")));
+        var webView = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-blazor-webview")));
+        Assert.NotNull(webView);
     }
 
     [SkippableFact]
@@ -37,6 +38,7 @@ public sealed class AndroidSmokeTests
 
         using var driver = CreateDriver(apk);
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(30));
-        _ = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-main-page")));
+        var mainPage = wait.Until(d => d.FindElement(MobileBy.AccessibilityId("uitest-main-page")));
+        Assert.NotNull(mainPage);
     }
 }

@@ -7,7 +7,6 @@ namespace App.Web.Auth;
 internal static class OAuthHtmlTemplates
 {
     internal const string ScopeParam = "scope";
-    private const string AuthorizeTitleKey = "Authorize {0}";
 
     internal static string DeviceEntryHtml() =>
         WrapDevicePage(
@@ -31,10 +30,10 @@ internal static class OAuthHtmlTemplates
         var safeCode = encoder.Encode(authorization.UserCode);
         var scopeDesc = DescribeScope(authorization.Scope);
         return WrapDevicePage(
-            Loc.System[AuthorizeTitleKey, safeClient],
+            Loc.System["Authorize {0}", safeClient],
             "24rem",
             $$"""
-            <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
+            <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
             <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}</p>
             <p><strong>{{Loc.System["Scope: {0}", safeScope]}}</strong><br />{{scopeDesc}}</p>
             <form method="post" action="/oauth/device/approve">
@@ -88,7 +87,7 @@ internal static class OAuthHtmlTemplates
         <head>
             <meta charset="utf-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>{{Loc.System[AuthorizeTitleKey, safeClient]}} - Habitinator</title>
+            <title>{{Loc.System["Authorize {0}", safeClient]}} - Habitinator</title>
             <style>
                 :root {
                     --bg: #0f172a;
@@ -230,7 +229,7 @@ internal static class OAuthHtmlTemplates
             <div class="card">
                 <div class="header">
                     <span class="badge">{{Loc.System["Habitinator AI Access"]}}</span>
-                    <h1>{{Loc.System[AuthorizeTitleKey, safeClient]}}</h1>
+                    <h1>{{Loc.System["Authorize {0}", safeClient]}}</h1>
                     <p>{{Loc.System["Signed in as <strong>{0}</strong>.", safeUser]}}{{switchLinkHtml}}</p>
                 </div>
                 <form method="post" action="/oauth/authorize">

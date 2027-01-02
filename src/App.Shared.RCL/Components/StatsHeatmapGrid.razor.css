@@ -32,6 +32,12 @@
     -webkit-overflow-scrolling: touch;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .stats-heatmap-wrap {
+        scroll-behavior: auto;
+    }
+}
+
 @supports not (scrollbar-color: auto) {
     .stats-heatmap-wrap::-webkit-scrollbar { height: 6px; }
     .stats-heatmap-wrap::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 3px; }

@@ -31,7 +31,6 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.ai-header-avatar .mud-icon-root,
 .ai-header-avatar .mud-icon-root {
     font-size: 1.25rem !important;
     color: #ffffff !important;
@@ -148,6 +147,8 @@
 /* Chat Body */
 .ai-drawer-body {
     background-color: var(--mud-palette-background);
+    scroll-padding-bottom: calc(var(--kb-height, 0px) + 5rem);
+    overscroll-behavior: contain;
 }
 
 /* Unconfigured card */
@@ -232,6 +233,10 @@
     width: fit-content;
 }
 
+/* Bubbles hug their own text. The wrapper can be wider than a short
+   bubble when the copy and edit row below it is the widest child.
+   Each bubble opts out of the column stretch and sizes to its content.
+   The actions keep their layout and behavior. */
 .ai-message--user .ai-message-bubble {
     background-color: var(--mud-palette-primary);
     /* MudBlazor names the contrast variable -text, not -contrast-text. */
@@ -239,6 +244,9 @@
     border-radius: 8px 8px 2px 8px;
     line-height: 1.5;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    align-self: flex-end;
+    width: fit-content;
+    max-width: 100%;
 }
 
 .ai-message--assistant {
@@ -247,23 +255,10 @@
     width: fit-content;
 }
 
-/* Bubbles hug their own text. The wrapper can be wider than a short
-   bubble when the copy and edit row below it is the widest child.
-   Each bubble opts out of the column stretch and sizes to its content.
-   The actions keep their layout and behavior. */
-.ai-message--user .ai-message-bubble {
-    align-self: flex-end;
-    width: fit-content;
-    max-width: 100%;
-}
-
 .ai-message--assistant .ai-message-bubble {
     align-self: flex-start;
     width: fit-content;
     max-width: 100%;
-}
-
-.ai-message--assistant .ai-message-bubble {
     background-color: var(--mud-palette-surface);
     color: var(--mud-palette-text-primary);
     border: 1px solid var(--mud-palette-lines-default);
@@ -347,29 +342,6 @@
 
 .ai-jump-latest[hidden] {
     display: none;
-}
-
-/* MudMenu renders its root without this component's scope attribute,
-   so plain selectors never match it. */
-.ai-model-menu-container {
-    display: inline-flex !important;
-    align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.ai-model-pill {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.ai-model-pill__name {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 /* Tool execution card */
@@ -565,16 +537,13 @@
 }
 
 /* Markdown typography inside assistant messages */
-.ai-rendered-markdown,
 .ai-rendered-markdown {
     font-size: 0.875rem;
     line-height: 1.55;
     color: var(--mud-palette-text-primary);
-    word-break: break-word;
     overflow-wrap: anywhere;
 }
 
-.ai-rendered-markdown .ai-md-h3,
 .ai-rendered-markdown .ai-md-h3 {
     font-size: 1.15rem;
     font-weight: 700;
@@ -582,7 +551,6 @@
     color: var(--mud-palette-text-primary);
 }
 
-.ai-rendered-markdown .ai-md-h4,
 .ai-rendered-markdown .ai-md-h4 {
     font-size: 1.05rem;
     font-weight: 600;
@@ -590,7 +558,6 @@
     color: var(--mud-palette-text-primary);
 }
 
-.ai-rendered-markdown .ai-md-h5,
 .ai-rendered-markdown .ai-md-h5 {
     font-size: 0.95rem;
     font-weight: 600;
@@ -598,23 +565,18 @@
     color: var(--mud-palette-text-primary);
 }
 
-.ai-rendered-markdown .ai-md-p,
 .ai-rendered-markdown .ai-md-p {
     margin-bottom: 0.45rem;
 }
 
-.ai-rendered-markdown .ai-md-p:last-child,
 .ai-rendered-markdown .ai-md-p:last-child {
     margin-bottom: 0;
 }
 
-.ai-rendered-markdown .ai-md-spacer,
 .ai-rendered-markdown .ai-md-spacer {
     height: 0.4rem;
 }
 
-.ai-rendered-markdown ul,
-.ai-rendered-markdown .ai-md-list,
 .ai-rendered-markdown ul,
 .ai-rendered-markdown .ai-md-list {
     padding-left: 1.75rem !important;
@@ -623,7 +585,6 @@
     list-style-position: outside !important;
 }
 
-.ai-rendered-markdown ol,
 .ai-rendered-markdown ol {
     padding-left: 1.75rem !important;
     margin: 0.4rem 0 0.6rem 0 !important;
@@ -631,14 +592,12 @@
     list-style-position: outside !important;
 }
 
-.ai-rendered-markdown li,
 .ai-rendered-markdown li {
     margin-bottom: 0.25rem !important;
     padding-left: 0.25rem !important;
     line-height: 1.5 !important;
 }
 
-.ai-rendered-markdown .ai-checklist-item,
 .ai-rendered-markdown .ai-checklist-item {
     display: flex !important;
     align-items: flex-start !important;
@@ -652,7 +611,6 @@
 
 /* Checklist rows from the model are plain text, not controls. CSS hides the checkbox
    icon. A quiet bullet takes its place so nothing looks tappable. */
-.ai-rendered-markdown .ai-check-icon,
 .ai-rendered-markdown .ai-check-icon {
     display: none !important;
 }
@@ -665,18 +623,15 @@
     user-select: none;
 }
 
-.ai-rendered-markdown .ai-check-icon--checked,
 .ai-rendered-markdown .ai-check-icon--checked {
     color: var(--mud-palette-success) !important;
 }
 
-.ai-rendered-markdown .ai-checklist-item--done .ai-checked-text,
 .ai-rendered-markdown .ai-checklist-item--done .ai-checked-text {
     text-decoration: line-through !important;
     opacity: 0.7 !important;
 }
 
-.ai-rendered-markdown .ai-md-quote,
 .ai-rendered-markdown .ai-md-quote {
     padding: 0.5rem 0.75rem !important;
     margin: 0.4rem 0 !important;
@@ -687,7 +642,6 @@
     color: var(--mud-palette-text-primary) !important;
 }
 
-.ai-rendered-markdown .ai-inline-code,
 .ai-rendered-markdown .ai-inline-code {
     background-color: rgba(125, 125, 125, 0.14) !important;
     padding: 2px 6px !important;
@@ -710,7 +664,6 @@
     line-height: 1.4 !important;
 }
 
-.ai-rendered-markdown .ai-md-link,
 .ai-rendered-markdown .ai-md-link {
     color: var(--hab-primary-ink) !important;
     text-decoration: underline !important;
@@ -718,14 +671,12 @@
     word-break: break-all !important;
 }
 
-.ai-rendered-markdown .ai-md-hr,
 .ai-rendered-markdown .ai-md-hr {
     border: none !important;
     border-top: 1px solid var(--mud-palette-lines-default) !important;
     margin: 0.75rem 0 !important;
 }
 
-.ai-rendered-markdown .ai-md-table-wrap,
 .ai-rendered-markdown .ai-md-table-wrap {
     overflow-x: auto !important;
     margin: 0.5rem 0 !important;
@@ -733,7 +684,6 @@
     border-radius: 6px !important;
 }
 
-.ai-rendered-markdown .ai-md-table,
 .ai-rendered-markdown .ai-md-table {
     width: max-content !important;
     min-width: 100% !important;
@@ -742,8 +692,6 @@
     table-layout: auto !important;
 }
 
-.ai-rendered-markdown .ai-md-table th,
-.ai-rendered-markdown .ai-md-table td,
 .ai-rendered-markdown .ai-md-table th,
 .ai-rendered-markdown .ai-md-table td {
     padding: 6px 10px !important;
@@ -757,7 +705,6 @@
     vertical-align: top;
 }
 
-.ai-rendered-markdown .ai-md-table th,
 .ai-rendered-markdown .ai-md-table th {
     font-weight: 700 !important;
     background: var(--mud-palette-action-default-hover) !important;
@@ -765,7 +712,7 @@
 
 .white-space-pre-wrap {
     white-space: pre-wrap;
-    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 /* Typing dots and streaming caret. Honest motion only. */
@@ -837,11 +784,6 @@
 /* Keyboard open: the drawer body scrolls above the keyboard. The footer stays above the keyboard. Most browsers shrink dvh. --kb-height covers the rest. */
 html.kb-open .ai-assistant-drawer {
     height: calc(100dvh - var(--kb-height, 0px)) !important;
-}
-
-.ai-drawer-body {
-    scroll-padding-bottom: calc(var(--kb-height, 0px) + 5rem);
-    overscroll-behavior: contain;
 }
 
 /* Closed overlay panels stay translated off-screen. Hide them so they never
@@ -925,6 +867,7 @@ html.kb-open .ai-assistant-drawer {
 
     .ai-drawer-header {
         flex-wrap: nowrap !important;
+        gap: 4px !important;
     }
 
     .ai-message--assistant {
@@ -937,10 +880,6 @@ html.kb-open .ai-assistant-drawer {
        roots, which never carry this component's scope attribute. */
     .ai-header-title {
         display: none !important;
-    }
-
-    .ai-drawer-header {
-        gap: 4px !important;
     }
 
     .ai-model-pill {

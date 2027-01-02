@@ -558,7 +558,6 @@ input[type="number"].mud-input-slot {
 
 /* App bar: MudToolBar can shrink-wrap. Force full width + flex spacer so user/logout stay on the right edge */
 .mud-appbar.app-top-bar,
-.app-top-bar.mud-appbar,
 .app-top-bar {
     display: flex !important;
     flex-wrap: wrap;
@@ -1349,7 +1348,6 @@ input[type="number"].mud-input-slot {
     height: 20px !important;
     border-radius: 50% !important;
     background: #fff !important;
-    color: #fff !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
@@ -2082,11 +2080,6 @@ input[type="number"].mud-input-slot {
    so scoped selectors never match the popover. */
 .board-tags-menu-popover {
     z-index: calc(var(--mud-zindex-popover, 1300) + 1) !important;
-    overflow: hidden !important;
-}
-
-.board-tags-menu-popover .mud-list,
-.board-tags-menu-popover .mud-menu-list-wrapper {
     overflow: hidden !important;
 }
 
@@ -2916,7 +2909,6 @@ input[type="number"].mud-input-slot {
     font-size: 0.875rem;
     line-height: 1.55;
     color: var(--mud-palette-text-primary);
-    word-break: break-word;
     overflow-wrap: anywhere;
 }
 
@@ -3175,12 +3167,6 @@ input[type="number"].mud-input-slot {
    so the accessibility crawler passes on every route. */
 .app-branding,
 a.app-branding {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-}
-
-.notfound-links a {
     display: inline-flex;
     align-items: center;
     min-height: 24px;

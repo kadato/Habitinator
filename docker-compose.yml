@@ -16,6 +16,7 @@ services:
       start_period: 10s
 
   web:
+    image: ${HABITINATOR_IMAGE:-habitinator-web:local}
     build:
       context: .
       dockerfile: Dockerfile
@@ -29,7 +30,8 @@ services:
       - dataprotection_keys:/data/dataprotection-keys
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-habitinatordb};Username=${POSTGRES_USER:-habitinator};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__DefaultConnection: ${DATABASE_URL:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-habitinatordb};Username=${POSTGRES_USER:-habitinator};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}}
       Postgres__EnableCrossInstanceNotifications: "false"
       DataProtection__KeysPath: /data/dataprotection-keys
       Jwt__Issuer: ${HABITINATOR_PUBLIC_URL:-http://localhost:8080}
@@ -38,6 +40,8 @@ services:
       Site__PublicBaseUrl: ${HABITINATOR_PUBLIC_URL:-http://localhost:8080}
       DemoUser__Email: ${DEMO_USER_EMAIL:-guest@habitinator.local}
       DemoUser__Password: ${DEMO_USER_PASSWORD:-DemoGuest123!}
+      # Optional: allow a Cloudflare Pages frontend to call this server cross-origin.
+      # Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:-}
       # Optional SMTP settings for password reset email.
       # Smtp__Host: ${SMTP_HOST:-}
       # Smtp__Port: ${SMTP_PORT:-587}
@@ -45,6 +49,36 @@ services:
       # Smtp__Password: ${SMTP_PASSWORD:-}
       # Smtp__From: ${SMTP_FROM:-no-reply@habitinator.local}
 
+  # Optional Cloudflare Tunnel for HTTPS without port forwarding.
+  # Enable with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+  # Optional Caddy reverse proxy for automatic Let's Encrypt HTTPS when ports 80 and 443 are open.
+  # Enable with: docker compose --profile caddy up -d
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      HABITINATOR_DOMAIN: ${HABITINATOR_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   postgres_data:
   dataprotection_keys:
+  caddy_data:
+  caddy_config:

@@ -27,7 +27,7 @@ globalThis.HabitinatorBoardHub = (function () {
       return connection.start();
     },
     getConnectionId: function () {
-      return connection && connection.connectionId ? connection.connectionId : null;
+      return connection?.connectionId ?? null;
     },
     stop: function () {
       dotNetHelper = null;

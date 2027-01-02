@@ -82,12 +82,7 @@ globalThis.habActivityStore = (function () {
 
   function withTransaction(mode, work) {
     return openDb().then(function (db) {
-      var tx;
-      try {
-        tx = db.transaction(EVENT_STORE, mode);
-      } catch (err) {
-        return Promise.reject(err);
-      }
+      var tx = db.transaction(EVENT_STORE, mode);
 
       return new Promise(function (resolve, reject) {
         try {

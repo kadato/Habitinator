@@ -345,6 +345,46 @@ globalThis.habBoardStore = (function () {
     return "{\"items\":[" + itemRows.join(",") + "],\"outbox\":[" + outboxRows.join(",") + "],\"meta\":" + metaRaw + "}";
   }
 
+  function deleteIds(store, ids) {
+    if (!Array.isArray(ids)) {
+      return;
+    }
+    ids.forEach(function (id) {
+      if (id) {
+        store.delete(id);
+      }
+    });
+  }
+
+  function applyStoreWrites(items, outbox, kv, opts) {
+    if (opts.clearAll) {
+      items.clear();
+      outbox.clear();
+      kv.delete(META_KEY);
+      clearLegacyStore(kv);
+      lsClear();
+    }
+
+    if (opts.replaceItems) {
+      items.clear();
+    }
+    deleteIds(items, opts.deletedItemIds);
+    opts.writeItems?.(items);
+
+    if (opts.replaceOutbox) {
+      outbox.clear();
+    }
+    deleteIds(outbox, opts.deletedOutboxIds);
+    opts.writeOutbox?.(outbox);
+
+    if (kv) {
+      opts.writeMeta?.(kv);
+      if (!legacyChecked || opts.clearAll) {
+        kv.put("1", READY_KEY);
+      }
+    }
+  }
+
   function writeStoreChanges(db, opts) {
     return new Promise(function (resolve, reject) {
       var needMeta = Boolean(opts.clearAll || opts.hasMeta || !legacyChecked);
@@ -361,48 +401,7 @@ globalThis.habBoardStore = (function () {
       var outbox = tx.objectStore(OUTBOX_STORE);
       var kv = needMeta ? tx.objectStore(LEGACY_STORE) : null;
       try {
-        if (opts.clearAll) {
-          items.clear();
-          outbox.clear();
-          kv.delete(META_KEY);
-          clearLegacyStore(kv);
-          lsClear();
-        }
-
-        if (opts.replaceItems) {
-          items.clear();
-        }
-
-        (Array.isArray(opts.deletedItemIds) ? opts.deletedItemIds : []).forEach(function (id) {
-          if (id) {
-            items.delete(id);
-          }
-        });
-        if (opts.writeItems) {
-          opts.writeItems(items);
-        }
-
-        if (opts.replaceOutbox) {
-          outbox.clear();
-        }
-
-        (Array.isArray(opts.deletedOutboxIds) ? opts.deletedOutboxIds : []).forEach(function (id) {
-          if (id) {
-            outbox.delete(id);
-          }
-        });
-        if (opts.writeOutbox) {
-          opts.writeOutbox(outbox);
-        }
-
-        if (kv) {
-          if (opts.writeMeta) {
-            opts.writeMeta(kv);
-          }
-          if (!legacyChecked || opts.clearAll) {
-            kv.put("1", READY_KEY);
-          }
-        }
+        applyStoreWrites(items, outbox, kv, opts);
       } catch (err) {
         try {
           tx.abort();

@@ -321,6 +321,19 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
     handleEditModeEscape(e, activeElement, isEdit);
   }
 
+  function getScrollDeltaForKey(e, target) {
+    const scrollSpeed = 100;
+    const pageSpeed = target === globalThis ? globalThis.innerHeight * 0.8 : target.clientHeight * 0.8;
+    const key = e.key;
+
+    if (key === 'ArrowDown' || key === 'j' || key === 'J') return scrollSpeed;
+    if (key === 'ArrowUp' || key === 'k' || key === 'K') return -scrollSpeed;
+    if (key === 'PageDown') return pageSpeed;
+    if (key === 'PageUp') return -pageSpeed;
+    if (key === ' ' || key === 'Space') return e.shiftKey ? -pageSpeed : pageSpeed;
+    return null;
+  }
+
   function handleScrolling(e, activeElement) {
     if (e.ctrlKey || e.metaKey || e.altKey) {
       return;
@@ -340,18 +353,9 @@ globalThis.HabitinatorKeyboardShortcuts = (function () {
 
     const activeContainer = getActiveOpenContainer();
     const target = activeContainer ? getScrollableContainer(activeContainer) : globalThis;
-
-    const scrollSpeed = 100;
-    const pageSpeed = target === globalThis ? globalThis.innerHeight * 0.8 : target.clientHeight * 0.8;
-
-    if (e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
-      scrollTargetElement(target, scrollSpeed);
-    } else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
-      scrollTargetElement(target, -scrollSpeed);
-    } else if (e.key === 'PageDown' || ((e.key === ' ' || e.key === 'Space') && !e.shiftKey)) {
-      scrollTargetElement(target, pageSpeed);
-    } else if (e.key === 'PageUp' || ((e.key === ' ' || e.key === 'Space') && e.shiftKey)) {
-      scrollTargetElement(target, -pageSpeed);
+    const delta = getScrollDeltaForKey(e, target);
+    if (delta !== null) {
+      scrollTargetElement(target, delta);
     } else if (e.key === 'Home') {
       scrollToPosition(target, 'top');
     } else if (e.key === 'End') {

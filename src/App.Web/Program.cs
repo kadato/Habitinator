@@ -65,6 +65,18 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .WithExposedHeaders("WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version");
     });
+
+    var allowedWebOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+    if (allowedWebOrigins.Length > 0)
+    {
+        options.AddPolicy("WebClient", policy =>
+        {
+            policy.WithOrigins(allowedWebOrigins)
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        });
+    }
 });
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();

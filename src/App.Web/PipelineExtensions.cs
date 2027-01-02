@@ -46,7 +46,15 @@ internal static class PipelineExtensions
         }
 
         app.UseMiddleware<SecurityHeadersMiddleware>();
-        app.UseCors();
+        var allowedWebOrigins = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        if (allowedWebOrigins.Length > 0)
+        {
+            app.UseCors("WebClient");
+        }
+        else
+        {
+            app.UseCors();
+        }
         app.UseMiddleware<DiscoveryLinkHeadersMiddleware>();
         app.UseMiddleware<StaticCacheHeadersMiddleware>();
         app.UseMiddleware<SameOriginCsrfMiddleware>();

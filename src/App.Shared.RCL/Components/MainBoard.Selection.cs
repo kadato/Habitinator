@@ -180,7 +180,7 @@ public partial class MainBoard
             Loc.Board["Delete"],
             null,
             Loc.Board["Cancel"]);
-        if (confirmed != true)
+        if (confirmed is not true)
         {
             return;
         }

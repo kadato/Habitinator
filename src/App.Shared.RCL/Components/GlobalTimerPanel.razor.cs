@@ -196,45 +196,43 @@ public partial class GlobalTimerPanel : IDisposable
         return false;
     }
 
+    private void AppendTargetOptions<T>(
+        List<(BoardSection Section, BoardItem Item)> all,
+        IReadOnlyList<T> items,
+        BoardSection section)
+        where T : BoardItem
+    {
+        foreach (var item in items)
+        {
+            all.Add((section, item));
+            _lastTargetSignature.Add((section, item.Id, item.Title));
+        }
+    }
+
     private readonly List<(BoardSection Section, Guid Id, string Title)> _lastTargetSignature = [];
     private bool _hasDuplicateTargetTitles;
 
     private bool AreSessionTargetEntriesUnchanged()
     {
-        if (_hasDuplicateTargetTitles || (_lastTargetSignature.Count == 0 && (Habits.Count + Dailies.Count + Todos.Count) == 0))
-        {
-            return false;
-        }
-
         var total = Habits.Count + Dailies.Count + Todos.Count;
-        if (total != _lastTargetSignature.Count)
+        if (_hasDuplicateTargetTitles || total == 0 || total != _lastTargetSignature.Count)
         {
             return false;
         }
 
         var idx = 0;
-        foreach (var h in Habits)
-        {
-            var entry = _lastTargetSignature[idx++];
-            if (entry.Section != BoardSection.Habit || entry.Id != h.Id || !string.Equals(entry.Title, h.Title, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
+        return SectionMatchesSignature(Habits, BoardSection.Habit, ref idx)
+            && SectionMatchesSignature(Dailies, BoardSection.Daily, ref idx)
+            && SectionMatchesSignature(Todos, BoardSection.Todo, ref idx);
+    }
 
-        foreach (var d in Dailies)
+    private bool SectionMatchesSignature<T>(IReadOnlyList<T> items, BoardSection section, ref int idx)
+        where T : BoardItem
+    {
+        foreach (var item in items)
         {
             var entry = _lastTargetSignature[idx++];
-            if (entry.Section != BoardSection.Daily || entry.Id != d.Id || !string.Equals(entry.Title, d.Title, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        foreach (var t in Todos)
-        {
-            var entry = _lastTargetSignature[idx++];
-            if (entry.Section != BoardSection.Todo || entry.Id != t.Id || !string.Equals(entry.Title, t.Title, StringComparison.Ordinal))
+            if (entry.Section != section || entry.Id != item.Id || !string.Equals(entry.Title, item.Title, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -257,23 +255,9 @@ public partial class GlobalTimerPanel : IDisposable
         var total = Habits.Count + Dailies.Count + Todos.Count;
         var all = new List<(BoardSection Section, BoardItem Item)>(total);
         _lastTargetSignature.EnsureCapacity(total);
-        foreach (var h in Habits)
-        {
-            all.Add((BoardSection.Habit, h));
-            _lastTargetSignature.Add((BoardSection.Habit, h.Id, h.Title));
-        }
-
-        foreach (var d in Dailies)
-        {
-            all.Add((BoardSection.Daily, d));
-            _lastTargetSignature.Add((BoardSection.Daily, d.Id, d.Title));
-        }
-
-        foreach (var t in Todos)
-        {
-            all.Add((BoardSection.Todo, t));
-            _lastTargetSignature.Add((BoardSection.Todo, t.Id, t.Title));
-        }
+        AppendTargetOptions(all, Habits, BoardSection.Habit);
+        AppendTargetOptions(all, Dailies, BoardSection.Daily);
+        AppendTargetOptions(all, Todos, BoardSection.Todo);
 
         var groups = all
             .GroupBy(x => x.Item.Title, StringComparer.OrdinalIgnoreCase);

@@ -208,37 +208,7 @@ public partial class MainBoard
                 return;
             }
 
-            if (_loadedFromPrerender)
-            {
-                // The first response carried the server rows, and the board's
-                // local read is settling them. Wait for that read so queued local
-                // writes are included. Do not wait for a network pull. A slow
-                // connection must not hold the prompt behind the sync.
-                try
-                {
-                    await _initialDataReady;
-                }
-                catch
-                {
-                    // Keep the prerendered rows. They are the server's view.
-                }
-            }
-            else
-            {
-                // No server rows were prerendered. The coordinator pulls once right
-                // after the first board load, and that pull drops rows the server
-                // deleted. Wait for it only if an initial sync has not completed yet,
-                // and reload only if a sync actually completed while waiting.
-                var beforeSync = BoardSync.LastSyncedUtc;
-                if (beforeSync is null)
-                {
-                    await WaitForInitialSyncAsync();
-                    if (BoardSync.LastSyncedUtc != beforeSync)
-                    {
-                        await LoadBoardAsync(usePrerenderedState: false);
-                    }
-                }
-            }
+            await WaitForBoardReadyForRetroAsync();
 
             var missed = DailySchedule.GetYesterdayUncompletedDailies(Dailies, today, TimeZoneService);
             if (missed.Count == 0)
@@ -291,6 +261,41 @@ public partial class MainBoard
         catch (Exception)
         {
             _dailyRetroSessionOffered = false;
+        }
+    }
+
+    private async Task WaitForBoardReadyForRetroAsync()
+    {
+        if (_loadedFromPrerender)
+        {
+            // The first response carried the server rows, and the board's
+            // local read is settling them. Wait for that read so queued local
+            // writes are included. Do not wait for a network pull. A slow
+            // connection must not hold the prompt behind the sync.
+            try
+            {
+                await _initialDataReady;
+            }
+            catch
+            {
+                // Keep the prerendered rows. They are the server's view.
+            }
+
+            return;
+        }
+
+        // No server rows were prerendered. The coordinator pulls once right
+        // after the first board load, and that pull drops rows the server
+        // deleted. Wait for it only if an initial sync has not completed yet,
+        // and reload only if a sync actually completed while waiting.
+        var beforeSync = BoardSync.LastSyncedUtc;
+        if (beforeSync is null)
+        {
+            await WaitForInitialSyncAsync();
+            if (BoardSync.LastSyncedUtc != beforeSync)
+            {
+                await LoadBoardAsync(usePrerenderedState: false);
+            }
         }
     }
 

@@ -192,19 +192,9 @@ public partial class UpcomingPanel
         {
             return;
         }
-        var count = _overdue.Count;
-        if (count > 3)
+        if (!await ConfirmMoveOverdueAsync(_overdue.Count))
         {
-            var confirmed = await Dialogs.ShowMessageBoxAsync(
-                Loc.Stats["Move {0} overdue to-dos to today?", count],
-                Loc.Stats["All selected to-dos become due today. You can still move the to-dos back one by one."],
-                Loc.Stats["Move all"],
-                null,
-                Loc.Stats["Cancel"]);
-            if (confirmed != true)
-            {
-                return;
-            }
+            return;
         }
         var overdueToMove = _overdue.ToList();
         var originalById = overdueToMove.ToDictionary(t => t.Id);
@@ -228,20 +218,42 @@ public partial class UpcomingPanel
         }
         catch (Exception)
         {
-            if (_snapshot is not null)
-            {
-                ApplySnapshot(_snapshot with
-                {
-                    Todos = [.. _snapshot.Todos.Select(t => originalById.TryGetValue(t.Id, out var orig) ? orig : t)]
-                });
-            }
-
+            RestoreTodoSnapshots(originalById);
             await Notifier.NotifyAsync(Loc.Stats["Couldn't move overdue. Try again."], Severity.Error);
         }
         finally
         {
             _bulkMoving = false;
         }
+    }
+
+    private async Task<bool> ConfirmMoveOverdueAsync(int count)
+    {
+        if (count <= 3)
+        {
+            return true;
+        }
+
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            Loc.Stats["Move {0} overdue to-dos to today?", count],
+            Loc.Stats["All selected to-dos become due today. You can still move the to-dos back one by one."],
+            Loc.Stats["Move all"],
+            null,
+            Loc.Stats["Cancel"]);
+        return confirmed == true;
+    }
+
+    private void RestoreTodoSnapshots(Dictionary<Guid, TodoItem> originalById)
+    {
+        if (_snapshot is null)
+        {
+            return;
+        }
+
+        ApplySnapshot(_snapshot with
+        {
+            Todos = [.. _snapshot.Todos.Select(t => originalById.TryGetValue(t.Id, out var orig) ? orig : t)]
+        });
     }
 
     private Task OpenTodoEditorAsync(TodoItem todo) =>

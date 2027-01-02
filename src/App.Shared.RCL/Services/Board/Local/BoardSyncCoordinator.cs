@@ -498,40 +498,13 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
     {
         try
         {
-            if (!_initialLoad.IsComplete)
-            {
-                var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                void OnCompleted(object? sender, EventArgs e) => tcs.TrySetResult();
-                _initialLoad.Completed += OnCompleted;
-                try
-                {
-                    if (!_initialLoad.IsComplete)
-                    {
-                        await tcs.Task.WaitAsync(cancellationToken);
-                    }
-                }
-                finally
-                {
-                    _initialLoad.Completed -= OnCompleted;
-                }
-            }
+            await WaitForInitialLoadAsync(cancellationToken);
 
             // Pull once right after the first board load so remote changes and the
             // sync status show up without waiting for the first timer tick.
-            if (!_users.IsLocalOnly)
+            if (!await TryRunInitialSyncAsync(cancellationToken))
             {
-                try
-                {
-                    await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogTrace(ex, "Initial board sync failed.");
-                }
+                return;
             }
 
             while (!cancellationToken.IsCancellationRequested)
@@ -601,6 +574,52 @@ public sealed partial class BoardSyncCoordinator : IBoardSyncRequestor, IDisposa
         {
             // Shutdown.
         }
+    }
+
+    private async Task WaitForInitialLoadAsync(CancellationToken cancellationToken)
+    {
+        if (_initialLoad.IsComplete)
+        {
+            return;
+        }
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnCompleted(object? sender, EventArgs e) => tcs.TrySetResult();
+        _initialLoad.Completed += OnCompleted;
+        try
+        {
+            if (!_initialLoad.IsComplete)
+            {
+                await tcs.Task.WaitAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            _initialLoad.Completed -= OnCompleted;
+        }
+    }
+
+    private async Task<bool> TryRunInitialSyncAsync(CancellationToken cancellationToken)
+    {
+        if (_users.IsLocalOnly)
+        {
+            return true;
+        }
+
+        try
+        {
+            await RunPullAndDrainAsync(notifyOnProgress: true, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogTrace(ex, "Initial board sync failed.");
+        }
+
+        return true;
     }
 
     private async Task<(bool NotifyOnProgress, bool AllowWhileHidden)> CoalesceDebouncedRequestsAsync(

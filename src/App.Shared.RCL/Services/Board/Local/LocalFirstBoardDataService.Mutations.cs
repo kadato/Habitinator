@@ -683,20 +683,12 @@ public sealed partial class LocalFirstBoardDataService
 
                     // If the item has a pending Create that has never left the client, drop all
                     // local outbox entries for it instead of sending Create+Delete.
-                    var pendingCreate = pending.FirstOrDefault(o =>
-                        o.Kind == BoardOutboxOperationKind.Create
-                        && !_inFlightOutboxOperations.Contains(o.OperationId)
-                        && o.AttemptCount == 0
-                        && SharedJson.Deserialize<CreateOutboxPayload>(o.PayloadJson)?.ClientItemId == item.Id);
+                    var pendingCreate = FindUnsentPendingCreate(pending, item.Id);
 
                     if (pendingCreate is not null)
                     {
                         supersededOutboxIds.Add(pendingCreate.OperationId);
-                        supersededOutboxIds.AddRange(pending
-                            .Where(o => o.OperationId != pendingCreate.OperationId
-                                && !_inFlightOutboxOperations.Contains(o.OperationId)
-                                && BoardOutboxReferencedIds.ReferencesItem(o.Kind, o.PayloadJson, item.Id))
-                            .Select(o => o.OperationId));
+                        supersededOutboxIds.AddRange(FindReferencedOutboxIds(pending, pendingCreate.OperationId, item.Id));
                         continue;
                     }
 
@@ -725,6 +717,23 @@ public sealed partial class LocalFirstBoardDataService
             },
             cancellationToken);
     }
+
+    private BoardOutboxEntry? FindUnsentPendingCreate(IReadOnlyList<BoardOutboxEntry> pending, Guid itemId) =>
+        pending.FirstOrDefault(o =>
+            o.Kind == BoardOutboxOperationKind.Create
+            && !_inFlightOutboxOperations.Contains(o.OperationId)
+            && o.AttemptCount == 0
+            && SharedJson.Deserialize<CreateOutboxPayload>(o.PayloadJson)?.ClientItemId == itemId);
+
+    private IEnumerable<Guid> FindReferencedOutboxIds(
+        IReadOnlyList<BoardOutboxEntry> pending,
+        Guid excludeOperationId,
+        Guid itemId) =>
+        pending
+            .Where(o => o.OperationId != excludeOperationId
+                && !_inFlightOutboxOperations.Contains(o.OperationId)
+                && BoardOutboxReferencedIds.ReferencesItem(o.Kind, o.PayloadJson, itemId))
+            .Select(o => o.OperationId);
 
     public Task<IReadOnlyList<BoardItem>> ArchiveItemsAsync(
         IReadOnlyList<BulkItemRef> items,

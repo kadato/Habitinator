@@ -48,7 +48,7 @@
         <div id="ai-messages-scroll-area" class="ai-drawer-body flex-grow-1 px-4 py-3 overflow-y-auto">
             <AiAssistantMessageList Entries="@ThreadStore.ActiveEntries"
                                     AiEnabled="@AiEnabled"
-                                    HasApiKey="@(_preferences?.Ai.ApiKeyConfigured != false)"
+                                    HasApiKey="@(_preferences?.Ai.ApiKeyConfigured ?? true)"
                                     IsSending="@_isSending"
                                     IsStreaming="@_isStreaming"
                                     QuickPrompts="@_quickPrompts"

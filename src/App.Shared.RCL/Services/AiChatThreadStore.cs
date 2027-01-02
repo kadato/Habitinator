@@ -108,23 +108,7 @@ public sealed class AiChatThreadStore(IJSRuntime js)
             if (!string.IsNullOrWhiteSpace(json))
             {
                 var stored = await Task.Run(() => JsonSerializer.Deserialize(json, AiChatStorageJsonContext.Default.ListStoredThread), cancellationToken);
-                if (stored is not null)
-                {
-                    var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-                    foreach (var s in stored.Take(MaxThreads))
-                    {
-                        if (knownIds.Contains(s.Id ?? string.Empty))
-                        {
-                            continue;
-                        }
-                        var entries = ToEntries(s);
-                        if (entries.Count == 0)
-                        {
-                            continue;
-                        }
-                        _threads.Add(new AiChatThread { Id = s.Id ?? Guid.NewGuid().ToString("N"), Title = s.Title ?? "Chat", Entries = entries, UpdatedAt = s.UpdatedAt });
-                    }
-                }
+                MergeStoredThreads(stored);
             }
             return true;
         }
@@ -132,6 +116,29 @@ public sealed class AiChatThreadStore(IJSRuntime js)
         {
             // Ignore load failures. Chat stays usable without local history.
             return false;
+        }
+    }
+
+    private void MergeStoredThreads(List<StoredThread>? stored)
+    {
+        if (stored is null)
+        {
+            return;
+        }
+
+        var knownIds = _threads.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var s in stored.Take(MaxThreads))
+        {
+            if (knownIds.Contains(s.Id ?? string.Empty))
+            {
+                continue;
+            }
+            var entries = ToEntries(s);
+            if (entries.Count == 0)
+            {
+                continue;
+            }
+            _threads.Add(new AiChatThread { Id = s.Id ?? Guid.NewGuid().ToString("N"), Title = s.Title ?? "Chat", Entries = entries, UpdatedAt = s.UpdatedAt });
         }
     }
 

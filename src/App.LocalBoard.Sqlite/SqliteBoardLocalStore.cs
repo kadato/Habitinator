@@ -413,29 +413,8 @@ public sealed class SqliteBoardLocalStore(
     {
         await RunInTransactionAsync(async (db, ct) =>
         {
-            if (upsertRows.Count > 0)
-            {
-                var upsertIds = upsertRows.Select(r => r.Id).Distinct().ToList();
-                var existingById = await LoadItemsByIdAsync(db, userKey: null, upsertIds, ct);
-                foreach (var row in upsertRows)
-                {
-                    UpsertRow(db, row, existingById);
-                }
-            }
-
-            if (deleteItemIds.Count > 0)
-            {
-                foreach (var idChunk in deleteItemIds.Chunk(500))
-                {
-                    var toRemove = await db.BoardItems
-                        .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
-                        .ToListAsync(ct);
-                    if (toRemove.Count > 0)
-                    {
-                        db.BoardItems.RemoveRange(toRemove);
-                    }
-                }
-            }
+            await UpsertRowsAsync(db, upsertRows, ct);
+            await DeleteItemsByIdsAsync(db, userKey, deleteItemIds, ct);
 
             foreach (var entry in entries)
             {
@@ -444,18 +423,67 @@ public sealed class SqliteBoardLocalStore(
 
             if (supersededOutboxIds is { Count: > 0 })
             {
-                foreach (var idChunk in supersededOutboxIds.Chunk(500))
-                {
-                    var dead = await db.Outbox
-                        .Where(x => idChunk.Contains(x.OperationId))
-                        .ToListAsync(ct);
-                    if (dead.Count > 0)
-                    {
-                        db.Outbox.RemoveRange(dead);
-                    }
-                }
+                await DeleteOutboxByIdsAsync(db, supersededOutboxIds, ct);
             }
         }, cancellationToken);
+    }
+
+    private static async Task UpsertRowsAsync(
+        LocalBoardDbContext db,
+        IReadOnlyList<BoardLocalRow> upsertRows,
+        CancellationToken ct)
+    {
+        if (upsertRows.Count == 0)
+        {
+            return;
+        }
+
+        var upsertIds = upsertRows.Select(r => r.Id).Distinct().ToList();
+        var existingById = await LoadItemsByIdAsync(db, userKey: null, upsertIds, ct);
+        foreach (var row in upsertRows)
+        {
+            UpsertRow(db, row, existingById);
+        }
+    }
+
+    private static async Task DeleteItemsByIdsAsync(
+        LocalBoardDbContext db,
+        string userKey,
+        IReadOnlyList<Guid> deleteItemIds,
+        CancellationToken ct)
+    {
+        if (deleteItemIds.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var idChunk in deleteItemIds.Chunk(500))
+        {
+            var toRemove = await db.BoardItems
+                .Where(x => x.UserKey == userKey && idChunk.Contains(x.Id))
+                .ToListAsync(ct);
+            if (toRemove.Count > 0)
+            {
+                db.BoardItems.RemoveRange(toRemove);
+            }
+        }
+    }
+
+    private static async Task DeleteOutboxByIdsAsync(
+        LocalBoardDbContext db,
+        IReadOnlyList<Guid> outboxIds,
+        CancellationToken ct)
+    {
+        foreach (var idChunk in outboxIds.Chunk(500))
+        {
+            var dead = await db.Outbox
+                .Where(x => idChunk.Contains(x.OperationId))
+                .ToListAsync(ct);
+            if (dead.Count > 0)
+            {
+                db.Outbox.RemoveRange(dead);
+            }
+        }
     }
 
     public async Task UpdateOutboxAsync(BoardOutboxEntry entry, CancellationToken cancellationToken = default)

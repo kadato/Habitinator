@@ -390,7 +390,7 @@
             @* During SSR, _isMobileViewport is null. Render the mobile switcher and the single
                three-column grid. CSS shows only the active section on narrow viewports.
                Once JS answers, only the matching mobile or desktop branch stays mounted. *@
-            @if (_isMobileViewport is true)
+            @if (_isMobileViewport == true)
             {
                 <div class="board-columns-mobile" @ref="_swipeAreaRef">
                 @SectionSwitcher
@@ -433,7 +433,7 @@
             {
                 @SectionSwitcher
             }
-            @if (_isMobileViewport is null || _isMobileViewport is false)
+            @if (_isMobileViewport != true)
             {
                 <div class="board-columns-desktop">
                     <MudGrid Spacing="2" Class="board-columns-grid w-100">
@@ -460,7 +460,7 @@
     {
         <span class="hab-visually-hidden" role="status">@Loc.Board["Loading board…"]</span>
         <div class="board-columns-stage @(_isMobileViewport is null ? "board-columns-stage--ssr" : null)" aria-hidden="true">
-            @if (_isMobileViewport is true)
+            @if (_isMobileViewport == true)
             {
                 <div class="board-columns-mobile">
                     @SectionSwitcherSkeleton
@@ -471,7 +471,7 @@
             {
                 @SectionSwitcherSkeleton
             }
-            @if (_isMobileViewport is null || _isMobileViewport is false)
+            @if (_isMobileViewport != true)
             {
                 <div class="board-columns-desktop">
                     <MudGrid Spacing="2" Class="board-columns-grid w-100">

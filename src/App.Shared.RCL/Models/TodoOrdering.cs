@@ -58,15 +58,14 @@ public static class TodoOrdering
         ArgumentNullException.ThrowIfNull(getSortOrder);
         var item = reordered[insertAt];
         var hasPrev = insertAt > 0;
-        var hasNext = insertAt < reordered.Count - 1;
         var prev = hasPrev ? reordered[insertAt - 1] : null;
-        var next = hasNext ? reordered[insertAt + 1] : null;
+        var next = insertAt < reordered.Count - 1 ? reordered[insertAt + 1] : null;
         var itemDated = item.TodoDueDate.HasValue;
         var prevDated = prev?.TodoDueDate.HasValue ?? false;
         var nextDated = next?.TodoDueDate.HasValue ?? false;
 
         // Undated item placed just above the dated block: step above previous undated neighbour.
-        if (prev is { } prevItem && !itemDated && !prevDated && (!hasNext || nextDated))
+        if (prev is { } prevItem && !itemDated && !prevDated && (next is null || nextDated))
         {
             return ToStoredSortOrder(item, GetActiveDisplayOrder(prevItem, getSortOrder) + 1.0);
         }
@@ -74,28 +73,13 @@ public static class TodoOrdering
         // Dated item placed at the top of the dated block, directly under undated items.
         if (itemDated && hasPrev && !prevDated)
         {
-            if (next is { } nextItem && nextDated)
-            {
-                var nextDisplay = GetActiveDisplayOrder(nextItem, getSortOrder);
-                var midDisplay = nextDisplay > DatedSortOrderOffset
-                    ? (DatedSortOrderOffset + nextDisplay) / 2.0
-                    : nextDisplay - 1.0;
-                return ToStoredSortOrder(item, midDisplay);
-            }
-
-            return ToStoredSortOrder(item, DatedSortOrderOffset + 1.0);
+            return ComputeTopOfDatedBlock(item, next, nextDated, getSortOrder);
         }
 
         // Undated at the very top, with no undated neighbour above.
         if (!itemDated && !hasPrev)
         {
-            if (next is { } nextItemTop && !nextDated)
-            {
-                return ToStoredSortOrder(item, GetActiveDisplayOrder(nextItemTop, getSortOrder) - 1.0);
-            }
-
-            return BoardItemReorder.SortOrderForNewItem(
-                reordered.Where(x => !x.TodoDueDate.HasValue).Min(getSortOrder));
+            return ComputeTopOfUndatedBlock(reordered, next, nextDated, getSortOrder);
         }
 
         var displayMid = BoardItemReorder.ComputeMidpointSortOrder(
@@ -103,5 +87,38 @@ public static class TodoOrdering
             insertAt,
             i => i is TodoItem todo ? GetActiveDisplayOrder(todo, getSortOrder) : null);
         return displayMid is null ? null : ToStoredSortOrder(item, displayMid.Value);
+    }
+
+    private static double ComputeTopOfDatedBlock(
+        TodoItem item,
+        TodoItem? next,
+        bool nextDated,
+        Func<TodoItem, double?> getSortOrder)
+    {
+        if (next is { } nextItem && nextDated)
+        {
+            var nextDisplay = GetActiveDisplayOrder(nextItem, getSortOrder);
+            var midDisplay = nextDisplay > DatedSortOrderOffset
+                ? (DatedSortOrderOffset + nextDisplay) / 2.0
+                : nextDisplay - 1.0;
+            return ToStoredSortOrder(item, midDisplay);
+        }
+
+        return ToStoredSortOrder(item, DatedSortOrderOffset + 1.0);
+    }
+
+    private static double ComputeTopOfUndatedBlock(
+        IReadOnlyList<TodoItem> reordered,
+        TodoItem? next,
+        bool nextDated,
+        Func<TodoItem, double?> getSortOrder)
+    {
+        if (next is { } nextItemTop && !nextDated)
+        {
+            return ToStoredSortOrder(nextItemTop, GetActiveDisplayOrder(nextItemTop, getSortOrder) - 1.0);
+        }
+
+        return BoardItemReorder.SortOrderForNewItem(
+            reordered.Where(x => !x.TodoDueDate.HasValue).Min(getSortOrder));
     }
 }

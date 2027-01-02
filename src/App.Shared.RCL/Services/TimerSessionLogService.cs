@@ -16,6 +16,8 @@ public sealed class TimerSessionLogService(
     IActivityStatisticsReader? statsReader = null,
     ILogger<TimerSessionLogService>? logger = null)
 {
+    private const string DailyTarget = nameof(BoardSection.Daily);
+
     public async Task<TimerSessionLogResult> LogStoppedSessionAsync(
         TimeSpan duration,
         CancellationToken cancellationToken = default)
@@ -33,7 +35,7 @@ public sealed class TimerSessionLogService(
         var boardError = false;
         var boardProgressed = false;
 
-        if (boardId is Guid id && targetType is "Habit" or "Daily" or "Todo")
+        if (boardId is Guid id && targetType is "Habit" or DailyTarget or "Todo")
         {
             try
             {
@@ -115,13 +117,13 @@ public sealed class TimerSessionLogService(
             return updated is not null;
         }
 
-        if (targetType is not ("Daily" or "Todo"))
+        if (targetType is not (DailyTarget or "Todo"))
         {
             return false;
         }
 
         var board = snapshot ?? await boardData.GetSnapshotAsync(cancellationToken);
-        if (targetType == "Daily")
+        if (targetType == DailyTarget)
         {
             var daily = board.Dailies.FirstOrDefault(d => d.Id == id);
             if (daily is { IsCompleted: false })
@@ -149,7 +151,7 @@ public sealed class TimerSessionLogService(
         return targetType switch
         {
             "Habit" => snapshot.Habits.FirstOrDefault(h => string.Equals(h.Title, title, StringComparison.Ordinal))?.Id,
-            "Daily" => snapshot.Dailies.FirstOrDefault(d => string.Equals(d.Title, title, StringComparison.Ordinal))?.Id,
+            DailyTarget => snapshot.Dailies.FirstOrDefault(d => string.Equals(d.Title, title, StringComparison.Ordinal))?.Id,
             "Todo" => snapshot.Todos.FirstOrDefault(t => string.Equals(t.Title, title, StringComparison.Ordinal))?.Id,
             _ => null
         };

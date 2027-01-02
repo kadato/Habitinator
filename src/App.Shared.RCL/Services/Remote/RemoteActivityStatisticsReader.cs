@@ -379,61 +379,80 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         int delta,
         int focusDeltaMinutes)
     {
-        for (var g = 0; g < view.Graphs.Count; g++)
+        var g = FindGraphIndex(view.Graphs, itemId, static x => x.BoardItemId);
+        if (g < 0)
         {
-            var graph = view.Graphs[g];
-            if (graph.BoardItemId != itemId)
+            return view;
+        }
+
+        var graph = view.Graphs[g];
+        var updatedGraph = graph;
+        if (eventType is Models.ActivityEventType.DailyComplete or Models.ActivityEventType.DailyUncomplete)
+        {
+            updatedGraph = PatchDailyHeatmapCell(updatedGraph, localDay, delta);
+        }
+
+        if (focusDeltaMinutes > 0)
+        {
+            updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
+        }
+
+        var newGraphs = new List<DailyContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
+        return view with { Graphs = newGraphs };
+    }
+
+    private static int FindGraphIndex<T>(IReadOnlyList<T> graphs, Guid itemId, Func<T, Guid> getId)
+    {
+        for (var i = 0; i < graphs.Count; i++)
+        {
+            if (getId(graphs[i]) == itemId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static DailyContributionGraphDto PatchDailyHeatmapCell(
+        DailyContributionGraphDto graph,
+        DateOnly localDay,
+        int delta)
+    {
+        for (var i = 0; i < graph.Heatmap.Count; i++)
+        {
+            var cell = graph.Heatmap[i];
+            if (!cell.InDataRange || cell.Date != localDay)
             {
                 continue;
             }
 
-            var updatedGraph = graph;
-            if (eventType is Models.ActivityEventType.DailyComplete or Models.ActivityEventType.DailyUncomplete)
+            var nextCount = delta > 0 ? Math.Max(1, cell.Count + 1) : 0;
+            var nextIntensity = nextCount > 0 ? 4 : 0;
+            var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
             {
-                for (var i = 0; i < graph.Heatmap.Count; i++)
-                {
-                    var cell = graph.Heatmap[i];
-                    if (!cell.InDataRange || cell.Date != localDay)
-                    {
-                        continue;
-                    }
-
-                    var nextCount = delta > 0 ? Math.Max(1, cell.Count + 1) : 0;
-                    var nextIntensity = nextCount > 0 ? 4 : 0;
-                    var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
-                    {
-                        [i] = cell with { Count = nextCount, Intensity = nextIntensity }
-                    };
-                    var nextStreak = graph.CurrentStreak;
-                    if (delta > 0 && cell.Count == 0)
-                    {
-                        nextStreak = graph.CurrentStreak + 1;
-                    }
-                    else if (delta < 0 && cell.Count > 0)
-                    {
-                        nextStreak = Math.Max(0, graph.CurrentStreak - 1);
-                    }
-                    updatedGraph = updatedGraph with
-                    {
-                        Heatmap = newHeatmap,
-                        MaxDayCountInRange = Math.Max(graph.MaxDayCountInRange, nextCount),
-                        CurrentStreak = nextStreak,
-                        LongestStreak = Math.Max(graph.LongestStreak, nextStreak)
-                    };
-                    break;
-                }
+                [i] = cell with { Count = nextCount, Intensity = nextIntensity }
+            };
+            var nextStreak = graph.CurrentStreak;
+            if (delta > 0 && cell.Count == 0)
+            {
+                nextStreak = graph.CurrentStreak + 1;
+            }
+            else if (delta < 0 && cell.Count > 0)
+            {
+                nextStreak = Math.Max(0, graph.CurrentStreak - 1);
             }
 
-            if (focusDeltaMinutes > 0)
+            return graph with
             {
-                updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
-            }
-
-            var newGraphs = new List<DailyContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
-            return view with { Graphs = newGraphs };
+                Heatmap = newHeatmap,
+                MaxDayCountInRange = Math.Max(graph.MaxDayCountInRange, nextCount),
+                CurrentStreak = nextStreak,
+                LongestStreak = Math.Max(graph.LongestStreak, nextStreak)
+            };
         }
 
-        return view;
+        return graph;
     }
 
     private static HabitContributionsViewDto PatchHabitContributions(
@@ -444,52 +463,56 @@ public sealed class RemoteActivityStatisticsReader : IActivityStatisticsReader, 
         int delta,
         int focusDeltaMinutes)
     {
-        for (var g = 0; g < view.Graphs.Count; g++)
+        var g = FindGraphIndex(view.Graphs, itemId, static x => x.BoardItemId);
+        if (g < 0)
         {
-            var graph = view.Graphs[g];
-            if (graph.BoardItemId != itemId)
+            return view;
+        }
+
+        var graph = view.Graphs[g];
+        var updatedGraph = graph;
+        if (eventType == Models.ActivityEventType.HabitPlus && delta > 0)
+        {
+            updatedGraph = PatchHabitHeatmapCell(updatedGraph, localDay);
+        }
+
+        if (focusDeltaMinutes > 0)
+        {
+            updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
+        }
+
+        var newGraphs = new List<HabitContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
+        return view with { Graphs = newGraphs };
+    }
+
+    private static HabitContributionGraphDto PatchHabitHeatmapCell(
+        HabitContributionGraphDto graph,
+        DateOnly localDay)
+    {
+        for (var i = 0; i < graph.Heatmap.Count; i++)
+        {
+            var cell = graph.Heatmap[i];
+            if (!cell.InDataRange || cell.Date != localDay)
             {
                 continue;
             }
 
-            var updatedGraph = graph;
-            if (eventType == Models.ActivityEventType.HabitPlus && delta > 0)
+            var nextCount = cell.Count + 1;
+            var nextMax = Math.Max(graph.MaxDayCountInRange, nextCount);
+            var nextIntensity = ScaleIntensity(nextCount, nextMax);
+            var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
             {
-                for (var i = 0; i < graph.Heatmap.Count; i++)
-                {
-                    var cell = graph.Heatmap[i];
-                    if (!cell.InDataRange || cell.Date != localDay)
-                    {
-                        continue;
-                    }
-
-                    var nextCount = cell.Count + 1;
-                    var nextMax = Math.Max(graph.MaxDayCountInRange, nextCount);
-                    var nextIntensity = ScaleIntensity(nextCount, nextMax);
-                    var newHeatmap = new List<ActivityHeatmapCellDto>(graph.Heatmap)
-                    {
-                        [i] = cell with { Count = nextCount, Intensity = nextIntensity }
-                    };
-                    updatedGraph = updatedGraph with
-                    {
-                        Heatmap = newHeatmap,
-                        MaxDayCountInRange = nextMax,
-                        ActiveDayCount = cell.Count == 0 ? graph.ActiveDayCount + 1 : graph.ActiveDayCount
-                    };
-                    break;
-                }
-            }
-
-            if (focusDeltaMinutes > 0)
+                [i] = cell with { Count = nextCount, Intensity = nextIntensity }
+            };
+            return graph with
             {
-                updatedGraph = updatedGraph with { FocusMinutes = updatedGraph.FocusMinutes + focusDeltaMinutes };
-            }
-
-            var newGraphs = new List<HabitContributionGraphDto>(view.Graphs) { [g] = updatedGraph };
-            return view with { Graphs = newGraphs };
+                Heatmap = newHeatmap,
+                MaxDayCountInRange = nextMax,
+                ActiveDayCount = cell.Count == 0 ? graph.ActiveDayCount + 1 : graph.ActiveDayCount
+            };
         }
 
-        return view;
+        return graph;
     }
 
     private static int ScaleIntensity(int count, int maxInRange) =>

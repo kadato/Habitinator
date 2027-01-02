@@ -237,21 +237,9 @@ public partial class MainBoard
             var filterSignature = $"{(int)_quickFilter}|{_requireAllFilterTags}|{_searchText.Trim()}|{string.Join('\u001f', _selectedFilterTags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase))}";
             var filterCriteriaChanged = !string.Equals(filterSignature, _lastFilterSignature, StringComparison.Ordinal)
                 || _lastFilterDay != today;
-            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredHabitsSource, Habits))
-            {
-                FilteredHabits = FilterItems(Habits, BoardSection.Habit);
-                _lastFilteredHabitsSource = Habits;
-            }
-            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredDailiesSource, Dailies))
-            {
-                _filteredDailies = FilterItems(Dailies, BoardSection.Daily);
-                _lastFilteredDailiesSource = Dailies;
-            }
-            if (filterCriteriaChanged || !ReferenceEquals(_lastFilteredTodosSource, Todos))
-            {
-                _filteredTodos = FilterItems(Todos, BoardSection.Todo);
-                _lastFilteredTodosSource = Todos;
-            }
+            FilteredHabits = ApplyCachedFilter(Habits, BoardSection.Habit, filterCriteriaChanged, FilteredHabits, ref _lastFilteredHabitsSource);
+            _filteredDailies = ApplyCachedFilter(Dailies, BoardSection.Daily, filterCriteriaChanged, _filteredDailies, ref _lastFilteredDailiesSource);
+            _filteredTodos = ApplyCachedFilter(Todos, BoardSection.Todo, filterCriteriaChanged, _filteredTodos, ref _lastFilteredTodosSource);
             _lastFilterSignature = filterSignature;
             _lastFilterDay = today;
         }
@@ -270,6 +258,23 @@ public partial class MainBoard
             new ColumnSpec(BoardSection.Daily, _filteredDailies, IsFilteredOut(BoardSection.Daily)),
             new ColumnSpec(BoardSection.Todo, _filteredTodos, IsFilteredOut(BoardSection.Todo))
         ];
+    }
+
+    private IReadOnlyList<TItem> ApplyCachedFilter<TItem>(
+        IReadOnlyList<TItem> source,
+        BoardSection section,
+        bool filterCriteriaChanged,
+        IReadOnlyList<TItem> currentFiltered,
+        ref IReadOnlyList<TItem>? lastSource)
+        where TItem : BoardItem
+    {
+        if (filterCriteriaChanged || !ReferenceEquals(lastSource, source))
+        {
+            lastSource = source;
+            return FilterItems(source, section);
+        }
+
+        return currentFiltered;
     }
 
     private List<TItem> FilterItems<TItem>(IReadOnlyList<TItem> source, BoardSection section)
